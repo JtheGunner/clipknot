@@ -103,4 +103,24 @@ public final class PasteCoordinator {
         }
         return .pasted
     }
+
+    /// Pastes `text` in place of something the user typed. `willPaste` runs right before the
+    /// paste, once the target has the focus; it removes the typed text or refuses. The previous
+    /// clipboard is restored in every case. Returns whether the text was pasted.
+    public func replace(
+        with text: String, into target: PasteTarget, willPaste: @MainActor () -> Bool
+    ) async -> Bool {
+        let backup = writer.backup()
+        let copied = writer.copy(text)
+        let ownChangeCount = writer.changeCount
+        guard copied, system.isAccessibilityGranted, await system.activate(target), willPaste()
+        else {
+            writer.restore(backup, ifChangeCountIs: ownChangeCount)
+            return false
+        }
+        system.sendPaste()
+        await sleep(restoreDelay)
+        writer.restore(backup, ifChangeCountIs: ownChangeCount)
+        return true
+    }
 }

@@ -1,10 +1,10 @@
 public enum Schema {
-    public static let latestVersion = 23
+    public static let latestVersion = 24
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
         version10, version11, version12, version13, version14, version15, version16, version17,
         version18, version19, version20, version21, version22,
-        version23,
+        version23, version24,
     ]
     public static let migrator = Migrator(migrations: migrations)
 
@@ -551,4 +551,20 @@ public enum Schema {
     private static let version23 = Migration(
         version: 23,
         statements: ["ALTER TABLE snippets ADD COLUMN topic_override TEXT"])
+
+    /// The abbreviations that expand into a snippet or a template, one namespace for both. A row
+    /// belongs to exactly one of the two and goes away with it.
+    private static let version24 = Migration(
+        version: 24,
+        statements: [
+            """
+            CREATE TABLE text_expansions (
+                id INTEGER PRIMARY KEY,
+                abbreviation TEXT NOT NULL UNIQUE,
+                snippet_id INTEGER UNIQUE REFERENCES snippets(id) ON DELETE CASCADE,
+                template_id INTEGER UNIQUE REFERENCES templates(id) ON DELETE CASCADE,
+                CHECK ((snippet_id IS NULL) <> (template_id IS NULL))
+            )
+            """
+        ])
 }

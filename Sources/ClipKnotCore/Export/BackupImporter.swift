@@ -27,7 +27,8 @@ public struct BackupImportReport: Sendable, Equatable {
 /// Reads a backup written by `DataExporter` and merges it into the database. Nothing is
 /// overwritten and importing the same file twice adds nothing: clipboard copies are matched by
 /// text and time, snippets by their variant texts, notes by creation time and text, pasteboards
-/// by name and templates by name and text. A text the detector flags is skipped, whatever the
+/// by name and templates by name and text. An abbreviation is only given to an element this import
+/// added to and that has none; one that collides is dropped. A text the detector flags is skipped, whatever the
 /// file says, so an edited file cannot bring a secret in as plain text.
 public struct BackupImporter: Sendable {
     public static let maximumFileBytes = 1_000_000_000
@@ -185,6 +186,9 @@ public struct BackupImporter: Sendable {
             {
                 _ = try creator.setTopic(id: storedID, topic: topic)
             }
+            if let storedID, added {
+                try restoreAbbreviation(snippet.abbreviation, for: .snippet(storedID))
+            }
             if added { report.snippets += 1 } else { report.skipped += 1 }
         }
     }
@@ -244,13 +248,25 @@ public struct BackupImporter: Sendable {
                 continue
             }
             do {
-                _ = try store.add(
+                let added = try store.add(
                     name: template.name, body: template.body, at: template.createdAt)
+                try restoreAbbreviation(template.abbreviation, for: .template(added.id))
                 report.templates += 1
             } catch is TemplateError {
                 report.skipped += 1
             }
         }
+    }
+
+    // MARK: - Abbreviations
+
+    /// The store refuses an invalid or colliding abbreviation; the element then stays without
+    /// one. An abbreviation the element already has is never replaced.
+    private func restoreAbbreviation(_ abbreviation: String?, for owner: ExpansionOwner) throws {
+        guard let abbreviation, !isSecret(abbreviation) else { return }
+        let store = TextExpansionStore(database: database)
+        guard try store.abbreviation(for: owner) == nil else { return }
+        try store.set(abbreviation, for: owner)
     }
 
     // MARK: - Pasteboards

@@ -48,14 +48,16 @@ struct ClipboardAreaView: View {
         .fileImporter(isPresented: $choosesExportFolder, allowedContentTypes: [.folder]) {
             if case .success(let url) = $0 { model.export(to: url) }
         }
-        .task {
-            model.open()
-            // Copies and other writers change the database while the area is open.
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                if !Task.isCancelled { model.refreshIfChanged() }
+        .onAreaVisit(
+            arrive: { model.open() },
+            leave: {
+                sheet = nil
+                choosesExportFolder = false
+                asksAboutNotSecret = false
             }
-        }
+        )
+        // Copies and other writers change the database while the area is open.
+        .pollWhileAreaSettled(every: .seconds(2)) { model.refreshIfChanged() }
     }
 
     // MARK: - Actions

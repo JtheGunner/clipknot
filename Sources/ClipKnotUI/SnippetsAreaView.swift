@@ -15,6 +15,7 @@ struct SnippetsAreaView: View {
     @State private var editError: String?
     @State private var editTarget: EditTarget?
     @State private var topicSheetSnippet: Snippet?
+    @Environment(\.areaPresence) private var presence
 
     var body: some View {
         AreaListDetail(area: "snippets", listShare: 0.45) {
@@ -58,16 +59,16 @@ struct SnippetsAreaView: View {
                 "Das Snippet wird entfernt und nicht wieder automatisch erfasst. Über „Als Snippet speichern“ in der Zwischenablage lässt es sich zurückholen."
             )
         }
-        .task { model.reload() }
+        .onAreaVisit(arrive: { model.reload() }, leave: leave)
         // Captures add snippets while the window is in the background.
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
         ) {
-            _ in model.reload()
+            _ in
+            if presence != .hidden { model.reload() }
         }
         // A comment still being typed is saved when the window closes, the app goes to the
         // background or it quits, not only when the field loses focus.
-        .onDisappear { model.commitComment() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) {
             _ in model.commitComment()
         }
@@ -113,6 +114,15 @@ struct SnippetsAreaView: View {
         } else {
             stopEditing()
         }
+    }
+
+    /// Saves what is typed and closes what is open. A text edit in progress is dropped.
+    private func leave() {
+        model.commitComment()
+        stopEditing()
+        showsCreateSheet = false
+        topicSheetSnippet = nil
+        confirmsDeletion = false
     }
 
     private var table: some View {
@@ -229,7 +239,9 @@ struct SnippetsAreaView: View {
                 .disabled(model.selected == nil)
             Button("Kopieren", systemImage: "doc.on.doc") { model.copySelected() }
                 .disabled(model.selected == nil)
-                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .keyboardShortcut(
+                    presence == .hidden
+                        ? nil : KeyboardShortcut("c", modifiers: [.command, .shift]))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -21,6 +21,9 @@ extension View {
     }
 
     /// Calls `action` after every `interval` for as long as the area is settled on.
+    ///
+    /// `action` and `interval` are captured when the area settles, so `action` has to read
+    /// changing state through a reference.
     func pollWhileAreaSettled(
         every interval: Duration, _ action: @escaping @MainActor () -> Void
     ) -> some View {

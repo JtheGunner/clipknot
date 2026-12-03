@@ -5,6 +5,7 @@ import SwiftUI
 struct NotesAreaView: View {
     @Bindable var model: NotesAreaModel
     @State private var confirmsDeletion = false
+    @Environment(\.areaPresence) private var presence
 
     private typealias NoteSort = AreaTableSort<Note, NoteSortKey>
 
@@ -31,11 +32,18 @@ struct NotesAreaView: View {
         } message: {
             Text("Die Notiz wird endgültig gelöscht.")
         }
-        .task { model.reload() }
+        .onAreaVisit(
+            arrive: { model.reload() },
+            leave: {
+                model.flush()
+                confirmsDeletion = false
+            }
+        )
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-        ) { _ in model.reload() }
-        .onDisappear { model.flush() }
+        ) { _ in
+            if presence != .hidden { model.reload() }
+        }
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)
         ) { _ in model.flush() }

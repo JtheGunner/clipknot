@@ -7,6 +7,8 @@ import Testing
 @MainActor @Observable private final class ProbeState {
     var presence: AreaPresence
     var isRemoved = false
+    /// The hierarchy has replaced the removed probe.
+    var hasReplacedProbe = false
     /// The presence the hierarchy has caught up with.
     var seenPresence: AreaPresence?
     var calls: [String] = []
@@ -21,7 +23,9 @@ private struct ProbeRoot: View {
     let state: ProbeState
 
     var body: some View {
-        if !state.isRemoved {
+        if state.isRemoved {
+            Color.clear.onAppear { state.hasReplacedProbe = true }
+        } else {
             Color.clear
                 .onAreaVisit(
                     arrive: { state.calls.append("arrive") },
@@ -105,6 +109,22 @@ struct AreaVisitTests {
         probe.state.isRemoved = true
         try await probe.wait { probe.state.calls.last == "leave" }
         #expect(probe.state.calls == ["arrive", "leave"])
+    }
+
+    @Test func removingAHiddenViewDoesNotLeaveAgain() async throws {
+        let probe = try await HostedProbe(presence: .settled)
+        try await probe.show(.hidden)
+        probe.state.isRemoved = true
+        try await probe.wait { probe.state.hasReplacedProbe }
+        #expect(probe.state.calls == ["arrive", "leave"])
+    }
+
+    @Test func aViewAppearingHiddenArrivesOnlyOnceSettled() async throws {
+        let probe = try await HostedProbe(presence: .hidden)
+        #expect(probe.state.calls.isEmpty)
+
+        try await probe.show(.settled)
+        #expect(probe.state.calls == ["arrive"])
     }
 
     @Test func pollingRunsOnlyWhileSettled() async throws {

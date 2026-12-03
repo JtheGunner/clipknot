@@ -69,7 +69,13 @@ struct PasteboardsAreaView: View {
         } message: {
             Text(model.problem ?? "")
         }
-        .task { model.reload() }
+        .onAreaVisit(
+            arrive: { model.reload() },
+            leave: {
+                request = nil
+                pendingDeletion = nil
+                model.problem = nil
+            })
     }
 
     private var selectedBoard: NamedPasteboard? {

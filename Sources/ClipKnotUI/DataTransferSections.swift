@@ -57,5 +57,9 @@ struct DataTransferSections: View {
                 if case .success(let url) = $0 { model.importBackup(url) }
             }
         }
+        .onAreaVisit(leave: {
+            choosesFolder = false
+            choosesBackup = false
+        })
     }
 }

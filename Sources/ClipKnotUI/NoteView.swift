@@ -40,6 +40,7 @@ public struct NoteView: View {
         } message: {
             Text("Die Notiz wird endgültig gelöscht.")
         }
+        .onAreaVisit(leave: { confirmsDeletion = false })
     }
 
     private var toolbar: some View {

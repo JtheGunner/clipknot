@@ -84,5 +84,8 @@ struct SettingsRetentionSection: View {
                 "\(prompt.affected) Einträge, die älter sind und weder favorisiert noch angeheftet sind, werden beim nächsten Wartungslauf unwiderruflich gelöscht. Snippets bleiben erhalten. Diese Rückfrage kommt für diese Frist nur einmal."
             )
         }
+        .onAreaVisit(leave: {
+            if model.retentionPrompt != nil { model.cancelRetention() }
+        })
     }
 }

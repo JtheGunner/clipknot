@@ -13,6 +13,7 @@ struct SettingsSnippetCaptureSection: View {
                     get: { model.capturesSnippets }, set: { model.setCapturesSnippets($0) }))
             if model.services.promoter != nil { backfillRow }
         }
+        .onAreaVisit(leave: { confirmsBackfill = false })
     }
 
     @ViewBuilder private var backfillRow: some View {

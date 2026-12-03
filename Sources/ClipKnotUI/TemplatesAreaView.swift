@@ -6,6 +6,7 @@ struct TemplatesAreaView: View {
     @Bindable var model: TemplatesModel
     /// The template the open confirmation is about; nil while no deletion is asked.
     @State private var pendingDeletion: Template?
+    @Environment(\.areaPresence) private var presence
 
     var body: some View {
         AreaListDetail(area: "templates", isEmpty: false) {
@@ -36,7 +37,7 @@ struct TemplatesAreaView: View {
         } message: { template in
             Text("„\(template.name)“ wird unwiderruflich gelöscht.")
         }
-        .task { model.reload() }
+        .onAreaVisit(arrive: { model.reload() }, leave: { pendingDeletion = nil })
     }
 
     private var list: some View {
@@ -107,7 +108,9 @@ struct TemplatesAreaView: View {
                 }
                 Spacer()
                 Button("Speichern") { model.save() }
-                    .keyboardShortcut("s", modifiers: .command)
+                    .keyboardShortcut(
+                        presence == .hidden ? nil : KeyboardShortcut("s", modifiers: .command)
+                    )
                     .buttonStyle(.borderedProminent)
             }
         }

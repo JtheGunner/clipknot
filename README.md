@@ -69,7 +69,7 @@ Give a snippet or a template an abbreviation such as `;sig`. Typing it in anothe
 > [!WARNING]
 > While the feature is on, ClipKnot reads what you type in other apps. Only the last few characters stay in memory; nothing is stored or logged. Password fields are not evaluated, but a password prompt that neither switches on macOS secure input nor presents itself as a password field (for example in some terminals or web pages) cannot be detected.
 
-Limits: input methods that compose text (such as for Japanese or Chinese) are not supported, an abbreviation that starts with a dead key does not fire, and apps that correct or complete text while you type can make the wrong number of characters disappear.
+Limits: apps that do not tell macOS which element has the keyboard focus get no expansion (ClipKnot cannot rule out a password field there), input methods that compose text (such as for Japanese or Chinese) are not supported, an abbreviation that starts with a dead key does not fire, and apps that correct or complete text while you type can make the wrong number of characters disappear.
 
 ---
 

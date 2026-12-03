@@ -25,6 +25,9 @@ key / click -> CGEventTap (listen only) -> TextExpander -> AbbreviationDetector 
   permissions are granted. It never starts in a sandbox run.
 - While `IsSecureEventInputEnabled()` is true every event is dropped and the buffer is cleared.
 - Before anything is replaced, a focused `AXSecureTextField` aborts the replacement.
+- The checks fail closed. While the app holding the keyboard focus cannot be read, nothing is
+  buffered. While the focused element cannot be read, nothing is replaced. Apps that expose no
+  accessibility focus therefore get no expansion.
 - A password prompt that uses neither marker cannot be detected. The README and the settings say
   so.
 - Typed text stays in memory, at most the longest abbreviation plus one character. It is never
@@ -74,6 +77,15 @@ Monitoring was granted.
   aborted. As for every restore, a clipboard that held concealed or secret content is left empty.
 - The checks (permissions, secure input, secure field, target app still frontmost, nothing typed
   in the meantime) run again right before the backspaces.
+- "Nothing typed in the meantime" does not rely on the tap alone: its callback runs on the main
+  run loop, which the replacement keeps busy while it reads the pasteboard. The key and mouse
+  button counters of `CGEventSource` must not have changed since the match (since the form closed
+  for a template with fields), and the replacement waits 30 ms before the checks so that input
+  pressed before the match was handled gets reported.
+- The template form is opened from the run loop, not from the main queue, so the typing pause and
+  the app switch, sleep and lock observers keep working while it is open.
+- A change of an abbreviation, also by deleting its owner or by an import, is reported by the
+  database and starts or stops the tap right away.
 - ClipKnot marks its own synthetic events (`eventSourceUserData`) and the tap ignores them.
 - Typing or clicking in the target app between the match and the backspaces aborts the
   replacement, also while the template form is open. A cursor moved by anything else, for example
@@ -86,7 +98,7 @@ Monitoring was granted.
 - "Pause capture" does not affect expansion. When the snippets or templates module is off, its
   abbreviations are inactive but stay stored and reserved.
 - Settings: `expansion.enabled` and `expansion.excludedApps`. If they cannot be read, the feature
-  is off.
+  is off and switching it on is refused with a message.
 
 ### Export and backup
 
@@ -110,3 +122,5 @@ Monitoring was granted.
 - Input methods that compose text (for example for Japanese or Chinese) are not supported.
 - Abbreviations that start with a dead key of the keyboard layout do not trigger.
 - Apps that complete or correct text while typing can make the number of backspaces wrong.
+- Apps that expose no accessibility focus get no expansion.
+- A key pressed between the last check and the backspaces cannot be caught.

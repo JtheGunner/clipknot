@@ -230,6 +230,9 @@ Run on a bundle with the real permission dialogs; a sandbox run reads no keys. S
 - [ ] Common apps: `;sn` is replaced in TextEdit, Notes, Mail, Safari and Chrome (text field and address bar), VS Code, Slack and Spotlight. The previous clipboard is back afterwards and the clipboard history gains no entry.
 - [ ] `;tf` is replaced directly. `;hi` opens the form; "Einfügen" replaces the abbreviation in the original app, "Abbrechen" leaves `;hi` as typed. Typing in the original app while the form is open and then confirming changes nothing and shows "Das Kürzel wurde nicht ersetzt."
 - [ ] `;hi` typed into Spotlight opens no form and changes nothing.
+- [ ] Typing on without a pause (`;sn` directly followed by more text), also with a large image on the clipboard, deletes nothing.
+- [ ] While the `;hi` form is open, switch to another app and lock the screen: afterwards a half-typed abbreviation does not fire.
+- [ ] Removing the only abbreviation, or deleting its snippet or template, stops the expansion without switching apps first.
 - [ ] `x;sn` typed in one go does nothing; `(;sn` and ` ;sn` fire. `;s`, wait 6 seconds, `n` does nothing. `;s`, click, `n` does nothing. `;sx`, Backspace, `n` fires.
 - [ ] On a Swiss German layout an abbreviation with an Option character (`@sn`) fires.
 - [ ] Password fields: typing `;sn` into a password field in Safari and Chrome, into the password dialog of System Settings and at a `sudo` prompt in Terminal (with Terminal removed from the excluded apps and "Secure Keyboard Entry" on) changes nothing.

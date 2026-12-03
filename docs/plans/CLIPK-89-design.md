@@ -24,7 +24,11 @@ key / click -> CGEventTap (listen only) -> TextExpander -> AbbreviationDetector 
 - The tap runs only while the feature is on, at least one abbreviation is active and both
   permissions are granted. It never starts in a sandbox run.
 - While `IsSecureEventInputEnabled()` is true every event is dropped and the buffer is cleared.
-- Before anything is replaced, a focused `AXSecureTextField` aborts the replacement.
+- Secure input keeps key presses from the tap, so it can come and go without any event. While the
+  buffer is not empty, `IsSecureEventInputEnabled()` is therefore also polled every 100 ms, and
+  the buffer is cleared when it is true.
+- Before anything is replaced, a focused `AXSecureTextField` aborts the replacement. Without
+  secure input, what is typed into such a field is still buffered and compared.
 - The checks fail closed. While the app holding the keyboard focus cannot be read, nothing is
   buffered. While the focused element cannot be read, nothing is replaced. Apps that expose no
   accessibility focus therefore get no expansion.
@@ -124,3 +128,6 @@ Monitoring was granted.
 - Apps that complete or correct text while typing can make the number of backspaces wrong.
 - Apps that expose no accessibility focus get no expansion.
 - A key pressed between the last check and the backspaces cannot be caught.
+- Secure input that starts and ends between two polls, or while a poll is delayed (busy main
+  thread, timer throttling by macOS), goes unnoticed unless an event arrives meanwhile. The
+  buffer then survives, and an abbreviation begun before can be completed after it.

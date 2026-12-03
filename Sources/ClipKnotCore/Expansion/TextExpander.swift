@@ -11,6 +11,8 @@ public enum TextExpanderError: Error, Equatable {
 public final class TextExpander {
     /// The typed text is forgotten after this long without a key.
     public static let typingPause: Duration = .seconds(5)
+    /// How often secure input is looked up while typed text is buffered.
+    public static let secureInputCheckInterval: Duration = .milliseconds(100)
 
     /// Schedules an action and returns what cancels it.
     public typealias Scheduler =
@@ -38,6 +40,7 @@ public final class TextExpander {
     private let askFields: @MainActor (String, [TemplateField]) -> [String: String]?
     private let runLater: @MainActor (@escaping @MainActor () -> Void) -> Void
     private let scheduleIdleReset: Scheduler
+    private let scheduleSecureInputCheck: Scheduler
     private let onFailure: @MainActor () -> Void
     private let onError: @MainActor (Error) -> Void
 
@@ -45,6 +48,7 @@ public final class TextExpander {
     /// The apps the buffered text was typed into.
     private var typingContext: [Int32?] = []
     private var cancelIdleReset: (@MainActor () -> Void)?
+    private var cancelSecureInputCheck: (@MainActor () -> Void)?
     private var replacement: Replacement?
     /// True from a match until the clipboard is restored: one replacement at a time.
     private var isReplacing = false
@@ -61,6 +65,7 @@ public final class TextExpander {
         runLater: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void =
             TextExpander.onNextRunLoopTurn,
         scheduleIdleReset: @escaping Scheduler = TextExpander.sleepThenRun,
+        scheduleSecureInputCheck: @escaping Scheduler = TextExpander.sleepThenRun,
         onFailure: @escaping @MainActor () -> Void = {},
         onError: @escaping @MainActor (Error) -> Void = { _ in }
     ) {
@@ -74,6 +79,7 @@ public final class TextExpander {
         self.askFields = askFields
         self.runLater = runLater
         self.scheduleIdleReset = scheduleIdleReset
+        self.scheduleSecureInputCheck = scheduleSecureInputCheck
         self.onFailure = onFailure
         self.onError = onError
         // A removed or a first abbreviation stops or starts the tap right away.
@@ -125,6 +131,8 @@ public final class TextExpander {
         typingContext = []
         cancelIdleReset?()
         cancelIdleReset = nil
+        cancelSecureInputCheck?()
+        cancelSecureInputCheck = nil
     }
 
     private func stop() {
@@ -186,6 +194,19 @@ public final class TextExpander {
         }
         cancelIdleReset?()
         cancelIdleReset = scheduleIdleReset(Self.typingPause) { [weak self] in self?.clear() }
+        watchSecureInput()
+    }
+
+    /// Secure input keeps key presses from the tap, so it can come and go without any event.
+    /// While text is buffered it has to be looked up.
+    private func watchSecureInput() {
+        guard cancelSecureInputCheck == nil, !detector.buffer.isEmpty else { return }
+        cancelSecureInputCheck = scheduleSecureInputCheck(Self.secureInputCheckInterval) {
+            [weak self] in
+            guard let self else { return }
+            cancelSecureInputCheck = nil
+            if system.isSecureInputEnabled { clear() } else { watchSecureInput() }
+        }
     }
 
     /// An unknown frontmost or focused app counts as excluded: it could be an excluded one.

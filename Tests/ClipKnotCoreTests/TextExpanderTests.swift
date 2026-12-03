@@ -90,6 +90,7 @@ private final class Harness {
     var whileWaiting: (() -> Void)?
     private(set) var failures = 0
     private var idleReset: (@MainActor () -> Void)?
+    private var secureInputCheck: (@MainActor () -> Void)?
     private(set) var expander: TextExpander!
 
     init(isSupported: Bool = true) throws {
@@ -125,6 +126,10 @@ private final class Harness {
                 idleReset = action
                 return { [unowned self] in idleReset = nil }
             },
+            scheduleSecureInputCheck: { [unowned self] _, action in
+                secureInputCheck = action
+                return { [unowned self] in secureInputCheck = nil }
+            },
             onFailure: { [unowned self] in failures += 1 })
     }
 
@@ -157,6 +162,15 @@ private final class Harness {
     }
 
     func letTheTypingPause() { idleReset?() }
+
+    var isSecureInputCheckPending: Bool { secureInputCheck != nil }
+
+    /// Lets the interval of a pending secure input check pass.
+    func runTheSecureInputCheck() {
+        let check = secureInputCheck
+        secureInputCheck = nil
+        check?()
+    }
 
     /// Waits for a replacement that is under way.
     func settle() async { await expander.pendingReplacement?.value }
@@ -540,6 +554,7 @@ private final class Flag {
 
     // MARK: - Sensitive input
 
+    /// Covers events that arrive all the same, such as mouse clicks or keys queued before.
     @Test func secureInputDropsEveryEventAndClearsTheBuffer() async throws {
         let harness = try harness()
         defer { harness.cleanUp() }
@@ -555,6 +570,60 @@ private final class Flag {
         harness.type("k")
         await harness.settle()
         #expect(harness.system.events.isEmpty)
+    }
+
+    /// Real secure input keeps the key presses from the tap: no event reports it.
+    @Test func secureInputThatNoEventReportsClearsTheBuffer() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        harness.type(";g")
+
+        harness.system.isSecureInputEnabled = true
+        harness.runTheSecureInputCheck()
+        harness.system.isSecureInputEnabled = false
+
+        #expect(harness.expander.bufferedCount == 0)
+        harness.type("k")
+        await harness.settle()
+        #expect(harness.system.events.isEmpty)
+    }
+
+    @Test func secureInputIsCheckedAgainAsLongAsTextIsBuffered() throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        harness.type(";g")
+
+        harness.runTheSecureInputCheck()
+        harness.runTheSecureInputCheck()
+
+        #expect(harness.isSecureInputCheckPending)
+        #expect(harness.expander.bufferedCount == 2)
+        harness.system.isSecureInputEnabled = true
+        harness.runTheSecureInputCheck()
+        #expect(harness.expander.bufferedCount == 0)
+        #expect(!harness.isSecureInputCheckPending)
+    }
+
+    @Test func secureInputIsNotCheckedWithoutBufferedText() throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        #expect(!harness.isSecureInputCheckPending)
+
+        harness.type(";g")
+        harness.press(36)
+        harness.runTheSecureInputCheck()
+
+        #expect(!harness.isSecureInputCheckPending)
+    }
+
+    @Test func clearingTheBufferCancelsTheSecureInputCheck() throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        harness.type(";g")
+
+        harness.expander.clear()
+
+        #expect(!harness.isSecureInputCheckPending)
     }
 
     @Test func aFocusedSecureFieldAbortsTheReplacement() async throws {

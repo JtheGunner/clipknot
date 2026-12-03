@@ -75,8 +75,9 @@ Monitoring was granted.
 - The checks (permissions, secure input, secure field, target app still frontmost, nothing typed
   in the meantime) run again right before the backspaces.
 - ClipKnot marks its own synthetic events (`eventSourceUserData`) and the tap ignores them.
-- The text cursor may be moved while the template form is open; the backspaces then apply at the
-  new position. This cannot be detected.
+- Typing or clicking in the target app between the match and the backspaces aborts the
+  replacement, also while the template form is open. A cursor moved by anything else, for example
+  by the app itself, cannot be detected; the backspaces then apply at its new position.
 
 ### Storage
 

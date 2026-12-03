@@ -1,5 +1,10 @@
 import Foundation
 
+public enum TextExpanderError: Error, Equatable {
+    /// The system refused to create the event tap.
+    case tapUnavailable
+}
+
 /// Runs the event tap while there is something to expand and replaces a typed abbreviation.
 /// What is typed stays in memory; it is never stored, logged or put into an error.
 @MainActor
@@ -11,8 +16,9 @@ public final class TextExpander {
     public typealias Scheduler =
         @MainActor (Duration, @escaping @MainActor () -> Void) -> @MainActor () -> Void
 
-    /// A replacement under way. `isDisturbed` becomes true when something is typed or clicked in
-    /// the target app before the backspaces were sent.
+    /// A replacement under way, from the match until the backspaces are sent. `isDisturbed`
+    /// becomes true when something is typed or clicked in the target app meanwhile, also while
+    /// the template form is open.
     private struct Replacement {
         let abbreviation: String
         let target: PasteTarget
@@ -86,7 +92,9 @@ public final class TextExpander {
         detector.setAbbreviations(abbreviations)
         guard !tap.isRunning else { return }
         clear()
-        tap.start { [weak self] event in self?.handle(event) }
+        if !tap.start({ [weak self] event in self?.handle(event) }) {
+            onError(TextExpanderError.tapUnavailable)
+        }
     }
 
     /// Another app came to the front: forget what was typed and look again at what applies.
@@ -189,44 +197,46 @@ public final class TextExpander {
         case nil:
             return
         case .snippet(let text):
-            isReplacing = true
-            paste(text, replacing: abbreviation, into: target)
+            begin(abbreviation, into: target)
+            paste(text, into: target)
         case .template(let name, let body):
             let fields = TemplateParser.fields(of: body)
             if fields.isEmpty {
-                isReplacing = true
-                paste(
-                    TemplateParser.render(body, values: [:]), replacing: abbreviation,
-                    into: target)
+                begin(abbreviation, into: target)
+                paste(TemplateParser.render(body, values: [:]), into: target)
                 return
             }
             // Closing the form would paste into the app behind another app's panel.
             guard !isPanel else { return }
-            isReplacing = true
+            begin(abbreviation, into: target)
             runLater { [weak self] in
                 guard let self else { return }
-                guard let values = self.askFields(name, fields) else {
-                    self.isReplacing = false
-                    return
-                }
+                guard let values = self.askFields(name, fields) else { return self.finish() }
                 self.paste(
-                    TemplateParser.render(body, values: values), replacing: abbreviation,
-                    into: target, onAbort: self.onFailure)
+                    TemplateParser.render(body, values: values), into: target,
+                    onAbort: self.onFailure)
             }
         }
     }
 
-    private func paste(
-        _ text: String, replacing abbreviation: String, into target: PasteTarget,
-        onAbort: @escaping @MainActor () -> Void = {}
-    ) {
+    private func begin(_ abbreviation: String, into target: PasteTarget) {
+        isReplacing = true
         replacement = Replacement(abbreviation: abbreviation, target: target)
+    }
+
+    private func finish() {
+        replacement = nil
+        isReplacing = false
+    }
+
+    private func paste(
+        _ text: String, into target: PasteTarget, onAbort: @escaping @MainActor () -> Void = {}
+    ) {
         pendingReplacement = Task { [weak self, coordinator] in
             let replaced = await coordinator.replace(with: text, into: target) {
                 self?.deleteAbbreviation() ?? false
             }
-            self?.replacement = nil
-            self?.isReplacing = false
+            self?.finish()
             if !replaced { onAbort() }
         }
     }

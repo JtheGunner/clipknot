@@ -278,6 +278,26 @@ private final class Harness {
         #expect(harness.clipboard == "before")
     }
 
+    @Test(arguments: [true, false])
+    func typingOrClickingInTheTargetWhileTheFormIsOpenKeepsTheText(isClick: Bool) async throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        try harness.addTemplate("Hallo {{name}}", abbreviation: ";hi")
+        harness.expander.refresh()
+        harness.formValues = ["name": "Welt"]
+        harness.whileFormIsOpen = { [unowned harness] in
+            if isClick { harness.tap.send(.mouseDown) } else { harness.type("x") }
+        }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        #expect(!harness.system.events.contains("backspaces:3"))
+        #expect(!harness.system.events.contains("paste"))
+        #expect(harness.clipboard == "before")
+        #expect(harness.failures == 1)
+    }
+
     @Test func noFormWhileAPanelOfAnotherAppHoldsTheKeyboard() async throws {
         let harness = try Harness()
         defer { harness.cleanUp() }

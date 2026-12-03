@@ -67,7 +67,9 @@ Give a snippet or a template an abbreviation such as `;sig`. Typing it in anothe
 - **Export:** backups and the JSON export carry the abbreviations; on import a colliding one is dropped. CSV has no abbreviations.
 
 > [!WARNING]
-> While the feature is on, ClipKnot reads what you type in other apps. Only the last few characters stay in memory; nothing is stored or logged. Password fields are not evaluated, but a password prompt that neither switches on macOS secure input nor presents itself as a password field (for example in some terminals or web pages) cannot be detected.
+> While the feature is on, ClipKnot reads what you type in other apps. Only the last few characters stay in memory; nothing is stored or logged. Nothing is evaluated while macOS secure input is on, and nothing is replaced in a password field. In a password field without secure input, the last typed characters are still held in memory and compared with your abbreviations. A password prompt that neither switches on secure input nor presents itself as a password field (for example in some terminals or web pages) cannot be detected.
+
+ClipKnot also forgets the held characters when secure input switches on. Because macOS then reports no key presses, it checks for secure input about ten times a second while characters are held. Secure input that starts and ends between two checks can go unnoticed, and an abbreviation begun before it can then still be completed.
 
 Limits: apps that do not tell macOS which element has the keyboard focus get no expansion (ClipKnot cannot rule out a password field there), input methods that compose text (such as for Japanese or Chinese) are not supported, an abbreviation that starts with a dead key does not fire, and apps that correct or complete text while you type can make the wrong number of characters disappear.
 
@@ -252,7 +254,7 @@ The two key errors show a short menu line ("Aufzeichnung inaktiv: Schlüssel pas
 - **Optional Bitwarden transfer.** If the `bw` command-line client is installed, a parked secret can be handed to your Bitwarden vault. If it is missing and Homebrew is available, the Bitwarden section of the Settings area offers to install it.
 - **Images are encrypted too, but not scanned for secrets.** Image bytes are stored in the same encrypted database, and a screenshot that shows a password or token is stored as it is; pause capture or ignore the app for sensitive work. Only the text read from an image is checked: if it looks like a secret, it is not stored or searchable. Text recognition can garble characters, so this check cannot catch every secret.
 - **Content is never logged.** Error logs contain error descriptions only.
-- **Typed text is read only if you switch it on.** [Abbreviation expansion](#-abbreviation-expansion) is off by default. While it is on, the last typed characters stay in memory, never on disk or in a log; secure input and excluded apps are not read. Password prompts without these markers cannot be detected.
+- **Typed text is read only if you switch it on.** [Abbreviation expansion](#-abbreviation-expansion) is off by default. While it is on, the last typed characters stay in memory, never on disk or in a log; secure input and excluded apps are not evaluated, and nothing is replaced in password fields. Password prompts that neither switch on secure input nor present themselves as password fields cannot be detected.
 
 > [!NOTE]
 > ClipKnot records everything you copy that it does not recognise as a secret. Use "pause" and the ignore rules for sensitive workflows.

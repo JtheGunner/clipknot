@@ -42,7 +42,7 @@ struct SettingsExpansionRows: View {
             ? ""
             : "Ohne beide Berechtigungen passiert beim Tippen nichts. Nach dem Erlauben der Eingabeüberwachung muss ClipKnot eventuell neu gestartet werden. "
         return missing
-            + "Passwortfelder werden nicht ausgewertet. Passwortabfragen, die sich weder über die sichere Eingabe noch als Passwortfeld zu erkennen geben (zum Beispiel in manchen Terminals oder Webseiten), kann ClipKnot nicht erkennen."
+            + "Bei aktiver sicherer Eingabe wird nichts ausgewertet, und in Passwortfeldern wird nichts ersetzt. In einem Passwortfeld ohne sichere Eingabe hält ClipKnot die letzten Zeichen aber kurz im Arbeitsspeicher und vergleicht sie mit den Kürzeln. Passwortabfragen, die sich weder über die sichere Eingabe noch als Passwortfeld zu erkennen geben (zum Beispiel in manchen Terminals oder Webseiten), kann ClipKnot nicht erkennen."
     }
 
     private func permissionRow(

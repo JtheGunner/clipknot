@@ -87,15 +87,25 @@ Monitoring was granted.
   run loop, which the replacement keeps busy while it reads the pasteboard. The key and mouse
   button counters of `CGEventSource` must not have changed since the match (since the form closed
   for a template with fields), and the replacement waits 30 ms before the checks so that input
-  pressed before the match was handled gets reported.
+  pressed before the match was handled gets reported. A template with fields waits the same way
+  before its form opens, and opens it only if nothing was typed or clicked and the target app and
+  the keyboard focus are unchanged.
+- Keys still go to the target app until the form has the keyboard. The counters must therefore
+  also be unchanged at the moment the form window is key and ClipKnot is active. A form that never
+  gets there replaces nothing.
 - The template form is opened from the run loop, not from the main queue, so the typing pause and
   the app switch, sleep and lock observers keep working while it is open.
 - A change of an abbreviation, also by deleting its owner or by an import, is reported by the
   database and starts or stops the tap right away.
 - ClipKnot marks its own synthetic events (`eventSourceUserData`) and the tap ignores them.
-- Typing or clicking in the target app between the match and the backspaces aborts the
-  replacement, also while the template form is open. A cursor moved by anything else, for example
-  by the app itself, cannot be detected; the backspaces then apply at its new position.
+- Typing or clicking between the match and the backspaces aborts the replacement. While the
+  template form is open, only input into ClipKnot's own windows is allowed: a key counts as such
+  while one of them has the keyboard, a mouse click when the window under it belongs to ClipKnot.
+  The click location decides because a click can leave the form before the form loses the keyboard
+  and before the target app is reported in front. So looking something up in another app while the
+  form is open aborts as well, as soon as it is clicked or typed there.
+- A cursor moved by anything else, for example by the app itself, cannot be detected; the
+  backspaces then apply at its new position.
 
 ### Storage
 

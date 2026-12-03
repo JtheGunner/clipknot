@@ -25,7 +25,9 @@ final class ExpansionController {
             modules: modules,
             coordinator: PasteCoordinator(writer: OwnCopyWriter(), system: SystemPaste()),
             isSupported: Self.isSupported,
-            askFields: { TemplateFormController.ask(templateName: $0, fields: $1) },
+            askFields: {
+                TemplateFormController.ask(templateName: $0, fields: $1, onKeyboardTaken: $2)
+            },
             onFailure: { notice.show("Das Kürzel wurde nicht ersetzt.") },
             onError: { error in
                 // Never log typed or stored text, only the error.

@@ -49,7 +49,7 @@ public protocol PasteSystem {
 /// Without the Accessibility permission, or without a target, the entry is only copied.
 @MainActor
 public final class PasteCoordinator {
-    /// How long `replace` waits so that the run loop reports input which is still pending.
+    /// How long to wait so that the run loop reports input which is still pending.
     private static let pendingInputDelay: Duration = .milliseconds(30)
 
     private let writer: OwnCopyWriter
@@ -107,6 +107,11 @@ public final class PasteCoordinator {
         return .pasted
     }
 
+    /// Returns once input that is still pending had a chance to be reported.
+    func waitForPendingInput() async {
+        await sleep(Self.pendingInputDelay)
+    }
+
     /// Pastes `text` in place of something the user typed. `willPaste` runs right before the
     /// paste, once the target has the focus and pending input had a chance to be reported; it
     /// removes the typed text or refuses. The previous clipboard is restored in every case.
@@ -120,7 +125,7 @@ public final class PasteCoordinator {
         var isReady = false
         if copied, system.isAccessibilityGranted, await system.activate(target) {
             // Reading the pasteboard above can take long and does not let the run loop work.
-            await sleep(Self.pendingInputDelay)
+            await waitForPendingInput()
             isReady = willPaste()
         }
         guard isReady else {

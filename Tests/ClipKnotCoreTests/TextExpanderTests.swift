@@ -14,6 +14,9 @@ private final class FakeSystem: ExpansionSystem, PasteSystem {
     var isSecureFieldFocused: Bool? = false
     var inputEventCount: UInt32 = 0
     var isOwnWindowKey = false
+    /// The only point at which a window of ClipKnot is hit.
+    static let ownButton = CGPoint(x: 10, y: 10)
+    static let elsewhere = CGPoint(x: 500, y: 500)
     var frontmostApp: PasteTarget? = editor
     var focusedApp: PasteTarget? = editor
     var activationSucceeds = true
@@ -22,6 +25,8 @@ private final class FakeSystem: ExpansionSystem, PasteSystem {
     /// The clipboard text at the moment of the paste.
     private(set) var pastedTexts: [String] = []
     var pasteboard: NSPasteboard?
+
+    func isOwnWindow(at point: CGPoint) -> Bool { point == Self.ownButton }
 
     func sendBackspaces(_ count: Int) { events.append("backspaces:\(count)") }
 
@@ -82,6 +87,10 @@ private final class Harness {
     /// What the template form returns; nil cancels.
     var formValues: [String: String]?
     private(set) var formRequests: [String] = []
+    /// Whether the form gets the keyboard once it is shown.
+    var formTakesKeyboard = true
+    /// Runs while the form is shown but does not have the keyboard yet.
+    var whileFormIsOpening: (() -> Void)?
     /// Runs while the form is open.
     var whileFormIsOpen: (() -> Void)?
     /// Runs between a match and the form.
@@ -113,8 +122,10 @@ private final class Harness {
                 writer: OwnCopyWriter(pasteboard: pasteboard), system: system,
                 sleep: { [unowned self] _ in whileWaiting?() }),
             isSupported: isSupported,
-            askFields: { [unowned self] name, _ in
+            askFields: { [unowned self] name, _, onKeyboardTaken in
                 formRequests.append(name)
+                whileFormIsOpening?()
+                if formTakesKeyboard { onKeyboardTaken() }
                 whileFormIsOpen?()
                 return formValues
             },
@@ -172,8 +183,14 @@ private final class Harness {
         check?()
     }
 
-    /// Waits for a replacement that is under way.
-    func settle() async { await expander.pendingReplacement?.value }
+    /// Waits for a replacement that is under way, also for the paste that follows the form.
+    func settle() async {
+        var settled: Task<Void, Never>?
+        while let task = expander.pendingReplacement, task != settled {
+            await task.value
+            settled = task
+        }
+    }
 
     var clipboard: String? { pasteboard.string(forType: .string) }
 
@@ -334,7 +351,11 @@ private final class Flag {
         harness.expander.refresh()
         harness.formValues = ["name": "Welt"]
         harness.whileFormIsOpen = { [unowned harness] in
-            if isClick { harness.tap.send(.mouseDown) } else { harness.type("x") }
+            if isClick {
+                harness.tap.send(.mouseDown(at: FakeSystem.elsewhere))
+            } else {
+                harness.type("x")
+            }
         }
 
         harness.type(";hi")
@@ -344,6 +365,51 @@ private final class Flag {
         #expect(!harness.system.events.contains("paste"))
         #expect(harness.clipboard == "before")
         #expect(harness.failures == 1)
+    }
+
+    /// The click moves the cursor while the form still has the keyboard and the target is not
+    /// yet reported in front.
+    @Test func aClickOutsideTheFormBeforeTheTargetIsInFrontKeepsTheText() async throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        try harness.addTemplate("Hallo {{name}}", abbreviation: ";hi")
+        harness.expander.refresh()
+        harness.formValues = ["name": "Welt"]
+        harness.whileFormIsOpen = { [unowned harness] in
+            harness.system.frontmostApp = PasteTarget(
+                processID: 1, bundleID: AppInfo.bundleIdentifier)
+            harness.system.isOwnWindowKey = true
+            harness.tap.send(.mouseDown(at: FakeSystem.elsewhere))
+            harness.system.isOwnWindowKey = false
+            harness.system.frontmostApp = FakeSystem.editor
+        }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        #expect(!harness.system.events.contains("backspaces:3"))
+        #expect(!harness.system.events.contains("paste"))
+        #expect(harness.clipboard == "before")
+        #expect(harness.failures == 1)
+    }
+
+    @Test func clickingTheFormsButtonConfirmsAndReplaces() async throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        try harness.addTemplate("Hallo {{name}}", abbreviation: ";hi")
+        harness.expander.refresh()
+        harness.formValues = ["name": "Welt"]
+        harness.whileFormIsOpen = { [unowned harness] in
+            harness.system.isOwnWindowKey = true
+            harness.tap.send(.mouseDown(at: FakeSystem.ownButton))
+            harness.system.isOwnWindowKey = false
+        }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        #expect(harness.system.events == ["activate:42", "backspaces:3", "paste"])
+        #expect(harness.failures == 0)
     }
 
     @Test func noFormWhileAPanelOfAnotherAppHoldsTheKeyboard() async throws {
@@ -453,7 +519,9 @@ private final class Flag {
         harness.type(";gk")
         await harness.settle()
         harness.tap.deliver(
-            isClick ? .mouseDown : .key(KeyStroke(keyCode: 0, characters: "x")))
+            isClick
+                ? .mouseDown(at: FakeSystem.elsewhere)
+                : .key(KeyStroke(keyCode: 0, characters: "x")))
 
         #expect(harness.system.events == ["activate:42"])
         #expect(harness.clipboard == "before")
@@ -489,6 +557,143 @@ private final class Flag {
         #expect(harness.formRequests.isEmpty)
         #expect(harness.system.events.isEmpty)
         #expect(harness.failures == 1)
+    }
+
+    @Test func inputCountedBeforeTheMatchOfATemplateButReportedLaterKeepsTheText() async throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        try harness.addTemplate("Hallo {{name}}", abbreviation: ";hi")
+        harness.expander.refresh()
+        harness.formValues = ["name": "Welt"]
+        // The system counted the key before the match was handled. The tap reports it at the
+        // first chance the run loop gets: while waiting, or else with the form already open.
+        var isPending = true
+        let deliverPending = { [unowned harness] in
+            guard isPending else { return }
+            isPending = false
+            harness.tap.deliver(.key(KeyStroke(keyCode: 0, characters: "x")))
+        }
+        harness.whileWaiting = deliverPending
+        harness.whileFormIsOpen = { [unowned harness] in
+            harness.system.isOwnWindowKey = true
+            deliverPending()
+            harness.system.isOwnWindowKey = false
+        }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        #expect(harness.formRequests.isEmpty)
+        #expect(harness.system.events.isEmpty)
+        #expect(harness.failures == 1)
+    }
+
+    // MARK: - Input around the template form
+
+    private func formHarness() throws -> Harness {
+        let harness = try Harness()
+        try harness.addTemplate("Hallo {{name}}", abbreviation: ";hi")
+        harness.expander.refresh()
+        harness.formValues = ["name": "Welt"]
+        return harness
+    }
+
+    private func expectTheTextToBeKept(_ harness: Harness) {
+        #expect(!harness.system.events.contains("backspaces:3"))
+        #expect(!harness.system.events.contains("paste"))
+        #expect(harness.clipboard == "before")
+        #expect(harness.failures == 1)
+    }
+
+    /// The key reached the target; its report arrives when ClipKnot's window is already key.
+    @Test func aKeyReportedWhileTheFormIsOpeningKeepsTheText() async throws {
+        let harness = try formHarness()
+        defer { harness.cleanUp() }
+        harness.whileFormIsOpening = { [unowned harness] in
+            harness.system.isOwnWindowKey = true
+            harness.tap.deliver(.key(KeyStroke(keyCode: 0, characters: "x")))
+            harness.system.isOwnWindowKey = false
+        }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        expectTheTextToBeKept(harness)
+    }
+
+    @Test func inputCountedBeforeTheFormHasTheKeyboardKeepsTheText() async throws {
+        let harness = try formHarness()
+        defer { harness.cleanUp() }
+        harness.whileFormIsOpening = { [unowned harness] in harness.system.inputEventCount &+= 1 }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        expectTheTextToBeKept(harness)
+    }
+
+    @Test func aFormThatNeverHasTheKeyboardKeepsTheText() async throws {
+        let harness = try formHarness()
+        defer { harness.cleanUp() }
+        harness.formTakesKeyboard = false
+
+        harness.type(";hi")
+        await harness.settle()
+
+        expectTheTextToBeKept(harness)
+    }
+
+    @Test(arguments: [true, false])
+    func noFormWhenTheFocusMovedBeforeItCouldOpen(frontmost: Bool) async throws {
+        let harness = try formHarness()
+        defer { harness.cleanUp() }
+        harness.whileWaiting = { [unowned harness] in
+            let other = PasteTarget(processID: 9, bundleID: "com.example.other")
+            if frontmost {
+                harness.system.frontmostApp = other
+            } else {
+                harness.system.focusedApp = other
+            }
+        }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        #expect(harness.formRequests.isEmpty)
+        #expect(harness.system.events.isEmpty)
+        #expect(harness.failures == 1)
+    }
+
+    /// The target is not yet reported in front when its key arrives.
+    @Test func aKeyOutsideTheFormBeforeTheTargetIsInFrontKeepsTheText() async throws {
+        let harness = try formHarness()
+        defer { harness.cleanUp() }
+        harness.whileFormIsOpen = { [unowned harness] in
+            harness.system.frontmostApp = PasteTarget(
+                processID: 1, bundleID: AppInfo.bundleIdentifier)
+            harness.type("x")
+            harness.system.frontmostApp = FakeSystem.editor
+        }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        expectTheTextToBeKept(harness)
+    }
+
+    @Test func aTapInterruptedWhileTheFormIsOpenKeepsTheText() async throws {
+        let harness = try formHarness()
+        defer { harness.cleanUp() }
+        harness.whileFormIsOpen = { [unowned harness] in
+            harness.system.isOwnWindowKey = true
+            harness.tap.send(.interrupted)
+            harness.system.isOwnWindowKey = false
+        }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        expectTheTextToBeKept(harness)
     }
 
     // MARK: - The template form
@@ -725,7 +930,7 @@ private final class Flag {
         defer { harness.cleanUp() }
         harness.type(";g")
 
-        harness.tap.send(.mouseDown)
+        harness.tap.send(.mouseDown(at: FakeSystem.elsewhere))
 
         #expect(harness.expander.bufferedCount == 0)
     }

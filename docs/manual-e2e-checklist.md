@@ -229,6 +229,9 @@ Run on a bundle with the real permission dialogs; a sandbox run reads no keys. S
 - [ ] With only one of the two permissions granted (try both ways), typing `;sn` changes nothing: no character is deleted and the clipboard stays as it was.
 - [ ] Common apps: `;sn` is replaced in TextEdit, Notes, Mail, Safari and Chrome (text field and address bar), VS Code, Slack and Spotlight. The previous clipboard is back afterwards and the clipboard history gains no entry.
 - [ ] `;tf` is replaced directly. `;hi` opens the form; "Einfügen" replaces the abbreviation in the original app, "Abbrechen" leaves `;hi` as typed. Typing in the original app while the form is open and then confirming changes nothing and shows "Das Kürzel wurde nicht ersetzt."
+- [ ] While the `;hi` form is open, click into the target app so that the cursor moves, then confirm with "Einfügen": nothing is deleted or pasted and "Das Kürzel wurde nicht ersetzt." appears.
+- [ ] Filling the `;hi` form with the mouse (click into a field, choose from a pop-up menu of a choice field, pick a date, click "Einfügen") still replaces the abbreviation, also on a second display and with Return instead of the button.
+- [ ] `;hi` directly followed by more typing, before the form has appeared, deletes nothing.
 - [ ] `;hi` typed into Spotlight opens no form and changes nothing.
 - [ ] Typing on without a pause (`;sn` directly followed by more text), also with a large image on the clipboard, deletes nothing.
 - [ ] While the `;hi` form is open, switch to another app and lock the screen: afterwards a half-typed abbreviation does not fire.

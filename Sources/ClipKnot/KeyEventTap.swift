@@ -62,7 +62,7 @@ final class KeyEventTap: KeyTap {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             return .interrupted
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
-            return SyntheticEvent.isMarked(event) ? nil : .mouseDown
+            return SyntheticEvent.isMarked(event) ? nil : .mouseDown(at: event.location)
         case .keyDown:
             return SyntheticEvent.isMarked(event) ? nil : .key(stroke(of: event))
         default:

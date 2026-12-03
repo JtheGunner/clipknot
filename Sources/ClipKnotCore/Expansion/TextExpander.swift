@@ -18,16 +18,36 @@ public final class TextExpander {
     public typealias Scheduler =
         @MainActor (Duration, @escaping @MainActor () -> Void) -> @MainActor () -> Void
 
+    /// Asks for the fields of a template, by name, and returns nil when cancelled. It calls
+    /// `onKeyboardTaken` once its form receives the keys; without that call nothing is replaced.
+    public typealias FieldForm =
+        @MainActor (
+            _ templateName: String, _ fields: [TemplateField],
+            _ onKeyboardTaken: @escaping @MainActor () -> Void
+        ) -> [String: String]?
+
     /// A replacement under way, from the match until the backspaces are sent. `isDisturbed`
-    /// becomes true when something is typed or clicked in the target app meanwhile, also while
-    /// the template form is open. `inputCount` is the system's input count of the match, or of
-    /// the closed form: it catches input the tap has not reported yet. `focusedProcessID` is the
-    /// app the abbreviation was typed in, which for a panel is not the target.
+    /// becomes true when something is typed or clicked outside the template form meanwhile.
+    /// `inputCount` is the system's input count of the match, or of the closed form: it catches
+    /// input the tap has not reported yet. `focusedProcessID` is the app the abbreviation was
+    /// typed in, which for a panel is not the target.
     private struct Replacement {
+        /// Which input disturbs the replacement.
+        enum Phase {
+            /// No form has had the keyboard: every input disturbs.
+            case matched
+            /// Only input into ClipKnot's own windows does not disturb.
+            case formHasKeyboard
+            /// The form's last input may be reported late, so only input into the target
+            /// disturbs. The input count covers whatever is pressed from now on.
+            case formClosed
+        }
+
         let abbreviation: String
         let target: PasteTarget
         let focusedProcessID: Int32
         var inputCount: UInt32
+        var phase = Phase.matched
         var isDisturbed = false
     }
 
@@ -39,7 +59,7 @@ public final class TextExpander {
     private let coordinator: PasteCoordinator
     /// False in a sandbox run: the tap is never created there.
     private let isSupported: Bool
-    private let askFields: @MainActor (String, [TemplateField]) -> [String: String]?
+    private let askFields: FieldForm
     private let runLater: @MainActor (@escaping @MainActor () -> Void) -> Void
     private let scheduleIdleReset: Scheduler
     private let scheduleSecureInputCheck: Scheduler
@@ -54,7 +74,7 @@ public final class TextExpander {
     private var replacement: Replacement?
     /// True from a match until the clipboard is restored: one replacement at a time.
     private var isReplacing = false
-    /// The running paste; tests wait for it.
+    /// The running wait or paste; tests wait for it.
     private(set) var pendingReplacement: Task<Void, Never>?
 
     var bufferedCount: Int { detector.buffer.count }
@@ -63,7 +83,7 @@ public final class TextExpander {
         system: any ExpansionSystem, tap: any KeyTap, control: ExpansionControl,
         store: TextExpansionStore, modules: ModuleSwitches, coordinator: PasteCoordinator,
         isSupported: Bool,
-        askFields: @escaping @MainActor (String, [TemplateField]) -> [String: String]?,
+        askFields: @escaping FieldForm,
         runLater: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void =
             TextExpander.onNextRunLoopTurn,
         scheduleIdleReset: @escaping Scheduler = TextExpander.sleepThenRun,
@@ -166,11 +186,14 @@ public final class TextExpander {
     // MARK: - Typing
 
     private func handle(_ event: TapEvent) {
-        // ClipKnot's own windows, the palette included, are never read.
-        if system.isOwnWindowKey { return clear() }
         // Read before the slower checks: whatever is pressed from now on counts as later input.
         let inputCount = system.inputEventCount
-        disturbReplacement()
+        let isOwnWindowKey = system.isOwnWindowKey
+        if disturbsReplacement(event, isOwnWindowKey: isOwnWindowKey) {
+            replacement?.isDisturbed = true
+        }
+        // ClipKnot's own windows, the palette included, are never read.
+        if isOwnWindowKey { return clear() }
         guard case .key(let stroke) = event else { return clear() }
         guard !system.isSecureInputEnabled, hasPermissions else { return clear() }
         let frontmost = system.frontmostApp
@@ -217,12 +240,23 @@ public final class TextExpander {
         return control.isExcluded(frontmost.bundleID) || control.isExcluded(focused.bundleID)
     }
 
-    /// Typing or clicking in the target app moves the cursor away from the abbreviation.
-    private func disturbReplacement() {
-        guard let target = replacement?.target,
-            system.frontmostApp?.processID == target.processID
-        else { return }
-        replacement?.isDisturbed = true
+    /// Typing or clicking elsewhere can move the cursor away from the abbreviation.
+    private func disturbsReplacement(_ event: TapEvent, isOwnWindowKey: Bool) -> Bool {
+        guard let replacement else { return false }
+        // Events may be missing.
+        if event == .interrupted { return true }
+        switch replacement.phase {
+        case .matched:
+            return true
+        case .formHasKeyboard:
+            // A click can leave the form while it still has the keyboard and before the target
+            // is reported in front, so the place of the click decides.
+            if case .mouseDown(let point) = event { return !system.isOwnWindow(at: point) }
+            return !isOwnWindowKey
+        case .formClosed:
+            return !isOwnWindowKey
+                && system.frontmostApp?.processID == replacement.target.processID
+        }
     }
 
     // MARK: - Replacing
@@ -262,8 +296,13 @@ public final class TextExpander {
             begin(
                 abbreviation, into: target, focusedProcessID: focusedProcessID,
                 inputCount: inputCount)
-            runLater { [weak self] in
-                self?.askThenPaste(name: name, body: body, fields: fields, into: target)
+            // Keys may have been pressed before the match was handled. They have to be reported
+            // before the form opens, or they would pass for input into the form.
+            pendingReplacement = Task { [weak self, coordinator, runLater] in
+                await coordinator.waitForPendingInput()
+                runLater {
+                    self?.askThenPaste(name: name, body: body, fields: fields, into: target)
+                }
             }
         }
     }
@@ -271,18 +310,35 @@ public final class TextExpander {
     private func askThenPaste(
         name: String, body: String, fields: [TemplateField], into target: PasteTarget
     ) {
-        // Typed on before the form could open: it would only abort after being filled in.
+        // Typed on or moved elsewhere before the form could open: it would only abort after
+        // being filled in. The input count is compared last, as before the backspaces.
         guard let replacement, !replacement.isDisturbed,
+            system.frontmostApp?.processID == target.processID,
+            system.focusedApp?.processID == replacement.focusedProcessID,
             system.inputEventCount == replacement.inputCount
         else {
             finish()
             onFailure()
             return
         }
-        guard let values = askFields(name, fields) else { return finish() }
+        let values = askFields(name, fields) { [weak self] in self?.formTookKeyboard() }
+        guard let values else { return finish() }
+        // A form that never had the keyboard leaves open where the typing went.
+        if self.replacement?.phase != .formHasKeyboard { self.replacement?.isDisturbed = true }
+        self.replacement?.phase = .formClosed
         // What was typed into the form is not input into the target.
         self.replacement?.inputCount = system.inputEventCount
         paste(TemplateParser.render(body, values: values), into: target, onAbort: onFailure)
+    }
+
+    /// Until now keys still went to the target, and the tap may report them only after the form
+    /// has the keyboard. The input count shows them all the same.
+    private func formTookKeyboard() {
+        guard let replacement, replacement.phase == .matched else { return }
+        if system.inputEventCount != replacement.inputCount {
+            self.replacement?.isDisturbed = true
+        }
+        self.replacement?.phase = .formHasKeyboard
     }
 
     private func begin(

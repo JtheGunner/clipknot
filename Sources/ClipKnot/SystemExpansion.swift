@@ -14,6 +14,21 @@ struct SystemExpansion: ExpansionSystem {
     var isSecureInputEnabled: Bool { IsSecureEventInputEnabled() }
     var isOwnWindowKey: Bool { NSApp.keyWindow != nil }
 
+    func isOwnWindow(at point: CGPoint) -> Bool {
+        // AppKit counts from the bottom of the primary screen, events from its top.
+        guard let primary = NSScreen.screens.first else { return false }
+        let screenPoint = NSPoint(x: point.x, y: primary.frame.maxY - point.y)
+        // The window a click there would hit, of any app.
+        let number = NSWindow.windowNumber(at: screenPoint, belowWindowWithWindowNumber: 0)
+        // The owning process, so that the menus of the template form count as well.
+        guard number > 0,
+            let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number))
+                as? [[String: Any]],
+            let owner = windows.first?[kCGWindowOwnerPID as String] as? pid_t
+        else { return false }
+        return owner == ProcessInfo.processInfo.processIdentifier
+    }
+
     var frontmostApp: PasteTarget? {
         NSWorkspace.shared.frontmostApplication.map {
             PasteTarget(processID: $0.processIdentifier, bundleID: $0.bundleIdentifier)

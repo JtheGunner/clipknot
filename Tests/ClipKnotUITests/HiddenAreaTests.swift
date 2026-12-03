@@ -54,9 +54,10 @@ private struct PresenceRoot<Content: View>: View {
         window.layoutIfNeeded()
     }
 
-    /// Lays the window out until `condition` holds, for at most five seconds.
+    /// Lays the window out until `condition` holds, for at most a minute: other tests can hold the
+    /// main actor for seconds.
     func wait(until condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(60)
         repeat {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(10))

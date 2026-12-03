@@ -88,9 +88,10 @@ private struct HostedRoot: View {
         return Self.textViews(in: content).first { $0.identifier?.rawValue == identifier }
     }
 
-    /// Lays the window out until `condition` holds, for at most five seconds.
+    /// Lays the window out until `condition` holds, for at most a minute: other tests can hold the
+    /// main actor for seconds.
     func wait(until condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(60)
         repeat {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(10))
@@ -112,7 +113,7 @@ struct KeptAreasViewTests {
         AfterNextCommit.run { log.selected = .notes }
         #expect(log.selected == .clipboard)
 
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(60)
         while log.selected == .clipboard && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }

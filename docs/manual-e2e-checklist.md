@@ -220,6 +220,26 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 - [ ] "Löschen …" asks first; after confirming the snippet is gone, copying the same text again does not bring it back.
 - [ ] A snippet captured while the window is open appears after clicking out of and back into the window. With no snippets the window says so instead of showing an empty table.
 
+## 5e. Abbreviation expansion
+
+Run on a bundle with the real permission dialogs; a sandbox run reads no keys. Start with `tccutil reset All li.wuermli.clipknot`. Create a snippet with the abbreviation `;sn`, a template without fields (`;tf`) and a template with fields (`;hi`).
+
+- [ ] Fresh install: Einstellungen > Einfügen > "Textkürzel ersetzen" is off, no Input Monitoring prompt appears, and typing `;sn` anywhere does nothing.
+- [ ] Switching it on asks for Input Monitoring and Accessibility. The two rows show "Erlauben …" until granted and "Erlaubt" afterwards (restart ClipKnot if macOS asks).
+- [ ] With only one of the two permissions granted (try both ways), typing `;sn` changes nothing: no character is deleted and the clipboard stays as it was.
+- [ ] Common apps: `;sn` is replaced in TextEdit, Notes, Mail, Safari and Chrome (text field and address bar), VS Code, Slack and Spotlight. The previous clipboard is back afterwards and the clipboard history gains no entry.
+- [ ] `;tf` is replaced directly. `;hi` opens the form; "Einfügen" replaces the abbreviation in the original app, "Abbrechen" leaves `;hi` as typed. Typing in the original app while the form is open and then confirming changes nothing and shows "Das Kürzel wurde nicht ersetzt."
+- [ ] `;hi` typed into Spotlight opens no form and changes nothing.
+- [ ] `x;sn` typed in one go does nothing; `(;sn` and ` ;sn` fire. `;s`, wait 6 seconds, `n` does nothing. `;s`, click, `n` does nothing. `;sx`, Backspace, `n` fires.
+- [ ] On a Swiss German layout an abbreviation with an Option character (`@sn`) fires.
+- [ ] Password fields: typing `;sn` into a password field in Safari and Chrome, into the password dialog of System Settings and at a `sudo` prompt in Terminal (with Terminal removed from the excluded apps and "Secure Keyboard Entry" on) changes nothing.
+- [ ] Excluded apps: nothing happens in Terminal or a password manager on the preset list. After removing Terminal from the list `;sn` fires there; after adding TextEdit it no longer fires in TextEdit.
+- [ ] Typing `;sn` into ClipKnot's palette, template editor or a sticky note does nothing.
+- [ ] With the Snippets module off `;sn` does nothing and `;tf` still works; on again `;sn` works.
+- [ ] "Aufnahme pausieren" does not stop the expansion.
+- [ ] After sleep and after locking the screen the expansion works again, and a half-typed abbreviation from before does not fire.
+- [ ] An abbreviation that equals, contains or is contained in an existing one is refused in the Snippets and Templates areas and the message names the owner.
+
 ## 6. Clipboard area
 
 - [ ] "Zwischenablage öffnen …" opens the main window on Zwischenablage (⌘1 does too). The entry list sits on top over the full width, grouped under day headings ("Heute", "Gestern", then dates), and the detail view with the entry and its context below it. There is no second column next to the list. No separate clipboard history window exists any more.

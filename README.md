@@ -34,6 +34,7 @@ Everything stays on your Mac. There is no cloud, no account and no AI at runtime
 | 🧾 | Snippets | Shell, SQL and YAML copies are collected with secrets replaced by placeholders, and copies that differ only in values such as paths or numbers merge into one snippet that keeps each text as a variant; <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> opens the palette on them, and the Snippets area of the main window (menu bar menu → "Snippets öffnen") lists them all with filters for language and topic, sortable columns and the variant count, lets you edit a snippet's text (anonymised again on saving), colours the selected snippet's syntax and checks it (valid, invalid with a short reason, or no verdict when unsure; nothing is ever run). Add a snippet by typing it in (the plus button in the Snippets area; secrets are replaced by placeholders and an over-long text or one that still holds a secret is refused), save any clipboard history entry («Als Snippet speichern») or seed the collection once from the clipboard history, with the same anonymiser and filter («Snippets aus der Zwischenablage übernehmen …») |
 | 📌 | Pasteboards | Named groups of clipboard history entries that no automatic cleanup removes. Create, rename and delete them in the main window (the Pasteboards area), add an entry from the clipboard area, give it a shortcut (conflicts are reported) and type the shortcut or `@Name` in the palette; pinned entries are listed first in the palette, and both palette and clipboard area can filter by pasteboard; image and colour entries show their thumbnail or swatch |
 | 🧩 | Templates | Global templates with fields (`{{name}}`, `{{name:date}}`, `{{name:clipboard}}`, `{{name:choice:a\|b\|c}}`), managed in the main window (the Templates area) and found in the palette (<kbd>Tab</kbd> cycles clipboard history, snippets, templates, queue); <kbd>Return</kbd> opens a form for the fields and pastes the result, cancelling pastes nothing. Templates never enter the clipboard history or secret handling |
+| ⚡ | Abbreviations | Optional and off by default: type an abbreviation in another app and ClipKnot replaces it with its snippet or template; see [Abbreviation expansion](#-abbreviation-expansion) |
 | 🗓️ | Clipboard | The first area of the main window: the entries grouped by day with day, topic, entity and pasteboard filters in the header bar, search, entry detail, copy / pin / star / delete with undo, Markdown export |
 | 🖼️ | Images | Copied PNG and TIFF images are kept as «Bild» entries in the clipboard history and the palette (a label such as "Bild PNG, 12 KB" plus a thumbnail, see Previews); <kbd>Return</kbd> in the palette and the copy button of the clipboard area put the image itself on the clipboard and paste it, never its label (no filters, no paste queue); «Als Datei speichern …» in the clipboard area writes the image unchanged to a file you choose; the same image copied again counts as a duplicate, and images over the size limit (default 10 MB, «Erfassung» › «Maximale Bildgrösse») are skipped |
 | 🖋️ | Formatting | A text copied from a document or page keeps its RTF and HTML next to the plain text; pasting from the palette or copying from the clipboard area puts both on the clipboard, so a word processor gets the formatted text and a terminal the plain one. «Plain Text» in the filter menu pastes without formatting. Search and duplicates stay on the plain text. The formatting is encrypted with the rest, limited in size, and dropped for the whole copy if the markup looks like it holds a secret |
@@ -50,6 +51,25 @@ Everything stays on your Mac. There is no cloud, no account and no AI at runtime
 | 🧩 | Modules | Snippets, Notes, Pasteboards and Templates can be switched off in the Settings area. A switched-off module leaves the sidebar, the menus, the palette and the shortcut list, and snippet collection stops; its data stays and returns when the module is switched on again |
 | 💻 | Scripting | The `clipknot` command searches, reads and adds clipboard history entries from the terminal and from scripts. Off by default; see [Scripting](#-scripting) |
 | 🧹 | Upkeep | Sessions, topics and ranking are maintained in the background |
+
+---
+
+## ⚡ Abbreviation expansion
+
+Give a snippet or a template an abbreviation such as `;sig`. Typing it in another app replaces it with the text.
+
+- **Set it** in the Snippets area (context menu «Kürzel festlegen …» or the «Kürzel» card) or in the «Kürzel» field of a template. It appears under the title in the list.
+- **Rules:** 2 to 32 characters without spaces, case matters; start it with a special character. Snippets and templates share one namespace: two abbreviations must not be equal or contain one another, and the message names the owner.
+- **Switch it on** with «Textkürzel ersetzen» in the paste section of the Settings area. It needs Input Monitoring (to read the keys) and Accessibility (to delete the abbreviation and paste). Without both, nothing happens while you type. macOS may require a restart of ClipKnot after you allow Input Monitoring.
+- **When it fires:** with the last character, if the abbreviation follows a space, punctuation or the start of your input. Input starts anew after a click, an app switch, Return, Tab, Escape, a cursor key, a <kbd>⌘</kbd> or <kbd>⌃</kbd> combination or a pause of five seconds.
+- **What it pastes:** a snippet with variants gives the text copied last, as plain text. A template with fields opens the same form as the palette; cancelling leaves what you typed. Your previous clipboard is restored afterwards; a clipboard that held secret content is left empty.
+- **Per app:** nothing is read in excluded apps. Common terminals and password managers are on the list from the start; you can remove them or add others.
+- **Export:** backups and the JSON export carry the abbreviations; on import a colliding one is dropped. CSV has no abbreviations.
+
+> [!WARNING]
+> While the feature is on, ClipKnot reads what you type in other apps. Only the last few characters stay in memory; nothing is stored or logged. Password fields are not evaluated, but a password prompt that neither switches on macOS secure input nor presents itself as a password field (for example in some terminals or web pages) cannot be detected.
+
+Limits: input methods that compose text (such as for Japanese or Chinese) are not supported, an abbreviation that starts with a dead key does not fire, and apps that correct or complete text while you type can make the wrong number of characters disappear.
 
 ---
 
@@ -232,6 +252,7 @@ The two key errors show a short menu line ("Aufzeichnung inaktiv: Schlüssel pas
 - **Optional Bitwarden transfer.** If the `bw` command-line client is installed, a parked secret can be handed to your Bitwarden vault. If it is missing and Homebrew is available, the Bitwarden section of the Settings area offers to install it.
 - **Images are encrypted too, but not scanned for secrets.** Image bytes are stored in the same encrypted database, and a screenshot that shows a password or token is stored as it is; pause capture or ignore the app for sensitive work. Only the text read from an image is checked: if it looks like a secret, it is not stored or searchable. Text recognition can garble characters, so this check cannot catch every secret.
 - **Content is never logged.** Error logs contain error descriptions only.
+- **Typed text is read only if you switch it on.** [Abbreviation expansion](#-abbreviation-expansion) is off by default. While it is on, the last typed characters stay in memory, never on disk or in a log; secure input and excluded apps are not read. Password prompts without these markers cannot be detected.
 
 > [!NOTE]
 > ClipKnot records everything you copy that it does not recognise as a secret. Use "pause" and the ignore rules for sensitive workflows.
@@ -244,7 +265,8 @@ The two key errors show a short menu line ("Aufzeichnung inaktiv: Schlüssel pas
 |---|---|---|---|
 | 🔑 | Keychain | Database key and parked secrets | Yes |
 | 🔔 | Notifications | Tell you when a secret was moved out of the clipboard history | Optional |
-| ♿ | Accessibility | Read the title of the front window as context | Optional |
+| ♿ | Accessibility | Paste into other apps, read the title of the front window as context, delete a typed abbreviation | Optional |
+| ⌨️ | Input Monitoring | Notice a typed abbreviation, only with abbreviation expansion switched on | Optional |
 | 🌐 | Automation (Apple Events) | Read the address of the active browser tab | Optional |
 
 Reading Safari tab addresses is on by default and can be switched off in the Settings area; Safari cannot tell private windows apart, so their addresses are recorded too.

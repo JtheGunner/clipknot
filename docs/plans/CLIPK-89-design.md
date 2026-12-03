@@ -79,8 +79,10 @@ Monitoring was granted.
 - ClipKnot sends as many backspaces as the abbreviation has characters and pastes through
   `PasteCoordinator`. The previous clipboard is always restored, also when the replacement is
   aborted. As for every restore, a clipboard that held concealed or secret content is left empty.
-- The checks (permissions, secure input, secure field, target app still frontmost, nothing typed
-  in the meantime) run again right before the backspaces.
+- The checks (permissions, secure input, secure field, target app still frontmost, keyboard focus
+  still in the app the abbreviation was typed in, nothing typed in the meantime) run again right
+  before the backspaces. The focus check covers a panel that closes or appears without any input
+  while the frontmost app stays the same.
 - "Nothing typed in the meantime" does not rely on the tap alone: its callback runs on the main
   run loop, which the replacement keeps busy while it reads the pasteboard. The key and mouse
   button counters of `CGEventSource` must not have changed since the match (since the form closed

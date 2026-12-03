@@ -21,10 +21,12 @@ public final class TextExpander {
     /// A replacement under way, from the match until the backspaces are sent. `isDisturbed`
     /// becomes true when something is typed or clicked in the target app meanwhile, also while
     /// the template form is open. `inputCount` is the system's input count of the match, or of
-    /// the closed form: it catches input the tap has not reported yet.
+    /// the closed form: it catches input the tap has not reported yet. `focusedProcessID` is the
+    /// app the abbreviation was typed in, which for a panel is not the target.
     private struct Replacement {
         let abbreviation: String
         let target: PasteTarget
+        let focusedProcessID: Int32
         var inputCount: UInt32
         var isDisturbed = false
     }
@@ -185,11 +187,11 @@ public final class TextExpander {
         case .deleteBackward: detector.deleteBackward()
         case .unknown: detector.interrupt()
         case .text(let text):
-            if let abbreviation = detector.type(text), let frontmost {
+            if let abbreviation = detector.type(text), let frontmost, let focused {
                 detector.reset()
                 expand(
-                    abbreviation, into: frontmost,
-                    isPanel: focused?.processID != frontmost.processID, inputCount: inputCount)
+                    abbreviation, into: frontmost, focusedProcessID: focused.processID,
+                    inputCount: inputCount)
             }
         }
         cancelIdleReset?()
@@ -226,7 +228,8 @@ public final class TextExpander {
     // MARK: - Replacing
 
     private func expand(
-        _ abbreviation: String, into target: PasteTarget, isPanel: Bool, inputCount: UInt32
+        _ abbreviation: String, into target: PasteTarget, focusedProcessID: Int32,
+        inputCount: UInt32
     ) {
         // Replace only where the focused element is known not to be a secure field.
         guard !isReplacing, system.isSecureFieldFocused == false else { return }
@@ -241,18 +244,24 @@ public final class TextExpander {
         case nil:
             return
         case .snippet(let text):
-            begin(abbreviation, into: target, inputCount: inputCount)
+            begin(
+                abbreviation, into: target, focusedProcessID: focusedProcessID,
+                inputCount: inputCount)
             paste(text, into: target)
         case .template(let name, let body):
             let fields = TemplateParser.fields(of: body)
             if fields.isEmpty {
-                begin(abbreviation, into: target, inputCount: inputCount)
+                begin(
+                    abbreviation, into: target, focusedProcessID: focusedProcessID,
+                    inputCount: inputCount)
                 paste(TemplateParser.render(body, values: [:]), into: target)
                 return
             }
             // Closing the form would paste into the app behind another app's panel.
-            guard !isPanel else { return }
-            begin(abbreviation, into: target, inputCount: inputCount)
+            guard focusedProcessID == target.processID else { return }
+            begin(
+                abbreviation, into: target, focusedProcessID: focusedProcessID,
+                inputCount: inputCount)
             runLater { [weak self] in
                 self?.askThenPaste(name: name, body: body, fields: fields, into: target)
             }
@@ -276,10 +285,14 @@ public final class TextExpander {
         paste(TemplateParser.render(body, values: values), into: target, onAbort: onFailure)
     }
 
-    private func begin(_ abbreviation: String, into target: PasteTarget, inputCount: UInt32) {
+    private func begin(
+        _ abbreviation: String, into target: PasteTarget, focusedProcessID: Int32,
+        inputCount: UInt32
+    ) {
         isReplacing = true
         replacement = Replacement(
-            abbreviation: abbreviation, target: target, inputCount: inputCount)
+            abbreviation: abbreviation, target: target, focusedProcessID: focusedProcessID,
+            inputCount: inputCount)
     }
 
     private func finish() {
@@ -305,6 +318,7 @@ public final class TextExpander {
         guard let replacement, !replacement.isDisturbed, control.isEnabled, hasPermissions,
             !system.isSecureInputEnabled, system.isSecureFieldFocused == false,
             system.frontmostApp?.processID == replacement.target.processID,
+            system.focusedApp?.processID == replacement.focusedProcessID,
             !isExcluded(frontmost: system.frontmostApp, focused: system.focusedApp),
             system.inputEventCount == replacement.inputCount
         else { return false }

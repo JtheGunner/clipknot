@@ -388,6 +388,35 @@ private final class Flag {
         #expect(harness.clipboard == "before")
     }
 
+    @Test func anAbbreviationTypedInAPanelThatStaysIsReplaced() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        harness.system.focusedApp = PasteTarget(processID: 7, bundleID: "com.example.launcher")
+
+        harness.type(";gk")
+        await harness.settle()
+
+        #expect(harness.system.events == ["activate:42", "backspaces:3", "paste"])
+    }
+
+    /// A panel that closes or appears without input leaves the frontmost app unchanged.
+    @Test(arguments: [true, false])
+    func aKeyboardFocusMovingToAnotherAppKeepsTheText(panelCloses: Bool) async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        let launcher = PasteTarget(processID: 7, bundleID: "com.example.launcher")
+        harness.system.focusedApp = panelCloses ? launcher : FakeSystem.editor
+        harness.system.onActivate = { [unowned harness] in
+            harness.system.focusedApp = panelCloses ? FakeSystem.editor : launcher
+        }
+
+        harness.type(";gk")
+        await harness.settle()
+
+        #expect(harness.system.events == ["activate:42"])
+        #expect(harness.clipboard == "before")
+    }
+
     @Test func aFailedActivationDeletesNothing() async throws {
         let harness = try harness()
         defer { harness.cleanUp() }

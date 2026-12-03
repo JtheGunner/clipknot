@@ -1,0 +1,68 @@
+import AppKit
+import ApplicationServices
+import Carbon.HIToolbox
+import ClipKnotCore
+
+/// The permissions, secure input, focus and backspaces of an abbreviation expansion.
+@MainActor
+struct SystemExpansion: ExpansionSystem {
+    /// A hanging app must not stall the key handling.
+    private static let accessibilityTimeout: Float = 0.1
+
+    var isInputMonitoringGranted: Bool { CGPreflightListenEventAccess() }
+    var isAccessibilityGranted: Bool { AXIsProcessTrusted() }
+    var isSecureInputEnabled: Bool { IsSecureEventInputEnabled() }
+    var isOwnWindowKey: Bool { NSApp.keyWindow != nil }
+
+    var frontmostApp: PasteTarget? {
+        NSWorkspace.shared.frontmostApplication.map {
+            PasteTarget(processID: $0.processIdentifier, bundleID: $0.bundleIdentifier)
+        }
+    }
+
+    var focusedApp: PasteTarget? {
+        guard let element = focused(kAXFocusedApplicationAttribute) else { return nil }
+        var processID: pid_t = 0
+        guard AXUIElementGetPid(element, &processID) == .success else { return nil }
+        return PasteTarget(
+            processID: processID,
+            bundleID: NSRunningApplication(processIdentifier: processID)?.bundleIdentifier)
+    }
+
+    var isSecureFieldFocused: Bool {
+        guard let element = focused(kAXFocusedUIElementAttribute) else { return false }
+        return [kAXRoleAttribute, kAXSubroleAttribute].contains {
+            var value: CFTypeRef?
+            let result = AXUIElementCopyAttributeValue(element, $0 as CFString, &value)
+            return result == .success && value as? String == kAXSecureTextFieldSubrole
+        }
+    }
+
+    func sendBackspaces(_ count: Int) {
+        let source = CGEventSource(stateID: .combinedSessionState)
+        let key = CGKeyCode(kVK_Delete)
+        for _ in 0..<count {
+            for keyDown in [true, false] {
+                let event = CGEvent(
+                    keyboardEventSource: source, virtualKey: key, keyDown: keyDown)
+                // No modifiers: a held Option or Command would delete a word or a line.
+                event?.flags = []
+                SyntheticEvent.mark(event)
+                event?.post(tap: .cghidEventTap)
+            }
+        }
+    }
+
+    private func focused(_ attribute: String) -> AXUIElement? {
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, Self.accessibilityTimeout)
+        var value: CFTypeRef?
+        guard
+            AXUIElementCopyAttributeValue(system, attribute as CFString, &value) == .success,
+            let value, CFGetTypeID(value) == AXUIElementGetTypeID()
+        else { return nil }
+        let element = value as! AXUIElement
+        AXUIElementSetMessagingTimeout(element, Self.accessibilityTimeout)
+        return element
+    }
+}

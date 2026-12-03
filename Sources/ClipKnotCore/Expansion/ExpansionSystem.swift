@@ -13,8 +13,11 @@ public protocol ExpansionSystem {
     /// The app holding the keyboard focus, which for a panel is not the frontmost one; nil when
     /// unknown.
     var focusedApp: PasteTarget? { get }
-    /// Whether the focused element is a secure text field.
-    var isSecureFieldFocused: Bool { get }
+    /// Whether the focused element is a secure text field; nil when unknown.
+    var isSecureFieldFocused: Bool? { get }
+    /// How many keys and mouse buttons were pressed so far. The system counts them as they
+    /// happen, also while the tap has not reported them yet. The value wraps around.
+    var inputEventCount: UInt32 { get }
     func sendBackspaces(_ count: Int)
 }
 

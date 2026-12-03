@@ -11,7 +11,8 @@ private final class FakeSystem: ExpansionSystem, PasteSystem {
     var isInputMonitoringGranted = true
     var isAccessibilityGranted = true
     var isSecureInputEnabled = false
-    var isSecureFieldFocused = false
+    var isSecureFieldFocused: Bool? = false
+    var inputEventCount: UInt32 = 0
     var isOwnWindowKey = false
     var frontmostApp: PasteTarget? = editor
     var focusedApp: PasteTarget? = editor
@@ -38,9 +39,12 @@ private final class FakeSystem: ExpansionSystem, PasteSystem {
 
 @MainActor
 private final class FakeTap: KeyTap {
+    private let system: FakeSystem
     private(set) var isRunning = false
     private(set) var starts = 0
     private var handler: (@MainActor (TapEvent) -> Void)?
+
+    init(system: FakeSystem) { self.system = system }
 
     func start(_ handler: @escaping @MainActor (TapEvent) -> Void) -> Bool {
         isRunning = true
@@ -54,15 +58,22 @@ private final class FakeTap: KeyTap {
         handler = nil
     }
 
-    func send(_ event: TapEvent) { handler?(event) }
+    /// The system counts an input when it happens and the tap reports it at once.
+    func send(_ event: TapEvent) {
+        if event != .interrupted { system.inputEventCount &+= 1 }
+        deliver(event)
+    }
+
+    /// Reports an event the system has counted before.
+    func deliver(_ event: TapEvent) { handler?(event) }
 }
 
 @MainActor
 private final class Harness {
     let temp: TemporaryDatabase
     let pasteboard: NSPasteboard
-    let system = FakeSystem()
-    let tap = FakeTap()
+    let system: FakeSystem
+    let tap: FakeTap
     let control = ExpansionControl(isEnabled: true, excludedApps: ["com.apple.Terminal"])
     let modules = ModuleSwitches()
     let store: TextExpansionStore
@@ -73,11 +84,18 @@ private final class Harness {
     private(set) var formRequests: [String] = []
     /// Runs while the form is open.
     var whileFormIsOpen: (() -> Void)?
+    /// Runs between a match and the form.
+    var beforeTheForm: (() -> Void)?
+    /// Runs while the replacement waits for the run loop to report pending events.
+    var whileWaiting: (() -> Void)?
     private(set) var failures = 0
     private var idleReset: (@MainActor () -> Void)?
     private(set) var expander: TextExpander!
 
     init(isSupported: Bool = true) throws {
+        let system = FakeSystem()
+        self.system = system
+        tap = FakeTap(system: system)
         temp = try TemporaryDatabase()
         let database = try temp.open()
         store = TextExpansionStore(database: database)
@@ -91,14 +109,18 @@ private final class Harness {
         expander = TextExpander(
             system: system, tap: tap, control: control, store: store, modules: modules,
             coordinator: PasteCoordinator(
-                writer: OwnCopyWriter(pasteboard: pasteboard), system: system, sleep: { _ in }),
+                writer: OwnCopyWriter(pasteboard: pasteboard), system: system,
+                sleep: { [unowned self] _ in whileWaiting?() }),
             isSupported: isSupported,
             askFields: { [unowned self] name, _ in
                 formRequests.append(name)
                 whileFormIsOpen?()
                 return formValues
             },
-            runLater: { $0() },
+            runLater: { [unowned self] action in
+                beforeTheForm?()
+                action()
+            },
             scheduleIdleReset: { [unowned self] _, action in
                 idleReset = action
                 return { [unowned self] in idleReset = nil }
@@ -140,6 +162,18 @@ private final class Harness {
     func settle() async { await expander.pendingReplacement?.value }
 
     var clipboard: String? { pasteboard.string(forType: .string) }
+
+    /// Lets the refresh that a change schedules on the main actor happen.
+    func letTheMainQueueRun() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+    }
+}
+
+@MainActor
+private final class Flag {
+    var isSet = false
 }
 
 @MainActor
@@ -361,6 +395,146 @@ private final class Harness {
 
         #expect(!harness.system.events.contains("paste"))
         #expect(!harness.system.events.contains("backspaces:3"))
+        #expect(harness.clipboard == "before")
+    }
+
+    // MARK: - Input the tap has not reported yet
+
+    @Test(arguments: [true, false])
+    func inputArrivingDuringTheBackupAndReportedLateKeepsTheText(isClick: Bool) async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        // Counted by the system while the main thread is busy; the tap has not run yet.
+        harness.system.onActivate = { [unowned harness] in harness.system.inputEventCount &+= 1 }
+
+        harness.type(";gk")
+        await harness.settle()
+        harness.tap.deliver(
+            isClick ? .mouseDown : .key(KeyStroke(keyCode: 0, characters: "x")))
+
+        #expect(harness.system.events == ["activate:42"])
+        #expect(harness.clipboard == "before")
+    }
+
+    @Test func inputCountedBeforeTheMatchWasReadButReportedLaterKeepsTheText() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        // The key was pressed before the match was handled, so the count already includes it.
+        harness.whileWaiting = { [unowned harness] in
+            harness.whileWaiting = nil
+            harness.tap.deliver(.key(KeyStroke(keyCode: 0, characters: "x")))
+        }
+
+        harness.type(";gk")
+        await harness.settle()
+
+        #expect(harness.system.events == ["activate:42"])
+        #expect(harness.clipboard == "before")
+    }
+
+    @Test func unreportedInputBeforeTheFormOpensKeepsTheText() async throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        try harness.addTemplate("Hallo {{name}}", abbreviation: ";hi")
+        harness.expander.refresh()
+        harness.formValues = ["name": "Welt"]
+        harness.beforeTheForm = { [unowned harness] in harness.system.inputEventCount &+= 1 }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        #expect(harness.formRequests.isEmpty)
+        #expect(harness.system.events.isEmpty)
+        #expect(harness.failures == 1)
+    }
+
+    // MARK: - The template form
+
+    @Test func theMainQueueKeepsRunningWhileTheFormBlocks() async {
+        let drained = await withCheckedContinuation { continuation in
+            TextExpander.onNextRunLoopTurn {
+                // Like a modal form: a nested run loop that waits for work on the main queue.
+                let flag = Flag()
+                DispatchQueue.main.async { MainActor.assumeIsolated { flag.isSet = true } }
+                let deadline = Date(timeIntervalSinceNow: 2)
+                while !flag.isSet, Date() < deadline {
+                    _ = RunLoop.current.run(
+                        mode: .default, before: Date(timeIntervalSinceNow: 0.01))
+                }
+                continuation.resume(returning: flag.isSet)
+            }
+        }
+
+        #expect(drained)
+    }
+
+    // MARK: - Changed abbreviations
+
+    @Test func theTapStopsWhenTheLastAbbreviationIsRemoved() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        let owner = try #require(try harness.store.all().first).owner
+
+        try harness.store.set("", for: owner)
+        await harness.letTheMainQueueRun()
+
+        #expect(!harness.tap.isRunning)
+    }
+
+    @Test func theTapStartsWhenTheFirstAbbreviationIsSet() async throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        harness.expander.refresh()
+
+        try harness.addSnippet("git commit", abbreviation: ";gk")
+        await harness.letTheMainQueueRun()
+
+        #expect(harness.tap.isRunning)
+    }
+
+    // MARK: - Unknown focus
+
+    @Test func nothingIsBufferedWhileTheFocusedAppIsUnknown() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        harness.system.focusedApp = nil
+
+        harness.type(";gk")
+        await harness.settle()
+
+        #expect(harness.expander.bufferedCount == 0)
+        #expect(harness.system.events.isEmpty)
+    }
+
+    @Test func anUnknownFocusedElementIsNotReplaced() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        let changeCount = harness.pasteboard.changeCount
+        harness.system.isSecureFieldFocused = nil
+
+        harness.type(";gk")
+        await harness.settle()
+
+        #expect(harness.system.events.isEmpty)
+        #expect(harness.pasteboard.changeCount == changeCount)
+    }
+
+    @Test(arguments: [true, false])
+    func focusBecomingUnknownBeforeTheBackspacesAbortsTheReplacement(app: Bool) async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        harness.system.onActivate = { [unowned harness] in
+            if app {
+                harness.system.focusedApp = nil
+            } else {
+                harness.system.isSecureFieldFocused = nil
+            }
+        }
+
+        harness.type(";gk")
+        await harness.settle()
+
+        #expect(harness.system.events == ["activate:42"])
         #expect(harness.clipboard == "before")
     }
 

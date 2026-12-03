@@ -18,10 +18,12 @@ public final class TextExpander {
 
     /// A replacement under way, from the match until the backspaces are sent. `isDisturbed`
     /// becomes true when something is typed or clicked in the target app meanwhile, also while
-    /// the template form is open.
+    /// the template form is open. `inputCount` is the system's input count of the match, or of
+    /// the closed form: it catches input the tap has not reported yet.
     private struct Replacement {
         let abbreviation: String
         let target: PasteTarget
+        var inputCount: UInt32
         var isDisturbed = false
     }
 
@@ -56,7 +58,8 @@ public final class TextExpander {
         store: TextExpansionStore, modules: ModuleSwitches, coordinator: PasteCoordinator,
         isSupported: Bool,
         askFields: @escaping @MainActor (String, [TemplateField]) -> [String: String]?,
-        runLater: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void,
+        runLater: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void =
+            TextExpander.onNextRunLoopTurn,
         scheduleIdleReset: @escaping Scheduler = TextExpander.sleepThenRun,
         onFailure: @escaping @MainActor () -> Void = {},
         onError: @escaping @MainActor (Error) -> Void = { _ in }
@@ -73,6 +76,19 @@ public final class TextExpander {
         self.scheduleIdleReset = scheduleIdleReset
         self.onFailure = onFailure
         self.onError = onError
+        // A removed or a first abbreviation stops or starts the tap right away.
+        store.observe { [weak self] in
+            Task { @MainActor in self?.refresh() }
+        }
+    }
+
+    /// Runs the action from the run loop, not from the main queue. The template form blocks in a
+    /// nested run loop, which drains the main queue (typing pause, app switch, sleep, lock) only
+    /// when the form was not opened from that queue.
+    public static let onNextRunLoopTurn: @MainActor (@escaping @MainActor () -> Void) -> Void = {
+        action in
+        RunLoop.main.perform { MainActor.assumeIsolated { action() } }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
     }
 
     public static let sleepThenRun: Scheduler = { delay, action in
@@ -112,6 +128,8 @@ public final class TextExpander {
     }
 
     private func stop() {
+        // Without the tap, input into the target would go unnoticed.
+        replacement?.isDisturbed = true
         if tap.isRunning { tap.stop() }
         clear()
         detector.setAbbreviations([])
@@ -140,6 +158,8 @@ public final class TextExpander {
     private func handle(_ event: TapEvent) {
         // ClipKnot's own windows, the palette included, are never read.
         if system.isOwnWindowKey { return clear() }
+        // Read before the slower checks: whatever is pressed from now on counts as later input.
+        let inputCount = system.inputEventCount
         disturbReplacement()
         guard case .key(let stroke) = event else { return clear() }
         guard !system.isSecureInputEnabled, hasPermissions else { return clear() }
@@ -161,17 +181,17 @@ public final class TextExpander {
                 detector.reset()
                 expand(
                     abbreviation, into: frontmost,
-                    isPanel: focused.map { $0.processID != frontmost.processID } ?? false)
+                    isPanel: focused?.processID != frontmost.processID, inputCount: inputCount)
             }
         }
         cancelIdleReset?()
         cancelIdleReset = scheduleIdleReset(Self.typingPause) { [weak self] in self?.clear() }
     }
 
+    /// An unknown frontmost or focused app counts as excluded: it could be an excluded one.
     private func isExcluded(frontmost: PasteTarget?, focused: PasteTarget?) -> Bool {
-        guard let frontmost, !control.isExcluded(frontmost.bundleID) else { return true }
-        guard let focused else { return false }
-        return control.isExcluded(focused.bundleID)
+        guard let frontmost, let focused else { return true }
+        return control.isExcluded(frontmost.bundleID) || control.isExcluded(focused.bundleID)
     }
 
     /// Typing or clicking in the target app moves the cursor away from the abbreviation.
@@ -184,8 +204,11 @@ public final class TextExpander {
 
     // MARK: - Replacing
 
-    private func expand(_ abbreviation: String, into target: PasteTarget, isPanel: Bool) {
-        guard !isReplacing, !system.isSecureFieldFocused else { return }
+    private func expand(
+        _ abbreviation: String, into target: PasteTarget, isPanel: Bool, inputCount: UInt32
+    ) {
+        // Replace only where the focused element is known not to be a secure field.
+        guard !isReplacing, system.isSecureFieldFocused == false else { return }
         let content: ExpansionContent?
         do {
             content = try store.content(for: abbreviation)
@@ -197,31 +220,45 @@ public final class TextExpander {
         case nil:
             return
         case .snippet(let text):
-            begin(abbreviation, into: target)
+            begin(abbreviation, into: target, inputCount: inputCount)
             paste(text, into: target)
         case .template(let name, let body):
             let fields = TemplateParser.fields(of: body)
             if fields.isEmpty {
-                begin(abbreviation, into: target)
+                begin(abbreviation, into: target, inputCount: inputCount)
                 paste(TemplateParser.render(body, values: [:]), into: target)
                 return
             }
             // Closing the form would paste into the app behind another app's panel.
             guard !isPanel else { return }
-            begin(abbreviation, into: target)
+            begin(abbreviation, into: target, inputCount: inputCount)
             runLater { [weak self] in
-                guard let self else { return }
-                guard let values = self.askFields(name, fields) else { return self.finish() }
-                self.paste(
-                    TemplateParser.render(body, values: values), into: target,
-                    onAbort: self.onFailure)
+                self?.askThenPaste(name: name, body: body, fields: fields, into: target)
             }
         }
     }
 
-    private func begin(_ abbreviation: String, into target: PasteTarget) {
+    private func askThenPaste(
+        name: String, body: String, fields: [TemplateField], into target: PasteTarget
+    ) {
+        // Typed on before the form could open: it would only abort after being filled in.
+        guard let replacement, !replacement.isDisturbed,
+            system.inputEventCount == replacement.inputCount
+        else {
+            finish()
+            onFailure()
+            return
+        }
+        guard let values = askFields(name, fields) else { return finish() }
+        // What was typed into the form is not input into the target.
+        self.replacement?.inputCount = system.inputEventCount
+        paste(TemplateParser.render(body, values: values), into: target, onAbort: onFailure)
+    }
+
+    private func begin(_ abbreviation: String, into target: PasteTarget, inputCount: UInt32) {
         isReplacing = true
-        replacement = Replacement(abbreviation: abbreviation, target: target)
+        replacement = Replacement(
+            abbreviation: abbreviation, target: target, inputCount: inputCount)
     }
 
     private func finish() {
@@ -241,12 +278,14 @@ public final class TextExpander {
         }
     }
 
-    /// Checks everything once more right before deleting, then sends the backspaces.
+    /// Checks everything once more right before deleting, then sends the backspaces. The input
+    /// count is compared last, so that input during the other checks counts as well.
     private func deleteAbbreviation() -> Bool {
         guard let replacement, !replacement.isDisturbed, control.isEnabled, hasPermissions,
-            !system.isSecureInputEnabled, !system.isSecureFieldFocused,
+            !system.isSecureInputEnabled, system.isSecureFieldFocused == false,
             system.frontmostApp?.processID == replacement.target.processID,
-            !isExcluded(frontmost: system.frontmostApp, focused: system.focusedApp)
+            !isExcluded(frontmost: system.frontmostApp, focused: system.focusedApp),
+            system.inputEventCount == replacement.inputCount
         else { return false }
         system.sendBackspaces(replacement.abbreviation.count)
         // The backspaces are on their way: later input no longer matters.

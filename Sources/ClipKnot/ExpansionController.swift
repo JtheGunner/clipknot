@@ -26,8 +26,6 @@ final class ExpansionController {
             coordinator: PasteCoordinator(writer: OwnCopyWriter(), system: SystemPaste()),
             isSupported: Self.isSupported,
             askFields: { TemplateFormController.ask(templateName: $0, fields: $1) },
-            // As in the palette, the form opens on the next turn of the run loop.
-            runLater: { action in DispatchQueue.main.async { action() } },
             onFailure: { notice.show("Das Kürzel wurde nicht ersetzt.") },
             onError: { error in
                 // Never log typed or stored text, only the error.

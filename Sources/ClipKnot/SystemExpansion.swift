@@ -29,12 +29,22 @@ struct SystemExpansion: ExpansionSystem {
             bundleID: NSRunningApplication(processIdentifier: processID)?.bundleIdentifier)
     }
 
-    var isSecureFieldFocused: Bool {
-        guard let element = focused(kAXFocusedUIElementAttribute) else { return false }
-        return [kAXRoleAttribute, kAXSubroleAttribute].contains {
-            var value: CFTypeRef?
-            let result = AXUIElementCopyAttributeValue(element, $0 as CFString, &value)
-            return result == .success && value as? String == kAXSecureTextFieldSubrole
+    var isSecureFieldFocused: Bool? {
+        guard let element = focused(kAXFocusedUIElementAttribute) else { return nil }
+        let role = attribute(kAXRoleAttribute, of: element)
+        guard role.result == .success else { return nil }
+        let subrole = attribute(kAXSubroleAttribute, of: element)
+        // Many elements have no subrole; any other failure leaves the answer open.
+        guard [.success, .noValue, .attributeUnsupported].contains(subrole.result) else {
+            return nil
+        }
+        return [role.value, subrole.value].contains(kAXSecureTextFieldSubrole)
+    }
+
+    var inputEventCount: UInt32 {
+        let types: [CGEventType] = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+        return types.reduce(0) {
+            $0 &+ CGEventSource.counterForEventType(.combinedSessionState, eventType: $1)
         }
     }
 
@@ -51,6 +61,14 @@ struct SystemExpansion: ExpansionSystem {
                 event?.post(tap: .cghidEventTap)
             }
         }
+    }
+
+    private func attribute(
+        _ name: String, of element: AXUIElement
+    ) -> (result: AXError, value: String?) {
+        var value: CFTypeRef?
+        let result = AXUIElementCopyAttributeValue(element, name as CFString, &value)
+        return (result, value as? String)
     }
 
     private func focused(_ attribute: String) -> AXUIElement? {

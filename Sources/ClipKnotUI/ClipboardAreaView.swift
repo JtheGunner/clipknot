@@ -10,6 +10,7 @@ struct ClipboardAreaView: View {
     @State private var sheet: Sheet?
     @State private var choosesExportFolder = false
     @State private var asksAboutNotSecret = false
+    @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     private enum Sheet: Identifiable {
         case newPasteboard
@@ -35,7 +36,9 @@ struct ClipboardAreaView: View {
         } detail: {
             ClipboardDetailView(model: model, handlers: handlers)
         }
-        .toolbar { toolbar }
+        .toolbar {
+            if showsAreaToolbar { toolbar }
+        }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
         .confirmationDialog("Als „Kein Secret“ markieren?", isPresented: $asksAboutNotSecret) {
             Button("Markieren") { model.markNotSecret() }

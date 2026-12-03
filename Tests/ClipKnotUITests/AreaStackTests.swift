@@ -47,4 +47,12 @@ import Testing
         #expect(stack.visited == [.settings])
         #expect(stack.settled == .settings)
     }
+
+    @Test func keepingLeavesAStillAvailableSettledAreaAlone() {
+        var stack = AreaStack(selected: .notes)
+        stack.visit(from: .notes, to: .settings)
+        stack.keep(available: [.notes, .settings], selected: .settings)
+        #expect(stack.visited == [.notes, .settings])
+        #expect(stack.settled == .notes)
+    }
 }

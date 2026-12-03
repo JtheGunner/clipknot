@@ -7,6 +7,7 @@ struct TemplatesAreaView: View {
     /// The template the open confirmation is about; nil while no deletion is asked.
     @State private var pendingDeletion: Template?
     @Environment(\.areaPresence) private var presence
+    @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     var body: some View {
         AreaListDetail(area: "templates", isEmpty: false) {
@@ -17,14 +18,16 @@ struct TemplatesAreaView: View {
             editor
         }
         .toolbar {
-            AreaToolbar(
-                search: AreaToolbarSearch(
-                    text: $model.searchText, prompt: "Templates durchsuchen"),
-                help: HelpTexts.templatesHelp,
-                actions: {
-                    Button("Neues Template", systemImage: "plus") { model.startNew() }
-                }
-            )
+            if showsAreaToolbar {
+                AreaToolbar(
+                    search: AreaToolbarSearch(
+                        text: $model.searchText, prompt: "Templates durchsuchen"),
+                    help: HelpTexts.templatesHelp,
+                    actions: {
+                        Button("Neues Template", systemImage: "plus") { model.startNew() }
+                    }
+                )
+            }
         }
         .confirmationDialog(
             "Template löschen?",

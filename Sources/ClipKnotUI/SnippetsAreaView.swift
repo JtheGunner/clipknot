@@ -16,6 +16,7 @@ struct SnippetsAreaView: View {
     @State private var editTarget: EditTarget?
     @State private var topicSheetSnippet: Snippet?
     @Environment(\.areaPresence) private var presence
+    @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     var body: some View {
         AreaListDetail(area: "snippets", listShare: 0.45) {
@@ -24,30 +25,37 @@ struct SnippetsAreaView: View {
             detail
         }
         .toolbar {
-            AreaToolbar(
-                search: AreaToolbarSearch(text: $model.query.text, prompt: "Snippets durchsuchen"),
-                help: HelpTexts.snippets,
-                actions: {
-                    Button("Snippet hinzufügen", systemImage: "plus") { showsCreateSheet = true }
-                        .help("Ein Snippet von Hand hinzufügen")
-                },
-                filters: {
-                    Picker("Sprache", selection: $model.query.language) {
-                        Text("Alle Sprachen").tag(SnippetLanguage?.none)
-                        Divider()
-                        SnippetLanguageOptions {
-                            Text($0.displayName).tag(SnippetLanguage?.some($0))
+            if showsAreaToolbar {
+                AreaToolbar(
+                    search: AreaToolbarSearch(
+                        text: $model.query.text, prompt: "Snippets durchsuchen"),
+                    help: HelpTexts.snippets,
+                    actions: {
+                        Button("Snippet hinzufügen", systemImage: "plus") {
+                            showsCreateSheet = true
                         }
-                    }
-                    .areaToolbarPicker()
-                    TopicPicker(
-                        options: model.topics.map { TopicOption(name: $0.name, count: $0.count) },
-                        selection: $model.query.topic
-                    )
-                    .areaToolbarPicker()
-                    .help(
-                        "Ohne eigenes Thema steht es im Text: Programm, Tabelle oder Schlüssel")
-                })
+                        .help("Ein Snippet von Hand hinzufügen")
+                    },
+                    filters: {
+                        Picker("Sprache", selection: $model.query.language) {
+                            Text("Alle Sprachen").tag(SnippetLanguage?.none)
+                            Divider()
+                            SnippetLanguageOptions {
+                                Text($0.displayName).tag(SnippetLanguage?.some($0))
+                            }
+                        }
+                        .areaToolbarPicker()
+                        TopicPicker(
+                            options: model.topics.map {
+                                TopicOption(name: $0.name, count: $0.count)
+                            },
+                            selection: $model.query.topic
+                        )
+                        .areaToolbarPicker()
+                        .help(
+                            "Ohne eigenes Thema steht es im Text: Programm, Tabelle oder Schlüssel")
+                    })
+            }
         }
         .sheet(isPresented: $showsCreateSheet) { SnippetCreateSheet(model: model) }
         .sheet(item: $topicSheetSnippet) { SnippetTopicSheet(model: model, snippet: $0) }

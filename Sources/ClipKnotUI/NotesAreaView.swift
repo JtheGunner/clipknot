@@ -6,6 +6,7 @@ struct NotesAreaView: View {
     @Bindable var model: NotesAreaModel
     @State private var confirmsDeletion = false
     @Environment(\.areaPresence) private var presence
+    @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     private typealias NoteSort = AreaTableSort<Note, NoteSortKey>
 
@@ -18,13 +19,16 @@ struct NotesAreaView: View {
             detail
         }
         .toolbar {
-            AreaToolbar(
-                search: AreaToolbarSearch(text: $model.searchText, prompt: "Notizen durchsuchen"),
-                help: HelpTexts.notes,
-                actions: {
-                    Button("Neue Notiz", systemImage: "plus") { model.createNote() }
-                }
-            )
+            if showsAreaToolbar {
+                AreaToolbar(
+                    search: AreaToolbarSearch(
+                        text: $model.searchText, prompt: "Notizen durchsuchen"),
+                    help: HelpTexts.notes,
+                    actions: {
+                        Button("Neue Notiz", systemImage: "plus") { model.createNote() }
+                    }
+                )
+            }
         }
         .confirmationDialog("Notiz löschen?", isPresented: $confirmsDeletion) {
             Button("Löschen", role: .destructive) { model.editor?.delete() }

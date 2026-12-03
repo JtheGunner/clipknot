@@ -7,6 +7,7 @@ struct PasteboardsAreaView: View {
     @State private var request: Request?
     /// The pasteboard the open confirmation is about; nil while no deletion is asked.
     @State private var pendingDeletion: NamedPasteboard?
+    @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     private typealias BoardSort = AreaTableSort<NamedPasteboard, PasteboardSortKey>
 
@@ -34,14 +35,16 @@ struct PasteboardsAreaView: View {
             entries
         }
         .toolbar {
-            AreaToolbar(
-                search: AreaToolbarSearch(
-                    text: $model.searchText, prompt: "Pasteboards durchsuchen"),
-                help: HelpTexts.pasteboards,
-                actions: {
-                    Button("Neues Pasteboard", systemImage: "plus") { open(.create) }
-                }
-            )
+            if showsAreaToolbar {
+                AreaToolbar(
+                    search: AreaToolbarSearch(
+                        text: $model.searchText, prompt: "Pasteboards durchsuchen"),
+                    help: HelpTexts.pasteboards,
+                    actions: {
+                        Button("Neues Pasteboard", systemImage: "plus") { open(.create) }
+                    }
+                )
+            }
         }
         .sheet(item: $request, onDismiss: { model.problem = nil }) { request in
             sheet(for: request)

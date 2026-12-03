@@ -129,6 +129,7 @@ struct SettingsAreaView: View {
                 Button("Warteschlange leeren") { model.clearQueue() }
                     .disabled(model.queueCount == 0)
             }
+            SettingsExpansionRows(model: model)
         }
     }
 

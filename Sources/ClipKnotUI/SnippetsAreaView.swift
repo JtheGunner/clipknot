@@ -15,6 +15,7 @@ struct SnippetsAreaView: View {
     @State private var editError: String?
     @State private var editTarget: EditTarget?
     @State private var topicSheetSnippet: Snippet?
+    @State private var abbreviationSheetSnippet: Snippet?
 
     var body: some View {
         AreaListDetail(area: "snippets", listShare: 0.45) {
@@ -49,6 +50,7 @@ struct SnippetsAreaView: View {
         }
         .sheet(isPresented: $showsCreateSheet) { SnippetCreateSheet(model: model) }
         .sheet(item: $topicSheetSnippet) { SnippetTopicSheet(model: model, snippet: $0) }
+        .sheet(item: $abbreviationSheetSnippet) { abbreviationSheet(for: $0) }
         .confirmationDialog("Snippet löschen?", isPresented: $confirmsDeletion) {
             Button("Löschen", role: .destructive) { model.deleteSelected() }
             Button("Abbrechen", role: .cancel) {}
@@ -132,7 +134,7 @@ struct SnippetsAreaView: View {
                 TableColumn("Snippet", sortUsing: SnippetSort(key: .title)) {
                     AreaPrimaryCell(
                         leading: .tile(SnippetsModel.languageCode($0.language)),
-                        title: PaletteRow(snippet: $0).title, subtitle: model.topic(of: $0),
+                        title: PaletteRow(snippet: $0).title, subtitle: model.subtitle(of: $0),
                         titleStyle: .code)
                 }
                 .width(min: 200, ideal: 340)
@@ -157,7 +159,8 @@ struct SnippetsAreaView: View {
                     AreaTextCell(text: model.topic(of: $0) ?? "–")
                 }
                 .width(.name)
-                // The topic is the secondary line of the first column; the column stays for sorting.
+                // The topic is part of the secondary line of the first column; the column stays
+                // for sorting.
                 .defaultVisibility(.hidden)
                 .customizationID("topic")
                 TableColumn(
@@ -202,6 +205,11 @@ struct SnippetsAreaView: View {
         EntryMenuButton(title: "Thema festlegen …", systemImage: "tag") {
             model.select(id)
             topicSheetSnippet = model.selected
+        }
+        .disabled(isEditing)
+        EntryMenuButton(title: "Kürzel festlegen …", systemImage: "keyboard") {
+            model.select(id)
+            if let snippet = model.selected { editAbbreviation(of: snippet) }
         }
         .disabled(isEditing)
         EntryDeleteMenuButton {
@@ -320,6 +328,15 @@ struct SnippetsAreaView: View {
                     SnippetClassificationRow(
                         model: model, snippet: snippet, isDisabled: isEditing)
                 }
+                AreaInfoBlock(title: "Kürzel", symbol: "keyboard", tint: .purple) {
+                    HStack {
+                        Text(model.abbreviation(of: snippet) ?? "Kein Kürzel")
+                            .font(AreaFont.code)
+                        Spacer()
+                        Button("Festlegen …") { editAbbreviation(of: snippet) }
+                            .disabled(isEditing)
+                    }
+                }
                 AreaInfoBlock(title: "Kommentar", symbol: "text.bubble", tint: .orange) {
                     InputTextArea(
                         text: $model.commentDraft, accessibilityTitle: "Kommentar",
@@ -332,6 +349,20 @@ struct SnippetsAreaView: View {
             }
             .padding(AreaSpacing.inset)
         }
+    }
+
+    private func editAbbreviation(of snippet: Snippet) {
+        model.clearAbbreviationProblem()
+        abbreviationSheetSnippet = snippet
+    }
+
+    private func abbreviationSheet(for snippet: Snippet) -> some View {
+        TextInputSheet(
+            title: "Kürzel",
+            detail: ExpansionMessages.rules + " Leer entfernt das Kürzel.",
+            confirmTitle: "Speichern", initialText: model.abbreviation(of: snippet) ?? "",
+            problem: model.abbreviationProblem
+        ) { model.setAbbreviation($0, ofSnippet: snippet.id) }
     }
 
     /// The notice of the last action and the count line.

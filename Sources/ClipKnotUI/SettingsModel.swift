@@ -58,6 +58,10 @@ public final class SettingsModel {
     public private(set) var ignoredApps: [IgnoredApp] = []
     public private(set) var patterns: [String] = []
     public private(set) var exceptions: [SecretException] = []
+    public private(set) var expandsAbbreviations = false
+    public private(set) var expansionExcludedApps: [IgnoredApp] = []
+    public private(set) var inputMonitoringGranted = false
+    public private(set) var expansionAccessibilityGranted = false
     public private(set) var queueCount = 0
     public private(set) var isSequenceMode = false
     public private(set) var readsSafari = true
@@ -74,6 +78,8 @@ public final class SettingsModel {
     public private(set) var backfill = BackfillState.idle
 
     private var hasAskedForAccessibility = false
+    private var hasAskedForInputMonitoring = false
+    private var hasAskedForExpansionAccessibility = false
     /// The running backfill; tests wait for it.
     var backfillTask: Task<Void, Never>?
 
@@ -107,6 +113,10 @@ public final class SettingsModel {
         let names = Self.appNames
         ignoredApps = rules.apps.sorted().map { IgnoredApp(id: $0, name: names.name(for: $0)) }
         patterns = rules.patterns
+        expandsAbbreviations = services.expansion.isEnabled
+        expansionExcludedApps = services.expansion.excludedApps
+            .map { IgnoredApp(id: $0, name: names.name(for: $0)) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         exceptions = (try? services.secrets?.exceptions()) ?? []
         queueCount = services.queue.count
         isSequenceMode = services.queue.isSequenceMode
@@ -121,6 +131,8 @@ public final class SettingsModel {
         let status = services.systemContext.permissionStatus
         accessibilityGranted = status.accessibilityGranted
         automationTitle = Self.automationTitle(status.automation)
+        inputMonitoringGranted = services.expansionAccess.isInputMonitoringGranted()
+        expansionAccessibilityGranted = services.expansionAccess.isAccessibilityGranted()
     }
 
     static func automationTitle(_ states: [String: AutomationState]) -> String {
@@ -255,7 +267,11 @@ public final class SettingsModel {
 
     /// Running apps that can be ignored: regular apps other than ClipKnot and the ones listed.
     public func ignorableApps() -> [IgnoredApp] {
-        let listed = Set(ignoredApps.map(\.id))
+        Self.runningApps(without: ignoredApps)
+    }
+
+    private static func runningApps(without list: [IgnoredApp]) -> [IgnoredApp] {
+        let listed = Set(list.map(\.id))
         let own = Bundle.main.bundleIdentifier
         return NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular }
@@ -306,6 +322,50 @@ public final class SettingsModel {
         case .tooManyPatterns: "Es sind höchstens \(maximumRules) Regeln möglich."
         default: "Die Regel konnte nicht gespeichert werden."
         }
+    }
+
+    // MARK: - Abbreviation expansion
+
+    public var canExpandAbbreviations: Bool { services.expansionAccess.isSupported }
+
+    /// Switches the expansion on or off. Only switching it on asks for the permissions.
+    public func setExpandsAbbreviations(_ value: Bool) {
+        perform { try services.expansion.setEnabled(value) }
+        guard value, expandsAbbreviations, canExpandAbbreviations else { return }
+        refreshPermissions()
+        if !inputMonitoringGranted { askForInputMonitoring() }
+        if !expansionAccessibilityGranted { askForExpansionAccessibility() }
+    }
+
+    /// The first request shows the system dialog; later ones open the settings pane as well.
+    public func askForInputMonitoring() {
+        services.expansionAccess.requestInputMonitoring()
+        if hasAskedForInputMonitoring {
+            services.expansionAccess.openPrivacyPane("Privacy_ListenEvent")
+        }
+        hasAskedForInputMonitoring = true
+        refreshPermissions()
+    }
+
+    public func askForExpansionAccessibility() {
+        services.expansionAccess.requestAccessibility()
+        if hasAskedForExpansionAccessibility {
+            services.expansionAccess.openPrivacyPane("Privacy_Accessibility")
+        }
+        hasAskedForExpansionAccessibility = true
+        refreshPermissions()
+    }
+
+    public func excludableFromExpansion() -> [IgnoredApp] {
+        Self.runningApps(without: expansionExcludedApps)
+    }
+
+    public func excludeFromExpansion(_ bundleID: String) {
+        perform { try services.expansion.addExcludedApp(bundleID) }
+    }
+
+    public func includeInExpansion(_ bundleID: String) {
+        perform { try services.expansion.removeExcludedApp(bundleID) }
     }
 
     // MARK: - Secrets

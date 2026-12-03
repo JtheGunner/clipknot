@@ -26,6 +26,10 @@ public final class SnippetsModel {
     /// A message about the last action, in words for the user; nil when there is none.
     public private(set) var notice: String?
     public private(set) var loadFailed = false
+    /// The abbreviation of each snippet that has one.
+    public private(set) var abbreviations: [Int64: String] = [:]
+    /// Why the last abbreviation was refused.
+    public private(set) var abbreviationProblem: String?
     /// The snippet that already has the structure a refused language change would have
     /// produced, while the notice about it is shown.
     public private(set) var collidingSnippetID: Int64?
@@ -37,6 +41,7 @@ public final class SnippetsModel {
     private let store: SnippetStore
     private let creator: SnippetCreator
     private let copyWriter: OwnCopyWriter
+    private let expansions: TextExpansionStore?
     private var topicByID: [Int64: String] = [:]
     /// The snippet whose comment the field shows, so an edit is saved to that snippet even if
     /// the selection has moved by the time it is committed.
@@ -46,8 +51,12 @@ public final class SnippetsModel {
     private var loadedComment = ""
     private var loadedVariantCount = 0
 
-    public init(store: SnippetStore, copyWriter: OwnCopyWriter = OwnCopyWriter()) {
+    public init(
+        store: SnippetStore, copyWriter: OwnCopyWriter = OwnCopyWriter(),
+        expansions: TextExpansionStore? = nil
+    ) {
         self.store = store
+        self.expansions = expansions
         creator = SnippetCreator(store: store)
         self.copyWriter = copyWriter
     }
@@ -57,6 +66,16 @@ public final class SnippetsModel {
     public var selected: Snippet? { shown.first { $0.id == selectedID } }
 
     public func topic(of snippet: Snippet) -> String? { topicByID[snippet.id] }
+
+    public func abbreviation(of snippet: Snippet) -> String? { abbreviations[snippet.id] }
+
+    /// The line under the title of a snippet: its abbreviation and its topic.
+    public func subtitle(of snippet: Snippet) -> String? {
+        let parts = [
+            abbreviation(of: snippet).map(ExpansionMessages.label), topic(of: snippet),
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 
     /// The text of the chosen variant, or of the snippet itself when it has none to choose from.
     /// The detail view and "Kopieren" both read it, so the text shown is the text copied.
@@ -274,6 +293,39 @@ public final class SnippetsModel {
         return nil
     }
 
+    /// Sets the abbreviation of a snippet; blank removes it. Returns whether it was taken,
+    /// otherwise `abbreviationProblem` says why.
+    public func setAbbreviation(_ text: String, ofSnippet id: Int64) -> Bool {
+        guard let expansions else { return false }
+        do {
+            abbreviationProblem = ExpansionMessages.problem(
+                of: try expansions.set(text, for: .snippet(id)))
+        } catch {
+            Self.logger.error(
+                "Saving an abbreviation failed: \(String(describing: error), privacy: .public)")
+            abbreviationProblem = "Das Kürzel konnte nicht gespeichert werden."
+        }
+        loadAbbreviations()
+        return abbreviationProblem == nil
+    }
+
+    public func clearAbbreviationProblem() {
+        abbreviationProblem = nil
+    }
+
+    private func loadAbbreviations() {
+        do {
+            let all = try expansions?.abbreviations() ?? [:]
+            abbreviations = all.reduce(into: [:]) { result, entry in
+                if case .snippet(let id) = entry.key { result[id] = entry.value }
+            }
+        } catch {
+            Self.logger.error(
+                "Loading abbreviations failed: \(String(describing: error), privacy: .public)")
+            abbreviations = [:]
+        }
+    }
+
     /// Selects the snippet a refused language change collided with, clearing the filters when
     /// they hide it.
     public func showCollidingSnippet() {
@@ -408,6 +460,7 @@ public final class SnippetsModel {
         topicByID = Dictionary(
             all.compactMap { snippet in SnippetTopic.of(snippet).map { (snippet.id, $0) } },
             uniquingKeysWith: { first, _ in first })
+        loadAbbreviations()
         refilter(keeping: id)
     }
 

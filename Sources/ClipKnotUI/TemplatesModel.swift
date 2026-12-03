@@ -16,13 +16,24 @@ public final class TemplatesModel {
     public private(set) var editingID: Int64?
     public var name = ""
     public var body = ""
+    /// The abbreviation of the draft; blank for none.
+    public var abbreviation = ""
+    /// The abbreviation of each template that has one.
+    public private(set) var abbreviations: [Int64: String] = [:]
     /// The last problem, in words for the user; nil when there is none.
     public private(set) var message: String?
 
     private let store: TemplateStore
+    private let expansions: TextExpansionStore?
 
-    public init(store: TemplateStore) {
+    public init(store: TemplateStore, expansions: TextExpansionStore? = nil) {
         self.store = store
+        self.expansions = expansions
+    }
+
+    /// The line under the name of a template: its abbreviation.
+    public func subtitle(of template: Template) -> String? {
+        abbreviations[template.id].map(ExpansionMessages.label)
     }
 
     /// The templates whose name or text match the search, in list order.
@@ -47,6 +58,7 @@ public final class TemplatesModel {
             templates = []
             message = "Die Templates konnten nicht geladen werden."
         }
+        loadAbbreviations()
         if let editingID, !templates.contains(where: { $0.id == editingID }) {
             startNew()
         }
@@ -56,6 +68,7 @@ public final class TemplatesModel {
         editingID = nil
         name = ""
         body = ""
+        abbreviation = ""
         message = nil
     }
 
@@ -68,6 +81,7 @@ public final class TemplatesModel {
         editingID = template.id
         name = template.name
         body = template.body
+        abbreviation = abbreviations[id] ?? ""
         message = nil
     }
 
@@ -79,9 +93,14 @@ public final class TemplatesModel {
         select(id)
     }
 
-    /// Saves the draft. A new template clears the search, so it is visible and selected.
+    /// Saves the draft. A new template clears the search, so it is visible and selected. A
+    /// refused abbreviation saves nothing, so the draft stays as typed.
     public func save() {
         do {
+            if let problem = try abbreviationProblem() {
+                message = problem
+                return
+            }
             let saved: Template
             if let editingID {
                 saved = try store.update(id: editingID, name: name, body: body)
@@ -90,7 +109,10 @@ public final class TemplatesModel {
                 searchText = ""
             }
             editingID = saved.id
-            message = nil
+            message = try expansions.flatMap {
+                ExpansionMessages.problem(of: try $0.set(abbreviation, for: .template(saved.id)))
+            }
+            if message == nil { abbreviation = Abbreviation.normalised(abbreviation) }
             reload()
         } catch let error as TemplateError {
             message = Self.message(for: error)
@@ -115,6 +137,29 @@ public final class TemplatesModel {
         }
         if editingID == id { startNew() }
         reload()
+    }
+
+    /// Why the abbreviation of the draft cannot be saved; nil when it can.
+    private func abbreviationProblem() throws -> String? {
+        let text = Abbreviation.normalised(abbreviation)
+        guard let expansions, !text.isEmpty else { return nil }
+        if let error = Abbreviation.problem(in: text) { return ExpansionMessages.describe(error) }
+        let conflict = try expansions.conflict(
+            for: text, ignoring: editingID.map(ExpansionOwner.template))
+        return conflict.map(ExpansionMessages.describe)
+    }
+
+    private func loadAbbreviations() {
+        do {
+            let all = try expansions?.abbreviations() ?? [:]
+            abbreviations = all.reduce(into: [:]) { result, entry in
+                if case .template(let id) = entry.key { result[id] = entry.value }
+            }
+        } catch {
+            Self.logger.error(
+                "Loading abbreviations failed: \(String(describing: error), privacy: .public)")
+            abbreviations = [:]
+        }
     }
 
     private static func message(for error: TemplateError) -> String {

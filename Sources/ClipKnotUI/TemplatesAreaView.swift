@@ -58,7 +58,9 @@ struct TemplatesAreaView: View {
             },
             columns: {
                 TableColumn("Template") { template in
-                    AreaPrimaryCell(leading: .symbol("doc.text"), title: template.name)
+                    AreaPrimaryCell(
+                        leading: .symbol("doc.text"), title: template.name,
+                        subtitle: model.subtitle(of: template))
                 }
                 .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
@@ -96,6 +98,8 @@ struct TemplatesAreaView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             InputField(text: $model.name, prompt: "Name")
+            InputField(text: $model.abbreviation, prompt: "Kürzel (optional)")
+                .help("Beim Tippen durch dieses Template ersetzt. " + ExpansionMessages.rules)
             InputTextArea(text: $model.body, accessibilityTitle: "Text")
             Text(HelpTexts.templateFields)
                 .font(AreaFont.detail)
@@ -103,6 +107,7 @@ struct TemplatesAreaView: View {
             HStack {
                 if let message = model.message {
                     ToneLabel(tone: .failure, text: message)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Button("Speichern") { model.save() }

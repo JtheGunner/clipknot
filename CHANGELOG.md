@@ -9,7 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Abbreviation expansion, optional and off by default ("Textkürzel ersetzen" in the paste section of the settings). A snippet or a template can get an abbreviation of 2 to 32 characters; typing it in another app replaces it, a template with fields asks for them first, and the previous clipboard is restored. An abbreviation that equals or overlaps another one is refused with the name of its owner. The feature needs Input Monitoring and Accessibility, does not read secure input or excluded apps (common terminals and password managers are excluded from the start), replaces nothing where the keyboard focus cannot be determined and keeps typed text in memory only; password prompts that do not identify themselves cannot be detected. Abbreviations are part of backups and the JSON export; a colliding one is dropped on import. The database gets a new table (schema migration 24).
+- A double click on an entry in the Zwischenablage or Notizen list copies it, as it already did for snippets. A clipboard entry is copied like with "Kopieren" (formatting and images included, secrets excluded), a note as plain text, including changes not yet saved.
 - The language and the topic of a snippet can be changed in the Snippets area, in the detail view and in the context menu ("Sprache ändern", "Thema festlegen …"). A new language recomputes the structure of the snippet and is refused when another snippet already has that structure, with a button to show it. A chosen topic replaces the one read from the text until "Automatisch" is picked, and is part of backups and the CSV export.
+
+### Changed
+
+- Resizing the window widens or narrows the content column of the tables (Zwischenablage, Pasteboards, Snippets, Notizen, Templates), also after the columns were stored in a wider window; the other columns never get narrower than what they need to be read, and a window too narrow for that scrolls the table sideways. Hovering over the content, entity, shortcut or topic of a row shows the full text with its line breaks (up to 20 lines or 1000 characters). A parked secret shows its placeholder only.
 
 ## [0.4.0] - 2026-11-29
 

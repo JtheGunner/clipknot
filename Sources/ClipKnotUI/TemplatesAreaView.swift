@@ -60,7 +60,7 @@ struct TemplatesAreaView: View {
                 TableColumn("Template") { template in
                     AreaPrimaryCell(
                         leading: .symbol("doc.text"), title: template.name,
-                        subtitle: model.subtitle(of: template))
+                        subtitle: model.subtitle(of: template), tooltipIncludesSubtitle: true)
                 }
                 .width(min: 160, ideal: 340)
                 .disabledCustomizationBehavior(.visibility)

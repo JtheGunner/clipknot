@@ -200,6 +200,64 @@ import Testing
         }
     }
 
+    private final class Counter: @unchecked Sendable {
+        var value = 0
+    }
+
+    @Test func everyChangeOfAnAbbreviationIsReported() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let snippet = try fixture.snippet("docker ps")
+        let template = try fixture.template("A")
+        let changes = Counter()
+        // Another instance on the same database, as the areas and the import use their own.
+        TextExpansionStore(database: fixture.database).observe { changes.value += 1 }
+
+        try fixture.expansions.set(";dp", for: .snippet(snippet))
+        #expect(changes.value == 1)
+        try fixture.expansions.set(";dq", for: .snippet(snippet))
+        #expect(changes.value == 2)
+        try fixture.expansions.set(";aa", for: .template(template))
+        #expect(changes.value == 3)
+        try fixture.expansions.set("", for: .template(template))
+        #expect(changes.value == 4)
+        _ = try fixture.snippets.delete(id: snippet)
+        #expect(changes.value == 5)
+    }
+
+    @Test func deletingATemplateReportsItsAbbreviation() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let template = try fixture.template("A")
+        try fixture.expansions.set(";aa", for: .template(template))
+        let changes = Counter()
+        fixture.expansions.observe { changes.value += 1 }
+
+        try fixture.templates.delete(id: template)
+
+        #expect(changes.value == 1)
+    }
+
+    @Test func nothingIsReportedWithoutAChangedAbbreviation() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let template = try fixture.template("A")
+        try fixture.expansions.set(";aa", for: .template(template))
+        let changes = Counter()
+        fixture.expansions.observe { changes.value += 1 }
+
+        _ = try fixture.template("B")
+        _ = try fixture.expansions.set(";aa", for: .template(try fixture.template("C")))
+        #expect(throws: TemplateError.self) {
+            try fixture.database.write { connection in
+                try connection.execute("DELETE FROM text_expansions")
+                throw TemplateError.notFound
+            }
+        }
+
+        #expect(changes.value == 0)
+    }
+
     @Test func migrationTwentyFourAddsTheTableToAnExistingDatabase() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }

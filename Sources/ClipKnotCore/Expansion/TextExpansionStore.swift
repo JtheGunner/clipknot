@@ -49,6 +49,12 @@ public struct TextExpansionStore: Sendable {
         self.database = database
     }
 
+    /// Runs `observer`, on the writing thread, after every committed change of an abbreviation:
+    /// by any instance on the same database, also when its snippet or template is deleted.
+    public func observe(_ observer: @escaping @Sendable () -> Void) {
+        database.observeChanges(of: "text_expansions", observer)
+    }
+
     public func all() throws -> [TextExpansion] {
         try database.read { try Self.all($0) }
     }

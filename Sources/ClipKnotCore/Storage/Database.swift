@@ -8,6 +8,9 @@ public final class Database: @unchecked Sendable {
     private static let queueKey = DispatchSpecificKey<Void>()
     private let queue = DispatchQueue(label: "li.wuermli.clipknot.database")
     private let connection: Connection
+    // Both are only touched on `queue`.
+    private var tableObservers: [(table: String, observer: @Sendable () -> Void)] = []
+    private var changedTables: Set<String> = []
 
     /// Opens or creates the database at `path` and unlocks it with a 32-byte `key`. With
     /// `readOnly`, the file must exist and nothing is created, switched to WAL or written.
@@ -45,6 +48,14 @@ public final class Database: @unchecked Sendable {
         }
         connection = setup
         queue.setSpecific(key: Self.queueKey, value: ())
+        // Also reports rows that a foreign key deletes along with their owner.
+        sqlite3_update_hook(
+            connection.handle,
+            { context, _, _, table, _ in
+                guard let context, let table else { return }
+                let database = Unmanaged<Database>.fromOpaque(context).takeUnretainedValue()
+                database.changedTables.insert(String(cString: table))
+            }, Unmanaged.passUnretained(self).toOpaque())
     }
 
     deinit {
@@ -57,17 +68,29 @@ public final class Database: @unchecked Sendable {
 
     /// Runs `body` in a transaction that rolls back when it throws.
     public func write<T>(_ body: (Connection) throws -> T) throws -> T {
-        try onQueue {
+        var toNotify: [@Sendable () -> Void] = []
+        let result = try onQueue {
+            changedTables = []
             try connection.execute("BEGIN IMMEDIATE")
             do {
                 let result = try body(connection)
                 try connection.execute("COMMIT")
+                toNotify = tableObservers.filter { changedTables.contains($0.table) }
+                    .map(\.observer)
                 return result
             } catch {
                 try? connection.execute("ROLLBACK")
                 throw error
             }
         }
+        for observer in toNotify { observer() }
+        return result
+    }
+
+    /// Runs `observer` on the writing thread after every committed `write` that inserted,
+    /// updated or deleted rows of `table`.
+    func observeChanges(of table: String, _ observer: @escaping @Sendable () -> Void) {
+        queue.sync { tableObservers.append((table, observer)) }
     }
 
     private func onQueue<T>(_ work: () throws -> T) throws -> T {

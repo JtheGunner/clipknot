@@ -14,6 +14,7 @@ private final class FakeSystem: ExpansionSystem, PasteSystem {
     var isSecureFieldFocused: Bool? = false
     var inputEventCount: UInt32 = 0
     var isOwnWindowKey = false
+    var isOwnDialogOpen = false
     /// The only point at which a window of ClipKnot is hit.
     static let ownButton = CGPoint(x: 10, y: 10)
     static let elsewhere = CGPoint(x: 500, y: 500)
@@ -21,6 +22,8 @@ private final class FakeSystem: ExpansionSystem, PasteSystem {
     var focusedApp: PasteTarget? = editor
     var activationSucceeds = true
     var onActivate: (() -> Void)?
+    /// Runs while the activation is awaited.
+    var whileActivating: (() async -> Void)?
     private(set) var events: [String] = []
     /// The clipboard text at the moment of the paste.
     private(set) var pastedTexts: [String] = []
@@ -33,6 +36,7 @@ private final class FakeSystem: ExpansionSystem, PasteSystem {
     func activate(_ target: PasteTarget) async -> Bool {
         events.append("activate:\(target.processID)")
         onActivate?()
+        await whileActivating?()
         return activationSucceeds
     }
 
@@ -97,6 +101,8 @@ private final class Harness {
     var beforeTheForm: (() -> Void)?
     /// Runs while the replacement waits for the run loop to report pending events.
     var whileWaiting: (() -> Void)?
+    /// The same, for work that has to be awaited.
+    var whileSuspended: (() async -> Void)?
     private(set) var failures = 0
     private var idleReset: (@MainActor () -> Void)?
     private var secureInputCheck: (@MainActor () -> Void)?
@@ -120,7 +126,10 @@ private final class Harness {
             system: system, tap: tap, control: control, store: store, modules: modules,
             coordinator: PasteCoordinator(
                 writer: OwnCopyWriter(pasteboard: pasteboard), system: system,
-                sleep: { [unowned self] _ in whileWaiting?() }),
+                sleep: { [unowned self] _ in
+                    whileWaiting?()
+                    await whileSuspended?()
+                }),
             isSupported: isSupported,
             askFields: { [unowned self] name, _, onKeyboardTaken in
                 formRequests.append(name)
@@ -193,6 +202,13 @@ private final class Harness {
     }
 
     var clipboard: String? { pasteboard.string(forType: .string) }
+
+    /// Another paste of ClipKnot on the same pasteboard, as from the palette.
+    func otherPaste(_ system: FakeSystem) -> PasteCoordinator {
+        system.pasteboard = pasteboard
+        return PasteCoordinator(
+            writer: OwnCopyWriter(pasteboard: pasteboard), system: system, sleep: { _ in })
+    }
 
     /// Lets the refresh that a change schedules on the main actor happen.
     func letTheMainQueueRun() async {
@@ -998,5 +1014,176 @@ private final class Flag {
         harness.expander.clear()
 
         #expect(harness.expander.bufferedCount == 0)
+    }
+
+    // MARK: - Other dialogs and pastes of ClipKnot
+
+    /// The user types in another app while a dialog of ClipKnot is open.
+    @Test func nothingIsReadWhileAnOwnDialogIsOpen() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        harness.type(";g")
+
+        harness.system.isOwnDialogOpen = true
+        harness.type("k")
+        await harness.settle()
+
+        #expect(harness.expander.bufferedCount == 0)
+        harness.type(";gk")
+        await harness.settle()
+        #expect(harness.expander.bufferedCount == 0)
+        #expect(harness.system.events.isEmpty)
+        #expect(harness.clipboard == "before")
+        harness.system.isOwnDialogOpen = false
+        harness.type("k")
+        await harness.settle()
+        #expect(harness.system.events.isEmpty)
+    }
+
+    @Test func aDialogOpeningBeforeTheBackspacesKeepsTheText() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        harness.system.onActivate = { [unowned harness] in harness.system.isOwnDialogOpen = true }
+
+        harness.type(";gk")
+        await harness.settle()
+
+        #expect(harness.system.events == ["activate:42"])
+        #expect(harness.clipboard == "before")
+    }
+
+    @Test func noFormWhileAnotherDialogIsOpen() async throws {
+        let harness = try formHarness()
+        defer { harness.cleanUp() }
+        harness.whileWaiting = { [unowned harness] in harness.system.isOwnDialogOpen = true }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        #expect(harness.formRequests.isEmpty)
+        #expect(harness.system.events.isEmpty)
+        #expect(harness.failures == 1)
+    }
+
+    /// The expansion's own form is a dialog too; it must not stop its own replacement.
+    @Test func theOwnTemplateFormAsDialogStillReplaces() async throws {
+        let harness = try formHarness()
+        defer { harness.cleanUp() }
+        harness.whileFormIsOpen = { [unowned harness] in
+            harness.system.isOwnDialogOpen = true
+            harness.system.isOwnWindowKey = true
+            harness.type("Welt")
+            harness.system.isOwnWindowKey = false
+            harness.system.isOwnDialogOpen = false
+        }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        #expect(harness.system.events == ["activate:42", "backspaces:3", "paste"])
+        #expect(harness.failures == 0)
+    }
+
+    @Test func nothingIsReadWhileClipKnotPastes() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        harness.type(";g")
+        let palette = FakeSystem()
+        palette.whileActivating = { [unowned harness] in
+            harness.type("k;gk")
+            await harness.settle()
+            #expect(harness.expander.bufferedCount == 0)
+        }
+
+        await harness.otherPaste(palette)
+            .paste("palette text", into: FakeSystem.editor, restorePrevious: true)
+
+        #expect(harness.system.events.isEmpty)
+        #expect(palette.pastedTexts == ["palette text"])
+        #expect(harness.clipboard == "before")
+    }
+
+    @Test func aPasteStartingDuringAReplacementKeepsTheTextAndTheClipboard() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        let palette = FakeSystem()
+        let coordinator = harness.otherPaste(palette)
+        harness.system.whileActivating = {
+            await coordinator.paste(
+                "palette text", into: FakeSystem.editor, restorePrevious: true)
+        }
+
+        harness.type(";gk")
+        await harness.settle()
+
+        #expect(harness.system.events == ["activate:42"])
+        #expect(palette.pastedTexts == ["palette text"])
+        #expect(harness.clipboard == "before")
+    }
+
+    /// The other paste starts after the match and is still under way when the form would open.
+    @Test func noFormWhileClipKnotPastes() async throws {
+        let harness = try formHarness()
+        defer { harness.cleanUp() }
+        let palette = FakeSystem()
+        let coordinator = harness.otherPaste(palette)
+        var release: CheckedContinuation<Void, Never>?
+        palette.whileActivating = { await withCheckedContinuation { release = $0 } }
+        var paste: Task<Void, Never>?
+        harness.whileSuspended = { [unowned harness] in
+            harness.whileSuspended = nil
+            paste = Task {
+                _ = await coordinator.paste(
+                    "palette text", into: FakeSystem.editor, restorePrevious: true)
+            }
+            while release == nil { await Task.yield() }
+        }
+
+        harness.type(";hi")
+        await harness.settle()
+        release?.resume()
+        await paste?.value
+
+        #expect(harness.formRequests.isEmpty)
+        #expect(harness.system.events.isEmpty)
+        #expect(harness.failures == 1)
+        #expect(harness.clipboard == "before")
+    }
+
+    // MARK: - Sleep and lock during a replacement
+
+    @Test func sleepOrLockBeforeTheBackspacesKeepsTheText() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        harness.system.onActivate = { [unowned harness] in harness.expander.clear() }
+
+        harness.type(";gk")
+        await harness.settle()
+
+        #expect(harness.system.events == ["activate:42"])
+        #expect(harness.clipboard == "before")
+    }
+
+    @Test func sleepOrLockWhileTheFormIsOpenKeepsTheText() async throws {
+        let harness = try formHarness()
+        defer { harness.cleanUp() }
+        harness.whileFormIsOpen = { [unowned harness] in harness.expander.clear() }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        expectTheTextToBeKept(harness)
+    }
+
+    /// Opening the form activates ClipKnot, which is an app switch.
+    @Test func anAppSwitchWhileTheFormIsOpenStillReplaces() async throws {
+        let harness = try formHarness()
+        defer { harness.cleanUp() }
+        harness.whileFormIsOpen = { [unowned harness] in harness.expander.applicationDidChange() }
+
+        harness.type(";hi")
+        await harness.settle()
+
+        #expect(harness.system.events == ["activate:42", "backspaces:3", "paste"])
     }
 }

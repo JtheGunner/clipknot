@@ -13,6 +13,8 @@ struct SystemExpansion: ExpansionSystem {
     var isAccessibilityGranted: Bool { AXIsProcessTrusted() }
     var isSecureInputEnabled: Bool { IsSecureEventInputEnabled() }
     var isOwnWindowKey: Bool { NSApp.keyWindow != nil }
+    /// AppKit reports the window of every `runModal` session: alerts, open and save panels.
+    var isOwnDialogOpen: Bool { NSApp.modalWindow != nil }
 
     func isOwnWindow(at point: CGPoint) -> Bool {
         // AppKit counts from the bottom of the primary screen, events from its top.

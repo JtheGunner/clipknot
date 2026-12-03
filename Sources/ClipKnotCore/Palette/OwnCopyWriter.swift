@@ -38,6 +38,8 @@ public struct OwnCopyWriter: @unchecked Sendable {
         return pasteboard.setData(image.data, forType: type)
     }
 
+    var pasteboardName: NSPasteboard.Name { pasteboard.name }
+
     /// The pasteboard's change count; it grows with every write by any app.
     public var changeCount: Int { pasteboard.changeCount }
 

@@ -235,6 +235,8 @@ Run on a bundle with the real permission dialogs; a sandbox run reads no keys. S
 - [ ] `;hi` typed into Spotlight opens no form and changes nothing.
 - [ ] Typing on without a pause (`;sn` directly followed by more text), also with a large image on the clipboard, deletes nothing.
 - [ ] While the `;hi` form is open, switch to another app and lock the screen: afterwards a half-typed abbreviation does not fire.
+- [ ] Choose a template with fields in the palette and leave its form open: typing `;sn` in another app changes nothing, and after "Einfügen" with clipboard restore on the previous clipboard is back. Typing `;sn` in another app while a file dialog of the filter editor is open changes nothing either, and after closing any of these dialogs `;sn` is replaced again.
+- [ ] Lock the screen while the `;hi` form is open, unlock and confirm: nothing is deleted and "Das Kürzel wurde nicht ersetzt." appears.
 - [ ] Removing the only abbreviation, or deleting its snippet or template, stops the expansion without switching apps first.
 - [ ] `x;sn` typed in one go does nothing; `(;sn` and ` ;sn` fire. `;s`, wait 6 seconds, `n` does nothing. `;s`, click, `n` does nothing. `;sx`, Backspace, `n` fires.
 - [ ] On a Swiss German layout an abbreviation with an Option character (`@sn`) fires.

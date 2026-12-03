@@ -135,7 +135,7 @@ public final class TextExpander {
         guard !abbreviations.isEmpty else { return stop() }
         detector.setAbbreviations(abbreviations)
         guard !tap.isRunning else { return }
-        clear()
+        forgetTypedText()
         if !tap.start({ [weak self] event in self?.handle(event) }) {
             onError(TextExpanderError.tapUnavailable)
         }
@@ -143,12 +143,18 @@ public final class TextExpander {
 
     /// Another app came to the front: forget what was typed and look again at what applies.
     public func applicationDidChange() {
-        clear()
+        forgetTypedText()
         refresh()
     }
 
-    /// Forgets what was typed, for example when the Mac sleeps or the screen locks.
+    /// The Mac sleeps or the screen locks: forgets what was typed and gives up a replacement
+    /// that is under way.
     public func clear() {
+        replacement?.isDisturbed = true
+        forgetTypedText()
+    }
+
+    private func forgetTypedText() {
         detector.reset()
         typingContext = []
         cancelIdleReset?()
@@ -161,7 +167,7 @@ public final class TextExpander {
         // Without the tap, input into the target would go unnoticed.
         replacement?.isDisturbed = true
         if tap.isRunning { tap.stop() }
-        clear()
+        forgetTypedText()
         detector.setAbbreviations([])
     }
 
@@ -192,16 +198,22 @@ public final class TextExpander {
         if disturbsReplacement(event, isOwnWindowKey: isOwnWindowKey) {
             replacement?.isDisturbed = true
         }
-        // ClipKnot's own windows, the palette included, are never read.
-        if isOwnWindowKey { return clear() }
-        guard case .key(let stroke) = event else { return clear() }
-        guard !system.isSecureInputEnabled, hasPermissions else { return clear() }
+        // ClipKnot's own windows, the palette included, are never read. While one of its dialogs
+        // is open or it pastes, nothing is read at all: a dialog can hold up the typing pause and
+        // the observers, and a replacement would get in the way of the paste.
+        if isOwnWindowKey || system.isOwnDialogOpen || coordinator.isPasting {
+            return forgetTypedText()
+        }
+        guard case .key(let stroke) = event else { return forgetTypedText() }
+        guard !system.isSecureInputEnabled, hasPermissions else { return forgetTypedText() }
         let frontmost = system.frontmostApp
         let focused = system.focusedApp
-        guard !isExcluded(frontmost: frontmost, focused: focused) else { return clear() }
+        guard !isExcluded(frontmost: frontmost, focused: focused) else {
+            return forgetTypedText()
+        }
         let context = [frontmost?.processID, focused?.processID]
         if context != typingContext {
-            clear()
+            forgetTypedText()
             typingContext = context
         }
 
@@ -218,7 +230,9 @@ public final class TextExpander {
             }
         }
         cancelIdleReset?()
-        cancelIdleReset = scheduleIdleReset(Self.typingPause) { [weak self] in self?.clear() }
+        cancelIdleReset = scheduleIdleReset(Self.typingPause) { [weak self] in
+            self?.forgetTypedText()
+        }
         watchSecureInput()
     }
 
@@ -230,7 +244,7 @@ public final class TextExpander {
             [weak self] in
             guard let self else { return }
             cancelSecureInputCheck = nil
-            if system.isSecureInputEnabled { clear() } else { watchSecureInput() }
+            if system.isSecureInputEnabled { forgetTypedText() } else { watchSecureInput() }
         }
     }
 
@@ -313,6 +327,7 @@ public final class TextExpander {
         // Typed on or moved elsewhere before the form could open: it would only abort after
         // being filled in. The input count is compared last, as before the backspaces.
         guard let replacement, !replacement.isDisturbed,
+            !system.isOwnDialogOpen, !coordinator.isPasting,
             system.frontmostApp?.processID == target.processID,
             system.focusedApp?.processID == replacement.focusedProcessID,
             system.inputEventCount == replacement.inputCount
@@ -372,7 +387,8 @@ public final class TextExpander {
     /// count is compared last, so that input during the other checks counts as well.
     private func deleteAbbreviation() -> Bool {
         guard let replacement, !replacement.isDisturbed, control.isEnabled, hasPermissions,
-            !system.isSecureInputEnabled, system.isSecureFieldFocused == false,
+            !system.isOwnDialogOpen, !system.isSecureInputEnabled,
+            system.isSecureFieldFocused == false,
             system.frontmostApp?.processID == replacement.target.processID,
             system.focusedApp?.processID == replacement.focusedProcessID,
             !isExcluded(frontmost: system.frontmostApp, focused: system.focusedApp),

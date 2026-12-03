@@ -11,6 +11,8 @@ public protocol ExpansionSystem {
     var isSecureInputEnabled: Bool { get }
     /// Whether a window or panel of ClipKnot takes the keyboard.
     var isOwnWindowKey: Bool { get }
+    /// Whether a modal dialog of ClipKnot is open, whether or not it has the keyboard.
+    var isOwnDialogOpen: Bool { get }
     /// Whether a click at this point, in global display coordinates with the origin at the top
     /// left, hits a window of ClipKnot. False when unknown.
     func isOwnWindow(at point: CGPoint) -> Bool

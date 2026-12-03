@@ -10,9 +10,12 @@ private final class FakePasteSystem: PasteSystem {
     private(set) var events: [String] = []
     /// Runs when the paste is posted, to look at the pasteboard at that moment.
     var onPaste: (() -> Void)?
+    /// Runs while the activation is awaited, for what overlaps a paste.
+    var whileActivating: (() async -> Void)?
 
     func activate(_ target: PasteTarget) async -> Bool {
         events.append("activate:\(target.processID)")
+        await whileActivating?()
         return activationSucceeds
     }
 
@@ -153,6 +156,104 @@ private final class FakePasteSystem: PasteSystem {
             .paste("hello", into: target, restorePrevious: true)
 
         #expect(pasteboard.string(forType: .string) == nil)
+    }
+}
+
+/// Two pastes on one pasteboard that overlap, as an expansion and the palette can.
+@MainActor
+@Suite struct OverlappingPasteTests {
+    private let target = PasteTarget(processID: 42, bundleID: "com.example.editor")
+    private let pasteboard: NSPasteboard
+    private let first = FakePasteSystem()
+    private let second = FakePasteSystem()
+
+    init() {
+        pasteboard = NSPasteboard(
+            name: NSPasteboard.Name("li.wuermli.clipknot.test.\(UUID().uuidString)"))
+        pasteboard.declareTypes([.string], owner: nil)
+        pasteboard.setString("before", forType: .string)
+    }
+
+    private func coordinator(_ system: FakePasteSystem) -> PasteCoordinator {
+        PasteCoordinator(
+            writer: OwnCopyWriter(pasteboard: pasteboard), system: system, sleep: { _ in })
+    }
+
+    private var clipboard: String? { pasteboard.string(forType: .string) }
+
+    @Test func aPasteDuringAnotherPasteRestoresWhatTheUserHad() async {
+        defer { pasteboard.releaseGlobally() }
+        let other = coordinator(second)
+        first.whileActivating = {
+            await other.paste("two", into: target, restorePrevious: true)
+        }
+
+        await coordinator(first).paste("one", into: target, restorePrevious: true)
+
+        #expect(clipboard == "before")
+    }
+
+    @Test func aPasteDuringAReplacementTakesOverTheClipboardAndStopsIt() async {
+        defer { pasteboard.releaseGlobally() }
+        let other = coordinator(second)
+        first.whileActivating = {
+            await other.paste("two", into: target, restorePrevious: true)
+        }
+        var askedToDelete = false
+
+        let replaced = await coordinator(first).replace(with: "one", into: target) {
+            askedToDelete = true
+            return true
+        }
+
+        #expect(!replaced)
+        #expect(!askedToDelete)
+        #expect(first.events == ["activate:42"])
+        #expect(clipboard == "before")
+    }
+
+    @Test func noReplacementStartsWhileAPasteIsUnderWay() async {
+        defer { pasteboard.releaseGlobally() }
+        let expansion = coordinator(second)
+        var replaced: Bool?
+        first.whileActivating = {
+            replaced = await expansion.replace(with: "two", into: target) { true }
+        }
+
+        await coordinator(first).paste("one", into: target, restorePrevious: true)
+
+        #expect(replaced == false)
+        #expect(second.events.isEmpty)
+        #expect(clipboard == "before")
+    }
+
+    @Test func aReplacementDeletesNothingAfterTheUserCopiedSomethingElse() async {
+        defer { pasteboard.releaseGlobally() }
+        first.whileActivating = {
+            pasteboard.declareTypes([.string], owner: nil)
+            pasteboard.setString("copied meanwhile", forType: .string)
+        }
+        var askedToDelete = false
+
+        let replaced = await coordinator(first).replace(with: "one", into: target) {
+            askedToDelete = true
+            return true
+        }
+
+        #expect(!replaced)
+        #expect(!askedToDelete)
+        #expect(clipboard == "copied meanwhile")
+    }
+
+    /// A copy that stays on the clipboard is the user's content from then on.
+    @Test func aPasteAfterACopyThatStayedRestoresThatCopy() async {
+        defer { pasteboard.releaseGlobally() }
+        let paster = coordinator(first)
+        await paster.paste("stays", into: nil, restorePrevious: true)
+
+        await paster.paste("one", into: target, restorePrevious: true)
+
+        #expect(clipboard == "stays")
     }
 }
 

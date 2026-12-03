@@ -56,6 +56,11 @@ public final class PasteCoordinator {
     private let system: any PasteSystem
     private let restoreDelay: Duration
     private let sleep: @MainActor (Duration) async -> Void
+    private let activity: PasteActivity
+
+    /// Whether a paste, of any coordinator on this pasteboard, is under way. A replacement of
+    /// typed text does not count.
+    var isPasting: Bool { activity.runningPastes > 0 }
 
     /// The restore delay is how long the target app gets to read the pasteboard before the
     /// previous content is put back.
@@ -68,6 +73,7 @@ public final class PasteCoordinator {
         self.system = system
         self.restoreDelay = restoreDelay
         self.sleep = sleep
+        activity = PasteActivity.shared(for: writer.pasteboardName)
     }
 
     @discardableResult
@@ -81,7 +87,13 @@ public final class PasteCoordinator {
     public func paste(
         _ content: PasteContent, into target: PasteTarget?, restorePrevious: Bool
     ) async -> PasteOutcome {
-        let backup = restorePrevious ? writer.backup() : nil
+        activity.runningPastes += 1
+        defer { activity.runningPastes -= 1 }
+        // While another paste has its copy on the pasteboard, the user's content is the one that
+        // paste set aside.
+        let backup =
+            restorePrevious
+            ? activity.backup(setAsideAt: writer.changeCount) ?? writer.backup() : nil
         let copied =
             switch content {
             case .text(let text): writer.copy(text)
@@ -90,6 +102,8 @@ public final class PasteCoordinator {
             }
         guard copied else { return .copyFailed }
         let ownChangeCount = writer.changeCount
+        if let backup { activity.setAside(backup, at: ownChangeCount) }
+        defer { activity.release(at: ownChangeCount) }
         guard system.isAccessibilityGranted else { return .copiedOnly(.accessibilityMissing) }
         guard let target else { return .copiedOnly(.noTargetApp) }
         guard await system.activate(target) else { return .copiedOnly(.focusNotReturned) }
@@ -114,19 +128,25 @@ public final class PasteCoordinator {
 
     /// Pastes `text` in place of something the user typed. `willPaste` runs right before the
     /// paste, once the target has the focus and pending input had a chance to be reported; it
-    /// removes the typed text or refuses. The previous clipboard is restored in every case.
-    /// Returns whether the text was pasted.
+    /// removes the typed text or refuses. The previous clipboard is restored, unless something
+    /// else took the pasteboard meanwhile: then nothing is replaced, and the pasteboard is left
+    /// to whoever took it. Nothing starts while a paste is under way. Returns whether the text
+    /// was pasted.
     public func replace(
         with text: String, into target: PasteTarget, willPaste: @MainActor () -> Bool
     ) async -> Bool {
+        guard !isPasting else { return false }
         let backup = writer.backup()
         let copied = writer.copy(text)
         let ownChangeCount = writer.changeCount
+        activity.setAside(backup, at: ownChangeCount)
+        defer { activity.release(at: ownChangeCount) }
         var isReady = false
         if copied, system.isAccessibilityGranted, await system.activate(target) {
             // Reading the pasteboard above can take long and does not let the run loop work.
             await waitForPendingInput()
-            isReady = willPaste()
+            // Command+V would paste whatever took the pasteboard meanwhile.
+            isReady = writer.changeCount == ownChangeCount && willPaste()
         }
         guard isReady else {
             writer.restore(backup, ifChangeCountIs: ownChangeCount)

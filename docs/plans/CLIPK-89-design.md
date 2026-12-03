@@ -93,8 +93,15 @@ Monitoring was granted.
 - Keys still go to the target app until the form has the keyboard. The counters must therefore
   also be unchanged at the moment the form window is key and ClipKnot is active. A form that never
   gets there replaces nothing.
-- The template form is opened from the run loop, not from the main queue, so the typing pause and
-  the app switch, sleep and lock observers keep working while it is open.
+- The template forms, also the palette's, are opened from the run loop, not from the main queue,
+  so the typing pause and the app switch, sleep and lock observers keep working while one is open.
+- Independently of that, nothing is read and the buffer is cleared while any modal dialog of
+  ClipKnot is open (`NSApp.modalWindow`) or while ClipKnot pastes from the palette, the quick
+  paste shortcuts or the paste queue. No form opens and no backspaces are sent then.
+- All pastes on a pasteboard share one state. A paste that starts while another one has its copy
+  on the pasteboard restores the content the other one set aside. A replacement does not start
+  while a paste is under way, and deletes nothing once something else took the pasteboard.
+- Sleep or screen lock gives up a replacement that is under way.
 - A change of an abbreviation, also by deleting its owner or by an import, is reported by the
   database and starts or stops the tap right away.
 - ClipKnot marks its own synthetic events (`eventSourceUserData`) and the tap ignores them.

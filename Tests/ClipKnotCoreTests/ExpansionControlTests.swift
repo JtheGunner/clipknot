@@ -64,4 +64,24 @@ import Testing
         #expect(control.excludedApps == ExpansionControl.presetExcludedApps)
         #expect(reported)
     }
+
+    @Test func unreadableSettingsRefuseEveryChange() throws {
+        let (temp, settings) = try settings()
+        defer { temp.remove() }
+        try settings.set("{", for: "expansion.excludedApps")
+
+        let control = ExpansionControl.loadOrDisabled(settings: settings) { _ in }
+
+        #expect(!control.isReadable)
+        #expect(throws: CaptureControlError.self) { try control.setEnabled(true) }
+        #expect(throws: CaptureControlError.self) {
+            try control.addExcludedApp("com.example.editor")
+        }
+        #expect(throws: CaptureControlError.self) {
+            try control.removeExcludedApp("com.apple.Terminal")
+        }
+        #expect(!control.isEnabled)
+        #expect(control.excludedApps == ExpansionControl.presetExcludedApps)
+        #expect(try settings.string("expansion.excludedApps") == "{")
+    }
 }

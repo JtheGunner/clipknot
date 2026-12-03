@@ -184,6 +184,21 @@ private func makeDatabase() throws -> Database {
         #expect(permissions.requests.isEmpty)
     }
 
+    @Test func unreadableSettingsCannotBeSwitchedOn() throws {
+        let settings = SettingsStore(database: try makeDatabase())
+        try settings.set("{", for: "expansion.excludedApps")
+        let permissions = Permissions()
+        let model = model(
+            permissions,
+            control: ExpansionControl.loadOrDisabled(settings: settings) { _ in })
+
+        model.setExpandsAbbreviations(true)
+
+        #expect(!model.expandsAbbreviations)
+        #expect(model.message?.contains("nicht gelesen") == true)
+        #expect(permissions.requests.isEmpty)
+    }
+
     @Test func excludedAppsCanBeRemovedAndAdded() {
         let control = ExpansionControl(excludedApps: ["com.example.terminal"])
         let model = model(Permissions(), control: control)

@@ -21,6 +21,8 @@ public final class ExpansionControl: @unchecked Sendable {
     ]
 
     private let settings: SettingsStore?
+    /// Why the saved choices could not be read; while set, nothing can be changed.
+    private let loadError: (any Error)?
     private let lock = NSLock()
     private var enabled: Bool
     private var excluded: Set<String>
@@ -29,6 +31,7 @@ public final class ExpansionControl: @unchecked Sendable {
     /// Loads the saved choices. A value that cannot be read throws.
     public init(settings: SettingsStore) throws {
         self.settings = settings
+        loadError = nil
         switch try settings.string(Self.enabledKey) {
         case nil, "0": enabled = false
         case "1": enabled = true
@@ -49,12 +52,20 @@ public final class ExpansionControl: @unchecked Sendable {
         isEnabled: Bool = false, excludedApps: Set<String> = ExpansionControl.presetExcludedApps
     ) {
         settings = nil
+        loadError = nil
         enabled = isEnabled
         excluded = excludedApps
     }
 
-    /// Loads the saved choices; when they cannot be read nothing is expanded, because the list
-    /// of excluded apps is unknown.
+    private init(unreadable error: any Error) {
+        settings = nil
+        loadError = error
+        enabled = false
+        excluded = Self.presetExcludedApps
+    }
+
+    /// Loads the saved choices; when they cannot be read nothing is expanded and nothing can be
+    /// switched on, because the list of excluded apps is unknown.
     public static func loadOrDisabled(
         settings: SettingsStore, onError: (Error) -> Void
     ) -> ExpansionControl {
@@ -62,9 +73,12 @@ public final class ExpansionControl: @unchecked Sendable {
             return try ExpansionControl(settings: settings)
         } catch {
             onError(error)
-            return ExpansionControl()
+            return ExpansionControl(unreadable: error)
         }
     }
+
+    /// False when the saved choices could not be read.
+    public var isReadable: Bool { loadError == nil }
 
     public var isEnabled: Bool { lock.withLock { enabled } }
 
@@ -80,6 +94,7 @@ public final class ExpansionControl: @unchecked Sendable {
 
     /// Saves the choice first; if saving fails the current state stays and the error is thrown.
     public func setEnabled(_ value: Bool) throws {
+        if let loadError { throw loadError }
         try settings?.set(value, for: Self.enabledKey)
         publish { enabled = value }
     }
@@ -102,6 +117,7 @@ public final class ExpansionControl: @unchecked Sendable {
     }
 
     private func saveExcluded(_ apps: Set<String>) throws {
+        if let loadError { throw loadError }
         let data = try JSONEncoder().encode(apps.sorted())
         try settings?.set(String(decoding: data, as: UTF8.self), for: Self.excludedKey)
         publish { excluded = apps }

@@ -330,6 +330,11 @@ public final class SettingsModel {
 
     /// Switches the expansion on or off. Only switching it on asks for the permissions.
     public func setExpandsAbbreviations(_ value: Bool) {
+        guard services.expansion.isReadable else {
+            message =
+                "Die gespeicherten Einstellungen zu den Textkürzeln konnten nicht gelesen werden. Die Funktion bleibt ausgeschaltet."
+            return
+        }
         perform { try services.expansion.setEnabled(value) }
         guard value, expandsAbbreviations, canExpandAbbreviations else { return }
         refreshPermissions()

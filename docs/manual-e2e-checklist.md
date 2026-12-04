@@ -56,6 +56,7 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] Type into a note and into a snippet comment and switch the area at once (⌘1 to ⌘6): both texts are saved.
 - [ ] Switch by keyboard (⌘1 to ⌘6, ⌘[, ⌘]) while a sheet, dialog or help popover is open: nothing stays open or reappears later, and the Bitwarden password field is empty again.
 - [ ] After switching, Delete, ⌘F, ⌘S and ⌘⇧C act on the shown area only, and hovering shows no tooltip of a hidden area.
+- [ ] Visit every area, then press <kbd>Tab</kbd> and <kbd>⇧</kbd><kbd>Tab</kbd> many times (<kbd>⌃</kbd><kbd>Tab</kbd> out of a text editor), also with keyboard navigation switched on in the system settings: the focus stays in the sidebar, the toolbar and the shown area. Typing, <kbd>Space</kbd> and <kbd>Delete</kbd> never change something in another area.
 - [ ] After visiting every area the window can still be made as small as before and resizes smoothly. A module switched off and on again leaves the sidebar and returns.
 
 ## 1c. Templates area

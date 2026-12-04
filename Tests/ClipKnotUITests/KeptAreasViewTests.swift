@@ -88,6 +88,25 @@ private struct HostedRoot: View {
         return Self.textViews(in: content).first { $0.identifier?.rawValue == identifier }
     }
 
+    /// Presses Tab as a user would, then moves on from `view` the way AppKit does for that key.
+    /// Returns the identifier of the view that has the focus then.
+    func tab(from view: NSView, backwards: Bool) async throws -> String? {
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: backwards ? .shift : [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "\t",
+                charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48))
+        // A window that is never shown gets no key events; this still passes the app's monitors.
+        NSApplication.shared.sendEvent(event)
+        if backwards {
+            window.selectKeyView(preceding: view)
+        } else {
+            window.selectKeyView(following: view)
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        return (window.firstResponder as? NSView)?.identifier?.rawValue
+    }
+
     /// Lays the window out until `condition` holds, for at most a minute: other tests can hold the
     /// main actor for seconds.
     func wait(until condition: () -> Bool) async throws {
@@ -163,6 +182,32 @@ struct KeptAreasViewTests {
             NSPoint(x: clipboard.bounds.midX, y: clipboard.bounds.midY), to: nil)
         let hit = content.hitTest(content.superview?.convert(centre, from: nil) ?? centre)
         #expect(hit === clipboard)
+    }
+
+    @Test(arguments: [false, true])
+    func theTabKeyNeverReachesAHiddenArea(backwards: Bool) async throws {
+        let hosted = try await HostedKeptAreas()
+        try await hosted.select(.notes)
+        try await hosted.select(.templates)
+        try await hosted.select(.notes)
+        let shown = try #require(hosted.textView(AppArea.notes.rawValue))
+        hosted.window.recalculateKeyViewLoop()
+        try #require(hosted.window.makeFirstResponder(shown))
+
+        var focused: Set<String> = []
+        var current: NSView = shown
+        for _ in 0..<8 {
+            let identifier = try await hosted.tab(from: current, backwards: backwards)
+            focused.insert(identifier ?? "none")
+            current = try #require(hosted.window.firstResponder as? NSView)
+        }
+
+        #expect(focused == ["sibling", AppArea.notes.rawValue])
+        // The views are out of the way for the key press only.
+        for area in [AppArea.clipboard, .templates, .notes] {
+            let view = try #require(hosted.textView(area.rawValue))
+            #expect(!view.isHiddenOrHasHiddenAncestor)
+        }
     }
 
     @Test func aSwitchedOffAreaIsRemoved() async throws {

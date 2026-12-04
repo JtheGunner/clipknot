@@ -6,8 +6,8 @@ import SwiftUI
 ///
 /// A newly selected area is drawn at once, but the previous area keeps the toolbar until the new
 /// content has reached the screen; building the toolbar in the same update doubles the delay of
-/// a switch. Hidden areas are transparent, take no clicks, are hidden from accessibility and
-/// lose the keyboard focus.
+/// a switch. Hidden areas are transparent, take no clicks, are hidden from accessibility, lose
+/// the keyboard focus and are passed over by the Tab key.
 struct KeptAreasView<Content: View>: View {
     let selected: AppArea
     let available: [AppArea]
@@ -93,7 +93,7 @@ private struct FocusRegionMarker: NSViewRepresentable {
     let region: FocusRegion
 
     func makeNSView(context: Context) -> NSView {
-        let view = NSView()
+        let view = FadedViewsKeyGuard()
         region.marker = view
         return view
     }

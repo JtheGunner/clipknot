@@ -40,6 +40,20 @@ private struct ProbeRoot: View {
     }
 }
 
+private struct DismissalRoot: View {
+    let state: ProbeState
+    let isShown: Binding<Bool>
+
+    var body: some View {
+        Color.clear
+            .dismissedOnAreaLeave(isShown)
+            .onChange(of: state.presence, initial: true) { _, presence in
+                state.seenPresence = presence
+            }
+            .environment(\.areaPresence, state.presence)
+    }
+}
+
 /// The probe in a window that is never shown.
 @MainActor private struct HostedProbe {
     let state: ProbeState
@@ -126,6 +140,33 @@ struct AreaVisitTests {
 
         try await probe.show(.settled)
         #expect(probe.state.calls == ["arrive"])
+    }
+
+    @Test func leavingDismissesWhatWasShown() async throws {
+        let state = ProbeState(presence: .settled)
+        var isShown = true
+        let binding = Binding(get: { isShown }, set: { isShown = $0 })
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 200),
+            styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let host = NSHostingView(
+            rootView: DismissalRoot(state: state, isShown: binding))
+        host.sizingOptions = []
+        window.contentView = host
+        func wait(until condition: () -> Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(60)
+            repeat {
+                window.layoutIfNeeded()
+                try await Task.sleep(for: .milliseconds(10))
+            } while !condition() && ContinuousClock.now < deadline
+            try #require(condition())
+        }
+        try await wait { state.seenPresence == .settled }
+        #expect(isShown)
+
+        state.presence = .hidden
+        try await wait { !isShown }
     }
 
     @Test func pollingRunsOnlyWhileSettled() async throws {

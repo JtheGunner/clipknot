@@ -20,6 +20,11 @@ extension View {
         modifier(AreaVisit(arrive: arrive, leave: leave))
     }
 
+    /// Closes the popover, sheet or dialog behind `isShown` when the area is left.
+    func dismissedOnAreaLeave(_ isShown: Binding<Bool>) -> some View {
+        onAreaVisit(leave: { isShown.wrappedValue = false })
+    }
+
     /// Calls `action` after every `interval` for as long as the area is settled on.
     ///
     /// `action` and `interval` are captured when the area settles, so `action` has to read

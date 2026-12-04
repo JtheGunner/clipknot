@@ -15,6 +15,7 @@ struct HelpButton: View {
                 isHovering = inside
                 if inside { isShown = true }
             }
+            .dismissedOnAreaLeave($isShown)
             .popover(isPresented: $isShown, arrowEdge: .bottom) {
                 Text(text)
                     .font(AreaFont.detail)

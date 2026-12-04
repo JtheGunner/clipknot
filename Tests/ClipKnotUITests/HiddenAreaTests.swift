@@ -33,18 +33,17 @@ private final class CallCounter: @unchecked Sendable {
     func increment() { lock.withLock { calls += 1 } }
 }
 
-/// A table with one date cell, as the areas have them.
-private struct DateTable: View {
+/// A table with one cell, as the areas have them.
+private struct OneCellTable<Cell: View>: View {
     struct Row: Identifiable {
         let id = 0
-        let date: Date
     }
 
-    let date: Date
+    @ViewBuilder let cell: Cell
 
     var body: some View {
-        Table([Row(date: date)]) {
-            TableColumn("Datum") { AreaDateCell(date: $0.date) }
+        Table([Row()]) {
+            TableColumn("Datum") { _ in cell }
         }
     }
 }
@@ -199,13 +198,22 @@ struct HiddenAreaTests {
 
     /// The kept table does not rebuild its cells, so "vor 9 Sek." would stay on screen.
     @Test func returningCountsRelativeDatesAgain() async throws {
+        try await Self.expectTheTimeReadAgainOnReturn(OneCellTable { AreaDateCell(date: Date()) })
+    }
+
+    /// After midnight a kept day header would go on saying "Heute" for yesterday.
+    @Test func returningNamesTheDaysAgain() async throws {
+        try await Self.expectTheTimeReadAgainOnReturn(
+            OneCellTable { ClipboardDayCell(day: Date()) })
+    }
+
+    private static func expectTheTimeReadAgainOnReturn(_ content: some View) async throws {
         let counter = CallCounter()
         let clock = AreaClock {
             counter.increment()
             return Date()
         }
-        let area = try await HostedArea(
-            DateTable(date: Date()).environment(\.areaClock, clock))
+        let area = try await HostedArea(content.environment(\.areaClock, clock))
         try await area.wait { counter.count > 0 }
 
         try await area.show(.hidden)

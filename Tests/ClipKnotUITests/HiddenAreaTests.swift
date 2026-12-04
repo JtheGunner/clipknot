@@ -24,6 +24,31 @@ private struct PresenceRoot<Content: View>: View {
     }
 }
 
+private final class CallCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls = 0
+
+    var count: Int { lock.withLock { calls } }
+
+    func increment() { lock.withLock { calls += 1 } }
+}
+
+/// A table with one date cell, as the areas have them.
+private struct DateTable: View {
+    struct Row: Identifiable {
+        let id = 0
+        let date: Date
+    }
+
+    let date: Date
+
+    var body: some View {
+        Table([Row(date: date)]) {
+            TableColumn("Datum") { AreaDateCell(date: $0.date) }
+        }
+    }
+}
+
 /// An area in a window that is never shown, with a presence the test drives.
 @MainActor private struct HostedArea {
     let state = PresenceState()
@@ -66,6 +91,14 @@ private struct PresenceRoot<Content: View>: View {
     }
 
     func textView<T: NSTextView>(of type: T.Type) -> T? {
+        func find(in view: NSView) -> T? {
+            if let match = view as? T { return match }
+            return view.subviews.lazy.compactMap { find(in: $0) }.first
+        }
+        return window.contentView.flatMap { find(in: $0) }
+    }
+
+    func view<T: NSView>(ofType type: T.Type) -> T? {
         func find(in view: NSView) -> T? {
             if let match = view as? T { return match }
             return view.subviews.lazy.compactMap { find(in: $0) }.first
@@ -162,6 +195,47 @@ struct HiddenAreaTests {
 
         try await area.show(.settled)
         try await area.wait { model.rows.map(\.row.title).sorted() == ["eins", "zwei"] }
+    }
+
+    /// The kept table does not rebuild its cells, so "vor 9 Sek." would stay on screen.
+    @Test func returningCountsRelativeDatesAgain() async throws {
+        let counter = CallCounter()
+        let clock = AreaClock {
+            counter.increment()
+            return Date()
+        }
+        let area = try await HostedArea(
+            DateTable(date: Date()).environment(\.areaClock, clock))
+        try await area.wait { counter.count > 0 }
+
+        try await area.show(.hidden)
+        try await area.settle()
+        let whileHidden = counter.count
+        try await area.show(.settled)
+
+        try await area.wait { counter.count > whileHidden }
+    }
+
+    @Test func leavingTheSettingsDropsTheTypedSecretException() async throws {
+        let model = SettingsModel(
+            services: SettingsServices(
+                capture: CaptureControl(), limits: CaptureLimits(),
+                retention: ClipboardRetention(), paste: PasteControl(),
+                snippetCapture: SnippetCaptureControl(enabled: false), queue: PasteQueue(),
+                defaults: try #require(
+                    UserDefaults(suiteName: "HiddenAreaTests-\(UUID().uuidString)"))))
+        let area = try await HostedArea(Form { SettingsSecretsSection(model: model) })
+        let field = try #require(area.view(ofType: NSSecureTextField.self))
+        try #require(area.window.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        editor.insertText("hunter2", replacementRange: NSRange(location: 0, length: 0))
+        try await area.settle()
+        try #require(field.stringValue == "hunter2")
+
+        try await area.show(.hidden)
+        try await area.settle()
+
+        #expect(area.view(ofType: NSSecureTextField.self)?.stringValue == "")
     }
 
     @Test func returningToTheClipboardAreaKeepsTheSearch() async throws {

@@ -145,7 +145,8 @@ Monitoring was granted.
 ## Limits
 
 - Input methods that compose text (for example for Japanese or Chinese) are not supported.
-- Abbreviations that start with a dead key of the keyboard layout do not trigger.
+- Abbreviations that contain a character typed with a dead key of the keyboard layout do not
+  trigger.
 - Apps that complete or correct text while typing can make the number of backspaces wrong.
 - Apps that expose no accessibility focus get no expansion.
 - A key pressed between the last check and the backspaces cannot be caught.

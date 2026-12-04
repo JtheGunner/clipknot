@@ -73,7 +73,7 @@ Give a snippet or a template an abbreviation such as `;sig`. Typing it in anothe
 
 ClipKnot also forgets the held characters when secure input switches on. Because macOS then reports no key presses, it checks for secure input about ten times a second while characters are held. Secure input that starts and ends between two checks can go unnoticed, and an abbreviation begun before it can then still be completed.
 
-Limits: apps that do not tell macOS which element has the keyboard focus get no expansion (ClipKnot cannot rule out a password field there), input methods that compose text (such as for Japanese or Chinese) are not supported, an abbreviation that starts with a dead key does not fire, and apps that correct or complete text while you type can make the wrong number of characters disappear.
+Limits: apps that do not tell macOS which element has the keyboard focus get no expansion (ClipKnot cannot rule out a password field there), input methods that compose text (such as for Japanese or Chinese) are not supported, an abbreviation that contains a character typed with a dead key (wherever it stands) does not fire, and apps that correct or complete text while you type can make the wrong number of characters disappear.
 
 ---
 

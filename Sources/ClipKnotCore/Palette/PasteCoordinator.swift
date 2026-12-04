@@ -121,6 +121,12 @@ public final class PasteCoordinator {
         return .pasted
     }
 
+    /// Brings the target back to the front without pasting. A target that does not get there is
+    /// left as it is: nothing depends on it.
+    func returnFocus(to target: PasteTarget) async {
+        _ = await system.activate(target)
+    }
+
     /// Returns once input that is still pending had a chance to be reported.
     func waitForPendingInput() async {
         await sleep(Self.pendingInputDelay)

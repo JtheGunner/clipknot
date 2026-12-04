@@ -346,17 +346,29 @@ private final class Flag {
         #expect(harness.system.pastedTexts == ["Hallo Welt"])
     }
 
-    @Test func cancellingTheFormLeavesTheTypedText() async throws {
+    /// Showing the form brings ClipKnot to the front. Cancelling gives the focus back, unless
+    /// the user has switched to another app meanwhile.
+    @Test(arguments: [true, false])
+    func cancellingTheFormLeavesTheTypedText(isClipKnotStillInFront: Bool) async throws {
         let harness = try Harness()
         defer { harness.cleanUp() }
         try harness.addTemplate("Hallo {{name}}", abbreviation: ";hi")
         harness.expander.refresh()
+        let changeCount = harness.pasteboard.changeCount
+        harness.whileFormIsOpen = { [unowned harness] in
+            harness.system.frontmostApp =
+                isClipKnotStillInFront
+                ? PasteTarget(processID: 1, bundleID: AppInfo.bundleIdentifier)
+                : PasteTarget(processID: 9, bundleID: "com.example.other")
+        }
 
         harness.type(";hi")
         await harness.settle()
 
-        #expect(harness.system.events.isEmpty)
+        #expect(harness.system.events == (isClipKnotStillInFront ? ["activate:42"] : []))
+        #expect(harness.pasteboard.changeCount == changeCount)
         #expect(harness.clipboard == "before")
+        #expect(harness.failures == 0)
     }
 
     @Test(arguments: [true, false])

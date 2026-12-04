@@ -337,7 +337,11 @@ public final class TextExpander {
             return
         }
         let values = askFields(name, fields) { [weak self] in self?.formTookKeyboard() }
-        guard let values else { return finish() }
+        guard let values else {
+            finish()
+            returnFocus(to: target)
+            return
+        }
         // A form that never had the keyboard leaves open where the typing went.
         if self.replacement?.phase != .formHasKeyboard { self.replacement?.isDisturbed = true }
         self.replacement?.phase = .formClosed
@@ -369,6 +373,13 @@ public final class TextExpander {
     private func finish() {
         replacement = nil
         isReplacing = false
+    }
+
+    /// The form brought ClipKnot to the front. A user who has switched to another app since then
+    /// stays there.
+    private func returnFocus(to target: PasteTarget) {
+        guard system.frontmostApp?.bundleID == AppInfo.bundleIdentifier else { return }
+        pendingReplacement = Task { [coordinator] in await coordinator.returnFocus(to: target) }
     }
 
     private func paste(

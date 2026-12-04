@@ -12,8 +12,8 @@ first and the code follows them.
 key / click -> CGEventTap (listen only) -> TextExpander -> AbbreviationDetector (memory)
                                               | match
                                               v
-              text_expansions -> checks -> PasteCoordinator: copy -> checks -> backspaces
-                                                             -> Command+V -> restore clipboard
+              text_expansions -> checks -> PasteCoordinator: back up -> checks -> backspaces
+                                                     -> copy -> Command+V -> restore clipboard
 ```
 
 ## Privacy boundaries
@@ -77,8 +77,9 @@ Monitoring was granted.
   leaves the typed text. The form is not offered while a panel of another app holds the keyboard,
   because closing the form would paste into the app behind that panel.
 - ClipKnot sends as many backspaces as the abbreviation has characters and pastes through
-  `PasteCoordinator`. The previous clipboard is always restored, also when the replacement is
-  aborted. As for every restore, a clipboard that held concealed or secret content is left empty.
+  `PasteCoordinator`. The pasteboard is written only after the last check, so an aborted
+  replacement leaves it untouched. After a replacement the previous clipboard is restored. As for
+  every restore, a clipboard that held concealed or secret content is then left empty.
 - The checks (permissions, secure input, secure field, target app still frontmost, keyboard focus
   still in the app the abbreviation was typed in, nothing typed in the meantime) run again right
   before the backspaces. The focus check covers a panel that closes or appears without any input

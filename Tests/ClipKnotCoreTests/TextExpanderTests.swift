@@ -523,6 +523,20 @@ private final class Flag {
         #expect(harness.clipboard == "before")
     }
 
+    @Test func anAbortedReplacementKeepsACopiedPassword() async throws {
+        let harness = try harness()
+        defer { harness.cleanUp() }
+        harness.pasteboard.declareTypes(
+            [.string, .init("org.nspasteboard.ConcealedType")], owner: nil)
+        harness.pasteboard.setString("hunter2", forType: .string)
+
+        harness.type(";gkx")
+        await harness.settle()
+
+        #expect(!harness.system.events.contains("paste"))
+        #expect(harness.clipboard == "hunter2")
+    }
+
     // MARK: - Input the tap has not reported yet
 
     @Test(arguments: [true, false])

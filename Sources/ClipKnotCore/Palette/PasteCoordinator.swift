@@ -126,29 +126,29 @@ public final class PasteCoordinator {
         await sleep(Self.pendingInputDelay)
     }
 
-    /// Pastes `text` in place of something the user typed. `willPaste` runs right before the
-    /// paste, once the target has the focus and pending input had a chance to be reported; it
-    /// removes the typed text or refuses. The previous clipboard is restored, unless something
-    /// else took the pasteboard meanwhile: then nothing is replaced, and the pasteboard is left
-    /// to whoever took it. Nothing starts while a paste is under way. Returns whether the text
-    /// was pasted.
+    /// Pastes `text` in place of something the user typed. `willPaste` runs once the target has
+    /// the focus and pending input had a chance to be reported; it removes the typed text or
+    /// refuses. The pasteboard is written only after that, so a replacement that is given up
+    /// leaves it untouched: content that cannot be backed up, such as a secret, would be lost
+    /// otherwise. After the paste the previous clipboard is restored. When something else took
+    /// the pasteboard meanwhile, nothing is replaced. Nothing starts while a paste is under way.
+    /// Returns whether the text was pasted.
     public func replace(
         with text: String, into target: PasteTarget, willPaste: @MainActor () -> Bool
     ) async -> Bool {
-        guard !isPasting else { return false }
+        guard !isPasting, system.isAccessibilityGranted else { return false }
+        let originalChangeCount = writer.changeCount
         let backup = writer.backup()
+        guard await system.activate(target) else { return false }
+        // Reading the pasteboard above can take long and does not let the run loop work.
+        await waitForPendingInput()
+        // The backup no longer is the user's content once something else took the pasteboard.
+        guard writer.changeCount == originalChangeCount, willPaste() else { return false }
         let copied = writer.copy(text)
         let ownChangeCount = writer.changeCount
         activity.setAside(backup, at: ownChangeCount)
         defer { activity.release(at: ownChangeCount) }
-        var isReady = false
-        if copied, system.isAccessibilityGranted, await system.activate(target) {
-            // Reading the pasteboard above can take long and does not let the run loop work.
-            await waitForPendingInput()
-            // Command+V would paste whatever took the pasteboard meanwhile.
-            isReady = writer.changeCount == ownChangeCount && willPaste()
-        }
-        guard isReady else {
+        guard copied else {
             writer.restore(backup, ifChangeCountIs: ownChangeCount)
             return false
         }

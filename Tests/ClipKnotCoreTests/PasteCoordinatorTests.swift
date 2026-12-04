@@ -245,6 +245,26 @@ private final class FakePasteSystem: PasteSystem {
         #expect(clipboard == "copied meanwhile")
     }
 
+    @Test func aPasteWhileAReplacementAwaitsItsRestoreRestoresWhatTheUserHad() async {
+        defer { pasteboard.releaseGlobally() }
+        let other = coordinator(second)
+        var waits = 0
+        let expansion = PasteCoordinator(
+            writer: OwnCopyWriter(pasteboard: pasteboard), system: first,
+            sleep: { _ in
+                // The first wait is the one for pending input, the second the restore delay.
+                waits += 1
+                guard waits == 2 else { return }
+                await other.paste("two", into: target, restorePrevious: true)
+            })
+
+        let replaced = await expansion.replace(with: "one", into: target) { true }
+
+        #expect(replaced)
+        #expect(second.events == ["activate:42", "paste"])
+        #expect(clipboard == "before")
+    }
+
     /// A copy that stays on the clipboard is the user's content from then on.
     @Test func aPasteAfterACopyThatStayedRestoresThatCopy() async {
         defer { pasteboard.releaseGlobally() }
@@ -254,6 +274,58 @@ private final class FakePasteSystem: PasteSystem {
         await paster.paste("one", into: target, restorePrevious: true)
 
         #expect(clipboard == "stays")
+    }
+}
+
+/// An aborted replacement of a secret could not put it back, so it must never take it away.
+@MainActor
+@Suite struct AbortedReplacementTests {
+    enum Abort: CaseIterable {
+        case refused, activationFails, accessibilityMissing
+    }
+
+    enum Secret: CaseIterable {
+        case markedConcealed, flaggedByTheDetector
+
+        var text: String {
+            switch self {
+            case .markedConcealed: "hunter2"
+            // The documented AWS example key, built from parts so no secret scanner trips on it.
+            case .flaggedByTheDetector: "AKIA" + "IOSFODNN7EXAMPLE"
+            }
+        }
+
+        func put(on pasteboard: NSPasteboard) {
+            let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+            let marker = self == .markedConcealed ? [concealed] : []
+            pasteboard.declareTypes([.string] + marker, owner: nil)
+            pasteboard.setString(text, forType: .string)
+        }
+    }
+
+    private let target = PasteTarget(processID: 42, bundleID: "com.example.editor")
+
+    @Test(arguments: Abort.allCases, Secret.allCases)
+    func anAbortedReplacementLeavesASecretOnThePasteboard(abort: Abort, secret: Secret) async {
+        let pasteboard = NSPasteboard(
+            name: NSPasteboard.Name("li.wuermli.clipknot.test.\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        secret.put(on: pasteboard)
+        let changeCount = pasteboard.changeCount
+        let system = FakePasteSystem()
+        system.activationSucceeds = abort != .activationFails
+        system.isAccessibilityGranted = abort != .accessibilityMissing
+        let coordinator = PasteCoordinator(
+            writer: OwnCopyWriter(pasteboard: pasteboard), system: system, sleep: { _ in })
+
+        let replaced = await coordinator.replace(with: "one", into: target) {
+            abort != .refused
+        }
+
+        #expect(!replaced)
+        #expect(!system.events.contains("paste"))
+        #expect(pasteboard.string(forType: .string) == secret.text)
+        #expect(pasteboard.changeCount == changeCount)
     }
 }
 

@@ -274,6 +274,7 @@ Run on a bundle with the real permission dialogs; a sandbox run reads no keys. S
 - [ ] `;hi` directly followed by more typing, before the form has appeared, deletes nothing.
 - [ ] `;hi` typed into Spotlight opens no form and changes nothing.
 - [ ] Typing on without a pause (`;sn` directly followed by more text), also with a large image on the clipboard, deletes nothing.
+- [ ] Copy a password in a password manager, switch to TextEdit and type `;sn` directly followed by more text: nothing is deleted and Command+V still pastes the password. After a successful `;sn` the clipboard is empty.
 - [ ] While the `;hi` form is open, switch to another app and lock the screen: afterwards a half-typed abbreviation does not fire.
 - [ ] Choose a template with fields in the palette and leave its form open: typing `;sn` in another app changes nothing, and after "Einfügen" with clipboard restore on the previous clipboard is back. Typing `;sn` in another app while a file dialog of the filter editor is open changes nothing either, and after closing any of these dialogs `;sn` is replaced again.
 - [ ] Lock the screen while the `;hi` form is open, unlock and confirm: nothing is deleted and "Das Kürzel wurde nicht ersetzt." appears.

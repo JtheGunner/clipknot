@@ -163,4 +163,25 @@ struct HiddenAreaTests {
         try await area.show(.settled)
         try await area.wait { model.rows.map(\.row.title).sorted() == ["eins", "zwei"] }
     }
+
+    @Test func returningToTheClipboardAreaKeepsTheSearch() async throws {
+        let database = try Self.makeDatabase()
+        _ = try ContentStore(database: database).record(text: "eins")
+        let model = ClipboardModel(
+            database: database,
+            services: ClipboardServices(
+                notes: NoteStore(database: database), loadImage: { _ in nil },
+                loadFlavours: { _ in [:] },
+                copyWriter: OwnCopyWriter(pasteboard: Self.makePasteboard())),
+            thumbnails: ThumbnailCache())
+        let area = try await HostedArea(ClipboardAreaView(model: model))
+        try await area.wait { model.rows.count == 1 }
+        model.setQuery("eins")
+
+        try await area.show(.hidden)
+        try await area.show(.settled)
+        try await area.settle()
+
+        #expect(model.query == "eins")
+    }
 }

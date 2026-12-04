@@ -10,6 +10,8 @@ struct ClipboardAreaView: View {
     @State private var sheet: Sheet?
     @State private var choosesExportFolder = false
     @State private var asksAboutNotSecret = false
+    /// Whether this view has opened the model; later arrivals keep what is shown.
+    @State private var hasOpened = false
     @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     private enum Sheet: Identifiable {
@@ -52,7 +54,10 @@ struct ClipboardAreaView: View {
             if case .success(let url) = $0 { model.export(to: url) }
         }
         .onAreaVisit(
-            arrive: { model.open() },
+            arrive: {
+                if hasOpened { model.revisit() } else { model.open() }
+                hasOpened = true
+            },
             leave: {
                 sheet = nil
                 choosesExportFolder = false

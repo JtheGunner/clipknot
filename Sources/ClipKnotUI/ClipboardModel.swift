@@ -176,6 +176,17 @@ public final class ClipboardModel {
         shownChangeToken = try? browser.changeToken()
     }
 
+    /// Coming back to the area: the search, the filters, the loaded pages and the selection stay,
+    /// and everything shown is read again. The change fingerprint does not cover every change,
+    /// such as pinning from the palette, so this does not depend on it.
+    public func revisit() {
+        lastDeletedID = nil
+        // Mid-action nothing moves; the next poll looks again.
+        guard !isWorkingOnSecret, !isExporting else { return }
+        shownChangeToken = try? browser.changeToken()
+        refreshKeepingView()
+    }
+
     // MARK: - Keeping up with changes
 
     /// Copies, the "Kein Secret" notification action and other writers change the database while
@@ -193,13 +204,13 @@ public final class ClipboardModel {
         return true
     }
 
-    /// Reloads the lists and puts the selection back.
+    /// Reloads the lists, as far as they were loaded, and puts the selection back.
     func refreshKeepingView() {
         let keptContentID = selectedRow?.row.contentID
         // A merged topic is gone from the choices, and the filter on it is dropped there.
         reloadChoices()
         updateBaseHeader()
-        reloadRows()
+        reloadRows(keepingLoadedPages: true)
         if let keptContentID { reselect(contentID: keptContentID) }
     }
 
@@ -336,9 +347,9 @@ public final class ClipboardModel {
 
     var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    func reloadRows() {
+    func reloadRows(keepingLoadedPages: Bool = false) {
         entriesExhausted = true
-        searchRowLimit = Self.searchLimit
+        if !keepingLoadedPages { searchRowLimit = Self.searchLimit }
         do {
             let hits = try searchHits(limit: searchRowLimit)
             setRows(rows(from: hits))

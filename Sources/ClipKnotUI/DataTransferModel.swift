@@ -97,7 +97,10 @@ public final class DataTransferModel {
         ]
         .filter { $0.0 > 0 }
         .map { "\($0.0) \($0.1)" }
-        return "Importiert: " + parts.joined(separator: ", ") + "."
+        let imported = "Importiert: " + parts.joined(separator: ", ") + "."
+        guard report.abbreviationsNotImported > 0 else { return imported }
+        return imported
+            + " \(report.abbreviationsNotImported) Kürzel nicht übernommen (schon vergeben oder nicht zulässig)."
     }
 
     static func message(for error: Error) -> String {

@@ -13,6 +13,16 @@ import Testing
         #expect(DataTransferModel.summary(of: report) == "Importiert: 3 Zwischenablage, 1 Notizen.")
     }
 
+    @Test func theSummaryNamesTheAbbreviationsNotTakenOver() {
+        var report = BackupImportReport()
+        report.snippets = 2
+        report.abbreviationsNotImported = 1
+        #expect(
+            DataTransferModel.summary(of: report)
+                == "Importiert: 2 Snippets. 1 Kürzel nicht übernommen (schon vergeben oder nicht zulässig)."
+        )
+    }
+
     @Test func anImportOfKnownDataSaysSo() {
         #expect(
             DataTransferModel.summary(of: BackupImportReport()).hasPrefix("Nichts importiert"))

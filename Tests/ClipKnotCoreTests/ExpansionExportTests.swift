@@ -40,8 +40,9 @@ import Testing
             try DataExporter(database: database).document(includesBinary: true)
         }
 
-        func importing(_ document: ExportDocument) throws {
-            _ = try BackupImporter(database: database).run(document)
+        @discardableResult
+        func importing(_ document: ExportDocument) throws -> BackupImportReport {
+            try BackupImporter(database: database).run(document)
         }
 
         func abbreviations() throws -> [String] {
@@ -60,7 +61,9 @@ import Testing
         try source.addTemplate("Gruss", abbreviation: ";gr")
         let data = try JSONEncoder().encode(source.document())
 
-        try target.importing(try JSONDecoder().decode(ExportDocument.self, from: data))
+        let report = try target.importing(try JSONDecoder().decode(ExportDocument.self, from: data))
+
+        #expect(report.abbreviationsNotImported == 0)
 
         #expect(try target.abbreviations() == [";dp", ";gr"])
         #expect(try target.expansions.content(for: ";dp") == .snippet(text: "docker ps"))
@@ -91,7 +94,9 @@ import Testing
         try source.addTemplate("Gruss", abbreviation: ";gr")
         try target.addTemplate("Vorhanden", abbreviation: ";dpx")
 
-        try target.importing(source.document())
+        let report = try target.importing(source.document())
+
+        #expect(report.abbreviationsNotImported == 1)
 
         #expect(try target.snippets.count() == 1)
         #expect(try target.templates.list().count == 2)
@@ -113,6 +118,33 @@ import Testing
         #expect(try target.abbreviations() == [";old"])
     }
 
+    /// A file snippet whose last variant is stored already, while an earlier one is new, reaches
+    /// the stored snippet and its abbreviation.
+    @Test(arguments: [(";new", 1), (";old", 0)])
+    func onlyAnAbbreviationDifferingFromTheStoredOneIsCounted(
+        imported: String, notImported: Int
+    ) throws {
+        let source = try Fixture()
+        let target = try Fixture()
+        defer {
+            source.temp.remove()
+            target.temp.remove()
+        }
+        try source.addSnippet("docker ps")
+        try target.addSnippet("ls -la", abbreviation: ";old")
+        var document = try source.document()
+        var stored = try #require(try target.document().snippets.first?.variants.first)
+        stored.createdAt = Date()
+        document.snippets[0].variants.append(stored)
+        document.snippets[0].abbreviation = imported
+
+        let report = try target.importing(document)
+
+        #expect(report.snippets == 1)
+        #expect(report.abbreviationsNotImported == notImported)
+        #expect(try target.abbreviations() == [";old"])
+    }
+
     @Test func anInvalidAbbreviationInAnEditedFileIsDropped() throws {
         let source = try Fixture()
         let target = try Fixture()
@@ -124,7 +156,9 @@ import Testing
         var document = try source.document()
         document.templates[0].abbreviation = "has space"
 
-        try target.importing(document)
+        let report = try target.importing(document)
+
+        #expect(report.abbreviationsNotImported == 1)
 
         #expect(try target.templates.list().count == 1)
         #expect(try target.abbreviations().isEmpty)
@@ -145,7 +179,9 @@ import Testing
 
         var document = try source.document()
         document.templates[0].abbreviation = secret
-        try target.importing(document)
+        let report = try target.importing(document)
+
+        #expect(report.abbreviationsNotImported == 1)
         #expect(try target.abbreviations().isEmpty)
     }
 

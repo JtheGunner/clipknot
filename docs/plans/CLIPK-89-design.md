@@ -130,7 +130,8 @@ Monitoring was granted.
   bump. The JSON export and the backup carry it, CSV is unchanged.
 - An abbreviation that looks like a secret is neither exported nor imported.
 - On import a colliding or invalid abbreviation is dropped and the element is imported without
-  it. An abbreviation the element already has is never replaced.
+  it. An abbreviation the element already has is never replaced. The import summary counts the
+  abbreviations of imported elements that were not taken over.
 
 ### Code layout
 

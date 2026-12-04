@@ -79,15 +79,22 @@ extension ClipboardModel {
     /// Puts the shown entry back on the pasteboard. Returns false when nothing could be written.
     @discardableResult
     public func copySelected() -> Bool {
-        guard let detail, !isSecretEntry else { return false }
-        guard detail.kind == ContentKind.image.rawValue else {
+        guard let detail, !isSecretEntry,
+            write(detail.text, contentID: detail.contentID, kind: detail.kind)
+        else { return false }
+        onCopied(.entry(ContentKind(rawValue: detail.kind)))
+        return true
+    }
+
+    private func write(_ text: String, contentID: Int64, kind: String) -> Bool {
+        guard kind == ContentKind.image.rawValue else {
             // The formatting the text was copied with goes along; without it, the plain text.
-            let flavours = (try? services.loadFlavours(detail.contentID)) ?? [:]
-            return services.copyWriter.copy(detail.text, flavours: flavours)
+            let flavours = (try? services.loadFlavours(contentID)) ?? [:]
+            return services.copyWriter.copy(text, flavours: flavours)
         }
         // An image entry's text is only its label: the stored image goes on the pasteboard.
         do {
-            guard let image = try services.loadImage(detail.contentID) else { return false }
+            guard let image = try services.loadImage(contentID) else { return false }
             return services.copyWriter.copyImage(image)
         } catch {
             return false
@@ -254,7 +261,8 @@ extension ClipboardModel {
         if let error = error as? BitwardenError {
             switch error {
             case .locked, .loggedOut:
-                return "Bitwarden ist gesperrt: unter Einstellungen > Bitwarden entsperren."
+                return
+                    "Bitwarden ist gesperrt: unter Einstellungen > Zwischenablage > Bitwarden entsperren."
             case .notInstalled: return "Bitwarden-CLI („bw“) ist nicht installiert."
             case .offline: return "Keine Verbindung zu Bitwarden."
             case .busy: return "Eine Übertragung läuft gerade, bitte gleich nochmal versuchen."

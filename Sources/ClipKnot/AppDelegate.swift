@@ -211,10 +211,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         Self.logger.error(
                             "Capture failed: \(String(describing: error), privacy: .public)")
                     })
+                let copyNotification = CopyNotificationControl.loadOrOn(
+                    settings: SettingsStore(database: database),
+                    onError: { error in
+                        Self.logger.error(
+                            "Copy notification setting not loaded: \(String(describing: error), privacy: .public)"
+                        )
+                    })
+                let copyConfirmation = CopyConfirmation(
+                    control: copyNotification, delivery: SystemNotificationDelivery())
                 // The very pipeline of the capture, secret sink included: `add` parks secrets.
                 let scriptInterface = Self.makeScriptInterface(
                     database: database, pipeline: pipeline,
-                    isException: { parker.isException($0) })
+                    isException: { parker.isException($0) },
+                    onCopied: { copyConfirmation.copied($0) })
                 let watcher = ClipboardWatcher(poller: poller)
                 watcher.start()
                 // The images stored before text recognition existed are read in the background.
@@ -250,7 +260,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     expansions: TextExpansionStore(database: database),
                     imageText: imageTextIndexer, imageTextWorker: imageTextWorker,
                     clipboardRetention: clipboardRetention,
-                    scriptInterface: scriptInterface,
+                    scriptInterface: scriptInterface, copyNotification: copyNotification,
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(
                         database: database, pasteboardsEnabled: { modules.isEnabled(.pasteboards) }),
@@ -274,7 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     clipboard: ClipboardServices(
                         secrets: parker, bitwarden: bitwarden, promoter: snippetPromoter,
                         notes: noteStore, loadImage: loadImage, loadFlavours: loadFlavours),
-                    importer: textImporter)
+                    importer: textImporter, copyConfirmation: copyConfirmation)
             } catch {
                 Self.logger.error(
                     "Capture disabled: \(String(describing: error), privacy: .public)")
@@ -290,7 +300,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// be read stays off. Starts the server when it is on.
     private nonisolated static func makeScriptInterface(
         database: Database, pipeline: CapturePipeline,
-        isException: @escaping @Sendable (String) -> Bool
+        isException: @escaping @Sendable (String) -> Bool,
+        onCopied: @escaping @Sendable (CopiedItem) -> Void
     ) -> ScriptInterfaceRunner {
         let settings = SettingsStore(database: database)
         let interfaceSwitch: ScriptInterfaceSwitch
@@ -305,7 +316,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let handler = ScriptCommandHandler(
             database: database, search: SearchService(database: database),
             filters: { try CustomFilterStore(settings: settings).load().filters },
-            pipeline: pipeline, clipboard: SystemScriptClipboard(), isException: isException)
+            pipeline: pipeline, clipboard: SystemScriptClipboard(), isException: isException,
+            onCopied: onCopied)
         ScriptActions.shared.connect(handler: handler, interfaceSwitch: interfaceSwitch)
         let server = ScriptSocketServer(
             socketURL: scriptSocketURL(), handler: handler, isEnabled: { interfaceSwitch.isOn })
@@ -349,7 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         expansions: TextExpansionStore, imageText: ImageTextIndexer,
         imageTextWorker: ImageTextWorker,
         clipboardRetention: ClipboardRetention, scriptInterface: ScriptInterfaceRunner,
-        bitwarden: BitwardenSync,
+        copyNotification: CopyNotificationControl, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch,
         loadImage: @escaping (Int64) throws -> PasteboardImage?,
         loadFlavours: @escaping (Int64) throws -> [String: Data], suggestions: PasteSuggestions,
@@ -410,6 +422,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 isOn: { scriptInterface.isOn },
                 setOn: { try scriptInterface.setOn($0) },
                 problem: { scriptInterface.problem }),
+            copyNotification: copyNotification,
+            notificationPermission: SettingsServices.NotificationPermissionAccess(
+                current: { await SystemNotificationDelivery.permission() },
+                request: { await SystemNotificationDelivery.requestPermission() }),
             appearance: SettingsServices.AppearanceAccess(
                 current: { Theme.settings }, update: { try Theme.update($0) }),
             launchAtLogin: launchAtLogin, promoter: snippetPromoter, secrets: secrets,
@@ -428,7 +444,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch mode {
         case .snippets: modules?.isEnabled(.snippets) ?? true
         case .templates: modules?.isEnabled(.templates) ?? true
-        case .clipboard, .queue: true
+        case .clipboard, .suggestions, .queue: true
         }
     }
 
@@ -453,11 +469,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Tells the main window that its areas can read and write.
     private func databaseOpened(
-        _ database: Database, clipboard: ClipboardServices, importer: TextImporter
+        _ database: Database, clipboard: ClipboardServices, importer: TextImporter,
+        copyConfirmation: CopyConfirmation
     ) {
         let services = AppServices(
-            database: database, clipboard: clipboard, importer: importer, settings: settingsServices
-        )
+            database: database, clipboard: clipboard, importer: importer,
+            settings: settingsServices, onCopied: { copyConfirmation.copied($0) })
         mainWindowCoordinator.services.markReady(services)
         notes?.attach(area: services.notes)
         let filters = CustomFilterStore(settings: SettingsStore(database: database))

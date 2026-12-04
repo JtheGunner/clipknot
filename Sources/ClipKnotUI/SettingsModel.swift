@@ -46,6 +46,9 @@ public final class SettingsModel {
     public private(set) var suggestsNextPaste = true
     public private(set) var recognisesImageText = false
     public private(set) var capturesSnippets = false
+    public private(set) var notifiesOnCopy = true
+    /// Nil until the system answered, or when it cannot be asked.
+    public private(set) var notificationPermission: NotificationPermission?
     public private(set) var isScriptInterfaceOn = false
     /// Why the scriptable interface is switched on but not listening; nil when all is well.
     public private(set) var scriptInterfaceProblem: String?
@@ -82,6 +85,8 @@ public final class SettingsModel {
     private var hasAskedForExpansionAccessibility = false
     /// The running backfill; tests wait for it.
     var backfillTask: Task<Void, Never>?
+    /// The running read of the notification permission; tests wait for it.
+    var notificationPermissionTask: Task<Void, Never>?
 
     public init(services: SettingsServices) {
         self.services = services
@@ -101,6 +106,7 @@ public final class SettingsModel {
         suggestsNextPaste = services.paste.suggestsNextPaste
         recognisesImageText = services.imageText.isEnabled()
         capturesSnippets = services.snippetCapture.isChosen
+        notifiesOnCopy = services.copyNotification.isOn
         isScriptInterfaceOn = services.scriptInterface.isOn()
         scriptInterfaceProblem = isScriptInterfaceOn ? services.scriptInterface.problem() : nil
         enabledModules = Set(AppModule.allCases.filter { services.modules.isEnabled($0) })
@@ -133,6 +139,28 @@ public final class SettingsModel {
         automationTitle = Self.automationTitle(status.automation)
         inputMonitoringGranted = services.expansionAccess.isInputMonitoringGranted()
         expansionAccessibilityGranted = services.expansionAccess.isAccessibilityGranted()
+        readNotificationPermission()
+    }
+
+    private func readNotificationPermission(
+        after request: @escaping @Sendable () async -> Void = {}
+    ) {
+        let current = services.notificationPermission.current
+        notificationPermissionTask?.cancel()
+        notificationPermissionTask = Task { [weak self] in
+            await request()
+            let permission = await current()
+            guard !Task.isCancelled else { return }
+            self?.notificationPermission = permission
+        }
+    }
+
+    static func notificationTitle(_ permission: NotificationPermission) -> String {
+        switch permission {
+        case .allowed: "Erlaubt"
+        case .denied: "Nicht erlaubt: Systemeinstellungen öffnen …"
+        case .notAsked: "Noch nicht erlaubt: Mitteilungen erlauben …"
+        }
     }
 
     static func automationTitle(_ states: [String: AutomationState]) -> String {
@@ -201,6 +229,10 @@ public final class SettingsModel {
 
     public func setCapturesSnippets(_ value: Bool) {
         perform { try services.snippetCapture.setEnabled(value) }
+    }
+
+    public func setNotifiesOnCopy(_ value: Bool) {
+        perform { try services.copyNotification.setOn(value) }
     }
 
     public func setTrimsWhitespace(_ value: Bool) {
@@ -487,6 +519,18 @@ public final class SettingsModel {
             }
             await MainActor.run { [weak self] in self?.refreshPermissions() }
         }
+    }
+
+    /// Asks the system once; after an answer only System Settings can change it.
+    public func askForNotifications() {
+        guard notificationPermission == .notAsked else {
+            let id = Bundle.main.bundleIdentifier ?? AppInfo.bundleIdentifier
+            let address =
+                "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)"
+            if let url = URL(string: address) { NSWorkspace.shared.open(url) }
+            return
+        }
+        readNotificationPermission(after: services.notificationPermission.request)
     }
 
     public func openPasteboardSettings() {

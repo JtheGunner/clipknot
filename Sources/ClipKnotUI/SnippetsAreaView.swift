@@ -34,8 +34,9 @@ struct SnippetsAreaView: View {
                 filters: {
                     Picker("Sprache", selection: $model.query.language) {
                         Text("Alle Sprachen").tag(SnippetLanguage?.none)
-                        ForEach(SnippetLanguage.allCases, id: \.self) {
-                            Text(SnippetsModel.languageName($0)).tag(SnippetLanguage?.some($0))
+                        Divider()
+                        SnippetLanguageOptions {
+                            Text($0.displayName).tag(SnippetLanguage?.some($0))
                         }
                     }
                     .areaToolbarPicker()
@@ -133,7 +134,7 @@ struct SnippetsAreaView: View {
             columns: {
                 TableColumn("Snippet", sortUsing: SnippetSort(key: .title)) {
                     AreaPrimaryCell(
-                        leading: .tile(SnippetsModel.languageCode($0.language)),
+                        leading: .tile($0.language.shortCode),
                         title: PaletteRow(snippet: $0).title, subtitle: model.subtitle(of: $0),
                         titleStyle: .code, fullText: $0.text, tooltipIncludesSubtitle: true)
                 }
@@ -151,7 +152,7 @@ struct SnippetsAreaView: View {
                 .width(.symbolCount)
                 .customizationID("variants")
                 TableColumn("Sprache", sortUsing: SnippetSort(key: .language)) {
-                    AreaTextCell(text: SnippetsModel.languageName($0.language))
+                    AreaTextCell(text: $0.language.displayName)
                 }
                 .width(.shortLabel)
                 .customizationID("language")
@@ -194,9 +195,9 @@ struct SnippetsAreaView: View {
             startEditing()
         }
         Menu("Sprache ändern", systemImage: "chevron.left.forwardslash.chevron.right") {
-            ForEach(SnippetLanguage.allCases, id: \.self) { language in
+            SnippetLanguageOptions { language in
                 Toggle(
-                    SnippetsModel.languageName(language),
+                    language.displayName,
                     isOn: Binding(
                         get: { model.all.first { $0.id == id }?.language == language },
                         set: { _ in model.changeLanguage(of: id, to: language) }))

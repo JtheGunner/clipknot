@@ -13,7 +13,7 @@ import SwiftUI
 enum AreaColumnWidth: CaseIterable {
     /// A number with a symbol, such as the variants count.
     case symbolCount
-    /// A short label such as a language.
+    /// A short label such as a language, "HCL (Terraform)" being the longest.
     case shortLabel
     /// A state with a symbol and a word, such as "Offen".
     case state
@@ -27,17 +27,26 @@ enum AreaColumnWidth: CaseIterable {
     case total
     /// The icon buttons at the end of a row; fixed, so they do not move between rows.
     case actions
+    /// A name or topic in a table with many columns, cut earlier than `name`.
+    case compactName
+    /// A date written out with the time below the day, for a table with many columns.
+    case stackedDate
+    /// A single icon button at the end of a row; fixed like `actions`.
+    case rowAction
 
     var bounds: (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
         switch self {
         case .symbolCount: (64, 64, 64)
-        case .shortLabel: (70, 70, 80)
+        case .shortLabel: (104, 104, 110)
         case .state: (96, 96, 110)
         case .name: (110, 110, 160)
         case .relativeDate: (120, 120, 130)
         case .absoluteDate: (146, 146, 150)
         case .total: (84, 84, 92)
         case .actions: (64, 64, 64)
+        case .compactName: (84, 84, 160)
+        case .stackedDate: (90, 90, 100)
+        case .rowAction: (36, 36, 36)
         }
     }
 }

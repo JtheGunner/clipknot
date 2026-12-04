@@ -38,6 +38,9 @@ public final class SnippetsModel {
         didSet { if query != oldValue { queryChanged(from: oldValue) } }
     }
 
+    /// Called after a snippet was copied.
+    @ObservationIgnored public var onCopied: @MainActor (CopiedItem) -> Void = { _ in }
+
     private let store: SnippetStore
     private let creator: SnippetCreator
     private let copyWriter: OwnCopyWriter
@@ -117,7 +120,7 @@ public final class SnippetsModel {
     private var detailParts: [String] {
         guard let snippet = selected else { return [] }
         var parts: [String] = []
-        parts.append(Self.languageName(snippet.language))
+        parts.append(snippet.language.displayName)
         if snippet.variantCount > 1 { parts.append("\(snippet.variantCount) Varianten") }
         if let topic = topicByID[snippet.id] { parts.append("Thema: \(topic)") }
         parts.append("angelegt \(AreaDateFormat.absolute(snippet.createdAt))")
@@ -181,8 +184,8 @@ public final class SnippetsModel {
     // MARK: - Actions
 
     public func copySelected() {
-        guard selected != nil else { return }
-        copyWriter.copy(displayedText)
+        guard selected != nil, copyWriter.copy(displayedText) else { return }
+        onCopied(.snippet)
     }
 
     public func deleteSelected() {
@@ -254,12 +257,12 @@ public final class SnippetsModel {
         case .unchanged: return nil
         case .differentShape:
             return refuse(
-                "Die Varianten dieses Snippets haben als \(Self.languageName(language)) nicht mehr denselben Aufbau. Die Sprache bleibt, wie sie ist."
+                "Die Varianten dieses Snippets haben als \(language.displayName) nicht mehr denselben Aufbau. Die Sprache bleibt, wie sie ist."
             )
         case .shapeTaken(let existingID):
             collidingSnippetID = existingID
             return refuse(
-                "Ein anderes Snippet hat als \(Self.languageName(language)) schon diesen Aufbau. Die Sprache bleibt, wie sie ist."
+                "Ein anderes Snippet hat als \(language.displayName) schon diesen Aufbau. Die Sprache bleibt, wie sie ist."
             )
         case .notFound: return refuse("Das Snippet existiert nicht mehr.")
         }
@@ -544,23 +547,6 @@ public final class SnippetsModel {
         case .clipboard: "aus der Zwischenablage übernommen"
         case .manual: "von Hand hinzugefügt"
         case .auto: "automatisch erfasst"
-        }
-    }
-
-    /// The short code on the tile in front of a snippet.
-    public static func languageCode(_ language: SnippetLanguage) -> String {
-        switch language {
-        case .shell: "SH"
-        case .sql: "SQL"
-        case .yaml: "YML"
-        }
-    }
-
-    public static func languageName(_ language: SnippetLanguage) -> String {
-        switch language {
-        case .shell: "Shell"
-        case .sql: "SQL"
-        case .yaml: "YAML"
         }
     }
 }

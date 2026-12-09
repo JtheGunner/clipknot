@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
 ### Added
 
 - Einstellungen > Snippets has «Reste von Passwörtern bereinigen …». It finds snippet texts, comments and topics where an earlier version left the rest of a value behind its placeholder, says how many snippets are affected and removes the rests after a confirmation; this cannot be undone. No snippet is deleted. A text that would then equal one of another snippet is left as it is and reported. Importing a backup removes such rests from snippet texts.

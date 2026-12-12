@@ -12,8 +12,8 @@ public enum SnippetCheck: Sendable, Equatable {
     /// icon and colour of their own.
     public var message: String? {
         switch self {
-        case .valid: "Syntax gültig"
-        case .invalid(let hint): "Syntax ungültig: \(hint)"
+        case .valid: String(localized: "Syntax valid")
+        case .invalid(let hint): String(localized: "Syntax invalid: \(hint)")
         case .notChecked: nil
         }
     }

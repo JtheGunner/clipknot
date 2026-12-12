@@ -44,8 +44,8 @@ struct NoteColorPaletteTests {
 
     @Test func builtInColoursKeepTheirNames() {
         let palette = NoteColorPalette(defaults: makeDefaults())
-        #expect(palette.displayName(of: .yellow) == "Gelb")
-        #expect(palette.displayName(of: .purple) == "Violett")
+        #expect(palette.displayName(of: .yellow) == "Yellow")
+        #expect(palette.displayName(of: .purple) == "Purple")
     }
 
     @Test func aDeletedColourShowsAsYellow() throws {
@@ -54,7 +54,7 @@ struct NoteColorPaletteTests {
         palette.removeColor(id: added.id)
 
         #expect(palette.paperColor(of: added.noteColor) == palette.paperColor(of: .yellow))
-        #expect(palette.displayName(of: added.noteColor) == "Gelb")
+        #expect(palette.displayName(of: added.noteColor) == "Yellow")
         #expect(!palette.choices.contains(added.noteColor))
     }
 

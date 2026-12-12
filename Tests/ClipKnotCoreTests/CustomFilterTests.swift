@@ -77,7 +77,7 @@ import Testing
                 "Liste", shortcut: "Li",
                 steps: [.builtIn(.listAsHTML), .replace(find: "<li>", with: "<li class=\"x\">")]))
         try library.save(
-            filter("Gross", group: "Text", steps: [.builtIn(.uppercase), .suffix("?")]))
+            filter("Large", group: "Text", steps: [.builtIn(.uppercase), .suffix("?")]))
         let data = try library.exportData()
 
         var other = CustomFilterLibrary()
@@ -314,7 +314,7 @@ import Testing
         var library = CustomFilterLibrary()
         try library.save(filter("Liste"))
         try library.importData(Data(document(filters: entry(name: "liste")).utf8))
-        #expect(library.filters.map(\.name) == ["Liste", "liste (importiert)"])
+        #expect(library.filters.map(\.name) == ["Liste", "liste (imported)"])
     }
 
     @Test func importRenamesALongExistingNameWithinTheLimit() throws {
@@ -325,6 +325,6 @@ import Testing
         #expect(library.filters.count == 2)
         #expect(
             library.filters.allSatisfy { $0.name.count <= CustomFilterLibrary.maximumNameLength })
-        #expect(library.filters[1].name.hasSuffix(" (importiert)"))
+        #expect(library.filters[1].name.hasSuffix(" (imported)"))
     }
 }

@@ -7,7 +7,7 @@ import Testing
 @Suite struct SnippetLanguageTests {
     private static let expectedNames = [
         "C", "C#", "C++", "CSS", "Dockerfile", "Go", "HCL (Terraform)", "HTML", "INI", "Java",
-        "JavaScript", "JSON", "Klartext", "Kotlin", "Markdown", "PHP", "PowerShell", "Python",
+        "JavaScript", "JSON", "Plain text", "Kotlin", "Markdown", "PHP", "PowerShell", "Python",
         "Ruby", "Rust", "SCSS", "Shell", "SQL", "Swift", "TOML", "TypeScript", "XML", "YAML",
     ]
     private static let originalLanguages: [SnippetLanguage] = [.shell, .sql, .yaml]

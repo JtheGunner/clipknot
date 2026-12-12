@@ -40,9 +40,10 @@ public enum FilterStep: Equatable, Sendable {
     public var title: String {
         switch self {
         case .builtIn(let filter): filter.title
-        case .prefix(let value): "Präfix «\(value)»"
+        case .prefix(let value): String(localized: "Prefix «\(value)»")
         case .suffix(let value): "Suffix «\(value)»"
-        case .replace(let find, let replacement): "Ersetzen «\(find)» durch «\(replacement)»"
+        case .replace(let find, let replacement):
+            String(localized: "Replace «\(find)» with «\(replacement)»")
         }
     }
 

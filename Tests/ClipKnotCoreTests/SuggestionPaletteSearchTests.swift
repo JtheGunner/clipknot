@@ -71,7 +71,7 @@ import Testing
 
         #expect(rows.map(\.contentID) == [suggested, pinned, favourite])
         #expect(rows.map(\.isSuggested) == [true, false, false])
-        #expect(rows.first?.subtitle.hasPrefix("Vorschlag: Ziel-App · ") == true)
+        #expect(rows.first?.subtitle.hasPrefix("Suggestion: Target app · ") == true)
     }
 
     @Test func listsNoEntryTwice() throws {

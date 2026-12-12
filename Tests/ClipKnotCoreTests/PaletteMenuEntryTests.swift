@@ -20,7 +20,7 @@ import Testing
 
     @Test func titlesAreDistinctFromTheMainWindowEntries() {
         for entry in PaletteMenuEntry.allCases {
-            #expect(entry.title.hasPrefix("Suchpalette: "))
+            #expect(entry.title.hasPrefix("Search palette: "))
         }
     }
 

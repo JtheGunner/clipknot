@@ -12,23 +12,23 @@ public enum CopiedItem: Equatable, Sendable {
     var kindName: String {
         switch self {
         case .snippet: "Snippet"
-        case .note: "Notiz"
+        case .note: String(localized: "Note")
         case .entry(let kind):
             switch kind {
             case .text: "Text"
             case .url: "Link"
-            case .email: "E-Mail-Adresse"
-            case .path: "Pfad"
-            case .command: "Befehl"
+            case .email: String(localized: "Email address")
+            case .path: String(localized: "Path")
+            case .command: String(localized: "Command")
             case .json: "JSON"
             case .stacktrace: "Stacktrace"
             case .code: "Code"
-            case .number: "Zahl"
-            case .color: "Farbe"
-            case .phone: "Telefonnummer"
-            case .image: "Bild"
+            case .number: String(localized: "Number")
+            case .color: String(localized: "Colour")
+            case .phone: String(localized: "Phone number")
+            case .image: String(localized: "Image")
             // A secret entry is never copied by these actions.
-            case .secret, nil: "Eintrag"
+            case .secret, nil: String(localized: "Entry")
             }
         }
     }
@@ -74,7 +74,7 @@ public final class CopyConfirmation: @unchecked Sendable {
         let number = lock.withLock {
             latest += 1
             delivery.deliver(
-                identifier: Self.identifier, title: "In die Zwischenablage kopiert",
+                identifier: Self.identifier, title: String(localized: "Copied to the clipboard"),
                 body: item.kindName)
             return latest
         }

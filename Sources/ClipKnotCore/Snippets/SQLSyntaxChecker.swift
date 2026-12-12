@@ -51,7 +51,7 @@ struct SQLSyntaxChecker {
             }
         }
         closeStatement()
-        if depth > 0 { throw .invalid("Klammer ( nicht geschlossen") }
+        if depth > 0 { throw .invalid(String(localized: "Bracket ( not closed")) }
         // An unknown verb hints at a dialect or a procedure body, where statements may not split
         // the way this checker assumes; only the lexical findings above are certain there.
         if sawUnmodelledStatement || !sawStatement { return .notChecked }
@@ -68,11 +68,11 @@ struct SQLSyntaxChecker {
         case ASCII.slash where bytes.byte(at: index + 1) == ASCII.star: try skipBlockComment()
         case ASCII.hash: throw .notChecked
         case ASCII.singleQuote:
-            try skipQuoted(closing: byte, hint: "Anführungszeichen ' nicht geschlossen")
+            try skipQuoted(closing: byte, hint: String(localized: "Quotation mark ' not closed"))
         case ASCII.doubleQuote:
-            try skipQuoted(closing: byte, hint: "Anführungszeichen \" nicht geschlossen")
+            try skipQuoted(closing: byte, hint: String(localized: "Quotation mark \" not closed"))
         case ASCII.backtick:
-            try skipQuoted(closing: byte, hint: "Backtick ` nicht geschlossen")
+            try skipQuoted(closing: byte, hint: String(localized: "Backtick ` not closed"))
         case ASCII.openBracket: try skipBracketed()
         case ASCII.dollar: try dollar()
         case ASCII.openParen:
@@ -80,7 +80,9 @@ struct SQLSyntaxChecker {
             record(word: nil)
             index += 1
         case ASCII.closeParen:
-            guard depth > 0 else { throw .invalid("Klammer ) ohne öffnende Klammer") }
+            guard depth > 0 else {
+                throw .invalid(String(localized: "Bracket ) without an opening bracket"))
+            }
             depth -= 1
             record(word: nil)
             index += 1
@@ -143,7 +145,9 @@ struct SQLSyntaxChecker {
         guard structureHint == nil else { return }
         switch verb {
         case "INSERT":
-            if !statement.hasInsertSource { structureHint = "INSERT ohne VALUES oder SELECT" }
+            if !statement.hasInsertSource {
+                structureHint = String(localized: "INSERT without VALUES or SELECT")
+            }
         case "UPDATE":
             if statement.second != "STATISTICS" && !statement.hasSet {
                 structureHint = "UPDATE ohne SET"
@@ -188,7 +192,7 @@ struct SQLSyntaxChecker {
             if byte == ASCII.slash && next == ASCII.star { throw .notChecked }
             position += 1
         }
-        throw .invalid("Kommentar /* nicht geschlossen")
+        throw .invalid(String(localized: "Comment /* not closed"))
     }
 
     /// Skips `[…]`: an identifier in SQL Server, an array subscript elsewhere. Quotes inside mean

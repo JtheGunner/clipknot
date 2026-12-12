@@ -130,7 +130,7 @@ import Testing
         let topic = try #require(try TopicService(database: fixture.database).topics().first)
         let document = try #require(try exporter(fixture).export(.topic(topic.id)))
         #expect(document.fileName == "clipknot-thema-github-com-acme-api.md")
-        #expect(document.text.hasPrefix("# Thema: \(topic.label)"))
+        #expect(document.text.hasPrefix("# Topic: \(topic.label)"))
         #expect(try exporter(fixture).export(.topic(9_999)) == nil)
     }
 
@@ -224,7 +224,7 @@ import Testing
         let topic = try #require(try topics.topics().first)
         try topics.rename(topic: topic.id, to: "first\n## injected")
         let document = try #require(try exporter(fixture).export(.topic(topic.id)))
-        #expect(document.text.hasPrefix("# Thema: first ## injected\n"))
+        #expect(document.text.hasPrefix("# Topic: first ## injected\n"))
         #expect(!document.text.contains("\n## injected"))
     }
 

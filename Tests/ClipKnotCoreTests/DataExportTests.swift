@@ -122,9 +122,9 @@ import Testing
     @Test func theBackupDescriptionNamesWhatItLeavesOut() {
         #expect(
             ExportVariant.backup.detail
-                == "Zwischenablage, Snippets, Notizen, Pasteboards und Templates in einer Datei, "
-                + "mit Bildern und formatierten Notizen. Die Formatierung (RTF, HTML) kopierter "
-                + "Texte ist nicht enthalten.")
+                == "Clipboard, snippets, notes, pasteboards and templates in one file, with images "
+                + "and formatted notes. The formatting (RTF, HTML) of copied text is not "
+                + "included.")
     }
 
     @Test func aNoteWithACustomColourIsExportedAsYellow() throws {

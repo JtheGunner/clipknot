@@ -181,7 +181,7 @@ private final class StubRecognizer: TextRecognizing, @unchecked Sendable {
         #expect(hits.map(\.contentID) == [id])
         #expect(hits.first?.hasImageText == true)
         #expect(try fixture.detail(id)?.imageText == "Invoice 4711\nTotal due 129.50 CHF")
-        #expect(PaletteRow(hit: try #require(hits.first)).subtitle.contains("Text aus Bild"))
+        #expect(PaletteRow(hit: try #require(hits.first)).subtitle.contains("Text from image"))
     }
 
     @Test func theLabelStaysSearchableAfterRecognition() throws {

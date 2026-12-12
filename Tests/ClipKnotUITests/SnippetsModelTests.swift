@@ -151,9 +151,9 @@ import Testing
         let second = try fixture.add("echo zwei")
         fixture.model.reload()
         fixture.model.select(first)
-        fixture.model.commentDraft = "Notiz"
+        fixture.model.commentDraft = "Note"
         fixture.model.commitComment()
-        #expect(try fixture.store.snippet(id: first)?.comment == "Notiz")
+        #expect(try fixture.store.snippet(id: first)?.comment == "Note")
         fixture.model.commentDraft = "Noch eine"
         fixture.model.select(second)
         #expect(try fixture.store.snippet(id: first)?.comment == "Noch eine")
@@ -225,11 +225,11 @@ import Testing
         fixture.model.select(id)
         let chosen = try #require(fixture.model.variants.last?.id)
         fixture.model.selectedVariantID = chosen
-        fixture.model.commentDraft = "Notiz"
+        fixture.model.commentDraft = "Note"
         fixture.model.commitComment()
         #expect(fixture.model.selectedVariantID == chosen)
-        #expect(fixture.model.commentDraft == "Notiz")
-        #expect(try fixture.store.snippet(id: id)?.comment == "Notiz")
+        #expect(fixture.model.commentDraft == "Note")
+        #expect(try fixture.store.snippet(id: id)?.comment == "Note")
     }
 
     @Test func aPendingCommentGoesToItsSnippetWhenAFilterHidesIt() throws {
@@ -261,9 +261,9 @@ import Testing
         try fixture.add("zebra --help")
         fixture.model.reload()
         fixture.model.select(first)
-        fixture.model.commentDraft = "Notiz"
+        fixture.model.commentDraft = "Note"
         fixture.model.setSort(.title, ascending: false)
-        #expect(try fixture.store.snippet(id: first)?.comment == "Notiz")
+        #expect(try fixture.store.snippet(id: first)?.comment == "Note")
         #expect(fixture.model.selectedID == first)
     }
 
@@ -284,7 +284,7 @@ import Testing
         let broken = try fixture.add("echo \"abc")
         fixture.model.reload()
         fixture.model.select(valid)
-        #expect(fixture.model.infoLine.hasPrefix("✓ Syntax gültig"))
+        #expect(fixture.model.infoLine.hasPrefix("✓ Syntax valid"))
         fixture.model.select(broken)
         #expect(fixture.model.infoLine.hasPrefix("✗ Syntax ungültig"))
     }
@@ -504,12 +504,12 @@ extension SnippetsModelTests {
     @Test func selectingTheSelectedSnippetAgainStillSavesTheComment() throws {
         let fixture = try Fixture()
         let id = try selectedSnippet(withTexts: ["ls -la /tmp/a"], in: fixture)
-        fixture.model.commentDraft = "Notiz"
+        fixture.model.commentDraft = "Note"
 
         fixture.model.select(id)
 
-        #expect(try fixture.store.snippet(id: id)?.comment == "Notiz")
-        #expect(fixture.model.commentDraft == "Notiz")
+        #expect(try fixture.store.snippet(id: id)?.comment == "Note")
+        #expect(fixture.model.commentDraft == "Note")
     }
 
     @Test func anotherSnippetStartsAtItsNewestVariant() throws {

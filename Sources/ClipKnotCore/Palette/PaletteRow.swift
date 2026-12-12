@@ -34,8 +34,10 @@ public struct PaletteRow: Sendable, Equatable {
         isPinned = false
         isSuggested = false
         preview = EntryPreview(kind: entry.kind, text: entry.text)
-        subtitle = ["Kürzel \(entry.shortcut ?? "")", pasteboardName, typeName]
-            .joined(separator: " · ")
+        subtitle = [
+            String(localized: "Abbreviation \(entry.shortcut ?? "")"), pasteboardName, typeName,
+        ]
+        .joined(separator: " · ")
     }
 
     public init(hit: SearchHit, now: Date = Date(), calendar: Calendar = .current) {
@@ -53,7 +55,7 @@ public struct PaletteRow: Sendable, Equatable {
         parts.append(Self.age(of: hit.lastCopiedAt, now: now, calendar: calendar))
         parts.append(Self.typeName(hit.kind))
         if let hex = preview.colorHex { parts.append(hex) }
-        if hit.hasImageText { parts.append("Text aus Bild") }
+        if hit.hasImageText { parts.append(String(localized: "Text from image")) }
         if hit.occurrenceCount > 1 { parts.append("\(hit.occurrenceCount)×") }
         subtitle = parts.joined(separator: " · ")
     }
@@ -61,18 +63,20 @@ public struct PaletteRow: Sendable, Equatable {
     /// A row of the paste queue: `contentID` is the position (0 pastes next).
     public init(queuedText: String, position: Int) {
         contentID = Int64(position)
-        typeName = "Warteschlange"
+        typeName = String(localized: "Queue")
         symbolName = ClipboardRow.symbolName(for: ContentKind.text.rawValue)
         text = queuedText
         title = Self.title(of: queuedText)
         isPinned = false
         isSuggested = false
         preview = .none
-        subtitle = position == 0 ? "Nr. 1 · als Nächstes" : "Nr. \(position + 1)"
+        subtitle =
+            position == 0
+            ? String(localized: "No. 1 · next") : String(localized: "No. \(position + 1)")
     }
 
     /// A snippet row: `contentID` is the snippet id, the subtitle reads
-    /// `age · language · count× · N Varianten` (the variants only when several texts merged).
+    /// `age · language · count× · N variants` (the variants only when several texts merged).
     public init(snippet: Snippet, now: Date = Date(), calendar: Calendar = .current) {
         contentID = snippet.id
         typeName = snippet.language.displayName
@@ -93,7 +97,9 @@ public struct PaletteRow: Sendable, Equatable {
         preview = .none
         var parts = [Self.age(of: snippet.lastCopiedAt, now: now, calendar: calendar), typeName]
         if snippet.copyCount > 1 { parts.append("\(snippet.copyCount)×") }
-        if snippet.variantCount > 1 { parts.append("\(snippet.variantCount) Varianten") }
+        if snippet.variantCount > 1 {
+            parts.append(String(localized: "\(snippet.variantCount) variants"))
+        }
         subtitle = parts.joined(separator: " · ")
     }
 
@@ -109,11 +115,13 @@ public struct PaletteRow: Sendable, Equatable {
         isSuggested = true
     }
 
-    /// The same row marked as a suggestion: the subtitle starts with "Vorschlag" and the
-    /// signals behind it, for example "Vorschlag: Folge, Ziel-App · gerade eben · Befehl".
+    /// The same row marked as a suggestion: the subtitle starts with "Suggestion" and the
+    /// signals behind it, for example "Suggestion: Sequence, Target app · just now · Command".
     public func suggested(because reasons: [SuggestionReason]) -> PaletteRow {
         let labels = reasons.map(\.label).joined(separator: ", ")
-        let prefix = labels.isEmpty ? "Vorschlag" : "Vorschlag: \(labels)"
+        let prefix =
+            labels.isEmpty
+            ? String(localized: "Suggestion") : String(localized: "Suggestion: \(labels)")
         return PaletteRow(copying: self, subtitle: "\(prefix) · \(subtitle)")
     }
 
@@ -129,7 +137,7 @@ public struct PaletteRow: Sendable, Equatable {
         preview = .none
         let count = template.fields.count
         subtitle =
-            count == 0 ? "Template" : "Template · \(count) \(count == 1 ? "Feld" : "Felder")"
+            count == 0 ? "Template" : String(localized: "Template · \(count) fields")
     }
 
     /// The first non-empty line, cut to fit one row.
@@ -144,16 +152,18 @@ public struct PaletteRow: Sendable, Equatable {
 
     static func age(of date: Date, now: Date, calendar: Calendar) -> String {
         let seconds = now.timeIntervalSince(date)
-        if seconds < 60 { return "gerade eben" }
-        if seconds < 3_600 { return "vor \(Int(seconds / 60)) Min." }
-        if calendar.isDate(date, inSameDayAs: now) { return "vor \(Int(seconds / 3_600)) Std." }
+        if seconds < 60 { return String(localized: "just now") }
+        if seconds < 3_600 { return String(localized: "\(Int(seconds / 60)) min ago") }
+        if calendar.isDate(date, inSameDayAs: now) {
+            return String(localized: "\(Int(seconds / 3_600)) h ago")
+        }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
             calendar.isDate(date, inSameDayAs: yesterday)
         {
-            return "gestern"
+            return String(localized: "yesterday")
         }
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_CH")
+        formatter.locale = .current
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.dateFormat = "dd.MM.yyyy"
@@ -163,18 +173,18 @@ public struct PaletteRow: Sendable, Equatable {
     static func typeName(_ kind: String) -> String {
         switch ContentKind(rawValue: kind) {
         case .text: "Text"
-        case .url: "Link"
-        case .email: "E-Mail"
-        case .path: "Pfad"
-        case .command: "Befehl"
+        case .url: String(localized: "Link")
+        case .email: String(localized: "Email")
+        case .path: String(localized: "Path")
+        case .command: String(localized: "Command")
         case .json: "JSON"
         case .stacktrace: "Stacktrace"
         case .code: "Code"
-        case .number: "Zahl"
-        case .color: "Farbe"
-        case .phone: "Telefonnummer"
+        case .number: String(localized: "Number")
+        case .color: String(localized: "Colour")
+        case .phone: String(localized: "Phone number")
         case .secret: "Secret"
-        case .image: "Bild"
+        case .image: String(localized: "Image")
         case nil: "Text"
         }
     }

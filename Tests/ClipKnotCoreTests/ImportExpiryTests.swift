@@ -201,7 +201,7 @@ import Testing
         let known = try fixture.store.record(text: "stored copy", copiedAt: old)
         try fixture.hide(known.contentID, now: daysAgo(1))
         let header: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
-        var picture = entry("Bild", copiedAt: [old], kind: "image")
+        var picture = entry("Image", copiedAt: [old], kind: "image")
         picture.imageData = Data(header + [UInt8](repeating: 7, count: 100))
         let backup = document(
             [

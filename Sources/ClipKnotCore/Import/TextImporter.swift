@@ -162,7 +162,7 @@ public struct TextImporter: Sendable {
         // Samples never show text that looks like a secret, whatever happened to the entry.
         let samples = entries.prefix(ImportPreview.sampleSize).map { entry in
             detector.containsSecret(in: entry)
-                ? "(Secret – wird nicht angezeigt)" : Self.sample(entry)
+                ? String(localized: "(Secret – not shown)") : Self.sample(entry)
         }
         return ImportPreview(
             mode: TextSplitter.resolve(mode, text: text), entryCount: entries.count,

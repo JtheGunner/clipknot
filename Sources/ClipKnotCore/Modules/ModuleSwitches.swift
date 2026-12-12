@@ -11,19 +11,20 @@ public enum AppModule: String, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .snippets: "Snippets"
-        case .notes: "Notizen"
+        case .notes: String(localized: "Notes")
         case .pasteboards: "Pasteboards"
-        case .templates: "Vorlagen"
+        case .templates: String(localized: "Templates")
         }
     }
 
     /// What a module covers, shown under its switch.
     public var detail: String {
         switch self {
-        case .snippets: "Code-Sammlung, Snippet-Suche und automatisches Erfassen von Snippets."
-        case .notes: "Haftnotizen auf dem Bildschirm und der Bereich «Notizen»."
-        case .pasteboards: "Benannte Sammlungen von Einträgen mit Kürzeln."
-        case .templates: "Textvorlagen mit Feldern."
+        case .snippets:
+            String(localized: "Code collection, snippet search and automatic capture of snippets.")
+        case .notes: String(localized: "Sticky notes on the screen and the “Notes” area.")
+        case .pasteboards: String(localized: "Named collections of entries with abbreviations.")
+        case .templates: String(localized: "Text templates with fields.")
         }
     }
 

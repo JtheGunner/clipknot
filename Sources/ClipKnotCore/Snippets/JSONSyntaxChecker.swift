@@ -50,9 +50,10 @@ struct JSONSyntaxChecker {
             guard index > start else { throw .notChecked }
         }
         if let innermost = open.last {
-            throw .invalid("Klammer \(Character(UnicodeScalar(innermost))) nicht geschlossen")
+            throw .invalid(
+                String(localized: "Bracket \(Character(UnicodeScalar(innermost))) not closed"))
         }
-        guard expecting == .nothing else { throw .invalid("Wert fehlt") }
+        guard expecting == .nothing else { throw .invalid(String(localized: "Value missing")) }
         return .valid
     }
 
@@ -69,19 +70,23 @@ struct JSONSyntaxChecker {
             try value(byte)
         case .key, .keyOrEnd:
             if byte == ASCII.closeBrace, expecting == .keyOrEnd { return try close(byte) }
-            if byte == ASCII.closeBrace { throw .invalid("Komma vor } ist zu viel") }
+            if byte == ASCII.closeBrace {
+                throw .invalid(String(localized: "Comma before } is extra"))
+            }
             guard byte == ASCII.doubleQuote else {
-                throw .invalid("Schlüssel braucht Anführungszeichen \"")
+                throw .invalid(String(localized: "Key needs quotation marks \""))
             }
             try string()
             expecting = .colon
         case .colon:
-            guard byte == ASCII.colon else { throw .invalid("Doppelpunkt nach Schlüssel fehlt") }
+            guard byte == ASCII.colon else {
+                throw .invalid(String(localized: "Colon after key missing"))
+            }
             index += 1
             expecting = .value
         case .commaOrEnd:
             if byte == ASCII.closeBrace || byte == ASCII.closeBracket { return try close(byte) }
-            guard byte == ASCII.comma else { throw .invalid("Komma fehlt") }
+            guard byte == ASCII.comma else { throw .invalid(String(localized: "Comma missing")) }
             index += 1
             expecting = open.last == ASCII.openBrace ? .key : .value
         case .nothing:
@@ -93,7 +98,7 @@ struct JSONSyntaxChecker {
             if isNextDocument || byte == ASCII.comma || (isBareString && byte == ASCII.colon) {
                 throw .notChecked
             }
-            throw .invalid("Text nach dem Ende des Dokuments")
+            throw .invalid(String(localized: "Text after the end of the document"))
         }
     }
 
@@ -114,9 +119,9 @@ struct JSONSyntaxChecker {
             isBareString = open.isEmpty
             try string()
         case ASCII.singleQuote:
-            throw .invalid("Anführungszeichen ' gibt es in JSON nicht")
+            throw .invalid(String(localized: "JSON has no ' quotation marks"))
         case ASCII.closeBracket:
-            throw .invalid("Komma vor ] ist zu viel oder ein Wert fehlt")
+            throw .invalid(String(localized: "Comma before ] is extra or a value is missing"))
         case ASCII.dash:
             try number()
         case _ where ASCII.isDigit(byte):
@@ -124,7 +129,7 @@ struct JSONSyntaxChecker {
         case _ where ASCII.isLetter(byte):
             try literal()
         default:
-            throw .invalid("Wert fehlt")
+            throw .invalid(String(localized: "Value missing"))
         }
         finishValue()
     }
@@ -136,7 +141,8 @@ struct JSONSyntaxChecker {
     private mutating func close(_ byte: UInt8) throws(SyntaxProblem) {
         let opening = byte == ASCII.closeBrace ? ASCII.openBrace : ASCII.openBracket
         guard open.popLast() == opening else {
-            throw .invalid("Klammer \(Character(UnicodeScalar(byte))) passt nicht")
+            throw .invalid(
+                String(localized: "Bracket \(Character(UnicodeScalar(byte))) does not match"))
         }
         index += 1
         finishValue()
@@ -151,19 +157,21 @@ struct JSONSyntaxChecker {
                 return
             }
             if byte == ASCII.lineFeed || byte == ASCII.carriageReturn { break }
-            if byte < ASCII.space { throw .invalid("Steuerzeichen in einer Zeichenkette") }
+            if byte < ASCII.space {
+                throw .invalid(String(localized: "Control character in a string"))
+            }
             if byte == ASCII.backslash {
                 try escape()
             } else {
                 index += 1
             }
         }
-        throw .invalid("Anführungszeichen \" nicht geschlossen")
+        throw .invalid(String(localized: "Quotation mark \" not closed"))
     }
 
     private mutating func escape() throws(SyntaxProblem) {
         guard let next = bytes.byte(at: index + 1) else {
-            throw .invalid("Anführungszeichen \" nicht geschlossen")
+            throw .invalid(String(localized: "Quotation mark \" not closed"))
         }
         if Self.simpleEscapes.contains(next) {
             index += 2
@@ -172,7 +180,7 @@ struct JSONSyntaxChecker {
         let digits = bytes.dropFirst(index + 2).prefix(4)
         guard next == UInt8(ascii: "u"), digits.count == 4,
             digits.allSatisfy({ Character(UnicodeScalar($0)).isHexDigit })
-        else { throw .invalid("Ungültige Escape-Folge in einer Zeichenkette") }
+        else { throw .invalid(String(localized: "Invalid escape sequence in a string")) }
         index += 6
     }
 
@@ -183,7 +191,7 @@ struct JSONSyntaxChecker {
         if bytes.byte(at: index) == UInt8(ascii: "0"), let next = bytes.byte(at: index + 1),
             ASCII.isDigit(next)
         {
-            throw .invalid("Zahl mit führender Null")
+            throw .invalid(String(localized: "Number with a leading zero"))
         }
         try digits()
         if bytes.byte(at: index) == ASCII.period {
@@ -199,14 +207,14 @@ struct JSONSyntaxChecker {
             try digits()
         }
         if let byte = bytes.byte(at: index), ASCII.isIdentifier(byte) {
-            throw .invalid("Ungültige Zahl")
+            throw .invalid(String(localized: "Invalid number"))
         }
     }
 
     private mutating func digits() throws(SyntaxProblem) {
         let start = index
         while index < bytes.count, ASCII.isDigit(bytes[index]) { index += 1 }
-        guard index > start else { throw .invalid("Ungültige Zahl") }
+        guard index > start else { throw .invalid(String(localized: "Invalid number")) }
     }
 
     private mutating func literal() throws(SyntaxProblem) {
@@ -216,6 +224,6 @@ struct JSONSyntaxChecker {
         if Self.literals.contains(word) { return }
         if Self.foreignLiterals.contains(word) { throw .notChecked }
         // `{a: 1}` is caught as a key; any other bare word is not a JSON value.
-        throw .invalid("Text ohne Anführungszeichen")
+        throw .invalid(String(localized: "Text without quotation marks"))
     }
 }

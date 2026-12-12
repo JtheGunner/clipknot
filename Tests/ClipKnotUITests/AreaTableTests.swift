@@ -100,7 +100,7 @@ struct AreaColumnFitTests {
     @Test func everyColumnTitleFitsWithItsSortArrow() {
         let columns: [(title: String, sortable: Bool, preset: AreaColumnWidth)] = [
             ("Varianten", false, .symbolCount), ("Sprache", true, .shortLabel),
-            ("Fenster", true, .state), ("Entität", false, .name), ("Thema", true, .name),
+            ("Fenster", true, .state), ("Entität", false, .name), ("Topic", true, .name),
             ("Kürzel", false, .name), ("Zuletzt genutzt", true, .relativeDate),
             ("Geändert", true, .relativeDate), ("Kopiert", false, .absoluteDate),
             ("Angelegt", true, .absoluteDate), ("Hinzugefügt", false, .absoluteDate),

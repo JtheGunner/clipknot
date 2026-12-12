@@ -58,8 +58,8 @@ private struct ResizeTable: View {
     private var notesColumns:
         some TableColumnContent<ResizeRow, AreaTableSort<ResizeRow, AreaNoSortKey>>
     {
-        TableColumn("Notiz") { (_: ResizeRow) in
-            AreaPrimaryCell(title: "Notiz", subtitle: "5 Zeichen")
+        TableColumn("Note") { (_: ResizeRow) in
+            AreaPrimaryCell(title: "Note", subtitle: "5 Zeichen")
         }
         .width(min: 160, ideal: 260)
         .disabledCustomizationBehavior(.visibility)
@@ -67,10 +67,10 @@ private struct ResizeTable: View {
         TableColumn("Fenster") { (_: ResizeRow) in Text("Offen") }
             .width(.state)
             .customizationID("window")
-        TableColumn("Geändert") { (_: ResizeRow) in Text("gestern") }
+        TableColumn("Geändert") { (_: ResizeRow) in Text("yesterday") }
             .width(.relativeDate)
             .customizationID("updated")
-        TableColumn("Angelegt") { (_: ResizeRow) in Text("gestern") }
+        TableColumn("Angelegt") { (_: ResizeRow) in Text("yesterday") }
             .width(.absoluteDate)
             .customizationID("created")
         TableColumn("") { (_: ResizeRow) in Text("") }
@@ -95,17 +95,17 @@ private struct ResizeTable: View {
         TableColumn("Sprache") { (_: ResizeRow) in Text("Swift") }
             .width(.shortLabel)
             .customizationID("language")
-        TableColumn("Thema") { (_: ResizeRow) in Text("Programm") }
+        TableColumn("Topic") { (_: ResizeRow) in Text("Programm") }
             .width(.name)
             .defaultVisibility(.hidden)
             .customizationID("topic")
-        TableColumn("Zuletzt genutzt") { (_: ResizeRow) in Text("gestern") }
+        TableColumn("Zuletzt genutzt") { (_: ResizeRow) in Text("yesterday") }
             .width(.relativeDate)
             .customizationID("lastUsed")
         TableColumn("Häufigkeit") { (_: ResizeRow) in Text("3×") }
             .width(.total)
             .customizationID("count")
-        TableColumn("Angelegt") { (_: ResizeRow) in Text("gestern") }
+        TableColumn("Angelegt") { (_: ResizeRow) in Text("yesterday") }
             .width(.absoluteDate)
             .customizationID("created")
     }
@@ -124,7 +124,7 @@ private struct HostedRoot: View {
     var body: some View {
         if hasSidebar {
             NavigationSplitView {
-                List { Text("Notizen") }
+                List { Text("Notes") }
                     .navigationSplitViewColumnWidth(sidebarWidth)
             } detail: {
                 AreaListDetail(area: table.area) {
@@ -374,12 +374,12 @@ struct AreaTableResizeTests {
             let hosted = try await HostedAreaTable(set: .snippets, area: area, width: 1200)
             let before = hosted.contentWidth
 
-            try await hosted.toggleColumn(titled: "Thema")
+            try await hosted.toggleColumn(titled: "Topic")
             #expect(!hosted.table.tableColumns[3].isHidden)
             #expect(hosted.usedWidth == hosted.visibleWidth)
             #expect(hosted.contentWidth < before)
 
-            try await hosted.toggleColumn(titled: "Thema")
+            try await hosted.toggleColumn(titled: "Topic")
             #expect(hosted.table.tableColumns[3].isHidden)
             #expect(hosted.usedWidth == hosted.visibleWidth)
             #expect(hosted.contentWidth == before)

@@ -58,7 +58,7 @@ import Testing
         let root = ScrollView {
             SectionColumns {
                 Text("Vorkommen")
-                Text("Sitzung")
+                Text("Session")
                 Text("Entitäten")
             }
         }
@@ -71,7 +71,7 @@ import Testing
         let hosting = NSHostingController(
             rootView: SectionColumns {
                 Text("Vorkommen")
-                Text("Sitzung")
+                Text("Session")
             })
         let unbounded = CGSize(width: CGFloat.infinity, height: CGFloat.infinity)
         let size = hosting.sizeThatFits(in: unbounded)

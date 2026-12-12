@@ -2,20 +2,20 @@ import Foundation
 
 /// The menu text shown when capture could not start.
 public enum CaptureProblem {
-    private static let prefix = "Aufzeichnung inaktiv: "
+    private static let prefix = String(localized: "Recording inactive: ")
 
     /// Names the reason when the user can fix it; otherwise keeps a generic text, because other
     /// errors carry technical detail that does not belong in the menu. Long explanations get a
     /// short title that points to the dialog text from `detailText(for:)`.
     public static func menuText(for error: Error) -> String {
         guard let migrationError = error as? LegacyMigrationError else {
-            return prefix + "Datenbank oder Einstellungen nicht lesbar"
+            return prefix + String(localized: "Database or settings unreadable")
         }
         switch migrationError {
         case .legacyKeyMissing:
-            return prefix + "Schlüssel fehlt – Details …"
+            return prefix + String(localized: "Key missing – details …")
         case .databaseKeyMismatch:
-            return prefix + "Schlüssel passt nicht – Details …"
+            return prefix + String(localized: "Key does not match – details …")
         case .legacyAppRunning, .keychainAccessDenied:
             return prefix + (migrationError.errorDescription ?? "")
         }

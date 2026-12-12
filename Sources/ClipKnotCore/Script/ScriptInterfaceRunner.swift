@@ -61,7 +61,10 @@ public final class ScriptInterfaceRunner: @unchecked Sendable {
                 ?? String(describing: type(of: error))
             logger.error("Scriptable interface did not start: \(reason, privacy: .public)")
             setFailure(
-                "Die Skript-Schnittstelle konnte nicht gestartet werden. Schalte sie aus und wieder ein, um es erneut zu versuchen."
+                String(
+                    localized:
+                        "The scripting interface could not be started. Switch it off and on again to retry."
+                )
             )
         }
     }

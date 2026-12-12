@@ -20,7 +20,7 @@ public struct MarkdownDocument: Sendable, Equatable {
 /// source and content. A day export holds only the copies of that day. Secrets never leave the
 /// app: a parked secret and any text the detector still flags appear as a reference line only.
 public struct MarkdownExporter: Sendable {
-    static let secretLine = "_Secret – gesichert, Wert nicht exportiert_"
+    static let secretLine = String(localized: "_Secret – parked, value not exported_")
 
     private let database: Database
     private let calendar: Calendar
@@ -149,7 +149,7 @@ public struct MarkdownExporter: Sendable {
                 ) { $0.int(0) }
             }
             return Selection(
-                title: "Zwischenablage \(format.dayTitle(start, relativeTo: false))",
+                title: String(localized: "Clipboard \(format.dayTitle(start, relativeTo: false))"),
                 baseName: "clipknot-\(stamp(start, "yyyy-MM-dd"))",
                 sessions: try service.sessions(ids: ids), day: start..<end)
         case .topic(let id):
@@ -161,7 +161,7 @@ public struct MarkdownExporter: Sendable {
             guard let label else { return Selection(title: "", baseName: "", sessions: []) }
             let ids = try TopicService(database: database).sessionIDs(inTopic: id)
             return Selection(
-                title: "Thema: \(Self.oneLine(label))",
+                title: String(localized: "Topic: \(Self.oneLine(label))"),
                 baseName: "clipknot-thema-\(Self.slug(label))",
                 sessions: try service.sessions(ids: ids))
         }

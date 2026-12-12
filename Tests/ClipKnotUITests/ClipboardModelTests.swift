@@ -576,7 +576,7 @@ import Testing
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
         let info = try #require(fixture.model.info(imageSize: nil))
-        #expect(info.sessionChange == "Erster Eintrag")
+        #expect(info.sessionChange == "First entry")
         #expect(info.hasSessionSection)
     }
 

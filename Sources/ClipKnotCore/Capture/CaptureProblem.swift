@@ -8,6 +8,12 @@ public enum CaptureProblem {
     /// errors carry technical detail that does not belong in the menu. Long explanations get a
     /// short title that points to the dialog text from `detailText(for:)`.
     public static func menuText(for error: Error) -> String {
+        if case DatabaseError.schemaTooNew = error {
+            return prefix + "Datenbank stammt aus einer neueren Version – ClipKnot aktualisieren"
+        }
+        if error is Sandbox.SandboxError {
+            return prefix + "Sandbox nur über sandbox.sh starten"
+        }
         guard let migrationError = error as? LegacyMigrationError else {
             return prefix + "Datenbank oder Einstellungen nicht lesbar"
         }

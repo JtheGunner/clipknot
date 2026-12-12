@@ -46,6 +46,11 @@ public final class SettingsModel {
     let services: SettingsServices
     let bitwarden: BitwardenSettingsModel
 
+    /// The language chosen for the next launch.
+    public private(set) var language = AppLanguage.system
+    /// Whether the chosen language differs from the one this launch runs in.
+    public private(set) var needsRelaunch = false
+    private let launchLanguage: AppLanguage
     public private(set) var isPaused = false
     public private(set) var launchesAtLogin = false
     public private(set) var launchMessage: String?
@@ -97,6 +102,7 @@ public final class SettingsModel {
 
     public init(services: SettingsServices) {
         self.services = services
+        launchLanguage = AppLanguage.stored(in: services.defaults)
         bitwarden = BitwardenSettingsModel(services: services)
         refresh()
         refreshPermissions()
@@ -106,6 +112,8 @@ public final class SettingsModel {
 
     /// Reads every preference from its control.
     public func refresh() {
+        language = AppLanguage.stored(in: services.defaults)
+        needsRelaunch = language != launchLanguage
         isPaused = services.capture.isPaused
         launchesAtLogin = services.launchAtLogin?.isEnabled ?? false
         launchMessage = services.launchAtLogin?.errorMessage
@@ -191,6 +199,19 @@ public final class SettingsModel {
             message = "Die Einstellung konnte nicht gespeichert werden."
         }
         refresh()
+    }
+
+    /// Keeps the language for the next launch. The texts change only then, so the model says
+    /// whether the app has to start anew.
+    public func setLanguage(_ value: AppLanguage) {
+        value.store(in: services.defaults)
+        language = value
+        needsRelaunch = value != launchLanguage
+    }
+
+    /// Starts the app anew in the chosen language.
+    public func relaunch() {
+        services.onRelaunch()
     }
 
     public func setPaused(_ value: Bool) {

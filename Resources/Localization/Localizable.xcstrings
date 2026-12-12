@@ -1,6 +1,24 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Language" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Sprache" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Language" } }
+      }
+    },
+    "Restart ClipKnot to apply the language." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "ClipKnot neu starten, damit die Sprache gilt." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Restart ClipKnot to apply the language." } }
+      }
+    },
+    "Restart now" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Jetzt neu starten" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Restart now" } }
+      }
+    },
     "Pause recording" : {
       "localizations" : {
         "de" : { "stringUnit" : { "state" : "translated", "value" : "Aufzeichnung pausieren" } },

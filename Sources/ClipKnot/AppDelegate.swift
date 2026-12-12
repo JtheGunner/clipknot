@@ -71,8 +71,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// Starts a second instance of the app and quits this one, so a changed language applies.
+    /// Unsaved work is asked about first, and this instance quits only once the new one runs:
+    /// cancelling the question or a failed start leaves the app as it was.
+    private func relaunch() {
+        let unsaved = mainWindowCoordinator.services.saveBeforeQuit(
+            noteWindows: notes?.editors ?? [])
+        if let summary = unsaved.summary, !confirmsDiscarding(summary) { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
+        {
+            [weak self] _, error in
+            Task { @MainActor in
+                if let error {
+                    Self.logger.error(
+                        "Relaunching failed: \(String(describing: error), privacy: .public)")
+                    return
+                }
+                self?.isRelaunching = true
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    /// Set once the question about unsaved work is answered, so quitting does not ask again.
+    private var isRelaunching = false
+
     /// Saves what can be saved and asks once before anything else would be lost.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if isRelaunching { return .terminateNow }
         let unsaved = mainWindowCoordinator.services.saveBeforeQuit(
             noteWindows: notes?.editors ?? [])
         guard let summary = unsaved.summary else { return .terminateNow }
@@ -441,6 +469,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             bitwarden: bitwarden, systemContext: systemContext,
             readsSafariKey: SafariContextSetting.key,
             onPauseChanged: { [weak self] in self?.statusItemController?.updateIcon() },
+            onRelaunch: { [weak self] in self?.relaunch() },
             onShowQueue: { [weak palette] in palette?.show(mode: .queue) },
             onShowPalette: { [weak palette] in palette?.show() },
             onShowShortcuts: { shortcutsWindow.show() },

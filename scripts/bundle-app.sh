@@ -95,6 +95,13 @@ mkdir -p "$resources"
 cp assets/logo/clipknot.icns "$resources/ClipKnot.icns"
 cp assets/logo/png/clipknot-menubar.png assets/logo/png/clipknot-menubar@2x.png "$resources/"
 
+# The texts of the app, one table per language (en.lproj, de.lproj). They go in before the
+# metadata of the Shortcuts actions below, which reads the titles from them.
+for table in Localizable InfoPlist; do
+  xcrun xcstringstool compile --output-directory "$resources" \
+    "Resources/Localization/$table.xcstrings"
+done
+
 # The metadata of the Shortcuts actions. It is a resource of the bundle, so it goes in before
 # signing.
 if [[ -n "$processor" ]]; then
@@ -131,6 +138,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
   <key>CFBundleIdentifier</key><string>$bundle_id</string>
   <key>CFBundleName</key><string>ClipKnot</string>
   <key>CFBundleExecutable</key><string>ClipKnot</string>
@@ -139,7 +148,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$build_number</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>NSAppleEventsUsageDescription</key><string>ClipKnot liest die Adresse des aktiven Browser-Tabs, um Kopien dem Kontext zuzuordnen.</string>
+  <key>NSAppleEventsUsageDescription</key><string>ClipKnot reads the address of the active browser tab to attribute copies to their context.</string>
 </dict>
 </plist>
 PLIST
@@ -160,6 +169,15 @@ for resource in ClipKnot.icns clipknot-menubar.png clipknot-menubar@2x.png; do
     echo "The bundle is missing Contents/Resources/$resource." >&2
     exit 1
   fi
+done
+# Every language the app offers needs both tables, or its texts silently fall back to English.
+for language in en de; do
+  for table in Localizable InfoPlist; do
+    if [[ ! -s "$resources/$language.lproj/$table.strings" ]]; then
+      echo "The bundle is missing Contents/Resources/$language.lproj/$table.strings." >&2
+      exit 1
+    fi
+  done
 done
 if [[ ! -x "$helper" ]]; then
   echo "The bundle is missing an executable Contents/Helpers/clipknot." >&2

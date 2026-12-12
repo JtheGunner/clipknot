@@ -94,7 +94,7 @@ import Testing
         let unsaved = fixture.saveBeforeQuit(noteWindows: [window])
 
         #expect(unsaved == UnsavedWork(comments: 1, templates: 1, notes: 2))
-        #expect(unsaved.summary == "1 Snippet-Kommentar, 1 Template, 2 Notizen")
+        #expect(unsaved.summary == "1 snippet comments, 1 templates, 2 notes")
         #expect(fixture.snippets.selected?.comment == nil)
         withExtendedLifetime((view, windowView)) {}
     }
@@ -112,8 +112,8 @@ import Testing
     @Test func theSummaryNamesOnlyWhatIsUnsaved() {
         #expect(
             UnsavedWork(comments: 2, templates: 0, notes: 1).summary
-                == "2 Snippet-Kommentare, 1 Notiz")
-        #expect(UnsavedWork(comments: 0, templates: 3, notes: 0).summary == "3 Templates")
+                == "2 snippet comments, 1 notes")
+        #expect(UnsavedWork(comments: 0, templates: 3, notes: 0).summary == "3 templates")
     }
 
     @Test func beforeTheDatabaseIsOpenOnlyTheNoteWindowsCount() throws {
@@ -136,6 +136,6 @@ import Testing
         services.markReady(areas)
         areas.templates.body = "Entwurf"
 
-        #expect(services.saveBeforeQuit(noteWindows: []).summary == "1 Template")
+        #expect(services.saveBeforeQuit(noteWindows: []).summary == "1 templates")
     }
 }

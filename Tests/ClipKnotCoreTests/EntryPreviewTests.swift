@@ -53,7 +53,7 @@ import Testing
     @Test func aColourRowShowsTheSwatchAndTheHexValue() throws {
         let row = PaletteRow(hit: hit(text: "rgb(255, 136, 0)", kind: "color"), now: now)
         #expect(row.preview == .color(try #require(ColorSwatch(parsing: "#FF8800"))))
-        #expect(row.subtitle.contains("Farbe · #FF8800"))
+        #expect(row.subtitle.contains("Colour · #FF8800"))
         let clipboard = ClipboardRow(
             hit: hit(text: "#f80", kind: "color"))
         #expect(clipboard.preview.colorHex == "#FF8800")

@@ -38,7 +38,7 @@ import Testing
 
         fixture.model.reload()
 
-        #expect(fixture.model.message == "Die Templates konnten nicht geladen werden.")
+        #expect(fixture.model.message == "The templates could not be loaded.")
         #expect(fixture.model.templates.map(\.id) == [fixture.first])
         #expect(!fixture.model.hasUnsavedDraft)
         #expect(fixture.model.unsavedDraftCount == 0)

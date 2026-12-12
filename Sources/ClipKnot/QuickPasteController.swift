@@ -37,7 +37,7 @@ final class QuickPasteController {
     /// The entry copied before the newest one, with its formatting or image.
     func pastePrevious() {
         guard let hit = lookUp({ try source.previous() }) else {
-            notice.show("Es gibt kein vorheriges Element.")
+            notice.show(String(localized: "There is no previous item."))
             return
         }
         guard let content = content(of: hit) else { return }
@@ -47,21 +47,21 @@ final class QuickPasteController {
     /// The newest entry as text, changed by the filter the palette used last.
     func pasteWithLastFilter() {
         guard let filter = lastFilter.filter else {
-            notice.show("Noch kein Filter benutzt – wähle einen mit ⌥↩ in der Palette.")
+            notice.show(String(localized: "No filter used yet – pick one with ⌥↩ in the palette."))
             return
         }
         guard
             let transform = filter.transform(using: CustomFilterLibrary(filters: customFilters()))
         else {
-            notice.show("Der zuletzt benutzte Filter existiert nicht mehr.")
+            notice.show(String(localized: "The last used filter no longer exists."))
             return
         }
         guard let hit = lookUp({ try source.current() }) else {
-            notice.show("Es gibt noch keinen Eintrag.")
+            notice.show(String(localized: "There is no entry yet."))
             return
         }
         guard hit.kind != ContentKind.image.rawValue else {
-            notice.show("Filter gelten nicht für Bilder.")
+            notice.show(String(localized: "Filters do not apply to images."))
             return
         }
         do {
@@ -69,8 +69,8 @@ final class QuickPasteController {
         } catch {
             notice.show(
                 error as? CustomFilterError == .inputTooLarge
-                    ? "Filter abgebrochen: Der Text ist zu gross (über 4 MB)."
-                    : "Filter abgebrochen: Ergebnis zu gross.")
+                    ? String(localized: "Filter cancelled: the text is too large (over 4 MB).")
+                    : String(localized: "Filter cancelled: the result is too large."))
         }
     }
 
@@ -94,7 +94,7 @@ final class QuickPasteController {
                 Self.logger.error(
                     "Reading the image failed: \(String(describing: error), privacy: .public)")
             }
-            notice.show("Das Bild ist nicht mehr verfügbar.")
+            notice.show(String(localized: "The image is no longer available."))
             return nil
         }
         do {

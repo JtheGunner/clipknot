@@ -43,7 +43,7 @@ public final class DataTransferModel {
     /// Exports all data in `variant` into `directory`.
     public func export(_ variant: ExportVariant, to directory: URL) {
         guard !isWorking else { return }
-        begin("Export läuft …")
+        begin(String(localized: "Exporting …"))
         let exporter = exporter
         Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) {
@@ -58,7 +58,7 @@ public final class DataTransferModel {
     /// until `confirmExpiringImport()`.
     public func importBackup(_ url: URL) {
         guard !isWorking else { return }
-        begin("Import läuft …")
+        begin(String(localized: "Importing …"))
         currentTask = Task { [weak self] in
             let read = await Task.detached(priority: .userInitiated) {
                 Result { try BackupImporter.read(url) }
@@ -74,7 +74,7 @@ public final class DataTransferModel {
         guard retentionPrompt != nil, let document = pendingDocument else { return }
         retentionPrompt = nil
         pendingDocument = nil
-        begin("Import läuft …")
+        begin(String(localized: "Importing …"))
         currentTask = Task { [weak self] in await self?.write(document) }
     }
 
@@ -84,7 +84,7 @@ public final class DataTransferModel {
         retentionPrompt = nil
         pendingDocument = nil
         isWorking = false
-        note = "Import abgebrochen. Nichts wurde importiert."
+        note = String(localized: "Import cancelled. Nothing was imported.")
     }
 
     private func checkRetention(of document: ExportDocument) async {
@@ -101,7 +101,7 @@ public final class DataTransferModel {
         case .success(let affected):
             pendingDocument = document
             retentionPrompt = ImportRetentionPrompt(period: period, affected: affected)
-            note = "Der Import wartet auf deine Bestätigung."
+            note = String(localized: "The import is waiting for your confirmation.")
         case .failure(let error):
             Self.logger.error(
                 "Counting expiring entries failed: \(String(describing: error), privacy: .public)")
@@ -123,21 +123,24 @@ public final class DataTransferModel {
         isWorking = false
         switch result {
         case .success(let exported):
+            let entries = String(localized: "\(exported.entryCount) entries")
             let withheld =
                 exported.withheldSecrets > 0
-                ? ", \(exported.withheldSecrets) Secrets nicht exportiert" : ""
-            note =
-                "Exportiert nach „\(exported.url.lastPathComponent)“ (\(exported.entryCount) Einträge\(withheld))."
+                ? String(localized: ", \(exported.withheldSecrets) secrets not exported") : ""
+            note = String(
+                localized:
+                    "Exported to “\(exported.url.lastPathComponent)” (\(entries)\(withheld)).")
             if exported.exceedsImportLimit {
-                note +=
-                    " Achtung: Die Datei ist zu gross, diese Version von ClipKnot kann sie "
-                    + "nicht wieder importieren."
+                note += String(
+                    localized:
+                        " Warning: the file is too large, this version of ClipKnot cannot import it again."
+                )
             }
             noteTone = exported.exceedsImportLimit ? .warning : .info
             onExported(exported.url)
         case .failure(let error):
             Self.logger.error("Export failed: \(String(describing: error), privacy: .public)")
-            note = "Export fehlgeschlagen: \(error.localizedDescription)"
+            note = String(localized: "Export failed: \(error.localizedDescription)")
             noteTone = .failure
         }
     }
@@ -158,28 +161,31 @@ public final class DataTransferModel {
 
     static func summary(of report: BackupImportReport) -> String {
         guard report.total > 0 else {
-            return "Nichts importiert: Alles aus der Sicherung ist schon vorhanden."
+            return String(localized: "Nothing imported: everything in the backup already exists.")
         }
         let parts = [
-            (report.clipboardEntries, "Zwischenablage"), (report.snippets, "Snippets"),
-            (report.notes, "Notizen"), (report.pasteboards, "Pasteboards"),
+            (report.clipboardEntries, String(localized: "Clipboard")),
+            (report.snippets, "Snippets"),
+            (report.notes, String(localized: "Notes")), (report.pasteboards, "Pasteboards"),
             (report.templates, "Templates"),
         ]
         .filter { $0.0 > 0 }
         .map { "\($0.0) \($0.1)" }
-        return "Importiert: " + parts.joined(separator: ", ") + "."
+        return String(localized: "Imported: ") + parts.joined(separator: ", ") + "."
     }
 
     static func message(for error: Error) -> String {
         switch error as? BackupImportError {
         case .notABackup:
-            "Das ist keine ClipKnot-Sicherung. Nur die Variante «Sicherung» lässt sich importieren."
+            String(
+                localized:
+                    "This is not a ClipKnot backup. Only the “Backup” variant can be imported.")
         case .newerVersion:
-            "Die Sicherung stammt aus einer neueren Version von ClipKnot."
+            String(localized: "The backup comes from a newer version of ClipKnot.")
         case .tooLarge:
-            "Die Sicherung ist zu gross."
+            String(localized: "The backup is too large.")
         case nil:
-            "Import fehlgeschlagen: \(error.localizedDescription)"
+            String(localized: "Import failed: \(error.localizedDescription)")
         }
     }
 

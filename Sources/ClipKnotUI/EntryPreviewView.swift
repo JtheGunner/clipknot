@@ -38,7 +38,7 @@ struct EntryPreviewView: View {
                 .sRGB, red: swatch.red, green: swatch.green, blue: swatch.blue,
                 opacity: swatch.alpha
             )
-            .accessibilityLabel("Farbe \(swatch.hex)")
+            .accessibilityLabel(String(localized: "Colour \(swatch.hex)"))
         case .image:
             ZStack {
                 Rectangle().fill(AreaColor.placeholder.color)
@@ -48,7 +48,7 @@ struct EntryPreviewView: View {
                         .scaledToFit()
                 }
             }
-            .accessibilityLabel("Bildvorschau")
+            .accessibilityLabel(String(localized: "Image preview"))
         }
     }
 }

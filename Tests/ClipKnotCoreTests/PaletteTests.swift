@@ -37,7 +37,7 @@ import Testing
     }
 
     @Test(arguments: [
-        (10.0, "gerade eben"), (300.0, "vor 5 Min."), (7_300.0, "vor 2 Std."),
+        (10.0, "just now"), (300.0, "5 min ago"), (7_300.0, "2 h ago"),
     ])
     func showsHowLongAgo(ago: Double, expected: String) {
         let row = PaletteRow(hit: hit(ago: ago), now: now, calendar: calendar)
@@ -46,7 +46,7 @@ import Testing
 
     @Test func olderCopiesShowYesterdayOrTheDate() {
         let yesterday = PaletteRow(hit: hit(ago: 86_400), now: now, calendar: calendar)
-        #expect(yesterday.subtitle.contains("gestern"))
+        #expect(yesterday.subtitle.contains("yesterday"))
         let old = PaletteRow(hit: hit(ago: 10 * 86_400), now: now, calendar: calendar)
         // 1_800_000_000 is 2027-01-15 09:00 in Zurich.
         #expect(old.subtitle == "Safari · 05.01.2027 · Text")
@@ -56,9 +56,9 @@ import Testing
         let row = PaletteRow(hit: hit(kind: "url", count: 3), now: now, calendar: calendar)
         #expect(row.symbolName == "link")
         #expect(row.typeName == "Link")
-        #expect(row.subtitle == "Safari · gerade eben · Link · 3×")
+        #expect(row.subtitle == "Safari · just now · Link · 3×")
         let noApp = PaletteRow(hit: hit(app: nil), now: now, calendar: calendar)
-        #expect(noApp.subtitle == "gerade eben · Text")
+        #expect(noApp.subtitle == "just now · Text")
     }
 
     // MARK: - Search

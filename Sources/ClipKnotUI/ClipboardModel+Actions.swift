@@ -137,11 +137,11 @@ extension ClipboardModel {
 
     public var canSaveImage: Bool { detail?.kind == ContentKind.image.rawValue }
 
-    /// The name the save dialog starts with: "Bild" and the extension of the stored format. Nil
+    /// The name the save dialog starts with: "Image" and the extension of the stored format. Nil
     /// when the shown entry is no image or the image is gone.
     public func suggestedImageFileName() -> String? {
         guard let image = storedImage() else { return nil }
-        return "Bild." + image.format.rawValue.lowercased()
+        return String(localized: "Image") + "." + image.format.rawValue.lowercased()
     }
 
     /// Writes the stored image of the shown entry to `url`, unchanged, in the format it was
@@ -150,16 +150,18 @@ extension ClipboardModel {
     public func saveImage(to url: URL) -> Bool {
         guard let image = storedImage() else {
             imageNote =
-                "Bild nicht gespeichert: Der Eintrag ist kein Bild oder nicht mehr verfügbar."
+                String(
+                    localized:
+                        "Image not saved: the entry is not an image or is no longer available.")
             return false
         }
         do {
             try image.data.write(to: url, options: .atomic)
-            imageNote = "Bild gespeichert: \(url.lastPathComponent)"
+            imageNote = String(localized: "Image saved: \(url.lastPathComponent)")
             return true
         } catch {
             Self.logger.error("Image save failed: \(String(describing: error), privacy: .public)")
-            imageNote = "Bild nicht gespeichert: \(error.localizedDescription)"
+            imageNote = String(localized: "Image not saved: \(error.localizedDescription)")
             return false
         }
     }
@@ -176,7 +178,7 @@ extension ClipboardModel {
     public func export(to directory: URL) {
         guard let scope = exportScope, !isExporting else { return }
         isExporting = true
-        exportNote = "Export läuft …"
+        exportNote = String(localized: "Exporting …")
         let exporter = exporter
         Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) {
@@ -193,16 +195,18 @@ extension ClipboardModel {
         isExporting = false
         switch result {
         case .success(nil):
-            exportNote = "Nichts zu exportieren."
+            exportNote = String(localized: "Nothing to export.")
         case .success(let (document, url)?):
-            exportNote =
-                "Exportiert: \(url.lastPathComponent) (\(document.entryCount) Einträge"
-                + (document.withheldSecrets > 0
-                    ? ", \(document.withheldSecrets) Secrets nicht exportiert" : "") + ")"
+            let entries = String(localized: "\(document.entryCount) entries")
+            let withheld =
+                document.withheldSecrets > 0
+                ? String(localized: ", \(document.withheldSecrets) secrets not exported") : ""
+            exportNote = String(
+                localized: "Exported: \(url.lastPathComponent) (\(entries)\(withheld))")
             onExported(url)
         case .failure(let error):
             Self.logger.error("Export failed: \(String(describing: error), privacy: .public)")
-            exportNote = "Export fehlgeschlagen: \(error.localizedDescription)"
+            exportNote = String(localized: "Export failed: \(error.localizedDescription)")
         }
     }
 
@@ -214,10 +218,10 @@ extension ClipboardModel {
         guard let parked = parkedSecret, !isWorkingOnSecret, let bitwarden = services.bitwarden
         else { return }
         let copyWriter = services.copyWriter
-        runSecretAction(working: "Secret wird abgerufen …") {
+        runSecretAction(working: String(localized: "Retrieving the secret …")) {
             let value = try await bitwarden.retrieve(secretID: parked.id)
             copyWriter.copySecret(value)
-            return "Secret in die Zwischenablage kopiert (wird nach 60 Sekunden entfernt)."
+            return String(localized: "Secret copied to the clipboard (removed after 60 seconds).")
         }
     }
 
@@ -226,9 +230,9 @@ extension ClipboardModel {
         guard let parked = parkedSecret, !isWorkingOnSecret, let bitwarden = services.bitwarden
         else { return }
         let contentID = detail?.contentID
-        runSecretAction(working: "Wird zurückgestellt …") {
+        runSecretAction(working: String(localized: "Restoring …")) {
             try await bitwarden.markNotSecret(id: parked.id)
-            return "Als normaler Eintrag gespeichert."
+            return String(localized: "Saved as a normal entry.")
         } then: { [weak self] in
             // The placeholder text changed; reload what is shown.
             self?.reloadRows()
@@ -262,17 +266,22 @@ extension ClipboardModel {
             switch error {
             case .locked, .loggedOut:
                 return
-                    "Bitwarden ist gesperrt: unter Einstellungen > Zwischenablage > Bitwarden entsperren."
-            case .notInstalled: return "Bitwarden-CLI („bw“) ist nicht installiert."
-            case .offline: return "Keine Verbindung zu Bitwarden."
-            case .busy: return "Eine Übertragung läuft gerade, bitte gleich nochmal versuchen."
-            default: return "Bitwarden hat nicht geantwortet."
+                    String(
+                        localized:
+                            "Bitwarden is locked: unlock it under Settings > Clipboard > Bitwarden."
+                    )
+            case .notInstalled:
+                return String(localized: "The Bitwarden CLI (“bw”) is not installed.")
+            case .offline: return String(localized: "No connection to Bitwarden.")
+            case .busy:
+                return String(localized: "A transfer is running, please try again in a moment.")
+            default: return String(localized: "Bitwarden did not respond.")
             }
         }
         if error as? ParkingError != nil {
-            return "Das Secret ist nicht mehr auffindbar."
+            return String(localized: "The secret can no longer be found.")
         }
-        return "Aktion fehlgeschlagen."
+        return String(localized: "The action failed.")
     }
 
     // MARK: - Snippets
@@ -289,19 +298,21 @@ extension ClipboardModel {
             snippetNote = Self.snippetNoteText(outcome)
         } catch {
             Self.logger.error("Promotion failed: \(String(describing: error), privacy: .public)")
-            snippetNote = "Snippet konnte nicht gespeichert werden."
+            snippetNote = String(localized: "The snippet could not be saved.")
         }
         return false
     }
 
     static func snippetNoteText(_ outcome: PromotionOutcome) -> String {
         switch outcome {
-        case .stored: "Als Snippet gespeichert."
+        case .stored: String(localized: "Saved as a snippet.")
         case .needsLanguage: ""
-        case .unavailable: "Der Eintrag ist nicht mehr verfügbar."
-        case .tooLarge: "Der Eintrag ist zu gross für ein Snippet."
+        case .unavailable: String(localized: "The entry is no longer available.")
+        case .tooLarge: String(localized: "The entry is too large for a snippet.")
         case .residualSecret:
-            "Nicht gespeichert: der Text enthält nach dem Anonymisieren noch ein mögliches Secret."
+            String(
+                localized:
+                    "Not saved: after anonymising, the text still contains a possible secret.")
         }
     }
 
@@ -325,22 +336,22 @@ extension ClipboardModel {
             detail.kind != ContentKind.image.rawValue
         else { return false }
         guard let rtf = Self.noteRTF(from: detail.text) else {
-            noteNote = "Notiz konnte nicht gespeichert werden."
+            noteNote = String(localized: "The note could not be saved.")
             return false
         }
         do {
             let note = try notes.create(color: .yellow, rtf: rtf)
             try notes.setOpen(id: note.id, false)
         } catch NoteError.tooLarge {
-            noteNote = "Der Eintrag ist zu gross für eine Notiz."
+            noteNote = String(localized: "The entry is too large for a note.")
             return false
         } catch {
             Self.logger.error(
                 "Saving a note failed: \(String(describing: error), privacy: .public)")
-            noteNote = "Notiz konnte nicht gespeichert werden."
+            noteNote = String(localized: "The note could not be saved.")
             return false
         }
-        noteNote = "Als Notiz gespeichert."
+        noteNote = String(localized: "Saved as a note.")
         onNoteCreated()
         return true
     }
@@ -370,12 +381,12 @@ extension ClipboardModel {
             let board = try pasteboards.create(name: name)
             try pasteboards.add(contentID: detail.contentID, to: board.id)
         } catch PasteboardError.nameTaken {
-            return "Ein Pasteboard mit diesem Namen gibt es schon."
+            return String(localized: "A pasteboard with this name already exists.")
         } catch PasteboardError.emptyName {
-            return "Der Name darf nicht leer sein."
+            return String(localized: "The name must not be empty.")
         } catch {
             Self.logger.error("Pasteboard failed: \(String(describing: error), privacy: .public)")
-            return "Das Pasteboard konnte nicht angelegt werden."
+            return String(localized: "The pasteboard could not be created.")
         }
         pasteboardChanged()
         return nil
@@ -396,11 +407,11 @@ extension ClipboardModel {
         do {
             choices = try topics.topics(limit: 200).filter { !excluded.contains($0.id) }
         } catch {
-            exportNote = "Themen konnten nicht geladen werden."
+            exportNote = String(localized: "Topics could not be loaded.")
             return nil
         }
         guard !choices.isEmpty else {
-            exportNote = "Es gibt kein anderes Thema."
+            exportNote = String(localized: "There is no other topic.")
             return nil
         }
         return choices
@@ -425,7 +436,7 @@ extension ClipboardModel {
     /// Makes the session of the shown entry a topic of its own.
     public func splitShownSession() {
         guard let id = detailSessionID else {
-            exportNote = "Dieser Eintrag gehört zu keiner Session."
+            exportNote = String(localized: "This entry does not belong to a session.")
             return
         }
         splitSession(id)
@@ -435,7 +446,7 @@ extension ClipboardModel {
     /// when the entry has no topic.
     public func shownTopic() -> TopicSummary? {
         guard let id = detailTopicID, let topic = try? topics.topic(id: id) else {
-            exportNote = "Dieser Eintrag gehört zu keinem Thema."
+            exportNote = String(localized: "This entry does not belong to a topic.")
             return nil
         }
         return topic
@@ -445,11 +456,11 @@ extension ClipboardModel {
     private func applyTopicChange(_ change: () throws -> Bool) {
         do {
             let changed = try change()
-            exportNote = changed ? "" : "Das Thema gibt es nicht mehr."
+            exportNote = changed ? "" : String(localized: "The topic no longer exists.")
             refreshKeepingView()
         } catch {
             Self.logger.error("Topic change failed: \(String(describing: error), privacy: .public)")
-            exportNote = "Änderung konnte nicht gespeichert werden."
+            exportNote = String(localized: "The change could not be saved.")
         }
     }
 }

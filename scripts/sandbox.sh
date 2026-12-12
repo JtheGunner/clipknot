@@ -17,7 +17,7 @@
 # Environment: SANDBOX_DIR (default build/sandbox/data), SHOT_DIR (default build/sandbox/shots),
 # SANDBOX_APP_INTENTS (1 gives the sandbox app its own actions in the Shortcuts app, default 0).
 # An action that starts the sandbox app does not set CLIPKNOT_SANDBOX_DIR. Such an instance
-# refuses to open any data and shows "Sandbox nur über sandbox.sh starten" in its menu.
+# refuses to open any data and shows "Start the sandbox only through sandbox.sh" in its menu.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

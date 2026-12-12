@@ -171,7 +171,7 @@ public struct CustomFilterLibrary: Equatable, Sendable {
     /// Reads a file written by `exportData` and adds its filters under new ids. The file is
     /// checked as a whole: one invalid filter, a shortcut that is already in use, or a name that
     /// appears twice in the file rejects it and nothing is added. A name that already exists in
-    /// the library gets the suffix " (importiert)".
+    /// the library gets the suffix " (imported)".
     @discardableResult
     public mutating func importData(_ data: Data) throws -> [CustomFilter] {
         guard data.count <= Self.maximumImportBytes else { throw FilterImportError.tooLarge }
@@ -203,7 +203,7 @@ public struct CustomFilterLibrary: Equatable, Sendable {
             fresh.id = UUID()
             if candidate.filters.contains(where: { $0.name.lowercased() == name.lowercased() }) {
                 // Keep the renamed filter within the name limit so a long name still imports.
-                let suffix = " (importiert)"
+                let suffix = String(localized: " (imported)")
                 fresh.name = String(name.prefix(Self.maximumNameLength - suffix.count)) + suffix
             }
             do {

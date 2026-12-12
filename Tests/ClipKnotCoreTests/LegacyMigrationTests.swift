@@ -278,13 +278,13 @@ import Testing
         #expect(description.contains("Clipkeep"))
         #expect(description.contains(AppInfo.bundleIdentifier))
         #expect(description.contains("database-key"))
-        #expect(description.contains("neu starten"))
+        #expect(description.contains("restart"))
     }
 
     @Test func legacyKeyMissingErrorExplainsWhyTheClipboardCannotOpen() throws {
         let description = try #require(LegacyMigrationError.legacyKeyMissing.errorDescription)
         #expect(description.contains("Clipkeep"))
-        #expect(description.contains("Schlüsselbund"))
+        #expect(description.contains("keychain"))
         #expect(
             CaptureProblem.detailText(for: LegacyMigrationError.legacyKeyMissing) == description)
     }
@@ -292,8 +292,8 @@ import Testing
     @Test func longMigrationMessagesGetAShortMenuTitleAndTheFullDialogText() {
         for error in [LegacyMigrationError.legacyKeyMissing, .databaseKeyMismatch] {
             let title = CaptureProblem.menuText(for: error)
-            #expect(title.hasPrefix("Aufzeichnung inaktiv: "))
-            #expect(title.hasSuffix("Details …"))
+            #expect(title.hasPrefix("Recording inactive: "))
+            #expect(title.hasSuffix("details …"))
             #expect(title.count <= 60)
             #expect(CaptureProblem.detailText(for: error) == error.errorDescription)
         }
@@ -307,13 +307,13 @@ import Testing
     @Test func legacyAppRunningErrorTellsTheUserWhatToDo() throws {
         let description = try #require(LegacyMigrationError.legacyAppRunning.errorDescription)
         #expect(description.contains("Clipkeep"))
-        #expect(description.contains("beenden"))
+        #expect(description.contains("quit"))
         #expect(description.contains(AppInfo.name))
     }
 
     @Test func captureProblemShowsTheMigrationReason() {
         let text = CaptureProblem.menuText(for: LegacyMigrationError.legacyAppRunning)
-        #expect(text.hasPrefix("Aufzeichnung inaktiv: "))
+        #expect(text.hasPrefix("Recording inactive: "))
         #expect(text.contains(LegacyMigrationError.legacyAppRunning.errorDescription ?? "-"))
     }
 
@@ -444,14 +444,14 @@ import Testing
     @Test func deniedKeychainAccessShowsTheRestartHintInTheMenu() {
         #expect(
             CaptureProblem.menuText(for: LegacyMigrationError.keychainAccessDenied)
-                == "Aufzeichnung inaktiv: Zugriff erlauben und ClipKnot neu starten")
+                == "Recording inactive: Allow access and restart ClipKnot")
     }
 
     @Test func aDatabaseFromANewerVersionNamesTheReasonInTheMenu() {
         let error = DatabaseError.schemaTooNew(found: 24, supported: 23)
         #expect(
-            CaptureProblem.menuText(for: error) == "Aufzeichnung inaktiv: "
-                + "Datenbank stammt aus einer neueren Version – ClipKnot aktualisieren")
+            CaptureProblem.menuText(for: error) == "Recording inactive: "
+                + "The database comes from a newer version – update ClipKnot")
         #expect(CaptureProblem.detailText(for: error) == nil)
     }
 
@@ -461,13 +461,13 @@ import Testing
         ] {
             #expect(
                 CaptureProblem.menuText(for: error)
-                    == "Aufzeichnung inaktiv: Sandbox nur über sandbox.sh starten")
+                    == "Recording inactive: Start the sandbox only through sandbox.sh")
         }
     }
 
     @Test func captureProblemKeepsTheGenericTextForOtherErrors() {
         #expect(
             CaptureProblem.menuText(for: KeyStoreError.missingKey)
-                == "Aufzeichnung inaktiv: Datenbank oder Einstellungen nicht lesbar")
+                == "Recording inactive: Database or settings unreadable")
     }
 }

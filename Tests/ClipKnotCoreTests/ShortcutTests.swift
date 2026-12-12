@@ -96,7 +96,7 @@ import Testing
     @Test func theMessageExplainsTheAllowedModifiers() {
         #expect(
             ShortcutProblem.needsModifier.message
-                == "Der Kurzbefehl braucht ⌃ oder ⌘ (oder ⌥ mit einem Buchstaben oder einer Ziffer)."
+                == "The shortcut needs ⌃ or ⌘ (or ⌥ with a letter or digit)."
         )
     }
 
@@ -127,7 +127,7 @@ import Testing
     @Test func displayListsModifiersInMenuOrder() {
         let all = KeyShortcut(keyCode: 0, modifiers: [.command, .shift, .option, .control])
         #expect(all.display == "⌃⌥⇧⌘A")
-        #expect(KeyShortcut(keyCode: 999, modifiers: .command).display == "⌘Taste 999")
+        #expect(KeyShortcut(keyCode: 999, modifiers: .command).display == "⌘Key 999")
     }
 }
 

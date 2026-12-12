@@ -269,7 +269,7 @@ public struct SecretParker: SecretSink {
                 let kind =
                     detector.detect(in: value).max { $0.confidence < $1.confidence }?.kind
                     ?? .highEntropyToken
-                let label = "Wiederhergestelltes Secret · \(Self.typeName(kind))"
+                let label = String(localized: "Recovered secret · \(Self.typeName(kind))")
                 let inserted = try? database.write { connection in
                     try connection.execute(
                         """
@@ -453,7 +453,8 @@ public struct SecretParker: SecretSink {
                 VALUES (?, ?, ?)
                 """,
                 [
-                    .text(fingerprint), .text("Eigene Ausnahme (\(text.count) Zeichen)"),
+                    .text(fingerprint),
+                    .text(String(localized: "Custom exception (\(text.count) characters)")),
                     SQLValue(now),
                 ])
             return connection.changedRowCount > 0
@@ -518,23 +519,23 @@ public struct SecretParker: SecretSink {
             parts.append(app)
         }
         parts.append(formatter.string(from: copiedAt))
-        return parts.joined(separator: " · ") + " → gesichert"
+        return parts.joined(separator: " · ") + String(localized: " → secured")
     }
 
     static func typeName(_ kind: SecretKind) -> String {
         switch kind {
-        case .openAIKey: "OpenAI API-Key"
-        case .anthropicKey: "Anthropic API-Key"
-        case .githubToken: "GitHub-Token"
-        case .awsAccessKeyID: "AWS Access Key"
-        case .slackToken: "Slack-Token"
-        case .gitlabToken: "GitLab-Token"
-        case .stripeKey: "Stripe-Key"
-        case .googleAPIKey: "Google API-Key"
+        case .openAIKey: String(localized: "OpenAI API key")
+        case .anthropicKey: String(localized: "Anthropic API key")
+        case .githubToken: String(localized: "GitHub token")
+        case .awsAccessKeyID: String(localized: "AWS access key")
+        case .slackToken: String(localized: "Slack token")
+        case .gitlabToken: String(localized: "GitLab token")
+        case .stripeKey: String(localized: "Stripe key")
+        case .googleAPIKey: String(localized: "Google API key")
         case .jwt: "JWT"
-        case .privateKey: "Privater Schlüssel"
-        case .keyValueSecret: "Zugangsdaten"
-        case .highEntropyToken: "Geheimer Token"
+        case .privateKey: String(localized: "Private key")
+        case .keyValueSecret: String(localized: "Credentials")
+        case .highEntropyToken: String(localized: "Secret token")
         }
     }
 }

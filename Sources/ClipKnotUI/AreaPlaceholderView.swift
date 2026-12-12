@@ -8,7 +8,7 @@ struct AreaPlaceholderView: View {
         ContentUnavailableView(
             area.title,
             systemImage: area.symbolName,
-            description: Text("Dieser Bereich folgt in einer späteren Version."))
+            description: Text("This area will follow in a later version."))
     }
 }
 

@@ -21,7 +21,7 @@ struct ToolbarSearchField: View {
         Button {
             isPresented.toggle()
         } label: {
-            Label("Suchen", systemImage: Self.symbolName(for: text))
+            Label("Find", systemImage: Self.symbolName(for: text))
         }
         .help(text.isEmpty ? prompt : "\(prompt): \(text)")
         // ⌘F opens the field like it does for the system search field.
@@ -29,7 +29,8 @@ struct ToolbarSearchField: View {
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             InputField(
                 text: $text, prompt: prompt, systemImage: "magnifyingglass",
-                showsClearButton: true, clearTitle: "Suche löschen", focus: $isFocused
+                showsClearButton: true, clearTitle: String(localized: "Clear search"),
+                focus: $isFocused
             )
             .frame(width: 240)
             .padding(10)

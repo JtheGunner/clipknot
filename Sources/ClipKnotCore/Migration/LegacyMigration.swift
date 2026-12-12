@@ -13,17 +13,24 @@ public enum LegacyMigrationError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .legacyAppRunning:
-            "Clipkeep läuft noch. Bitte Clipkeep beenden und \(AppInfo.name) neu starten."
+            String(
+                localized:
+                    "Clipkeep is still running. Please quit Clipkeep and restart \(AppInfo.name).")
         case .legacyKeyMissing:
-            "Der Schlüssel der alten Clipkeep-Datenbank fehlt im Schlüsselbund dieses Macs "
-                + "(etwa nach einem Umzug auf einen neuen Mac). Die Zwischenablage lässt sich nicht öffnen."
+            String(
+                localized: """
+                    The key of the old Clipkeep database is missing from this Mac's keychain \
+                    (for example after moving to a new Mac). The clipboard cannot be opened.
+                    """)
         case .databaseKeyMismatch:
-            "Die alte Clipkeep-Datenbank lässt sich mit dem für \(AppInfo.name) gespeicherten "
-                + "Schlüssel nicht öffnen. Bitte in der Schlüsselbundverwaltung den Eintrag "
-                + "„\(AppInfo.bundleIdentifier)“ (Account „database-key“) löschen und "
-                + "\(AppInfo.name) neu starten."
+            String(
+                localized: """
+                    The old Clipkeep database cannot be opened with the key stored for \
+                    \(AppInfo.name). Please delete the entry “\(AppInfo.bundleIdentifier)” \
+                    (account “database-key”) in Keychain Access and restart \(AppInfo.name).
+                    """)
         case .keychainAccessDenied:
-            "Zugriff erlauben und \(AppInfo.name) neu starten"
+            String(localized: "Allow access and restart \(AppInfo.name)")
         }
     }
 }

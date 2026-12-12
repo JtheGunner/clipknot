@@ -130,12 +130,15 @@ public final class NoteEditorModel {
             Self.logger.error("A note is too large to save")
             unsavedText = text
             saveProblem =
-                "Die Notiz ist zu gross und wird nicht gespeichert. Kürze den Text, dann wird er gespeichert."
+                String(
+                    localized:
+                        "The note is too large and is not saved. Shorten the text and it will be saved."
+                )
         } catch {
             Self.logger.error(
                 "Saving a note failed: \(String(describing: error), privacy: .public)")
             unsavedText = text
-            saveProblem = "Die Notiz konnte nicht gespeichert werden. Der Text bleibt erhalten."
+            saveProblem = String(localized: "The note could not be saved. The text is kept.")
         }
     }
 
@@ -166,7 +169,9 @@ public final class NoteEditorModel {
     /// Says why a note with unsaved text is not opened as a window. Call right after `flush()`,
     /// which set the reason anew.
     func refuseDetaching() {
-        saveProblem = saveProblem.map { $0 + " Als Fenster lässt sie sich erst danach öffnen." }
+        saveProblem = saveProblem.map {
+            $0 + String(localized: " It can only be opened as a window afterwards.")
+        }
     }
 
     private func saveFrame() {

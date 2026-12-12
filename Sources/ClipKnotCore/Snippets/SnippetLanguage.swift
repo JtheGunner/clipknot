@@ -51,7 +51,7 @@ public enum SnippetLanguage: String, Sendable, CaseIterable {
         case .java: "Java"
         case .javascript: "JavaScript"
         case .json: "JSON"
-        case .plaintext: "Klartext"
+        case .plaintext: String(localized: "Plain text")
         case .kotlin: "Kotlin"
         case .markdown: "Markdown"
         case .php: "PHP"

@@ -71,22 +71,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// Quits this instance and starts the app anew, so a changed language applies.
+    ///
+    /// Unsaved work is asked about first; cancelling the question, or a helper that cannot be
+    /// started, leaves the app running as it was. The new instance starts only after this
+    /// process has exited, so two instances never hold the database and the parked secrets at
+    /// once. A sandbox build passes its data directory on, or the new instance would open the
+    /// real database.
+    private func relaunch() {
+        guard !isRelaunching else { return }
+        let unsaved = mainWindowCoordinator.services.saveBeforeQuit(
+            noteWindows: notes?.editors ?? [])
+        if let summary = unsaved.summary, !confirmsDiscarding(summary) { return }
+        var openArguments = ["-n"]
+        if let directory = ProcessInfo.processInfo.environment[Sandbox.environmentKey] {
+            openArguments += ["--env", "\(Sandbox.environmentKey)=\(directory)"]
+        }
+        openArguments.append(Bundle.main.bundleURL.path)
+        let helper = Process()
+        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+        helper.arguments =
+            [
+                "-c",
+                #"pid=$1; shift; while kill -0 "$pid" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open "$@""#,
+                "sh", String(ProcessInfo.processInfo.processIdentifier),
+            ] + openArguments
+        do {
+            try helper.run()
+        } catch {
+            Self.logger.error(
+                "Relaunching failed: \(String(describing: error), privacy: .public)")
+            return
+        }
+        isRelaunching = true
+        NSApp.terminate(nil)
+    }
+
+    /// Set once the question about unsaved work is answered, so quitting does not ask again.
+    private var isRelaunching = false
+
     /// Saves what can be saved and asks once before anything else would be lost.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if isRelaunching { return .terminateNow }
         let unsaved = mainWindowCoordinator.services.saveBeforeQuit(
             noteWindows: notes?.editors ?? [])
         guard let summary = unsaved.summary else { return .terminateNow }
         return confirmsDiscarding(summary) ? .terminateNow : .terminateCancel
     }
 
-    /// The first button, "Abbrechen", is the default one.
+    /// The first button, "Cancel", is the default one.
     private func confirmsDiscarding(_ summary: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Ungespeicherte Änderungen verwerfen?"
+        alert.messageText = String(localized: "Discard unsaved changes?")
         alert.informativeText =
-            "Nicht gespeichert: \(summary). Beim Beenden gehen diese Änderungen verloren."
-        alert.addButton(withTitle: "Abbrechen")
-        alert.addButton(withTitle: "Verwerfen und beenden").hasDestructiveAction = true
+            String(localized: "Not saved: \(summary). These changes are lost when you quit.")
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Discard and quit")).hasDestructiveAction =
+            true
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertSecondButtonReturn
     }
@@ -441,6 +482,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             bitwarden: bitwarden, systemContext: systemContext,
             readsSafariKey: SafariContextSetting.key,
             onPauseChanged: { [weak self] in self?.statusItemController?.updateIcon() },
+            onRelaunch: { [weak self] in self?.relaunch() },
             onShowQueue: { [weak palette] in palette?.show(mode: .queue) },
             onShowPalette: { [weak palette] in palette?.show() },
             onShowShortcuts: { shortcutsWindow.show() },

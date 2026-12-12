@@ -60,7 +60,7 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate, ShortcutRecor
     }
 
     private func build() {
-        window.title = "Kurzbefehle"
+        window.title = String(localized: "Shortcuts")
         window.isReleasedWhenClosed = false
         window.delegate = self
 
@@ -81,13 +81,14 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate, ShortcutRecor
 
         let hint = NSTextField(
             wrappingLabelWithString:
-                "Auf einen Kurzbefehl klicken und die neue Tastenkombination drücken. Esc bricht ab."
+                String(
+                    localized: "Click a shortcut and press the new key combination. Esc cancels.")
         )
         hint.font = Typography.caption
         messageLabel.textColor = .systemRed
         messageLabel.font = Typography.caption
         let reset = NSButton(
-            title: "Zurücksetzen", target: self, action: #selector(resetToStandard))
+            title: String(localized: "Reset"), target: self, action: #selector(resetToStandard))
 
         let stack = NSStackView(views: [grid, hint, messageLabel, reset])
         self.stack = stack
@@ -108,8 +109,10 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate, ShortcutRecor
         for action in ShortcutAction.allCases {
             let display = registry.configuration.shortcut(for: action).display
             let taken = !registry.isRegistered(action)
-            buttons[action]?.title = action == recordingAction ? "Taste drücken …" : display
-            buttons[action]?.toolTip = taken ? "Eine andere App nutzt diesen Kurzbefehl." : nil
+            buttons[action]?.title =
+                action == recordingAction ? String(localized: "Press a key …") : display
+            buttons[action]?.toolTip =
+                taken ? String(localized: "Another app uses this shortcut.") : nil
             buttons[action]?.contentTintColor = taken ? .systemOrange : nil
         }
     }

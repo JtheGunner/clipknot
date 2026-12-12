@@ -65,7 +65,7 @@ public final class TemplatesModel {
     /// The secondary line of a template's row; nil while its text is saved.
     public func subtitle(of id: Int64) -> String? {
         let isUnsaved = id == editingID ? hasUnsavedDraft : drafts[id] != nil
-        return isUnsaved ? "Nicht gespeichert" : nil
+        return isUnsaved ? String(localized: "Not saved") : nil
     }
 
     /// Reads the templates again. The template being edited stays selected while it exists; one
@@ -77,7 +77,7 @@ public final class TemplatesModel {
         } catch {
             Self.logger.error(
                 "Loading templates failed: \(String(describing: error), privacy: .public)")
-            message = "Die Templates konnten nicht geladen werden."
+            message = String(localized: "The templates could not be loaded.")
             return
         }
         let existing = Set(templates.map(\.id))
@@ -144,7 +144,7 @@ public final class TemplatesModel {
         } catch {
             Self.logger.error(
                 "Saving a template failed: \(String(describing: error), privacy: .public)")
-            message = "Das Template konnte nicht gespeichert werden."
+            message = String(localized: "The template could not be saved.")
         }
     }
 
@@ -156,7 +156,7 @@ public final class TemplatesModel {
         } catch {
             Self.logger.error(
                 "Deleting a template failed: \(String(describing: error), privacy: .public)")
-            message = "Das Template konnte nicht gelöscht werden."
+            message = String(localized: "The template could not be deleted.")
             return
         }
         templates.removeAll { $0.id == id }
@@ -185,11 +185,11 @@ public final class TemplatesModel {
 
     private static func message(for error: TemplateError) -> String {
         switch error {
-        case .emptyName: "Der Name ist leer."
-        case .nameTooLong: "Der Name ist zu lang."
-        case .emptyBody: "Der Text ist leer."
-        case .bodyTooLong: "Der Text ist zu lang."
-        case .notFound: "Das Template existiert nicht mehr."
+        case .emptyName: String(localized: "The name is empty.")
+        case .nameTooLong: String(localized: "The name is too long.")
+        case .emptyBody: String(localized: "The text is empty.")
+        case .bodyTooLong: String(localized: "The text is too long.")
+        case .notFound: String(localized: "The template no longer exists.")
         }
     }
 }

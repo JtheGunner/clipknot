@@ -12,7 +12,7 @@ public enum ExportVariant: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .backup: "Sicherung (wieder importierbar)"
+        case .backup: String(localized: "Backup (can be imported again)")
         case .json: "JSON"
         case .csv: "CSV"
         }
@@ -22,11 +22,15 @@ public enum ExportVariant: String, CaseIterable, Sendable {
     public var detail: String {
         switch self {
         case .backup:
-            "Zwischenablage, Snippets, Notizen, Pasteboards und Templates in einer Datei, mit "
-                + "Bildern und formatierten Notizen. Die Formatierung (RTF, HTML) kopierter Texte "
-                + "ist nicht enthalten."
-        case .json: "Lesbar, für andere Programme. Ohne Bilder, nicht importierbar."
-        case .csv: "Eine Tabelle je Bereich, für Excel oder Numbers. Ohne Bilder."
+            String(
+                localized: """
+                    Clipboard, snippets, notes, pasteboards and templates in one file, with \
+                    images and formatted notes. The formatting (RTF, HTML) of copied text is \
+                    not included.
+                    """)
+        case .json:
+            String(localized: "Readable, for other programs. Without images, cannot be imported.")
+        case .csv: String(localized: "One table per area, for Excel or Numbers. Without images.")
         }
     }
 }

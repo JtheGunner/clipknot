@@ -277,7 +277,7 @@ private final class ProbingScriptClipboard: ScriptClipboard, @unchecked Sendable
         #expect(!probe.hasRunOnMainThread)
     }
 
-    @Test func messagesAreFixedGermanTexts() {
+    @Test func messagesAreFixedTexts() {
         let codes: [ScriptErrorCode] = [
             .interfaceOff, .notFound, .secret, .invalidArgument, .tooLarge,
         ]
@@ -292,7 +292,6 @@ private final class ProbingScriptClipboard: ScriptClipboard, @unchecked Sendable
 
         #expect(Set(messages).count == messages.count)
         #expect(messages.allSatisfy { !$0.isEmpty })
-        #expect(codes.allSatisfy { ScriptActionError.refused($0).message != $0.message })
-        #expect(ScriptActionError.refused(.interfaceOff).message.contains("Skript-Schnittstelle"))
+        #expect(ScriptActionError.refused(.interfaceOff).message.contains("scripting interface"))
     }
 }

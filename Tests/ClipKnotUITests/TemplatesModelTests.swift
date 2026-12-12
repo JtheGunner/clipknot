@@ -66,11 +66,11 @@ import Testing
         model.name = "  "
         model.body = "x"
         model.save()
-        #expect(model.message == "Der Name ist leer.")
+        #expect(model.message == "The name is empty.")
         model.name = "N"
         model.body = ""
         model.save()
-        #expect(model.message == "Der Text ist leer.")
+        #expect(model.message == "The text is empty.")
         #expect(model.name == "N")
         #expect(model.templates.isEmpty)
     }
@@ -81,11 +81,11 @@ import Testing
         model.name = String(repeating: "n", count: TemplateStore.maximumNameLength + 1)
         model.body = "x"
         model.save()
-        #expect(model.message == "Der Name ist zu lang.")
+        #expect(model.message == "The name is too long.")
         model.name = "N"
         model.body = String(repeating: "x", count: TemplateStore.maximumBodyLength + 1)
         model.save()
-        #expect(model.message == "Der Text ist zu lang.")
+        #expect(model.message == "The text is too long.")
     }
 
     @Test func deletingRemovesTheTemplateAndStartsANewDraft() throws {
@@ -137,7 +137,7 @@ import Testing
         try store.delete(id: template.id)
         model.body = "zwei"
         model.save()
-        #expect(model.message == "Das Template existiert nicht mehr.")
+        #expect(model.message == "The template no longer exists.")
         #expect(model.body == "zwei")
     }
 

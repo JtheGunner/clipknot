@@ -73,7 +73,7 @@ public enum SnippetExplorer {
         let title = line.count > 60 ? String(line.prefix(59)) + "…" : line
         var details: [String] = []
         if copyCount > 0 { details.append("\(copyCount)×") }
-        details.append("zuletzt \(age)")
+        details.append(String(localized: "last used \(age)"))
         return "\(position) · \(title)  ·  \(details.joined(separator: " · "))"
     }
 

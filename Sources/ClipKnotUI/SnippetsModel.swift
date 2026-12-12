@@ -68,10 +68,13 @@ public final class SnippetsModel {
     }
 
     private static let refusedCommentProblem =
-        "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte."
-    private static let failedCommentProblem = "Der Kommentar konnte nicht gespeichert werden."
+        String(localized: "The comment contains a secret that could not be removed.")
+    private static let failedCommentProblem = String(localized: "The comment could not be saved.")
     private static let outdatedCommentProblem =
-        "Der Kommentar wurde nicht gespeichert, weil das Snippet inzwischen einen anderen Kommentar hat."
+        String(
+            localized:
+                "The comment was not saved because the snippet has a different comment in the meantime."
+        )
 
     public init(
         store: SnippetStore, copyWriter: OwnCopyWriter = OwnCopyWriter(),
@@ -114,18 +117,21 @@ public final class SnippetsModel {
 
     public var countText: String {
         let total = all.count
-        if shown.count == total { return total == 1 ? "1 Snippet" : "\(total) Snippets" }
-        return "\(shown.count) von \(total) Snippets"
+        if shown.count == total { return String(localized: "\(total) snippets") }
+        return String(localized: "\(shown.count) of \(total) snippets")
     }
 
     /// What the detail area says while nothing is selected.
     public var emptySelectionMessage: String {
-        if loadFailed { return "Snippets konnten nicht geladen werden." }
+        if loadFailed { return String(localized: "The snippets could not be loaded.") }
         if all.isEmpty {
             return
-                "Noch keine Snippets. Kopierter Shell-, SQL- und YAML-Code erscheint hier automatisch."
+                String(
+                    localized:
+                        "No snippets yet. Copied shell, SQL and YAML code appears here automatically."
+                )
         }
-        return shown.isEmpty ? "Kein Snippet passt zu den Filtern." : ""
+        return shown.isEmpty ? String(localized: "No snippet matches the filters.") : ""
     }
 
     /// The syntax check of the displayed variant of the selected snippet.
@@ -146,12 +152,15 @@ public final class SnippetsModel {
         guard let snippet = selected else { return [] }
         var parts: [String] = []
         parts.append(snippet.language.displayName)
-        if snippet.variantCount > 1 { parts.append("\(snippet.variantCount) Varianten") }
-        if let topic = topicByID[snippet.id] { parts.append("Thema: \(topic)") }
-        parts.append("angelegt \(AreaDateFormat.absolute(snippet.createdAt))")
-        parts.append("zuletzt genutzt \(AreaDateFormat.absolute(snippet.lastCopiedAt))")
+        if snippet.variantCount > 1 {
+            parts.append(String(localized: "\(snippet.variantCount) variants"))
+        }
+        if let topic = topicByID[snippet.id] { parts.append(String(localized: "Topic: \(topic)")) }
+        parts.append(String(localized: "created \(AreaDateFormat.absolute(snippet.createdAt))"))
+        parts.append(
+            String(localized: "last copied \(AreaDateFormat.absolute(snippet.lastCopiedAt))"))
         parts.append(Self.originName(snippet.origin))
-        if let app = snippet.appName { parts.append("aus \(app)") }
+        if let app = snippet.appName { parts.append(String(localized: "from \(app)")) }
         return parts
     }
 
@@ -166,10 +175,14 @@ public final class SnippetsModel {
     public var detailFacts: [Fact] {
         guard let snippet = selected else { return [] }
         var facts = [
-            Fact(label: "Angelegt", value: AreaDateFormat.absolute(snippet.createdAt)),
-            Fact(label: "Zuletzt genutzt", value: AreaDateFormat.absolute(snippet.lastCopiedAt)),
-            Fact(label: "Häufigkeit", value: "\(snippet.copyCount)×"),
-            Fact(label: "Herkunft", value: Self.originName(snippet.origin)),
+            Fact(
+                label: String(localized: "Created"),
+                value: AreaDateFormat.absolute(snippet.createdAt)),
+            Fact(
+                label: String(localized: "Last used"),
+                value: AreaDateFormat.absolute(snippet.lastCopiedAt)),
+            Fact(label: String(localized: "Frequency"), value: "\(snippet.copyCount)×"),
+            Fact(label: String(localized: "Origin"), value: Self.originName(snippet.origin)),
         ]
         if let app = snippet.appName { facts.append(Fact(label: "App", value: app)) }
         return facts
@@ -228,7 +241,7 @@ public final class SnippetsModel {
         } catch {
             Self.logger.error(
                 "Deleting a snippet failed: \(String(describing: error), privacy: .public)")
-            notice = "Das Snippet konnte nicht gelöscht werden."
+            notice = String(localized: "The snippet could not be deleted.")
             return
         }
         unsavedComments[snippet.id] = nil
@@ -264,7 +277,7 @@ public final class SnippetsModel {
             }
             switch try creator.setComment(id: id, comment: edited) {
             case .saved, .cleared: notice = nil
-            case .notFound: notice = "Das Snippet existiert nicht mehr."
+            case .notFound: notice = String(localized: "The snippet no longer exists.")
             case .residualSecret:
                 // Nothing is stored; the typed text stays in the field so it can be fixed.
                 return keepUnsavedComment(
@@ -371,21 +384,27 @@ public final class SnippetsModel {
             Self.logger.error(
                 "Changing a snippet language failed: \(String(describing: error), privacy: .public)"
             )
-            return refuse("Die Sprache konnte nicht geändert werden.")
+            return refuse(String(localized: "The language could not be changed."))
         }
         switch outcome {
         case .changed: break
         case .unchanged: return nil
         case .differentShape:
             return refuse(
-                "Die Varianten dieses Snippets haben als \(language.displayName) nicht mehr denselben Aufbau. Die Sprache bleibt, wie sie ist."
+                String(
+                    localized:
+                        "The variants of this snippet no longer have the same structure as \(language.displayName). The language stays as it is."
+                )
             )
         case .shapeTaken(let existingID):
             collidingSnippetID = existingID
             return refuse(
-                "Ein anderes Snippet hat als \(language.displayName) schon diesen Aufbau. Die Sprache bleibt, wie sie ist."
+                String(
+                    localized:
+                        "Another snippet already has this structure as \(language.displayName). The language stays as it is."
+                )
             )
-        case .notFound: return refuse("Das Snippet existiert nicht mehr.")
+        case .notFound: return refuse(String(localized: "The snippet no longer exists."))
         }
         notice = nil
         reloadKeepingVisible(id)
@@ -404,13 +423,14 @@ public final class SnippetsModel {
         } catch {
             Self.logger.error(
                 "Setting a snippet topic failed: \(String(describing: error), privacy: .public)")
-            return refuse("Das Thema konnte nicht gespeichert werden.")
+            return refuse(String(localized: "The topic could not be saved."))
         }
         switch outcome {
         case .saved, .cleared: break
         case .residualSecret:
-            return refuse("Das Thema enthält ein Geheimnis, das nicht entfernt werden konnte.")
-        case .notFound: return refuse("Das Snippet existiert nicht mehr.")
+            return refuse(
+                String(localized: "The topic contains a secret that could not be removed."))
+        case .notFound: return refuse(String(localized: "The snippet no longer exists."))
         }
         notice = nil
         reloadKeepingVisible(id)
@@ -441,8 +461,8 @@ public final class SnippetsModel {
     /// Returns why it was refused, or nil when it was stored. The selection and the chosen
     /// variant stay.
     public func saveEditedText(_ text: String, ofVariant variantID: Int64?) -> String? {
-        guard let snippet = selected else { return "Kein Snippet ausgewählt." }
-        guard let variantID else { return "Das Snippet existiert nicht mehr." }
+        guard let snippet = selected else { return String(localized: "No snippet selected.") }
+        guard let variantID else { return String(localized: "The snippet no longer exists.") }
         commitComment()
         let outcome: SnippetTextEditOutcome
         do {
@@ -450,21 +470,26 @@ public final class SnippetsModel {
         } catch {
             Self.logger.error(
                 "Editing a snippet failed: \(String(describing: error), privacy: .public)")
-            return "Das Snippet konnte nicht gespeichert werden."
+            return String(localized: "Saving the snippet failed.")
         }
         switch outcome {
         case .saved: break
-        case .empty: return "Der Text ist leer."
-        case .tooLarge: return "Der Text ist zu gross für ein Snippet."
+        case .empty: return String(localized: "The text is empty.")
+        case .tooLarge: return String(localized: "The text is too large for a snippet.")
         case .residualSecret:
-            return "Der Text enthält ein Geheimnis, das nicht entfernt werden konnte."
-        case .duplicate: return "Eine andere Variante dieses Snippets hat genau diesen Text."
+            return String(localized: "The text contains a secret that could not be removed.")
+        case .duplicate:
+            return String(localized: "Another variant of this snippet has exactly this text.")
         case .differentShape:
             return
-                "Die Änderung verändert den Aufbau des Snippets so stark, dass der Text nicht mehr zu seinen anderen Varianten passt. Lege dafür ein neues Snippet an."
+                String(
+                    localized:
+                        "The change alters the structure of the snippet so much that the text no longer fits its other variants. Create a new snippet for it."
+                )
         case .shapeTaken:
-            return "Ein anderes Snippet hat schon diesen Aufbau. Lösche eines von beiden."
-        case .notFound: return "Das Snippet existiert nicht mehr."
+            return String(
+                localized: "Another snippet already has this structure. Delete one of the two.")
+        case .notFound: return String(localized: "The snippet no longer exists.")
         }
         load(selecting: snippet.id)
         return nil
@@ -480,24 +505,24 @@ public final class SnippetsModel {
         } catch {
             Self.logger.error(
                 "Creating a snippet failed: \(String(describing: error), privacy: .public)")
-            return "Das Snippet konnte nicht gespeichert werden."
+            return String(localized: "Saving the snippet failed.")
         }
         let snippetID: Int64
         var message: String?
         switch outcome {
-        case .empty: return "Der Text ist leer."
-        case .tooLarge: return "Der Text ist zu gross für ein Snippet."
+        case .empty: return String(localized: "The text is empty.")
+        case .tooLarge: return String(localized: "The text is too large for a snippet.")
         case .residualSecret:
-            return "Der Text enthält ein Geheimnis, das nicht entfernt werden konnte."
+            return String(localized: "The text contains a secret that could not be removed.")
         case .commentResidualSecret:
-            return "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte."
+            return String(localized: "The comment contains a secret that could not be removed.")
         case .created(let id): snippetID = id
         case .joined(let id, let commentKept):
             snippetID = id
             message =
                 commentKept
-                ? "Zu einem bestehenden Snippet hinzugefügt. Der bestehende Kommentar wurde beibehalten."
-                : "Zu einem bestehenden Snippet hinzugefügt."
+                ? String(localized: "Added to an existing snippet. The existing comment was kept.")
+                : String(localized: "Added to an existing snippet.")
         }
         notice = nil
         collidingSnippetID = nil
@@ -625,7 +650,8 @@ public final class SnippetsModel {
             commentDraft = unsaved.text
             notice = unsaved.problem
         } else if let leftID, leftID != selectedID, let unsaved = unsavedComments[leftID] {
-            notice = unsaved.problem + " Der Entwurf bleibt beim vorherigen Snippet."
+            notice =
+                unsaved.problem + String(localized: " The draft stays with the previous snippet.")
         }
         loadedVariants = []
         selectedVariantID = nil
@@ -649,9 +675,9 @@ public final class SnippetsModel {
 
     public static func originName(_ origin: SnippetOrigin) -> String {
         switch origin {
-        case .clipboard: "aus der Zwischenablage übernommen"
-        case .manual: "von Hand hinzugefügt"
-        case .auto: "automatisch erfasst"
+        case .clipboard: String(localized: "adopted from the clipboard")
+        case .manual: String(localized: "added by hand")
+        case .auto: String(localized: "captured automatically")
         }
     }
 }

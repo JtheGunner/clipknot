@@ -29,33 +29,33 @@ import Testing
         #expect(!model.noteIsError)
         #expect(
             model.note
-                == "Exportiert nach „a.clipknot-backup“ (2 Einträge). Achtung: Die Datei ist zu "
-                + "gross, diese Version von ClipKnot kann sie nicht wieder importieren.")
+                == "Exported to “a.clipknot-backup” (2 entries). Warning: the file is too "
+                + "large, this version of ClipKnot cannot import it again.")
     }
 
     @Test func anExportWithinTheLimitDoesNotWarn() throws {
         let model = try finishedExport(exceedsImportLimit: false)
         #expect(model.noteTone == .info)
-        #expect(model.note == "Exportiert nach „a.clipknot-backup“ (2 Einträge).")
+        #expect(model.note == "Exported to “a.clipknot-backup” (2 entries).")
     }
 
     @Test func theSummaryNamesWhatWasImported() {
         var report = BackupImportReport()
         report.clipboardEntries = 3
         report.notes = 1
-        #expect(DataTransferModel.summary(of: report) == "Importiert: 3 Zwischenablage, 1 Notizen.")
+        #expect(DataTransferModel.summary(of: report) == "Imported: 3 Clipboard, 1 Notes.")
     }
 
     @Test func anImportOfKnownDataSaysSo() {
         #expect(
-            DataTransferModel.summary(of: BackupImportReport()).hasPrefix("Nichts importiert"))
+            DataTransferModel.summary(of: BackupImportReport()).hasPrefix("Nothing imported"))
     }
 
     @Test func eachImportErrorHasItsOwnMessage() {
         let notABackup = DataTransferModel.message(for: BackupImportError.notABackup)
         let newer = DataTransferModel.message(for: BackupImportError.newerVersion(9))
-        #expect(notABackup.contains("keine ClipKnot-Sicherung"))
-        #expect(newer.contains("neueren Version"))
+        #expect(notABackup.contains("not a ClipKnot backup"))
+        #expect(newer.contains("newer version"))
         #expect(notABackup != newer)
     }
 }

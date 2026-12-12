@@ -13,8 +13,8 @@ enum ShortcutChangeError: Error {
     var message: String {
         switch self {
         case .rejected(let problem): problem.message
-        case .takenByAnotherApp: "Eine andere App nutzt diesen Kurzbefehl schon."
-        case .notSaved: "Der Kurzbefehl konnte nicht gespeichert werden."
+        case .takenByAnotherApp: String(localized: "Another app already uses this shortcut.")
+        case .notSaved: String(localized: "The shortcut could not be saved.")
         }
     }
 }

@@ -9,13 +9,13 @@ import ClipKnotWire
 /// A search hit, passed to the next action of a shortcut.
 struct ClipboardEntryEntity: TransientAppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation {
-        "Zwischenablage-Eintrag"
+        "Clipboard entry"
     }
 
     @Property(title: "ID") var entryID: Int
-    @Property(title: "Art") var kind: String
-    @Property(title: "Kopiert am") var copiedAt: Date
-    @Property(title: "Vorschau") var preview: String
+    @Property(title: "Kind") var kind: String
+    @Property(title: "Copied on") var copiedAt: Date
+    @Property(title: "Preview") var preview: String
 
     init() {}
 
@@ -36,19 +36,19 @@ extension ScriptActionError: CustomLocalizedStringResourceConvertible {
 }
 
 struct SearchEntriesIntent: AppIntent {
-    static let title: LocalizedStringResource = "Zwischenablage durchsuchen"
+    static let title: LocalizedStringResource = "Search the clipboard"
     static let description = IntentDescription(
-        "Sucht in der Zwischenablage-Historie von ClipKnot.")
+        "Searches the clipboard history of ClipKnot.")
     static let openAppWhenRun = false
 
-    @Parameter(title: "Suchtext")
+    @Parameter(title: "Search text")
     var query: String
 
-    @Parameter(title: "Höchstanzahl", default: 20, inclusiveRange: (1, 100))
+    @Parameter(title: "Maximum count", default: 20, inclusiveRange: (1, 100))
     var limit: Int
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Zwischenablage nach \(\.$query) durchsuchen") {
+        Summary("Search the clipboard for \(\.$query)") {
             \.$limit
         }
     }
@@ -60,9 +60,9 @@ struct SearchEntriesIntent: AppIntent {
 }
 
 struct ReadEntryIntent: AppIntent {
-    static let title: LocalizedStringResource = "Eintrag lesen"
+    static let title: LocalizedStringResource = "Read entry"
     static let description = IntentDescription(
-        "Liefert den Text eines Eintrags der Zwischenablage-Historie.")
+        "Returns the text of an entry in the clipboard history.")
     static let openAppWhenRun = false
 
     @Parameter(title: "ID")
@@ -72,7 +72,7 @@ struct ReadEntryIntent: AppIntent {
     var filter: String?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Eintrag \(\.$entryID) lesen") {
+        Summary("Read entry \(\.$entryID)") {
             \.$filter
         }
     }
@@ -84,16 +84,16 @@ struct ReadEntryIntent: AppIntent {
 }
 
 struct AddTextIntent: AppIntent {
-    static let title: LocalizedStringResource = "Eintrag hinzufügen"
+    static let title: LocalizedStringResource = "Add entry"
     static let description = IntentDescription(
-        "Legt einen Text in der Zwischenablage-Historie ab und liefert seine ID.")
+        "Stores a text in the clipboard history and returns its ID.")
     static let openAppWhenRun = false
 
     @Parameter(title: "Text", inputOptions: String.IntentInputOptions(multiline: true))
     var text: String
 
     static var parameterSummary: some ParameterSummary {
-        Summary("\(\.$text) zu ClipKnot hinzufügen")
+        Summary("Add \(\.$text) to ClipKnot")
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<Int> {
@@ -103,9 +103,9 @@ struct AddTextIntent: AppIntent {
 }
 
 struct CopyEntryIntent: AppIntent {
-    static let title: LocalizedStringResource = "Eintrag kopieren"
+    static let title: LocalizedStringResource = "Copy entry"
     static let description = IntentDescription(
-        "Legt den Text eines Eintrags in die Zwischenablage.")
+        "Puts the text of an entry on the clipboard.")
     static let openAppWhenRun = false
 
     @Parameter(title: "ID")
@@ -115,7 +115,7 @@ struct CopyEntryIntent: AppIntent {
     var filter: String?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Eintrag \(\.$entryID) kopieren") {
+        Summary("Copy entry \(\.$entryID)") {
             \.$filter
         }
     }

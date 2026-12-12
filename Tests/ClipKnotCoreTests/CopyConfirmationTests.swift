@@ -63,15 +63,15 @@ private final class ManualScheduler: @unchecked Sendable {
     @Test func aCopyIsConfirmedWithTheKindOfTheEntry() {
         let fixture = Fixture()
         fixture.confirmation.copied(.entry(.url))
-        #expect(fixture.delivery.delivered.map(\.title) == ["In die Zwischenablage kopiert"])
+        #expect(fixture.delivery.delivered.map(\.title) == ["Copied to the clipboard"])
         #expect(fixture.delivery.delivered.map(\.body) == ["Link"])
     }
 
     @Test func snippetsNotesImagesAndUnknownKindsAreNamed() {
         #expect(CopiedItem.snippet.kindName == "Snippet")
-        #expect(CopiedItem.note.kindName == "Notiz")
-        #expect(CopiedItem.entry(.image).kindName == "Bild")
-        #expect(CopiedItem.entry(nil).kindName == "Eintrag")
+        #expect(CopiedItem.note.kindName == "Note")
+        #expect(CopiedItem.entry(.image).kindName == "Image")
+        #expect(CopiedItem.entry(nil).kindName == "Entry")
     }
 
     @Test func everyContentKindHasAName() {

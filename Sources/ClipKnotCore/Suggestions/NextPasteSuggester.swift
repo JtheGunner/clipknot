@@ -14,10 +14,10 @@ public enum SuggestionReason: String, Sendable, Equatable, CaseIterable {
     /// The German label shown in the palette.
     public var label: String {
         switch self {
-        case .sequence: "Folge"
-        case .targetApp: "Ziel-App"
-        case .session: "Sitzung"
-        case .topic: "Thema"
+        case .sequence: String(localized: "Sequence")
+        case .targetApp: String(localized: "Target app")
+        case .session: String(localized: "Session")
+        case .topic: String(localized: "Topic")
         }
     }
 }

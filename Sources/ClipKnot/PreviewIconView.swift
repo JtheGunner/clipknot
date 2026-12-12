@@ -49,10 +49,10 @@ final class PreviewIconView: NSView {
         case .color(let swatch):
             shownColor = preview
             apply(swatch)
-            setAccessibilityLabel("Farbe \(swatch.hex)")
+            setAccessibilityLabel(String(localized: "Colour \(swatch.hex)"))
         case .image:
             layer?.backgroundColor = NSColor.tertiarySystemFill.cgColor
-            setAccessibilityLabel("Bildvorschau")
+            setAccessibilityLabel(String(localized: "Image preview"))
             showImage(contentID: contentID, loadImage: loadImage, onPixelSize: onPixelSize)
         }
     }

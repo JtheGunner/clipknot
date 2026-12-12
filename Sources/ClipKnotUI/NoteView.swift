@@ -41,20 +41,20 @@ public struct NoteView: View {
         // floating panel ignores the safe area itself.
         .background(Color(nsColor: model.color.paperColor), ignoresSafeAreaEdges: [])
         .environment(\.colorScheme, .light)
-        .confirmationDialog("Notiz löschen?", isPresented: $confirmsDeletion) {
-            Button("Löschen", role: .destructive) { model.delete() }
-            Button("Abbrechen", role: .cancel) {}
+        .confirmationDialog("Delete note?", isPresented: $confirmsDeletion) {
+            Button("Delete", role: .destructive) { model.delete() }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Die Notiz wird endgültig gelöscht.")
+            Text("The note will be deleted for good.")
         }
     }
 
     private var toolbar: some View {
         HStack(spacing: 2) {
-            symbolButton("bold", "Fett") { model.toggleBold() }
-            symbolButton("italic", "Kursiv") { model.toggleItalic() }
-            symbolButton("list.bullet", "Liste") { model.toggleBullets() }
-            symbolButton("checklist", "Checkliste") { model.toggleChecklist() }
+            symbolButton("bold", String(localized: "Bold")) { model.toggleBold() }
+            symbolButton("italic", String(localized: "Italic")) { model.toggleItalic() }
+            symbolButton("list.bullet", String(localized: "List")) { model.toggleBullets() }
+            symbolButton("checklist", String(localized: "Checklist")) { model.toggleChecklist() }
             Menu {
                 ForEach(Array(NoteEditorModel.tableSizeTitles.enumerated()), id: \.offset) {
                     index, title in
@@ -66,8 +66,8 @@ public struct NoteView: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Tabelle einfügen")
-            .accessibilityLabel("Tabelle einfügen")
+            .help("Insert table")
+            .accessibilityLabel(String(localized: "Insert table"))
             Spacer()
             Menu {
                 ForEach(NoteColorPalette.shared.choices, id: \.self) { color in
@@ -82,9 +82,9 @@ public struct NoteView: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Farbe")
-            .accessibilityLabel("Farbe")
-            symbolButton("trash", "Notiz löschen …") {
+            .help("Colour")
+            .accessibilityLabel(String(localized: "Colour"))
+            symbolButton("trash", String(localized: "Delete note …")) {
                 if model.isEmpty { model.delete() } else { confirmsDeletion = true }
             }
         }

@@ -7,7 +7,7 @@ import ClipKnotUI
 @MainActor
 final class MainMenuController: NSObject, NSMenuItemValidation {
     private let coordinator: MainWindowCoordinator
-    private let viewMenu = NSMenu(title: "Darstellung")
+    private let viewMenu = NSMenu(title: String(localized: "View"))
 
     init(coordinator: MainWindowCoordinator) {
         self.coordinator = coordinator
@@ -40,29 +40,31 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         let name = AppInfo.name
         let menu = NSMenu(title: name)
         menu.addItem(
-            withTitle: "Über \(name)",
+            withTitle: String(localized: "About \(name)"),
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         menu.addItem(.separator())
         let settings = NSMenuItem(
-            title: "Einstellungen …", action: #selector(showSettings), keyEquivalent: ",")
+            title: String(localized: "Settings …"), action: #selector(showSettings),
+            keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
         menu.addItem(.separator())
         menu.addItem(
-            withTitle: "\(name) ausblenden", action: #selector(NSApplication.hide(_:)),
+            withTitle: String(localized: "Hide \(name)"), action: #selector(NSApplication.hide(_:)),
             keyEquivalent: "h")
         let hideOthers = menu.addItem(
-            withTitle: "Andere ausblenden",
+            withTitle: String(localized: "Hide Others"),
             action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         hideOthers.keyEquivalentModifierMask = [.command, .option]
         menu.addItem(
-            withTitle: "Alle einblenden",
+            withTitle: String(localized: "Show All"),
             action: #selector(NSApplication.unhideAllApplications(_:)),
             keyEquivalent: "")
         menu.addItem(.separator())
         // Cmd-Q only closes the window; ending the app is the status menu's "ClipKnot beenden".
         let close = menu.addItem(
-            withTitle: "Fenster schließen", action: #selector(closeMainWindow), keyEquivalent: "q")
+            withTitle: String(localized: "Close Window"), action: #selector(closeMainWindow),
+            keyEquivalent: "q")
         close.target = self
         return menu
     }
@@ -75,19 +77,24 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
 
     /// Text fields in the window need the standard editing commands.
     private func makeEditMenu() -> NSMenu {
-        let menu = NSMenu(title: "Bearbeiten")
-        menu.addItem(withTitle: "Widerrufen", action: Selector(("undo:")), keyEquivalent: "z")
+        let menu = NSMenu(title: String(localized: "Edit"))
+        menu.addItem(
+            withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
         let redo = menu.addItem(
-            withTitle: "Wiederholen", action: Selector(("redo:")), keyEquivalent: "z")
+            withTitle: String(localized: "Redo"), action: Selector(("redo:")), keyEquivalent: "z")
         redo.keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(.separator())
         menu.addItem(
-            withTitle: "Ausschneiden", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        menu.addItem(withTitle: "Kopieren", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+            withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)),
+            keyEquivalent: "x")
         menu.addItem(
-            withTitle: "Einsetzen", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+            withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)),
+            keyEquivalent: "c")
         menu.addItem(
-            withTitle: "Alles auswählen", action: #selector(NSText.selectAll(_:)),
+            withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)),
+            keyEquivalent: "v")
+        menu.addItem(
+            withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)),
             keyEquivalent: "a")
         return menu
     }
@@ -101,12 +108,13 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         let menu = viewMenu
         menu.removeAllItems()
         menu.addItem(
-            withTitle: "Seitenleiste ein- oder ausblenden",
+            withTitle: String(localized: "Show or hide the sidebar"),
             action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s"
         ).keyEquivalentModifierMask = [.command, .control]
         menu.addItem(.separator())
         for (title, action, key) in [
-            ("Zurück", #selector(goBack), "["), ("Vor", #selector(goForward), "]"),
+            (String(localized: "Back"), #selector(goBack), "["),
+            (String(localized: "Forward"), #selector(goForward), "]"),
         ] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
             item.target = self
@@ -123,12 +131,14 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
     }
 
     private func makeWindowMenu() -> NSMenu {
-        let menu = NSMenu(title: "Fenster")
+        let menu = NSMenu(title: String(localized: "Window"))
         menu.addItem(
-            withTitle: "Im Dock ablegen", action: #selector(NSWindow.performMiniaturize(_:)),
+            withTitle: String(localized: "Minimize"),
+            action: #selector(NSWindow.performMiniaturize(_:)),
             keyEquivalent: "m")
         menu.addItem(
-            withTitle: "Schließen", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"
+            withTitle: String(localized: "Close"), action: #selector(NSWindow.performClose(_:)),
+            keyEquivalent: "w"
         )
         NSApp.windowsMenu = menu
         return menu

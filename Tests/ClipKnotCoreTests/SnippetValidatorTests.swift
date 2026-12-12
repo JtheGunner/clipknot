@@ -22,7 +22,7 @@ import Testing
 
     @Test func shellUnterminatedQuoteIsInvalid() {
         let check = SnippetValidator.check(#"echo "abc"#, language: .shell)
-        #expect(hint(of: check)?.contains("Anführungszeichen") == true)
+        #expect(hint(of: check)?.contains("Quotation mark") == true)
         #expect(isInvalid(SnippetValidator.check("echo 'abc", language: .shell)))
     }
 
@@ -138,7 +138,7 @@ import Testing
 
     @Test func yamlTabIndentationIsInvalid() {
         let check = SnippetValidator.check("a:\n\tb: 1", language: .yaml)
-        #expect(hint(of: check)?.contains("Tabulator") == true)
+        #expect(hint(of: check)?.contains("Tab in") == true)
     }
 
     @Test(arguments: [
@@ -262,7 +262,7 @@ import Testing
     @Test func theJSONHintNamesTheProblemWithoutTheSnippet() {
         #expect(
             SnippetValidator.check(#"{"s3cr3tValue": 1"#, language: .json)
-                == .invalid(hint: "Klammer { nicht geschlossen"))
+                == .invalid(hint: "Bracket { not closed"))
     }
 
     // MARK: - All languages
@@ -295,16 +295,16 @@ import Testing
     }
 
     @Test func statusTextShowsTheResult() {
-        #expect(SnippetCheck.valid.statusText == "✓ Syntax gültig")
+        #expect(SnippetCheck.valid.statusText == "✓ Syntax valid")
         #expect(
-            SnippetCheck.invalid(hint: "Klammer ( nicht geschlossen").statusText
-                == "✗ Syntax ungültig: Klammer ( nicht geschlossen")
+            SnippetCheck.invalid(hint: "Bracket ( not closed").statusText
+                == "✗ Syntax invalid: Bracket ( not closed")
         #expect(SnippetCheck.notChecked.statusText == nil)
     }
 
     @Test func messageCarriesTheVerdictWithoutGlyph() {
-        #expect(SnippetCheck.valid.message == "Syntax gültig")
-        #expect(SnippetCheck.invalid(hint: "x").message == "Syntax ungültig: x")
+        #expect(SnippetCheck.valid.message == "Syntax valid")
+        #expect(SnippetCheck.invalid(hint: "x").message == "Syntax invalid: x")
         #expect(SnippetCheck.notChecked.message == nil)
     }
 

@@ -58,8 +58,8 @@ import Testing
         let fixture = try Fixture()
         fixture.model.reload()
         #expect(fixture.model.shown.isEmpty)
-        #expect(fixture.model.countText == "0 Snippets")
-        #expect(fixture.model.emptySelectionMessage.hasPrefix("Noch keine Snippets."))
+        #expect(fixture.model.countText == "0 snippets")
+        #expect(fixture.model.emptySelectionMessage.hasPrefix("No snippets yet."))
     }
 
     @Test func listsEverySnippetAndCountsThem() throws {
@@ -68,7 +68,7 @@ import Testing
         try fixture.add("SELECT 1;", .sql)
         fixture.model.reload()
         #expect(fixture.model.shown.count == 2)
-        #expect(fixture.model.countText == "2 Snippets")
+        #expect(fixture.model.countText == "2 snippets")
     }
 
     @Test func filtersByLanguageAndText() throws {
@@ -78,13 +78,13 @@ import Testing
         fixture.model.reload()
         fixture.model.query.language = .sql
         #expect(fixture.model.shown.map(\.language) == [.sql])
-        #expect(fixture.model.countText == "1 von 2 Snippets")
+        #expect(fixture.model.countText == "1 of 2 snippets")
         fixture.model.query.language = nil
         fixture.model.query.text = "users"
         #expect(fixture.model.shown.count == 1)
         fixture.model.query.text = "gibtesnicht"
         #expect(fixture.model.shown.isEmpty)
-        #expect(fixture.model.emptySelectionMessage == "Kein Snippet passt zu den Filtern.")
+        #expect(fixture.model.emptySelectionMessage == "No snippet matches the filters.")
     }
 
     @Test func aTopicThatVanishesWithTheLanguageIsDropped() throws {
@@ -151,9 +151,9 @@ import Testing
         let second = try fixture.add("echo zwei")
         fixture.model.reload()
         fixture.model.select(first)
-        fixture.model.commentDraft = "Notiz"
+        fixture.model.commentDraft = "Note"
         fixture.model.commitComment()
-        #expect(try fixture.store.snippet(id: first)?.comment == "Notiz")
+        #expect(try fixture.store.snippet(id: first)?.comment == "Note")
         fixture.model.commentDraft = "Noch eine"
         fixture.model.select(second)
         #expect(try fixture.store.snippet(id: first)?.comment == "Noch eine")
@@ -189,7 +189,7 @@ import Testing
         let fixture = try Fixture()
         fixture.model.reload()
         #expect(
-            fixture.model.create(text: "  ", language: .shell, comment: "") == "Der Text ist leer.")
+            fixture.model.create(text: "  ", language: .shell, comment: "") == "The text is empty.")
         #expect(fixture.model.all.isEmpty)
     }
 
@@ -199,7 +199,7 @@ import Testing
         fixture.model.reload()
         #expect(fixture.model.create(text: "ls -la", language: .shell, comment: "") == nil)
         #expect(fixture.model.selectedID == id)
-        #expect(fixture.model.notice == "Zu einem bestehenden Snippet hinzugefügt.")
+        #expect(fixture.model.notice == "Added to an existing snippet.")
         #expect(fixture.model.all.count == 1)
     }
 
@@ -225,11 +225,11 @@ import Testing
         fixture.model.select(id)
         let chosen = try #require(fixture.model.variants.last?.id)
         fixture.model.selectedVariantID = chosen
-        fixture.model.commentDraft = "Notiz"
+        fixture.model.commentDraft = "Note"
         fixture.model.commitComment()
         #expect(fixture.model.selectedVariantID == chosen)
-        #expect(fixture.model.commentDraft == "Notiz")
-        #expect(try fixture.store.snippet(id: id)?.comment == "Notiz")
+        #expect(fixture.model.commentDraft == "Note")
+        #expect(try fixture.store.snippet(id: id)?.comment == "Note")
     }
 
     @Test func aPendingCommentGoesToItsSnippetWhenAFilterHidesIt() throws {
@@ -261,9 +261,9 @@ import Testing
         try fixture.add("zebra --help")
         fixture.model.reload()
         fixture.model.select(first)
-        fixture.model.commentDraft = "Notiz"
+        fixture.model.commentDraft = "Note"
         fixture.model.setSort(.title, ascending: false)
-        #expect(try fixture.store.snippet(id: first)?.comment == "Notiz")
+        #expect(try fixture.store.snippet(id: first)?.comment == "Note")
         #expect(fixture.model.selectedID == first)
     }
 
@@ -284,9 +284,9 @@ import Testing
         let broken = try fixture.add("echo \"abc")
         fixture.model.reload()
         fixture.model.select(valid)
-        #expect(fixture.model.infoLine.hasPrefix("✓ Syntax gültig"))
+        #expect(fixture.model.infoLine.hasPrefix("✓ Syntax valid"))
         fixture.model.select(broken)
-        #expect(fixture.model.infoLine.hasPrefix("✗ Syntax ungültig"))
+        #expect(fixture.model.infoLine.hasPrefix("✗ Syntax invalid"))
     }
 
     @Test func syntaxCheckIsSeparateFromTheDetailLine() throws {
@@ -366,7 +366,7 @@ import Testing
         fixture.model.reload()
         fixture.model.select(id)
         #expect(fixture.model.infoLine.contains("Shell"))
-        #expect(fixture.model.infoLine.contains("von Hand hinzugefügt"))
+        #expect(fixture.model.infoLine.contains("added by hand"))
     }
 
     // MARK: - Editing
@@ -393,7 +393,7 @@ import Testing
 
         #expect(
             fixture.model.saveEditedText("   ", ofVariant: fixture.model.selectedVariantID)
-                == "Der Text ist leer.")
+                == "The text is empty.")
         #expect(fixture.model.displayedText == "ls -la /tmp/a")
     }
 
@@ -427,7 +427,7 @@ extension SnippetsModelTests {
 
         let labels = fixture.model.detailFacts.map(\.label)
 
-        #expect(labels.prefix(4) == ["Angelegt", "Zuletzt genutzt", "Häufigkeit", "Herkunft"])
+        #expect(labels.prefix(4) == ["Created", "Last used", "Frequency", "Origin"])
         #expect(fixture.model.detailFacts.allSatisfy { !$0.value.isEmpty })
     }
 
@@ -504,12 +504,12 @@ extension SnippetsModelTests {
     @Test func selectingTheSelectedSnippetAgainStillSavesTheComment() throws {
         let fixture = try Fixture()
         let id = try selectedSnippet(withTexts: ["ls -la /tmp/a"], in: fixture)
-        fixture.model.commentDraft = "Notiz"
+        fixture.model.commentDraft = "Note"
 
         fixture.model.select(id)
 
-        #expect(try fixture.store.snippet(id: id)?.comment == "Notiz")
-        #expect(fixture.model.commentDraft == "Notiz")
+        #expect(try fixture.store.snippet(id: id)?.comment == "Note")
+        #expect(fixture.model.commentDraft == "Note")
     }
 
     @Test func anotherSnippetStartsAtItsNewestVariant() throws {
@@ -556,7 +556,7 @@ extension SnippetsModelTests {
 
         #expect(
             fixture.model.saveEditedText("ls -la /tmp/c", ofVariant: variantID)
-                == "Das Snippet existiert nicht mehr.")
+                == "The snippet no longer exists.")
 
         #expect(try texts(of: id, in: fixture) == ["ls -la /tmp/a", "ls -la /tmp/b"])
     }

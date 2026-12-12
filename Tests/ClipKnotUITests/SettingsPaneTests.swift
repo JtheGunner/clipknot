@@ -7,7 +7,7 @@ import Testing
     @Test func theSidebarListsGeneralTheClipboardAndEveryModule() {
         #expect(
             SettingsPane.allCases.map(\.title) == [
-                "Allgemein", "Zwischenablage", "Snippets", "Notizen", "Pasteboards", "Templates",
+                "General", "Clipboard", "Snippets", "Notes", "Pasteboards", "Templates",
             ])
     }
 
@@ -20,8 +20,8 @@ import Testing
     @Test func theGeneralPaneHoldsTheAppWideSections() {
         #expect(
             SettingsPane.general.sections == [
-                .start, .notifications, .tools, .appearance, .permissions, .scriptInterface,
-                .textImport, .dataTransfer,
+                .language, .start, .notifications, .tools, .appearance, .permissions,
+                .scriptInterface, .textImport, .dataTransfer,
             ])
     }
 

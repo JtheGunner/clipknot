@@ -124,7 +124,7 @@ private final class TextLog: @unchecked Sendable {
         let rows = try PasteQueueSource(queue: queue).rows(for: "ignored query", now: Date())
         #expect(rows.map(\.text) == ["one", "two"])
         #expect(rows.map(\.contentID) == [0, 1])
-        #expect(rows[0].subtitle.contains("als Nächstes"))
+        #expect(rows[0].subtitle.contains("next"))
     }
 
     // MARK: - Abort

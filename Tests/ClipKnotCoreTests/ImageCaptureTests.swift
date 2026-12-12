@@ -154,7 +154,7 @@ import Testing
         let images = try search.search("", filter: SearchFilter(kind: "image"))
 
         #expect(images.count == 1)
-        #expect(PaletteRow.typeName("image") == "Bild")
+        #expect(PaletteRow.typeName("image") == "Image")
         #expect(ClipboardRow.symbolName(for: "image") == "photo")
     }
 

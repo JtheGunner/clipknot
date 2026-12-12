@@ -375,7 +375,7 @@ import Testing
         let searching = try PaletteSearch(database: fixture.database).rows(for: "deploy", now: now)
 
         #expect(listing.map(\.contentID) == [new, old])
-        #expect(listing.last?.subtitle.hasPrefix("angeheftet") == true)
+        #expect(listing.last?.subtitle.hasPrefix("pinned") == true)
         #expect(searching.first?.contentID == old)
         #expect(searching.first?.isPinned == true)
     }
@@ -441,7 +441,7 @@ import Testing
 
         #expect(rows.first?.contentID == target)
         #expect(rows.first?.text == "kubectl get pods -A")
-        #expect(rows.first?.subtitle.hasPrefix("Kürzel pods · Work") == true)
+        #expect(rows.first?.subtitle.hasPrefix("Abbreviation pods · Work") == true)
         #expect(rows.filter { $0.contentID == target }.count == 1)
     }
 }

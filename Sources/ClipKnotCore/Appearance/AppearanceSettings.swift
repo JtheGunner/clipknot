@@ -7,8 +7,8 @@ public enum AppearanceMode: String, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .system: "System"
-        case .light: "Hell"
-        case .dark: "Dunkel"
+        case .light: String(localized: "Light")
+        case .dark: String(localized: "Dark")
         }
     }
 }
@@ -28,10 +28,10 @@ public enum TextSize: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .small: "Klein"
+        case .small: String(localized: "Small")
         case .standard: "Standard"
-        case .large: "Gross"
-        case .extraLarge: "Sehr gross"
+        case .large: String(localized: "Large")
+        case .extraLarge: String(localized: "Extra large")
         }
     }
 }
@@ -50,9 +50,9 @@ public enum RowDensity: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .compact: "Kompakt"
+        case .compact: String(localized: "Compact")
         case .standard: "Standard"
-        case .comfortable: "Grosszügig"
+        case .comfortable: String(localized: "Comfortable")
         }
     }
 }

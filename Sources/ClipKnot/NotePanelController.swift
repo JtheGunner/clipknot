@@ -93,7 +93,7 @@ final class NotePanelController: NSObject, NSWindowDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.appearance = NSAppearance(named: .aqua)
         panel.minSize = NSSize(width: NoteFrame.minimumWidth, height: NoteFrame.minimumHeight)
-        panel.setAccessibilityLabel("Notiz")
+        panel.setAccessibilityLabel(String(localized: "Note"))
     }
 
     private func applyColor() {
@@ -140,11 +140,14 @@ final class NotePanelController: NSObject, NSWindowDelegate {
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard editor.flushAndCheckForLoss() else { return true }
         let alert = NSAlert()
-        alert.messageText = "Ungespeicherten Text verwerfen?"
+        alert.messageText = String(localized: "Discard unsaved text?")
         alert.informativeText =
-            "Der Text dieser Notiz kann nicht gespeichert werden. Beim Schliessen gehen die Änderungen seit dem letzten Speichern verloren."
-        alert.addButton(withTitle: "Abbrechen")
-        alert.addButton(withTitle: "Verwerfen").hasDestructiveAction = true
+            String(
+                localized:
+                    "The text of this note cannot be saved. Closing it loses the changes since the last save."
+            )
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Discard")).hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertSecondButtonReturn else { return false }
         editor.discardUnsavedText()

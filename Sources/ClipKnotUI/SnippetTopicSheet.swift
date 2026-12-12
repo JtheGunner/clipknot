@@ -13,9 +13,9 @@ struct SnippetTopicSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Thema festlegen").font(AreaFont.heading)
+            Text("Set topic").font(AreaFont.heading)
             Text(
-                "Das Thema ordnet das Snippet in der Liste und im Filter ein. Ohne eigenes Thema gilt das aus dem Text gelesene."
+                "The topic classifies the snippet in the list and in the filter. Without a topic of its own, the one read from the text applies."
             )
             .font(AreaFont.note)
             .foregroundStyle(.secondary)
@@ -32,13 +32,13 @@ struct SnippetTopicSheet: View {
                 ToneLabel(tone: .failure, text: problem)
             }
             HStack {
-                Button("Automatisch") { draft = "" }
+                Button("Automatic") { draft = "" }
                     .disabled(draft.isEmpty)
-                    .help("Das Feld leeren, damit wieder das Thema aus dem Text gilt")
+                    .help("Clear the field so the topic from the text applies again")
                 Spacer()
-                Button("Abbrechen", role: .cancel) { dismiss() }
+                Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("Speichern") { save() }
+                Button("Save") { save() }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
             }

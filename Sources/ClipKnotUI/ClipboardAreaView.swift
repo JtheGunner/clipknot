@@ -37,12 +37,15 @@ struct ClipboardAreaView: View {
         }
         .toolbar { toolbar }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
-        .confirmationDialog("Als „Kein Secret“ markieren?", isPresented: $asksAboutNotSecret) {
-            Button("Markieren") { model.markNotSecret() }
-            Button("Abbrechen", role: .cancel) {}
+        .confirmationDialog("Mark as “Not a secret”?", isPresented: $asksAboutNotSecret) {
+            Button("Mark") { model.markNotSecret() }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "Der Text wird als normaler Zwischenablage-Eintrag gespeichert, auch im Suchindex, und künftig nicht mehr gesichert."
+                String(
+                    localized:
+                        "The text is stored as a normal clipboard entry, also in the search index, and is no longer secured in the future."
+                )
             )
         }
         .fileImporter(isPresented: $choosesExportFolder, allowedContentTypes: [.folder]) {
@@ -137,7 +140,7 @@ struct ClipboardAreaView: View {
                     }
                 },
                 columns: {
-                    TableColumn("Inhalt") { item in
+                    TableColumn("Content") { item in
                         switch item.content {
                         case .day(let day): ClipboardDayCell(day: day)
                         case .entry(let entry): ClipboardContentCell(model: model, entry: entry)
@@ -146,12 +149,12 @@ struct ClipboardAreaView: View {
                     .width(min: 200, ideal: 340)
                     .disabledCustomizationBehavior(.visibility)
                     .customizationID("content")
-                    TableColumn("Entität") { item in
+                    TableColumn("Entity") { item in
                         if let entry = item.entry { ClipboardEntityCell(entity: entry.row.entity) }
                     }
                     .width(.name)
                     .customizationID("entity")
-                    TableColumn("Kopiert") { item in
+                    TableColumn("Copied") { item in
                         if let entry = item.entry {
                             AreaDateCell(date: entry.row.copiedAt, style: .absolute)
                         }
@@ -169,13 +172,13 @@ struct ClipboardAreaView: View {
         AreaToolbar(
             search: AreaToolbarSearch(
                 text: Binding(get: { model.query }, set: { model.setQuery($0) }),
-                prompt: "In den Einträgen suchen"),
+                prompt: String(localized: "Search in the entries")),
             filtersOnly: {
                 Picker(
-                    "Tag",
+                    "Day",
                     selection: Binding(get: { model.dayFilter }, set: { model.setDayFilter($0) })
                 ) {
-                    Text("Alle Tage").tag(Date?.none)
+                    Text("All days").tag(Date?.none)
                     ForEach(MonthOfDays.group(model.dayChoices)) { month in
                         Section(ClipboardFormat().monthTitle(month.month)) {
                             ForEach(month.days, id: \.day) {
@@ -188,7 +191,9 @@ struct ClipboardAreaView: View {
                     }
                 }
                 .help(
-                    "Nur Einträge, die an diesem Tag kopiert wurden, zusammen mit den anderen Filtern"
+                    String(
+                        localized:
+                            "Only entries copied on this day, together with the other filters")
                 )
                 .areaToolbarPicker()
                 Picker(
@@ -196,25 +201,25 @@ struct ClipboardAreaView: View {
                     selection: Binding(
                         get: { model.entityFilter }, set: { model.setEntityFilter($0) })
                 ) {
-                    Text("Alle Entitäten").tag(EntityFilter?.none)
+                    Text("All entities").tag(EntityFilter?.none)
                     ForEach(model.entityChoices, id: \.filter) { choice in
                         Text("\(ClipboardFormat().entityTitle(choice.filter)) (\(choice.uses))")
                             .tag(EntityFilter?.some(choice.filter))
                     }
                 }
-                .help("Nur Einträge mit dieser Entität, zusammen mit den anderen Filtern")
+                .help("Only entries with this entity, together with the other filters")
                 .areaToolbarPicker()
                 Picker(
-                    "Thema",
+                    "Topic",
                     selection: Binding(
                         get: { model.topicFilterID }, set: { model.setTopicFilter(id: $0) })
                 ) {
-                    Text("Alle Themen").tag(Int64?.none)
+                    Text("All topics").tag(Int64?.none)
                     ForEach(model.topicFilterChoices, id: \.id) {
                         Text("\($0.label) (\($0.sessionCount))").tag(Int64?.some($0.id))
                     }
                 }
-                .help("Nur Einträge aus Sessions dieses Themas, zusammen mit den anderen Filtern")
+                .help("Only entries from sessions of this topic, together with the other filters")
                 .areaToolbarPicker()
                 if model.pasteboardsEnabled {
                     Picker(
@@ -223,7 +228,7 @@ struct ClipboardAreaView: View {
                             get: { model.pasteboardFilterID },
                             set: { model.setPasteboardFilter(id: $0) })
                     ) {
-                        Text("Alle Pasteboards").tag(Int64?.none)
+                        Text("All pasteboards").tag(Int64?.none)
                         ForEach(model.pasteboardChoices, id: \.id) {
                             Text("\($0.name) (\($0.entryCount))").tag(Int64?.some($0.id))
                         }
@@ -242,10 +247,13 @@ struct ClipboardAreaView: View {
             NewPasteboardSheet(model: model)
         case .renameTopic(let topic):
             TextInputSheet(
-                title: "Thema umbenennen",
+                title: String(localized: "Rename topic"),
                 detail:
-                    "Ein leerer Name stellt die automatische Bezeichnung wieder her. Die Sessions des Themas bleiben danach zusammen.",
-                confirmTitle: "Umbenennen",
+                    String(
+                        localized:
+                            "An empty name restores the automatic label. The sessions of the topic stay together afterwards."
+                    ),
+                confirmTitle: String(localized: "Rename"),
                 initialText: topic.labelIsManual ? topic.label : "", problem: nil
             ) { name in
                 model.renameTopic(topic.id, to: name)
@@ -253,16 +261,19 @@ struct ClipboardAreaView: View {
             }
         case .mergeTopic(let topic, let choices):
             TopicChoiceSheet(
-                title: "Thema zusammenführen",
+                title: String(localized: "Merge topic"),
                 detail:
-                    "Alle Sessions von „\(topic.label)“ wandern in das gewählte Thema, das alte verschwindet.",
-                confirmTitle: "Zusammenführen", choices: choices
+                    String(
+                        localized:
+                            "All sessions of “\(topic.label)” move to the chosen topic, and the old one disappears."
+                    ),
+                confirmTitle: String(localized: "Merge"), choices: choices
             ) { model.mergeTopic(topic.id, into: $0) }
         case .moveSession(let sessionID, let choices):
             TopicChoiceSheet(
-                title: "Session verschieben",
-                detail: "Die Session bleibt danach in diesem Thema.",
-                confirmTitle: "Verschieben", choices: choices
+                title: String(localized: "Move session"),
+                detail: String(localized: "The session stays in this topic afterwards."),
+                confirmTitle: String(localized: "Move"), choices: choices
             ) { model.moveSession(sessionID, toTopic: $0) }
         case .snippetLanguage:
             SnippetLanguageSheet { model.saveAsSnippet(language: $0) }
@@ -277,8 +288,9 @@ private struct NewPasteboardSheet: View {
 
     var body: some View {
         TextInputSheet(
-            title: "Neues Pasteboard", detail: "Der Eintrag wird dem Pasteboard hinzugefügt.",
-            confirmTitle: "Anlegen", problem: problem
+            title: String(localized: "New pasteboard"),
+            detail: String(localized: "The entry is added to the pasteboard."),
+            confirmTitle: String(localized: "Create"), problem: problem
         ) { name in
             problem = model.createPasteboardForSelected(name: name)
             return problem == nil

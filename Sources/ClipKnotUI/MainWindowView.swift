@@ -48,18 +48,18 @@ public struct MainWindowView: View {
                 Button {
                     coordinator.goBack()
                 } label: {
-                    Label("Zurück", systemImage: "chevron.left")
+                    Label("Back", systemImage: "chevron.left")
                 }
-                .help("Zurück (⌘[)")
-                .accessibilityLabel("Zurück")
+                .help("Back (⌘[)")
+                .accessibilityLabel(String(localized: "Back"))
                 .disabled(!coordinator.canGoBack)
                 Button {
                     coordinator.goForward()
                 } label: {
-                    Label("Vor", systemImage: "chevron.right")
+                    Label("Forward", systemImage: "chevron.right")
                 }
-                .help("Vor (⌘])")
-                .accessibilityLabel("Vor")
+                .help("Forward (⌘])")
+                .accessibilityLabel(String(localized: "Forward"))
                 .disabled(!coordinator.canGoForward)
             }
             .controlGroupStyle(.navigation)
@@ -83,10 +83,10 @@ public struct MainWindowView: View {
     @ViewBuilder private var detail: some View {
         switch services.status {
         case .starting:
-            ProgressView("Datenbank wird geöffnet …")
+            ProgressView(String(localized: "Opening the database …"))
         case .unavailable(let message):
             ContentUnavailableView(
-                "Zwischenablage nicht verfügbar",
+                String(localized: "Clipboard unavailable"),
                 systemImage: "exclamationmark.triangle",
                 description: Text(message))
         case .ready:
@@ -116,7 +116,7 @@ public struct MainWindowView: View {
     }
 }
 
-#Preview("Bereit") {
+#Preview("Ready") {
     let services = AppServicesModel()
     return MainWindowView(
         coordinator: MainWindowCoordinator(
@@ -124,9 +124,10 @@ public struct MainWindowView: View {
             services: services))
 }
 
-#Preview("Nicht verfügbar") {
+#Preview("Unavailable") {
     let services = AppServicesModel()
-    services.markUnavailable("Aufzeichnung inaktiv: Datenbank oder Einstellungen nicht lesbar")
+    services.markUnavailable(
+        String(localized: "Recording inactive: Database or settings unreadable"))
     return MainWindowView(
         coordinator: MainWindowCoordinator(
             state: MainWindowState(defaults: UserDefaults(suiteName: "preview")!),

@@ -8,9 +8,9 @@ struct HelpButton: View {
     @State private var isHovering = false
 
     var body: some View {
-        Button("Hilfe", systemImage: "questionmark.circle") { isShown.toggle() }
+        Button("Help", systemImage: "questionmark.circle") { isShown.toggle() }
             .labelStyle(.iconOnly)
-            .help("Hilfe anzeigen")
+            .help("Show help")
             .onHover { inside in
                 isHovering = inside
                 if inside { isShown = true }

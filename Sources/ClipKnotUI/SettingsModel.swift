@@ -38,14 +38,20 @@ public final class SettingsModel {
     public static let maximumLengthPresets = [10_000, 100_000, 1_000_000]
     public static let maximumImageMegabytePresets = [1, 5, 10, 50]
     public static let retentionTitles: [(period: RetentionPeriod, title: String)] = [
-        (.forever, "Für immer"), (.days30, "30 Tage"), (.days90, "90 Tage"),
-        (.days365, "365 Tage"),
+        (.forever, String(localized: "Forever")), (.days30, String(localized: "30 days")),
+        (.days90, String(localized: "90 days")),
+        (.days365, String(localized: "365 days")),
     ]
     static let maximumRules = CaptureControl.maximumPatterns
 
     let services: SettingsServices
     let bitwarden: BitwardenSettingsModel
 
+    /// The language chosen for the next launch.
+    public private(set) var language = AppLanguage.system
+    /// Whether the chosen language differs from the one this launch runs in.
+    public private(set) var needsRelaunch = false
+    private let launchLanguage: AppLanguage
     public private(set) var isPaused = false
     public private(set) var launchesAtLogin = false
     public private(set) var launchMessage: String?
@@ -97,6 +103,7 @@ public final class SettingsModel {
 
     public init(services: SettingsServices) {
         self.services = services
+        launchLanguage = AppLanguage.stored(in: services.defaults)
         bitwarden = BitwardenSettingsModel(services: services)
         refresh()
         refreshPermissions()
@@ -106,6 +113,8 @@ public final class SettingsModel {
 
     /// Reads every preference from its control.
     public func refresh() {
+        language = AppLanguage.stored(in: services.defaults)
+        needsRelaunch = language != launchLanguage
         isPaused = services.capture.isPaused
         launchesAtLogin = services.launchAtLogin?.isEnabled ?? false
         launchMessage = services.launchAtLogin?.errorMessage
@@ -158,17 +167,21 @@ public final class SettingsModel {
 
     static func notificationTitle(_ permission: NotificationPermission) -> String {
         switch permission {
-        case .allowed: "Erlaubt"
-        case .denied: "Nicht erlaubt: Systemeinstellungen öffnen …"
-        case .notAsked: "Noch nicht erlaubt: Mitteilungen erlauben …"
+        case .allowed: String(localized: "Allowed")
+        case .denied: String(localized: "Not allowed: open System Settings …")
+        case .notAsked: String(localized: "Not allowed yet: allow notifications …")
         }
     }
 
     static func automationTitle(_ states: [String: AutomationState]) -> String {
-        if states.isEmpty { return "Nicht erlaubt: Automation erlauben …" }
-        if states.values.contains(.denied) { return "Nicht erlaubt: Systemeinstellungen öffnen …" }
-        if states.values.contains(.notAsked) { return "Noch nicht erlaubt: Automation erlauben …" }
-        return "Erlaubt"
+        if states.isEmpty { return String(localized: "Not allowed: allow automation …") }
+        if states.values.contains(.denied) {
+            return String(localized: "Not allowed: open System Settings …")
+        }
+        if states.values.contains(.notAsked) {
+            return String(localized: "Not allowed yet: allow automation …")
+        }
+        return String(localized: "Allowed")
     }
 
     /// Names installed apps the way Finder shows them, without the `.app` suffix.
@@ -188,9 +201,22 @@ public final class SettingsModel {
         } catch {
             Self.logger.error(
                 "Saving a setting failed: \(String(describing: error), privacy: .public)")
-            message = "Die Einstellung konnte nicht gespeichert werden."
+            message = String(localized: "The setting could not be saved.")
         }
         refresh()
+    }
+
+    /// Keeps the language for the next launch. The texts change only then, so the model says
+    /// whether the app has to start anew.
+    public func setLanguage(_ value: AppLanguage) {
+        value.store(in: services.defaults)
+        language = value
+        needsRelaunch = value != launchLanguage
+    }
+
+    /// Starts the app anew in the chosen language.
+    public func relaunch() {
+        services.onRelaunch()
     }
 
     public func setPaused(_ value: Bool) {
@@ -276,7 +302,7 @@ public final class SettingsModel {
         } catch {
             Self.logger.error(
                 "Choosing retention failed: \(String(describing: error), privacy: .public)")
-            message = "Die Einstellung konnte nicht gespeichert werden."
+            message = String(localized: "The setting could not be saved.")
         }
         refresh()
     }
@@ -334,7 +360,7 @@ public final class SettingsModel {
         } catch {
             Self.logger.error(
                 "Saving a rule failed: \(String(describing: error), privacy: .public)")
-            ruleMessage = "Die Regel konnte nicht gespeichert werden."
+            ruleMessage = String(localized: "The rule could not be saved.")
         }
         return false
     }
@@ -345,11 +371,11 @@ public final class SettingsModel {
 
     static func describe(_ error: CaptureControlError) -> String {
         switch error {
-        case .invalidPattern: "Der reguläre Ausdruck ist ungültig."
-        case .patternTooLong: "Der Ausdruck ist zu lang."
-        case .patternTooSlow: "Der Ausdruck ist zu langsam auf normalem Text."
-        case .tooManyPatterns: "Es sind höchstens \(maximumRules) Regeln möglich."
-        default: "Die Regel konnte nicht gespeichert werden."
+        case .invalidPattern: String(localized: "The regular expression is invalid.")
+        case .patternTooLong: String(localized: "The expression is too long.")
+        case .patternTooSlow: String(localized: "The expression is too slow on normal text.")
+        case .tooManyPatterns: String(localized: "At most \(maximumRules) rules are possible.")
+        default: String(localized: "The rule could not be saved.")
         }
     }
 
@@ -362,14 +388,14 @@ public final class SettingsModel {
         guard let secrets = services.secrets else { return false }
         do {
             guard try secrets.addException(text: text) else {
-                message = "Der Text ist leer oder schon eine Ausnahme."
+                message = String(localized: "The text is empty or already an exception.")
                 return false
             }
             message = nil
         } catch {
             Self.logger.error(
                 "Adding an exception failed: \(String(describing: error), privacy: .public)")
-            message = "Die Ausnahme konnte nicht gespeichert werden."
+            message = String(localized: "The exception could not be saved.")
             refresh()
             return false
         }
@@ -439,12 +465,18 @@ public final class SettingsModel {
         switch result {
         case .success(let report):
             backfill = .finished(
-                "\(report.examined) Einträge geprüft, \(report.added) neue Snippets übernommen.")
+                String(
+                    localized:
+                        "\(report.examined) entries checked, \(report.added) new snippets adopted.")
+            )
         case .failure(let error):
             Self.logger.error(
                 "Snippet backfill failed: \(String(describing: error), privacy: .public)")
             backfill = .finished(
-                "Das Übernehmen ist fehlgeschlagen. Bereits übernommene Einträge bleiben erhalten; ein erneuter Lauf setzt sie fort."
+                String(
+                    localized:
+                        "Adopting failed. Entries that were already adopted are kept; running it again continues."
+                )
             )
         }
     }
@@ -488,16 +520,19 @@ public final class SettingsModel {
     }
 
     static func describe(_ report: SnippetRemainderReport) -> String {
-        let cleaned = "Bereinigte Snippets: \(report.cleaned)."
+        let cleaned = String(localized: "Cleaned snippets: \(report.cleaned).")
         guard report.needingReview > 0 else { return cleaned }
         return cleaned
-            + " Von Hand zu prüfen: \(report.needingReview) (bereinigt gäbe es den Text doppelt)."
+            + String(
+                localized:
+                    " To check manually: \(report.needingReview) (cleaned, the text would exist twice)."
+            )
     }
 
     private func finishRemainderCheck(_ result: Result<Int, Error>) {
         switch result {
         case .success(0):
-            remainderCleanup = .finished("Keine Reste gefunden.")
+            remainderCleanup = .finished(String(localized: "No remnants found."))
         case .success(let affected):
             remainderCleanup = .idle
             remainderPrompt = affected
@@ -505,7 +540,7 @@ public final class SettingsModel {
             Self.logger.error(
                 "Checking snippets for remainders failed: \(String(describing: error), privacy: .public)"
             )
-            remainderCleanup = .finished("Die Prüfung ist fehlgeschlagen.")
+            remainderCleanup = .finished(String(localized: "The check failed."))
         }
     }
 
@@ -518,7 +553,7 @@ public final class SettingsModel {
                 "Cleaning snippet remainders failed: \(String(describing: error), privacy: .public)"
             )
             remainderCleanup = .finished(
-                "Das Bereinigen ist fehlgeschlagen. Es wurde nichts geändert.")
+                String(localized: "The cleanup failed. Nothing was changed."))
         }
     }
 

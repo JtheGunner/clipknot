@@ -186,7 +186,7 @@ import Testing
         #expect(rows.map(\.title) == ["Gruss", "Plain"])
         #expect(rows[0].contentID == added.id)
         #expect(rows[0].text == "{{a}} {{b}} {{a}}")
-        #expect(rows[0].subtitle == "Template · 2 Felder")
+        #expect(rows[0].subtitle == "Template · 2 fields")
         #expect(rows[1].subtitle == "Template")
         let found = try TemplatePaletteSearch(store: fixture.store).rows(for: "plain", now: Date())
         #expect(found.map(\.title) == ["Plain"])

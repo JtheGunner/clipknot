@@ -48,7 +48,7 @@ struct InputField: View {
     var systemImage: String?
     var isSecure = false
     var showsClearButton = false
-    var clearTitle = "Eingabe löschen"
+    var clearTitle = String(localized: "Clear input")
     /// A fixed width; `nil` lets the field fill the space it is offered.
     var width: CGFloat?
     /// Text font; `nil` keeps the system body font.

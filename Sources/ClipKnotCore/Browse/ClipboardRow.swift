@@ -102,7 +102,7 @@ public struct ClipboardRow: Sendable, Equatable {
     public static func sizeLabel(text: String, kind: String, preview: EntryPreview) -> String? {
         if let hex = preview.colorHex { return hex }
         if kind == ContentKind.image.rawValue { return nil }
-        return "\(text.count) Zeichen"
+        return String(localized: "\(text.count) characters")
     }
 
     public init(hit: SearchHit) {

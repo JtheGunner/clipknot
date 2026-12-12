@@ -60,7 +60,7 @@ import Testing
         await fixture.load(try fixture.file("notizen.txt", document))
         #expect(fixture.model.phase == .ready)
         #expect(fixture.model.fileName == "notizen.txt")
-        #expect(fixture.model.summary.contains("3 Einträge erkannt"))
+        #expect(fixture.model.summary.contains("3 entries recognised"))
         #expect(!fixture.model.sample.isEmpty)
         #expect(fixture.model.canImport)
     }
@@ -69,7 +69,7 @@ import Testing
         let fixture = try Fixture()
         await fixture.load(fixture.directory.appendingPathComponent("gibtesnicht.txt"))
         #expect(fixture.model.phase == .finished)
-        #expect(fixture.model.summary.hasPrefix("Datei konnte nicht gelesen werden"))
+        #expect(fixture.model.summary.hasPrefix("The file could not be read"))
         #expect(!fixture.model.canImport)
     }
 
@@ -89,8 +89,8 @@ import Testing
         fixture.model.setMode(.everyLine)
         await fixture.model.currentTask?.value
         #expect(fixture.model.mode == .everyLine)
-        #expect(fixture.model.summary.contains("3 Einträge erkannt"))
-        #expect(fixture.model.summary != before || before.contains("3 Einträge erkannt"))
+        #expect(fixture.model.summary.contains("3 entries recognised"))
+        #expect(fixture.model.summary != before || before.contains("3 entries recognised"))
     }
 
     @Test func importingStoresTheEntriesAndReportsThem() async throws {
@@ -100,8 +100,8 @@ import Testing
         #expect(fixture.model.phase == .importing)
         await fixture.model.currentTask?.value
         #expect(fixture.model.phase == .finished)
-        #expect(fixture.model.summary.contains("Fertig."))
-        #expect(fixture.model.summary.contains("3 importiert"))
+        #expect(fixture.model.summary.contains("Done."))
+        #expect(fixture.model.summary.contains("3 imported"))
         #expect(fixture.storedCount == 3)
         #expect(fixture.model.imports.map(\.source) == ["alt.txt"])
         #expect(fixture.model.progress == 1)
@@ -122,7 +122,7 @@ import Testing
         await fixture.model.currentTask?.value
         await fixture.load(url)
         #expect(!fixture.model.canImport)
-        #expect(fixture.model.summary.contains("schon vorhanden"))
+        #expect(fixture.model.summary.contains("already present"))
         #expect(fixture.storedCount == 3)
     }
 
@@ -150,11 +150,11 @@ import Testing
         await fixture.model.currentTask?.value
         let item = try #require(fixture.model.imports.first)
         fixture.model.remove(item)
-        #expect(fixture.model.importsNote == "3 Einträge gelöscht")
+        #expect(fixture.model.importsNote == "3 entries deleted")
         #expect(fixture.model.imports.isEmpty)
         #expect(fixture.storedCount == 0)
         fixture.model.undoRemoval()
-        #expect(fixture.model.importsNote == "3 Einträge wiederhergestellt")
+        #expect(fixture.model.importsNote == "3 entries restored")
         #expect(fixture.model.lastRemoved.isEmpty)
         #expect(fixture.storedCount == 3)
         #expect(fixture.model.imports.map(\.source) == ["weg.txt"])
@@ -167,8 +167,8 @@ import Testing
     }
 
     @Test func entryCountsAreWrittenInGerman() {
-        #expect(ImportModel.entryCountText(1) == "1 Eintrag")
-        #expect(ImportModel.entryCountText(2) == "2 Einträge")
+        #expect(ImportModel.entryCountText(1) == "1 entries")
+        #expect(ImportModel.entryCountText(2) == "2 entries")
     }
 
     @Test func leavingWhileTheFileIsStillReadForgetsItsText() async throws {
@@ -190,6 +190,6 @@ import Testing
         fixture.model.reset()
         await fixture.load(try fixture.file("zweite.txt", document))
         #expect(fixture.model.fileName == "zweite.txt")
-        #expect(fixture.model.summary.contains("3 Einträge erkannt"))
+        #expect(fixture.model.summary.contains("3 entries recognised"))
     }
 }

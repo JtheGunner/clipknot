@@ -54,13 +54,13 @@ public final class BitwardenSettingsModel {
         var canInstall = false
         switch result {
         case .success(.unlocked):
-            statusText = "Entsperrt"
+            statusText = String(localized: "Unlocked")
             unlocked = true
         case .success(.locked):
-            statusText = "Gesperrt – geparkte Secrets warten im Schlüsselbund"
+            statusText = String(localized: "Locked – parked secrets wait in the keychain")
             canUnlock = true
         case .success(.loggedOut):
-            statusText = "Nicht angemeldet (im Terminal „bw login“)"
+            statusText = String(localized: "Not logged in (run “bw login” in the terminal)")
         case .failure(let error):
             statusText = Self.describe(error)
             canUnlock = error != .notInstalled && error != .loggedOut
@@ -75,25 +75,30 @@ public final class BitwardenSettingsModel {
     static func describe(_ error: BitwardenError) -> String {
         switch error {
         case .notInstalled:
-            "Bitwarden-CLI („bw“) nicht installiert – geparkte Secrets bleiben im Schlüsselbund"
-        case .loggedOut: "Nicht angemeldet (im Terminal „bw login“)"
-        case .locked: "Gesperrt"
-        case .invalidMasterPassword: "Masterpasswort falsch"
-        case .offline: "Keine Verbindung – geparkte Secrets bleiben im Schlüsselbund"
-        case .timedOut: "Keine Antwort – geparkte Secrets bleiben im Schlüsselbund"
-        case .busy: "Übertragung läuft bereits"
+            String(
+                localized:
+                    "Bitwarden CLI (“bw”) not installed – parked secrets stay in the keychain")
+        case .loggedOut: String(localized: "Not logged in (run “bw login” in the terminal)")
+        case .locked: String(localized: "Locked")
+        case .invalidMasterPassword: String(localized: "Wrong master password")
+        case .offline: String(localized: "No connection – parked secrets stay in the keychain")
+        case .timedOut: String(localized: "No response – parked secrets stay in the keychain")
+        case .busy: String(localized: "A transfer is already running")
         case .unexpectedOutput, .commandFailed:
-            "Nicht erreichbar – geparkte Secrets bleiben im Schlüsselbund"
+            String(localized: "Unreachable – parked secrets stay in the keychain")
         }
     }
 
     static func describe(_ report: TransferReport) -> String {
         var parts: [String] = []
-        if report.transferred > 0 { parts.append("\(report.transferred) Secret(s) übertragen") }
+        if report.transferred > 0 {
+            parts.append(String(localized: "\(report.transferred) secret(s) transferred"))
+        }
         if let failure = report.failure {
-            parts.append("\(report.remaining) warten noch: " + describe(failure))
+            parts.append(
+                String(localized: "\(report.remaining) still waiting: ") + describe(failure))
         } else if report.transferred == 0 {
-            parts.append("Keine Secrets zu übertragen")
+            parts.append(String(localized: "No secrets to transfer"))
         }
         return parts.joined(separator: " · ")
     }
@@ -146,14 +151,14 @@ public final class BitwardenSettingsModel {
         let installer = installer
         isInstalling = true
         message = nil
-        statusText = "Bitwarden-CLI wird installiert …"
+        statusText = String(localized: "Installing the Bitwarden CLI …")
         currentTask = Task { [weak self] in
             do {
                 try await installer.install()
             } catch BitwardenInstallError.timedOut {
-                self?.message = "Installation der Bitwarden-CLI dauert zu lange"
+                self?.message = String(localized: "Installing the Bitwarden CLI takes too long")
             } catch {
-                self?.message = "Installation der Bitwarden-CLI fehlgeschlagen"
+                self?.message = String(localized: "Installing the Bitwarden CLI failed")
             }
             self?.isInstalling = false
             self?.refresh()

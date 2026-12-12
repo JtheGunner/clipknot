@@ -23,7 +23,7 @@ struct NoteEditorView: NSViewRepresentable {
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
         textView.textContainer?.widthTracksTextView = true
-        textView.setAccessibilityLabel("Notiztext")
+        textView.setAccessibilityLabel(String(localized: "Note text"))
         // Loaded before the delegate is set, so loading is not an edit.
         textView.textStorage?.setAttributedString(model.loadedText())
         textView.typingAttributes = NoteTextEditing.baseAttributes

@@ -129,14 +129,14 @@ import Testing
 
     @Test func thePromptNamesNumberPeriodConsequenceAndTheWayToKeep() {
         let prompt = ImportRetentionPrompt(period: .days90, affected: 12)
-        #expect(prompt.title == "Trotz Aufbewahrung von 90 Tagen importieren?")
-        #expect(prompt.message.hasPrefix("12 Einträge sind älter als 90 Tage"))
-        #expect(prompt.message.contains("innerhalb etwa einer Stunde"))
-        #expect(prompt.message.contains("unwiderruflich gelöscht"))
-        #expect(prompt.message.contains("«Für immer»"))
+        #expect(prompt.title == "Import despite a retention of 90 days?")
+        #expect(prompt.message.hasPrefix("12 entries are older than 90 days"))
+        #expect(prompt.message.contains("within about an hour"))
+        #expect(prompt.message.contains("permanently deleted"))
+        #expect(prompt.message.contains("“Forever”"))
         #expect(
             ImportRetentionPrompt(period: .days30, affected: 1).message
-                .hasPrefix("1 Eintrag ist älter als 30 Tage"))
+                .hasPrefix("1 entries are older than 30 days"))
     }
 
     // MARK: - Text import
@@ -148,7 +148,7 @@ import Testing
         model.startImport()
         #expect(model.phase == .importing)
         await model.currentTask?.value
-        #expect(model.summary.contains("2 importiert"))
+        #expect(model.summary.contains("2 imported"))
     }
 
     @Test func textWithNothingExpiringImportsWithoutAsking() async throws {
@@ -158,7 +158,7 @@ import Testing
         await fixture.start(model)
         #expect(model.retentionPrompt == nil)
         #expect(model.phase == .finished)
-        #expect(model.summary.contains("2 importiert"))
+        #expect(model.summary.contains("2 imported"))
     }
 
     @Test func expiringTextAsksBeforeAnythingIsWritten() async throws {
@@ -211,7 +211,7 @@ import Testing
         #expect(model.phase == .importing)
         await model.currentTask?.value
         #expect(model.phase == .finished)
-        #expect(model.summary.contains("2 importiert"))
+        #expect(model.summary.contains("2 imported"))
     }
 
     @Test func leavingWhileTextIsCountedDropsTheImport() async throws {
@@ -251,7 +251,7 @@ import Testing
         await fixture.importBackup(try fixture.backup(copiedAt: longAgo), into: model)
         #expect(model.retentionPrompt == nil)
         #expect(!model.isWorking)
-        #expect(model.note.hasPrefix("Importiert: 1 Zwischenablage"))
+        #expect(model.note.hasPrefix("Imported: 1 Clipboard"))
     }
 
     @Test func aBackupWithNothingExpiringImportsWithoutAsking() async throws {
@@ -260,7 +260,7 @@ import Testing
         await fixture.importBackup(try fixture.backup(copiedAt: Date()), into: model)
         #expect(model.retentionPrompt == nil)
         #expect(!model.isWorking)
-        #expect(model.note.hasPrefix("Importiert: 1 Zwischenablage"))
+        #expect(model.note.hasPrefix("Imported: 1 Clipboard"))
     }
 
     @Test func anExpiringBackupAsksBeforeAnythingIsWritten() async throws {
@@ -282,7 +282,7 @@ import Testing
         model.cancelExpiringImport()
         #expect(model.retentionPrompt == nil)
         #expect(!model.isWorking)
-        #expect(model.note == "Import abgebrochen. Nichts wurde importiert.")
+        #expect(model.note == "Import cancelled. Nothing was imported.")
         model.confirmExpiringImport()
         await model.currentTask?.value
         #expect(!model.isWorking)
@@ -301,7 +301,7 @@ import Testing
         await model.currentTask?.value
         #expect(!model.isWorking)
         #expect(!model.noteIsError)
-        #expect(model.note.hasPrefix("Importiert: 1 Zwischenablage"))
+        #expect(model.note.hasPrefix("Imported: 1 Clipboard"))
     }
 
     @Test func aFailedCountDoesNotImportTheBackup() async throws {

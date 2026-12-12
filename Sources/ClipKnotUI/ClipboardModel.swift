@@ -115,8 +115,8 @@ public final class ClipboardModel {
     /// its pixel size is known, so the row keeps its height.
     public static func detailLine(of row: ClipboardRow, imageSize: PixelSize?) -> String {
         var parts = [sizeLabel(of: row, imageSize: imageSize) ?? row.typeName]
-        if row.isPinned { parts.append("angeheftet") }
-        if row.isStarred { parts.append("markiert") }
+        if row.isPinned { parts.append(String(localized: "pinned")) }
+        if row.isStarred { parts.append(String(localized: "marked")) }
         if row.isSecret { parts.append("Secret") }
         return parts.joined(separator: " · ")
     }
@@ -341,13 +341,13 @@ public final class ClipboardModel {
         if let day = dayFilter {
             let count = dayChoices.first { $0.day == day }?.sessionCount ?? 0
             lines.append(
-                "\(format.dayTitle(day)) · " + (count == 1 ? "1 Session" : "\(count) Sessions"))
+                "\(format.dayTitle(day)) · " + String(localized: "\(count) sessions"))
         }
         if let topic = topicFilterChoices.first(where: { $0.id == topicFilterID }) {
             let words = topic.keywords.joined(separator: ", ")
             lines.append(
                 "\(topic.label) · \(format.topicSubtitle(topic))"
-                    + (words.isEmpty ? "" : "\nBegriffe: \(words)"))
+                    + (words.isEmpty ? "" : String(localized: "\nTerms: \(words)")))
         }
         baseHeader = lines.joined(separator: "\n")
     }
@@ -522,16 +522,21 @@ public final class ClipboardModel {
     }
 
     /// What the text area shows when no entry is selected.
-    public var emptyDetailText: String { rows.isEmpty ? "Keine Einträge." : "Eintrag auswählen." }
+    public var emptyDetailText: String {
+        rows.isEmpty ? String(localized: "No entries.") : String(localized: "Select an entry.")
+    }
 
     /// The entry text; an image also shows the text recognised in it, or says that it was kept out.
     public static func displayedText(of entry: EntryDetail) -> String {
         if let imageText = entry.imageText {
-            return entry.text + "\n\nText aus Bild:\n" + imageText
+            return entry.text + "\n\n" + String(localized: "Text from image:") + "\n" + imageText
         }
         if entry.imageTextWithheld {
-            return entry.text
-                + "\n\nText aus Bild: nicht gespeichert (enthält vermutlich ein Secret oder passt zu einer Ignorier-Regel)."
+            return entry.text + "\n\n"
+                + String(
+                    localized:
+                        "Text from image: not stored (probably contains a secret or matches an ignore rule)."
+                )
         }
         return entry.text
     }

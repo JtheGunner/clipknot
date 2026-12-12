@@ -53,7 +53,7 @@ import Testing
         let fixture = try Fixture()
         let note = try fixture.add("\n  Einkaufsliste \nMilch")
         #expect(NotesAreaModel.title(of: note) == "Einkaufsliste")
-        #expect(NotesAreaModel.title(of: try fixture.store.create()) == "Leere Notiz")
+        #expect(NotesAreaModel.title(of: try fixture.store.create()) == "Empty note")
         let long = try fixture.add(String(repeating: "x", count: 100))
         #expect(NotesAreaModel.title(of: long).count == 60)
     }
@@ -604,8 +604,8 @@ extension NotesAreaModelTests {
         let note = try fixture.add("Hallo Welt")
         let empty = try fixture.add("")
         fixture.model.reload()
-        #expect(fixture.model.lengthLabel(of: note.id) == "10 Zeichen")
-        #expect(fixture.model.lengthLabel(of: empty.id) == "0 Zeichen")
+        #expect(fixture.model.lengthLabel(of: note.id) == "10 characters")
+        #expect(fixture.model.lengthLabel(of: empty.id) == "0 characters")
     }
 
     @Test func aColourChosenInTheEditorShowsInTheListAtOnce() throws {

@@ -69,7 +69,8 @@ public enum NoteText {
     public static func tableBlock(rows: Int, columns: Int) -> String {
         let safeRows = min(max(rows, 1), 50)
         let safeColumns = min(max(columns, 1), 12)
-        let heading = (1...safeColumns).map { "Spalte \($0)" }.joined(separator: "\t")
+        let heading = (1...safeColumns).map { String(localized: "Column \($0)") }.joined(
+            separator: "\t")
         let empty = String(repeating: "\t", count: safeColumns - 1)
         return ([heading] + Array(repeating: empty, count: safeRows - 1)).joined(separator: "\n")
             + "\n"

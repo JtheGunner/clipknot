@@ -20,7 +20,7 @@ public struct MarkdownDocument: Sendable, Equatable {
 /// source and content. A day export holds only the copies of that day. Secrets never leave the
 /// app: a parked secret and any text the detector still flags appear as a reference line only.
 public struct MarkdownExporter: Sendable {
-    static let secretLine = "_Secret – gesichert, Wert nicht exportiert_"
+    static let secretLine = String(localized: "_Secret – parked, value not exported_")
 
     private let database: Database
     private let calendar: Calendar
@@ -149,7 +149,7 @@ public struct MarkdownExporter: Sendable {
                 ) { $0.int(0) }
             }
             return Selection(
-                title: "Zwischenablage \(format.dayTitle(start, relativeTo: false))",
+                title: String(localized: "Clipboard \(format.dayTitle(start, relativeTo: false))"),
                 baseName: "clipknot-\(stamp(start, "yyyy-MM-dd"))",
                 sessions: try service.sessions(ids: ids), day: start..<end)
         case .topic(let id):
@@ -161,8 +161,8 @@ public struct MarkdownExporter: Sendable {
             guard let label else { return Selection(title: "", baseName: "", sessions: []) }
             let ids = try TopicService(database: database).sessionIDs(inTopic: id)
             return Selection(
-                title: "Thema: \(Self.oneLine(label))",
-                baseName: "clipknot-thema-\(Self.slug(label))",
+                title: String(localized: "Topic: \(Self.oneLine(label))"),
+                baseName: "clipknot-topic-\(Self.slug(label))",
                 sessions: try service.sessions(ids: ids))
         }
     }
@@ -176,7 +176,7 @@ public struct MarkdownExporter: Sendable {
         return formatter.string(from: date)
     }
 
-    /// Lower-case ASCII words joined by hyphens; "thema" if nothing is left.
+    /// Lower-case ASCII words joined by hyphens; "topic" if nothing is left.
     static func slug(_ text: String) -> String {
         let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
             .lowercased()
@@ -192,7 +192,7 @@ public struct MarkdownExporter: Sendable {
             result.trimmingCharacters(in: CharacterSet(charactersIn: "-")).prefix(40)
         )
         .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-        return trimmed.isEmpty ? "thema" : trimmed
+        return trimmed.isEmpty ? "topic" : trimmed
     }
 
     // MARK: - Content

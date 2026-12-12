@@ -5,7 +5,7 @@ import Testing
 
 @Suite struct CustomFilterTests {
     private func filter(
-        _ name: String, shortcut: String? = nil, group: String = "Eigene",
+        _ name: String, shortcut: String? = nil, group: String = "Custom",
         steps: [FilterStep] = [.builtIn(.trimWhitespace)]
     ) -> CustomFilter {
         CustomFilter(name: name, group: group, shortcut: shortcut, steps: steps)
@@ -77,7 +77,7 @@ import Testing
                 "Liste", shortcut: "Li",
                 steps: [.builtIn(.listAsHTML), .replace(find: "<li>", with: "<li class=\"x\">")]))
         try library.save(
-            filter("Gross", group: "Text", steps: [.builtIn(.uppercase), .suffix("?")]))
+            filter("Large", group: "Text", steps: [.builtIn(.uppercase), .suffix("?")]))
         let data = try library.exportData()
 
         var other = CustomFilterLibrary()
@@ -86,7 +86,7 @@ import Testing
         #expect(other.filters.map(\.name) == library.filters.map(\.name))
         #expect(other.filters.map(\.steps) == library.filters.map(\.steps))
         #expect(other.filters.map(\.shortcut) == ["li", nil])
-        #expect(other.filters.map(\.group) == ["Eigene", "Text"])
+        #expect(other.filters.map(\.group) == ["Custom", "Text"])
         #expect(Set(other.filters.map(\.id)).isDisjoint(with: library.filters.map(\.id)))
     }
 
@@ -163,7 +163,7 @@ import Testing
 
     @Test func emptyGroupFallsBackToTheDefaultGroup() throws {
         var library = CustomFilterLibrary()
-        #expect(try library.save(filter("A", group: "  ")).group == "Eigene")
+        #expect(try library.save(filter("A", group: "  ")).group == "Custom")
     }
 
     @Test func shortcutIsOneWordAndLowerCased() throws {
@@ -314,7 +314,7 @@ import Testing
         var library = CustomFilterLibrary()
         try library.save(filter("Liste"))
         try library.importData(Data(document(filters: entry(name: "liste")).utf8))
-        #expect(library.filters.map(\.name) == ["Liste", "liste (importiert)"])
+        #expect(library.filters.map(\.name) == ["Liste", "liste (imported)"])
     }
 
     @Test func importRenamesALongExistingNameWithinTheLimit() throws {
@@ -325,6 +325,6 @@ import Testing
         #expect(library.filters.count == 2)
         #expect(
             library.filters.allSatisfy { $0.name.count <= CustomFilterLibrary.maximumNameLength })
-        #expect(library.filters[1].name.hasSuffix(" (importiert)"))
+        #expect(library.filters[1].name.hasSuffix(" (imported)"))
     }
 }

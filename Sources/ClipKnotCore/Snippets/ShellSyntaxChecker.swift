@@ -9,12 +9,12 @@ struct ShellSyntaxChecker {
 
         var unclosedHint: String {
             switch self {
-            case .doubleQuote: "Anführungszeichen \" nicht geschlossen"
-            case .commandSubstitution: "„$(“ nicht geschlossen"
-            case .arithmetic, .arithmeticParen: "„$((“ nicht geschlossen"
-            case .subshell: "Klammer ( nicht geschlossen"
-            case .group: "Klammer { nicht geschlossen"
-            case .backtick: "Backtick ` nicht geschlossen"
+            case .doubleQuote: String(localized: "Quotation mark \" not closed")
+            case .commandSubstitution: String(localized: "“$(” not closed")
+            case .arithmetic, .arithmeticParen: String(localized: "“$((” not closed")
+            case .subshell: String(localized: "Bracket ( not closed")
+            case .group: String(localized: "Bracket { not closed")
+            case .backtick: String(localized: "Backtick ` not closed")
             }
         }
     }
@@ -24,7 +24,10 @@ struct ShellSyntaxChecker {
         let stripsTabs: Bool
 
         var unclosedHint: String {
-            "Heredoc „\(String(decoding: delimiter.prefix(20), as: UTF8.self))“ nicht abgeschlossen"
+            String(
+                localized:
+                    "Heredoc “\(String(decoding: delimiter.prefix(20), as: UTF8.self))” not terminated"
+            )
         }
     }
 
@@ -80,7 +83,7 @@ struct ShellSyntaxChecker {
     }
 
     private static func danglingHint(_ operatorText: String) -> String {
-        "„\(operatorText)“ ohne folgenden Befehl"
+        String(localized: "“\(operatorText)” without a following command")
     }
 
     private mutating func push(_ frame: Frame) {
@@ -268,7 +271,7 @@ struct ShellSyntaxChecker {
             }
             position += 1
         }
-        throw .invalid("Anführungszeichen ' nicht geschlossen")
+        throw .invalid(String(localized: "Quotation mark ' not closed"))
     }
 
     // MARK: - $ forms
@@ -333,7 +336,7 @@ struct ShellSyntaxChecker {
             }
             position += 1
         }
-        throw .invalid("„${“ nicht geschlossen")
+        throw .invalid(String(localized: "“${” not closed"))
     }
 
     // MARK: - Brackets
@@ -360,7 +363,7 @@ struct ShellSyntaxChecker {
     private mutating func closeParenthesis() throws(SyntaxProblem) {
         if let pendingOperator { throw .invalid(Self.danglingHint(pendingOperator)) }
         guard frames.last == .subshell || frames.last == .commandSubstitution else {
-            throw .invalid("Klammer ) ohne öffnende Klammer")
+            throw .invalid(String(localized: "Bracket ) without an opening bracket"))
         }
         pop()
         index += 1
@@ -442,7 +445,7 @@ struct ShellSyntaxChecker {
         if let pendingOperator { throw .invalid(Self.danglingHint(pendingOperator)) }
         if bytes.byte(at: index + 1) == ASCII.semicolon {
             // Inside `(( ))` or `$( )` the pair can be arithmetic, as in `for ((;;))`.
-            guard !frames.isEmpty else { throw .invalid("„;;“ außerhalb von case") }
+            guard !frames.isEmpty else { throw .invalid(String(localized: "“;;” outside of case")) }
             index += 2
         } else {
             index += 1

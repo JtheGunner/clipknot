@@ -96,6 +96,8 @@ public struct SettingsServices {
     let readsSafariKey: String
     let defaults: UserDefaults
     let onPauseChanged: @MainActor @Sendable () -> Void
+    /// Starts the app anew so a changed language applies; the app keeps running if it cannot.
+    let onRelaunch: @MainActor @Sendable () -> Void
     let onShowQueue: @MainActor @Sendable () -> Void
     let onShowPalette: @MainActor @Sendable () -> Void
     let onShowShortcuts: @MainActor @Sendable () -> Void
@@ -126,6 +128,7 @@ public struct SettingsServices {
         readsSafariKey: String = "readsSafariContext",
         defaults: UserDefaults = .standard,
         onPauseChanged: @escaping @MainActor @Sendable () -> Void = {},
+        onRelaunch: @escaping @MainActor @Sendable () -> Void = {},
         onShowQueue: @escaping @MainActor @Sendable () -> Void = {},
         onShowPalette: @escaping @MainActor @Sendable () -> Void = {},
         onShowShortcuts: @escaping @MainActor @Sendable () -> Void = {},
@@ -155,6 +158,7 @@ public struct SettingsServices {
         self.readsSafariKey = readsSafariKey
         self.defaults = defaults
         self.onPauseChanged = onPauseChanged
+        self.onRelaunch = onRelaunch
         self.onShowQueue = onShowQueue
         self.onShowPalette = onShowPalette
         self.onShowShortcuts = onShowShortcuts

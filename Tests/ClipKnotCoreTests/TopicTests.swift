@@ -87,7 +87,7 @@ import Testing
         }
         #expect(a == b)
         #expect(reason?.sharedFeatures == [repo])
-        #expect(reason?.text.contains("gleiches Repo github.com/acme/api") == true)
+        #expect(reason?.text.contains("same repo github.com/acme/api") == true)
     }
 
     @Test func withoutStructuralWeightTheSameDocumentsStaySeparate() {
@@ -117,7 +117,7 @@ import Testing
         }
         #expect(topic == 42)
         #expect(reason.similarity > 0.5)
-        #expect(reason.text.contains("Ähnlichkeit"))
+        #expect(reason.text.contains("similarity"))
     }
 
     @Test func thresholdIsConfigurable() {
@@ -234,7 +234,7 @@ import Testing
         let reasons = try sessionIDs.compactMap { try fixture.topics.topic(ofSession: $0) }
         #expect(reasons.count == 4)
         #expect(reasons.allSatisfy { $0.topicID != nil && !$0.reason.isEmpty && !$0.isLocked })
-        #expect(reasons.contains { $0.reason.contains("gemeinsame Begriffe") })
+        #expect(reasons.contains { $0.reason.contains("shared terms") })
     }
 
     @Test func sameRepoGroupsSessionsWithDifferentWords() throws {
@@ -248,7 +248,7 @@ import Testing
         #expect(topics[0].label == "github.com/acme/api")
         let newest = try #require(try fixture.sessions.sessions().first)
         let reason = try #require(try fixture.topics.topic(ofSession: newest.id)).reason
-        #expect(reason.contains("gleiches Repo github.com/acme/api"))
+        #expect(reason.contains("same repo github.com/acme/api"))
     }
 
     @Test func recentSessionsWaitUntilTheyAreSettled() throws {
@@ -311,7 +311,7 @@ import Testing
         #expect(
             try fixture.topics.topics().first { $0.id == swiftTopic }?.label == "Cluster-Betrieb")
         #expect(try fixture.topics.topics().first { $0.id == swiftTopic }?.labelIsManual == true)
-        #expect(try fixture.topics.topic(ofSession: ids[3])?.reason == "Manuell zugeordnet")
+        #expect(try fixture.topics.topic(ofSession: ids[3])?.reason == "Assigned manually")
     }
 
     @Test func mergingMovesAndLocksAllSessions() throws {

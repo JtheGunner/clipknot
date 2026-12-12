@@ -83,10 +83,12 @@ public struct FilterEditorView: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Outside the scroll view, so it cannot be scrolled out of sight.
+            // Outside the scroll view, so it cannot be scrolled out of sight. No `fixedSize` here:
+            // it lets the long text ask for a column far taller than the window, and the whole
+            // editor is laid out off screen.
             if model.loadFailed {
                 ToneLabel(tone: .failure, text: FilterEditorModel.loadFailedText)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding([.horizontal, .top], 16)
             }
             editorContent

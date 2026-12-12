@@ -15,6 +15,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Markdown exports of a topic are named `clipknot-topic-….md` (before: `clipknot-thema-….md`), independent of the language.
 - Topic reasons, session names and the default filter group are written in the language that is active when they are created; entries created before the change keep their German text.
 
+### Fixed
+
+- More passwords on a command line are recognised as secrets: behind `curl -U` and `--proxy-user`, behind `mysql --password=`, behind `--password` when the value ends in punctuation, a `$name` in single quotes behind `user:`, a password like `-p$name:1234`, and more special characters in a URL that stands in quotes.
+- No longer reported as passwords: PowerShell and cmd variables (`$env:NAME`, `%NAME%`), port ranges and `$(…)` ports behind `-p`, and `find -name mysql -print`.
+
 ### Security
 
 - Builds signed ad hoc or with a self-signed certificate, which includes the releases, now use the hardened runtime. Before, another program running as the same user could start ClipKnot with `DYLD_INSERT_LIBRARIES` and have its own code run inside the app. Such builds switch off library validation to load the embedded SQLCipher, so foreign code can still get in through a replaced `SQLCipher.framework`. That needs no write access to the installed app, because a changed copy of the bundle loads it as well. Whether such a copy can use the app's Keychain items or permissions has not been verified.

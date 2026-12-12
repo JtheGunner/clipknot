@@ -6,15 +6,19 @@
 /// text full of near misses stays linear.
 extension SecretDetector {
     static let credentialFormRules: [Rule] = [
-        // A URL that stands on its own, at the start of a line or behind `=`, `:` or a quote, may
-        // hold `; & |` in its password. Elsewhere, as an argument of a command, these end it.
-        urlRule(excluded: #"\s/"'<>`"#, standingAlone: true),
-        urlRule(excluded: #"\s/"'<>`;&|"#, standingAlone: false),
+        // In quotes, only a space, `/` and that quote end a password. A URL that stands on its
+        // own, at the start of a line or behind `=`, `:` or a quote, may hold `; & |`.
+        // Elsewhere, as an argument of a command, these end it.
+        urlRule(excluded: #"\s/""#, behind: #"""#),
+        urlRule(excluded: #"\s/'"#, behind: "'"),
+        urlRule(excluded: #"\s/"'<>`"#, behind: #"(?:\A|[\r\n="':])[ \t]{0,16}"#),
+        urlRule(excluded: #"\s/"'<>`;&|"#),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: command("curl", names: "curl")
-                // -u, also behind flags without an argument (-sSu), and --user.
-                + #"(?:-[sSkvLfgiIN#]{0,6}?u(?:"# + space + #")?+|--user(?:=|"# + space + #"))"#
+                // -u and --user, -U and --proxy-user, also behind flags without an argument (-sSu).
+                + #"(?:-[sSkvLfgiIN#]{0,6}?[uU](?:"# + space + #")?+"#
+                + #"|--(?:proxy-)?user(?:=|"# + space + #"))"#
                 + curlCredentials,
             groups: [1, 2, 3, 4, 5, 6], check: .position, trimsLastGroup: true,
             requiredLiterals: [["curl"]]),
@@ -22,8 +26,11 @@ extension SecretDetector {
             kind: .keyValueSecret, confidence: .medium,
             pattern: command(
                 "(?:mysql|mariadb|mysqldump|mysqladmin|mysqlimport)",
-                names: "(?:mysql|mariadb|mysqldump|mysqladmin|mysqlimport)")
-                + "-p" + shellValue,
+                names: "(?:mysql|mariadb|mysqldump|mysqladmin|mysqlimport)",
+                // `find -name mysql` and `docker run --name mysql` only name something.
+                notBehind: #"-i?name(?:=|[ \t]{1,4})"#)
+                // Behind a space, --password takes no value: MySQL then asks for it.
+                + "(?:-p|--password=)" + shellValue,
             groups: [1, 2, 3], check: .mysqlPassword, trimsLastGroup: true,
             requiredLiterals: [["mysql", "mariadb"]]),
         Rule(
@@ -89,11 +96,12 @@ extension SecretDetector {
 
     /// `scheme://[user]:password@host`. The password reaches the last `@` before the host; one
     /// behind a `?` or `#` that follows an `@` belongs to the query.
-    private static func urlRule(excluded: String, standingAlone: Bool) -> Rule {
+    /// `behind` is what has to stand in front of the scheme.
+    private static func urlRule(excluded: String, behind: String? = nil) -> Rule {
         let scheme = #"[A-Za-z][A-Za-z0-9+.\-]{0,31}://"#
         // Looked behind only once `://` was found: at every position of a long text it would
         // cost several times the rest of the scan.
-        let position = standingAlone ? #"(?<=(?:\A|[\r\n="':])[ \t]{0,16}"# + scheme + ")" : ""
+        let position = behind.map { "(?<=" + $0 + scheme + ")" } ?? ""
         return Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: #"(?<![A-Za-z0-9+.\-])"# + scheme + position
@@ -107,8 +115,9 @@ extension SecretDetector {
     /// The command name and its arguments up to the option that follows. The arguments stay within
     /// one command: no line break without `\`, no `; & |` outside quotes. They also stop at the
     /// next command of the same name, which is searched on its own.
-    private static func command(_ name: String, names: String) -> String {
-        #"(?<![A-Za-z0-9_.\-])"# + name + #"(?:\.exe)?(?=[ \t]|\\\r?\n)"#
+    private static func command(_ name: String, names: String, notBehind: String? = nil) -> String {
+        (notBehind.map { "(?<!" + $0 + ")" } ?? "") + #"(?<![A-Za-z0-9_.\-])"# + name
+            + #"(?:\.exe)?(?=[ \t]|\\\r?\n)"#
             + #"(?:[ \t]{1,64}+|\\\r?\n|\\[^\r\n]|[0-9]?+>&[0-9\-]"#
             + #"|(?!"# + names + #"[ \t])[^\s;&|"'\\>]{1,512}+|>(?!&)"#
             + #"|"(?:[^"\\]|\\[\s\S]){0,1024}+"|'[^']{0,1024}+'){0,256}?"#

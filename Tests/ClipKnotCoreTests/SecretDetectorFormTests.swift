@@ -375,10 +375,64 @@ private let dollarPasswordForms: [Form] = [
     Form("PASSWORD='", "$unshine," + " horse battery", "'"),
 ]
 
+/// Command-line forms: `--password` values that end in punctuation, proxy credentials, literals
+/// in single quotes, quoted URLs and the MySQL clients.
+private let commandLineForms: [Form] = [
+    Form("tool --password ", "Abcde12" + "!"),
+    Form("tool --password ", "Abcde12" + ".", " Then run it."),
+    Form("tool --password ", "Sommerzeit" + "!"),
+    Form("curl -U admin:", Fake.short, " url"),
+    Form("curl -x proxy:8080 -sU admin:", Fake.mixed, " url"),
+    Form("curl --proxy-user admin:", Fake.short, " url"),
+    Form("curl --proxy-user=admin:", Fake.short),
+    Form("curl -u 'admin:", "$geh" + "eim", "' url"),
+    Form("'postgres://admin:", "$geh" + "eim", "@h/db'"),
+    Form("DATABASE_URL='postgres://admin:", "$geh" + "eim", "@h/db'"),
+    Form("curl 'https://admin:", "$geh" + "eim", "@h/x'"),
+    Form("password='", "$ummer/" + "2024x", "'"),
+    Form("\"postgres://admin:", "ab'" + Fake.short, "@h/db\""),
+    Form("'postgres://admin:", "ab\"" + Fake.short, "@db/app'"),
+    Form("psql \"postgres://admin:", "a<b>`" + Fake.short, "@db/app\""),
+    Form("psql 'postgres://admin:", "a>`|" + Fake.short, "@db/app'"),
+    Form("mysql -p", "$geh" + "eim:1234", " app"),
+    Form("mysql -p", "$Geh" + "eim:1234"),
+    Form("mysql -p'", "$geh" + "eim:1234", "' app"),
+    Form("mysql --password=", Fake.short, " app"),
+    Form("mariadb --password=\"", Fake.phrase, "\""),
+    Form("find . -name mysql -exec mysql -p", Fake.short, " \\;"),
+]
+
+private let commandLineNegatives = [
+    "mysql -p$(VAR):3306",
+    "mysql -p$(DB_PORT):3306",
+    "mysql -p$dbport:3306",
+    "mysql -p3306-3310:3306-3310",
+    "mysql -p127.0.0.1:3306-3310:3306-3310",
+    "docker run --name=mysql -p3306-3310:3306 mysql",
+    "find . -name mysql -print",
+    "find . -iname mysql -print",
+    "find /var -name mariadb -prune -o -print",
+    "curl -u admin:$env:DB_PASS url",
+    "curl -u \"admin:$env:DB_PASS\" url",
+    "curl -u admin:%DB_PASS% url",
+    "mysql -p%DB_PASS%",
+    "mysql -p\"%DB_PASS%\" app",
+    "mysql -p$env:DB_PASS app",
+    "mysql --password=$MYSQL_PWD app",
+    "sshpass -p %DB_PASS% ssh h",
+    "postgres://a:%DB_PASS%@h/db",
+    "postgres://a:$env:DB_PASS@h/db",
+    "password: %DB_PASS%",
+    "TOKEN_FILE='$HOME/.config/token'",
+    "curl -u \"admin:$geheim\" url",
+    "\"postgres://admin:$geheim@h/db\"",
+    "[\"https://example.com:443\", \"a@b\"]",
+]
+
 private let positiveForms: [Form] = [
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
-    passwordOptionWordForms, chainShapedForms, dollarPasswordForms,
+    passwordOptionWordForms, chainShapedForms, dollarPasswordForms, commandLineForms,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorFormTests {
@@ -400,6 +454,12 @@ private let positiveForms: [Form] = [
     @Test(arguments: [urlNegatives, commandNegatives].flatMap { $0 })
     func ignoresURLsAndCommandsWithoutAPassword(text: String) {
         #expect(values(text) == [])
+    }
+
+    @Test(arguments: commandLineNegatives)
+    func ignoresCommandLinesWithoutAPassword(text: String) {
+        #expect(values(text) == [])
+        #expect(SnippetAnonymizer().anonymize(text) == text)
     }
 
     @Test(arguments: [passwordOptionNegatives, sqlNegatives].flatMap { $0 })
@@ -483,6 +543,8 @@ private let positiveForms: [Form] = [
         String(repeating: "://", count: 60_000),
         String(repeating: "a://b:", count: 30_000),
         String(repeating: "a://b:c@", count: 25_000),
+        String(repeating: "\"a://b:", count: 25_000),
+        String(repeating: "'a://b:'$c ", count: 15_000),
         String(repeating: "--password ", count: 15_000),
         String(repeating: "identified by '", count: 12_000),
         String(repeating: "password: \"a b ", count: 12_000),

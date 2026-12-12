@@ -125,13 +125,17 @@ public struct SecretDetector: Sendable {
     private static let integrityPrefix = try! NSRegularExpression(pattern: #"^sha\d{1,3}-"#)
     static let identifierLike = try! NSRegularExpression(
         pattern: #"^[A-Za-z_][A-Za-z0-9_.]*$"#)
-    /// A published port, as in `docker run --name mysql -p3306:3306`. Either side may be a
-    /// variable: `-p"${DB_PORT}:3306"`.
+    /// A published port or port range, as in `-p3306:3306`. Either side may be a variable:
+    /// `-p"${DB_PORT}:3306"`, `-p$(PORT):3306`.
     private static let portNumber =
-        #"(?:\d{1,5}|\$\$?+(?:\{[^{}]{0,64}+\}|[A-Za-z_][A-Za-z0-9_]*+))"#
+        #"(?:\d{1,5}(?:-\d{1,5})?"#
+        + #"|\$\$?+(?:\{[^{}]{0,64}+\}|\([^()]{0,64}+\)|[A-Za-z_][A-Za-z0-9_]*+))"#
     private static let portMapping = try! NSRegularExpression(
         pattern: #"^(?:\d{1,3}(?:\.\d{1,3}){3}:)?"# + portNumber + "(?::" + portNumber
             + #"){1,2}(?:/(?:tcp|udp))?$"#)
+    /// `$name:1234` is a password made of a variable and a number, unless the name says port.
+    private static let variableAndNumber = try! NSRegularExpression(
+        pattern: #"^\$(?![A-Za-z0-9_]*(?i:port))[A-Za-z_][A-Za-z0-9_]*+:\d{1,5}$"#)
     private static let hashLengths: Set<Int> = [32, 40, 56, 64, 96, 128]
 
     /// Minimum Shannon entropy in bits per character for an unknown token.
@@ -226,7 +230,8 @@ public struct SecretDetector: Sendable {
         case .urlPassword:
             passes(value, check: .position) && !isPortAndQuery(value)
         case .mysqlPassword:
-            passes(value, check: .position) && !matches(portMapping, value)
+            passes(value, check: .position)
+                && (!matches(portMapping, value) || matches(variableAndNumber, value))
         case .passwordOption:
             passesPasswordOption(value)
         case .quotedPhrase:

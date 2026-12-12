@@ -51,7 +51,8 @@ struct JSONSyntaxChecker {
         }
         if let innermost = open.last {
             throw .invalid(
-                String(localized: "Bracket \(Character(UnicodeScalar(innermost))) not closed"))
+                String(
+                    localized: "Bracket \(String(Character(UnicodeScalar(innermost)))) not closed"))
         }
         guard expecting == .nothing else { throw .invalid(String(localized: "Value missing")) }
         return .valid
@@ -142,7 +143,8 @@ struct JSONSyntaxChecker {
         let opening = byte == ASCII.closeBrace ? ASCII.openBrace : ASCII.openBracket
         guard open.popLast() == opening else {
             throw .invalid(
-                String(localized: "Bracket \(Character(UnicodeScalar(byte))) does not match"))
+                String(
+                    localized: "Bracket \(String(Character(UnicodeScalar(byte)))) does not match"))
         }
         index += 1
         finishValue()

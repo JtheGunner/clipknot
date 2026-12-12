@@ -62,11 +62,13 @@ struct YAMLSyntaxChecker {
         }
         if let quote {
             throw .invalid(
-                String(localized: "Quotation mark \(Character(Unicode.Scalar(quote))) not closed"))
+                String(
+                    localized:
+                        "Quotation mark \(String(Character(Unicode.Scalar(quote)))) not closed"))
         }
         if let open = flow.last {
             throw .invalid(
-                String(localized: "Bracket \(Character(Unicode.Scalar(open))) not closed"))
+                String(localized: "Bracket \(String(Character(Unicode.Scalar(open)))) not closed"))
         }
         return sawContent ? .valid : .notChecked
     }
@@ -348,7 +350,7 @@ struct YAMLSyntaxChecker {
                     throw onLine(
                         String(
                             localized:
-                                "Bracket \(Character(Unicode.Scalar(byte))) does not match \(Character(Unicode.Scalar(open)))"
+                                "Bracket \(String(Character(Unicode.Scalar(byte)))) does not match \(String(Character(Unicode.Scalar(open))))"
                         )
                     )
                 }

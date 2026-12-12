@@ -177,7 +177,7 @@ To look at the app without touching your real data, run it as a sandbox: its own
 ./scripts/sandbox.sh stop
 ```
 
-The sandbox is switched on by the environment variable `CLIPKNOT_SANDBOX_DIR` (an absolute path), which only the script sets. Selecting an area needs the Accessibility permission and taking screenshots the Screen Recording permission for your terminal.
+The sandbox is switched on by the environment variable `CLIPKNOT_SANDBOX_DIR` (an absolute path), which only the script sets. The sandbox app refuses to start without it, so it can never open your real data. Selecting an area needs the Accessibility permission and taking screenshots the Screen Recording permission for your terminal.
 
 ---
 

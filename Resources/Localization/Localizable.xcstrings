@@ -7,6 +7,12 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Pause recording" } }
       }
     },
+    "System" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "System" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "System" } }
+      }
+    },
     "Start" : {
       "localizations" : {
         "de" : { "stringUnit" : { "state" : "translated", "value" : "Start" } },

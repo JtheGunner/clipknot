@@ -11,13 +11,17 @@ extension SecretDetector {
     /// Compose and Makefiles write `$$NAME` for a variable the shell reads later.
     private static let variablePlaceholder = try! NSRegularExpression(
         pattern: #"^\$(?:\$?+(?:[A-Z_][A-Z0-9_]*|[a-z_][a-z0-9_]*)|[0-9]{1,2})"#)
-    /// A variable of PowerShell (`$env:NAME`) or cmd (`%NAME%`).
+    /// A variable of PowerShell (`$env:NAME`) or cmd (`%NAME%`, in a single letter case like
+    /// `$NAME`).
     private static let windowsVariable = try! NSRegularExpression(
-        pattern: #"^(?:\$(?i:env):[A-Za-z_][A-Za-z0-9_]*+|%[A-Za-z_][A-Za-z0-9_]*+%)"#)
+        pattern: #"^(?:\$(?i:env):[A-Za-z_][A-Za-z0-9_]*+"#
+            + #"|%(?:[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)%)"#)
     /// `{name}`, `%s`, `%(name)s`, `#{…}` and `\(…)`.
     private static let templateMarker = try! NSRegularExpression(
         pattern: #"^(?:\{[A-Za-z0-9_.]{0,64}+\}|%(?:\([A-Za-z0-9_.]{1,64}+\))?[sd]"#
-            + #"|#\{[^{}]{0,128}+\}|\\\([^()]{0,128}+(?:\([^()]{0,128}+\)[^()]{0,64}+)?\))"#)
+            + #"|#\{[^{}]{0,128}+\}|\\\([^()]{0,128}+(?:\([^()]{0,128}+\)[^()]{0,64}+)?\)"#
+            // `{config['password']}`, `{os.getenv("PW")}`.
+            + #"|\{[A-Za-z_][A-Za-z0-9_.]{0,64}+[\[(][^{}]{0,128}(?<=[\])])\})"#)
     /// A path below a variable: `${HOME}/.aws/credentials`, `$(pwd)/token`.
     private static let variablePath = try! NSRegularExpression(
         pattern: #"^\$\$?+(?:\{[^{}]{0,128}+\}|\([^()]{0,128}+\)"#
@@ -102,7 +106,8 @@ extension SecretDetector {
         if isSingleQuotedLiteral(value) { return false }
         if let first = value.first, "$%".contains(first),
             let rest = rest(of: String(value), behind: windowsVariable),
-            rest.allSatisfy(trailingPunctuation.contains) || isURLHost(rest, behind: value)
+            !isEmphasised(rest) && rest.allSatisfy(trailingPunctuation.contains)
+                || isURLHost(rest, behind: value)
         {
             return true
         }
@@ -112,8 +117,8 @@ extension SecretDetector {
             let pattern = first == "$" ? variablePlaceholder : wordPlaceholder
             if let rest = rest(of: text, behind: pattern) {
                 // `$ecret123!` is as likely a password as a variable with punctuation.
-                let isEmphasised = first == "$" && rest.contains { $0 == "!" || $0 == "?" }
-                if !isEmphasised && rest.allSatisfy(trailingPunctuation.contains)
+                if !(first == "$" && isEmphasised(rest))
+                    && rest.allSatisfy(trailingPunctuation.contains)
                     || isURLHost(rest, behind: value)
                 {
                     return true
@@ -151,6 +156,10 @@ extension SecretDetector {
             rest = rest.dropFirst()
         }
         return endsPlaceholder(rest, of: value)
+    }
+
+    private static func isEmphasised(_ rest: Substring) -> Bool {
+        rest.contains { $0 == "!" || $0 == "?" }
     }
 
     /// Whether `rest`, behind a bracket or template placeholder, is not part of a value.
@@ -273,7 +282,9 @@ extension SecretDetector {
         let isExclaimed = value.last == "!" && argument.contains(where: \.isUppercase)
         if isPath || (isWord && !isExclaimed) { return argument.prefix(0) }
         let isPunctuated = isExclaimed || argument.contains(where: \.isNumber)
-        return isPunctuated ? value[argument.startIndex...] : argument
+        guard isPunctuated else { return argument }
+        let punctuation = value[argument.endIndex...].prefix { ".,;:!?…".contains($0) }
+        return value[argument.startIndex..<punctuation.endIndex]
     }
 
     private static func isPlaceholderName(_ value: Substring) -> Bool {
@@ -376,6 +387,16 @@ extension SecretDetector {
     /// `https://x-access-token:${TOKEN}@github.com`, which the key/value rule reads as one value.
     private static func isURLHost(_ rest: Substring, behind value: Substring) -> Bool {
         rest.first == "@" && urlUser(before: value) != nil
+    }
+
+    /// Whether a URL password is a reference in quotes of its own, as in `"…:'${PASS}'@host"`,
+    /// where the outer quotes let the shell expand it.
+    static func isQuotedReference(_ value: Substring) -> Bool {
+        guard let quote = value.first, "\"'".contains(quote), value.count > 2, value.last == quote
+        else { return false }
+        // A copy, so that the quotes around it do not make it a literal.
+        let inner = Substring(String(value.dropFirst().dropLast()))
+        return isPlaceholder(inner) || isComposedOfReferences(inner)
     }
 
     /// Whether a URL "password" is a port with a query or fragment behind a host:

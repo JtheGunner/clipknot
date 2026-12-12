@@ -400,6 +400,12 @@ private let commandLineForms: [Form] = [
     Form("mysql --password=", Fake.short, " app"),
     Form("mariadb --password=\"", Fake.phrase, "\""),
     Form("find . -name mysql -exec mysql -p", Fake.short, " \\;"),
+    Form("(run tool --password ", "Abc12345)."),
+    Form("(tool --password ", "Abc12345),", " then"),
+    Form("tool --password ", "%Winter2024%"),
+    Form("mysql -p", "%Winter2024%", " app"),
+    Form("sshpass -p ", "%WINTER%!", " ssh h"),
+    Form("\"jdbc:postgresql://u:", "ab<" + Fake.short, "@host\""),
 ]
 
 private let commandLineNegatives = [
@@ -427,6 +433,12 @@ private let commandLineNegatives = [
     "curl -u \"admin:$geheim\" url",
     "\"postgres://admin:$geheim@h/db\"",
     "[\"https://example.com:443\", \"a@b\"]",
+    "f\"postgresql://user:{os.environ['DB_PASSWORD']}@localhost/db\"",
+    "f\"postgresql://user:{config['password']}@h/db\"",
+    "f'postgresql://user:{os.getenv(\"PW\")}@h/db'",
+    "\"postgres://u:'${PASS}'@h/db\"",
+    "\"postgres://u:'$PASS'@h/db\"",
+    "'postgres://admin:\"+password+\"@localhost'",
 ]
 
 private let positiveForms: [Form] = [
@@ -454,6 +466,21 @@ private let positiveForms: [Form] = [
     @Test(arguments: [urlNegatives, commandNegatives].flatMap { $0 })
     func ignoresURLsAndCommandsWithoutAPassword(text: String) {
         #expect(values(text) == [])
+    }
+
+    @Test(arguments: [
+        ("curl -U proxy:", " -u admin:", " url"),
+        ("curl -u admin:", " -U proxy:", " url"),
+        ("curl --proxy-user proxy:", " --user admin:", " url"),
+    ])
+    func findsBothCredentialsOfOneCurlCommand(first: String, second: String, end: String) {
+        let text = first + Fake.short + second + Fake.mixed + end
+
+        #expect(values(text) == [Fake.short, Fake.mixed])
+    }
+
+    @Test func aProxyPlaceholderDoesNotHideTheUserPassword() {
+        #expect(values("curl -U proxy:<password> -u admin:\(Fake.short) url") == [Fake.short])
     }
 
     @Test(arguments: commandLineNegatives)

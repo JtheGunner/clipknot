@@ -9,19 +9,12 @@ extension SecretDetector {
         // In quotes, only a space, `/` and that quote end a password. A URL that stands on its
         // own, at the start of a line or behind `=`, `:` or a quote, may hold `; & |`.
         // Elsewhere, as an argument of a command, these end it.
-        urlRule(excluded: #"\s/""#, behind: #"""#),
-        urlRule(excluded: #"\s/'"#, behind: "'"),
+        urlRule(excluded: #"\s/""#, behind: #""(?:jdbc:)?"#),
+        urlRule(excluded: #"\s/'"#, behind: "'(?:jdbc:)?"),
         urlRule(excluded: #"\s/"'<>`"#, behind: #"(?:\A|[\r\n="':])[ \t]{0,16}"#),
         urlRule(excluded: #"\s/"'<>`;&|"#),
-        Rule(
-            kind: .keyValueSecret, confidence: .medium,
-            pattern: command("curl", names: "curl")
-                // -u and --user, -U and --proxy-user, also behind flags without an argument (-sSu).
-                + #"(?:-[sSkvLfgiIN#]{0,6}?[uU](?:"# + space + #")?+"#
-                + #"|--(?:proxy-)?user(?:=|"# + space + #"))"#
-                + curlCredentials,
-            groups: [1, 2, 3, 4, 5, 6], check: .position, trimsLastGroup: true,
-            requiredLiterals: [["curl"]]),
+        curlRule(short: "u", long: "user"),
+        curlRule(short: "U", long: "proxy-user"),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: command(
@@ -58,6 +51,18 @@ extension SecretDetector {
             // Not all of "identified": ignoring case, `fi` also matches the ligature "ﬁ".
             requiredLiterals: [["dent"]]),
     ]
+
+    /// Server and proxy credentials are searched on their own: one command may hold both.
+    private static func curlRule(short: String, long: String) -> Rule {
+        Rule(
+            kind: .keyValueSecret, confidence: .medium,
+            pattern: command("curl", names: "curl")
+                // Also behind flags without an argument (-sSu).
+                + "(?:-[sSkvLfgiIN#]{0,6}?" + short + "(?:" + space + ")?+|--" + long
+                + "(?:=|" + space + "))" + curlCredentials,
+            groups: [1, 2, 3, 4, 5, 6], check: .position, trimsLastGroup: true,
+            requiredLiterals: [["curl"]])
+    }
 
     /// A value with spaces in quotes behind a key. It applies only where the key/value rule did
     /// not already match the start of the value.

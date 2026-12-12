@@ -229,6 +229,7 @@ public struct SecretDetector: Sendable {
                 && !isConcatenation(value)
         case .urlPassword:
             passes(value, check: .position) && !isPortAndQuery(value)
+                && !isQuotedReference(value)
         case .mysqlPassword:
             passes(value, check: .position)
                 && (!matches(portMapping, value) || matches(variableAndNumber, value))

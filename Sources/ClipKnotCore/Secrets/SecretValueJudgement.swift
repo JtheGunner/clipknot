@@ -287,8 +287,12 @@ extension SecretDetector {
         return value[argument.startIndex..<punctuation.endIndex]
     }
 
+    /// A quoted value is a string and an uppercase start is no identifier: `"PasswordSummer2024!"`
+    /// and `Password.Welt2024!` are passwords, only `passwordHash2` reads as code.
     private static func isPlaceholderName(_ value: Substring) -> Bool {
-        guard let first = value.first, "pPcCeEnN".contains(first) else { return false }
+        guard let first = value.first, "pcen".contains(first) else { return false }
+        let before = value.base[..<value.startIndex].unicodeScalars.last
+        if before == "\"" || before == "'" || before == "`" { return false }
         return rest(of: String(value), behind: placeholderName) != nil
     }
 

@@ -1705,6 +1705,22 @@
         }
       }
     },
+    "After" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachher"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After"
+          }
+        }
+      }
+    },
     "All days" : {
       "localizations" : {
         "de" : {
@@ -2181,6 +2197,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Backup (can be imported again)"
+          }
+        }
+      }
+    },
+    "Before" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorher"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before"
           }
         }
       }
@@ -9453,6 +9485,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Secret token"
+          }
+        }
+      }
+    },
+    "Secrets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secrets"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secrets"
           }
         }
       }

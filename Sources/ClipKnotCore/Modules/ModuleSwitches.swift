@@ -13,7 +13,7 @@ public enum AppModule: String, CaseIterable, Sendable {
         case .snippets: "Snippets"
         case .notes: "Notizen"
         case .pasteboards: "Pasteboards"
-        case .templates: "Vorlagen"
+        case .templates: "Templates"
         }
     }
 
@@ -23,7 +23,7 @@ public enum AppModule: String, CaseIterable, Sendable {
         case .snippets: "Code-Sammlung, Snippet-Suche und automatisches Erfassen von Snippets."
         case .notes: "Haftnotizen auf dem Bildschirm und der Bereich «Notizen»."
         case .pasteboards: "Benannte Sammlungen von Einträgen mit Kürzeln."
-        case .templates: "Textvorlagen mit Feldern."
+        case .templates: "Textbausteine mit Feldern."
         }
     }
 

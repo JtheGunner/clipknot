@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The interface is available in German and English: window, menus, settings, palette, dialogs, hints, notifications and the actions for the Shortcuts app. Without a choice, ClipKnot follows the system language (English for every language other than German). Settings > General > Language offers System, Deutsch and English; the choice applies after a restart of the app and survives later launches. More languages can be added in `Resources/Localization/Localizable.xcstrings` without changing the views.
+
+### Changed
+
+- Markdown exports of a topic are named `clipknot-topic-….md` (before: `clipknot-thema-….md`), independent of the language.
+- Topic reasons, session names and the default filter group are written in the language that is active when they are created; entries created before the change keep their German text.
+
 ## [0.5.0] - 2026-12-09
 
 ### Added

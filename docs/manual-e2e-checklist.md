@@ -70,9 +70,9 @@ Record the macOS version, the app version and the date next to each run.
 ## 1d. Settings area
 
 - [ ] "Einstellungen" in the menu bar menu and ⌘, open the main window on Einstellungen. There is no separate appearance window; limits, retention, permissions, exceptions, the queue and Bitwarden are not in the menu bar menu.
-- [ ] The Einstellungen area has its own list on the left with Allgemein, Zwischenablage, Snippets, Notizen, Pasteboards and Vorlagen. Allgemein shows Start, Mitteilungen, "Palette, Kurzbefehle und Filter", Darstellung, Systemberechtigungen, Skript-Schnittstelle, Textdatei importieren, Importe, Export and Sicherung importieren; Zwischenablage shows Einfügen, Erfassung, Aufbewahrung, Ignorieren, Secrets and Bitwarden. Each pane starts at its top.
+- [ ] The Einstellungen area has its own list on the left with Allgemein, Zwischenablage, Snippets, Notizen, Pasteboards and Templates. Allgemein shows Start, Mitteilungen, "Palette, Kurzbefehle und Filter", Darstellung, Systemberechtigungen, Skript-Schnittstelle, Textdatei importieren, Importe, Export and Sicherung importieren; Zwischenablage shows Einfügen, Erfassung, Aufbewahrung, Ignorieren, Secrets and Bitwarden. Each pane starts at its top.
 - [ ] Select a pane, switch to another area and back, then quit and start again: the same pane is selected. On a fresh install it is Allgemein.
-- [ ] Snippets, Notizen, Pasteboards and Vorlagen start with the module's switch. Switched off, the pane stays in the list and its other options are greyed out (Snippets: automatic capture and backfill; Notizen: Notizfarben, also the colour wells and name fields); switched on again they show their earlier values.
+- [ ] Snippets, Notizen, Pasteboards and Templates start with the module's switch. Switched off, the pane stays in the list and its other options are greyed out (Snippets: automatic capture and backfill; Notizen: Notizfarben, also the colour wells and name fields); switched on again they show their earlier values.
 - [ ] After updating from a version with the single settings page, every setting shows the value it had before.
 - [ ] With the window at its smallest size and the main sidebar at its widest, every settings pane scrolls and its buttons stay usable.
 - [ ] Every switch and picker takes effect at once and survives a restart: Aufzeichnung pausieren, Beim Anmelden starten, Zwischenablage wiederherstellen, Nächste Einfügung vorschlagen, Sequenz-Modus, the capture limits, Text in Bildern erkennen, Snippets automatisch erfassen, Safari-Kontext lesen. A setting that cannot be saved shows a red line at the top.
@@ -329,7 +329,7 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 
 ## 6b. Modules, export and secret exceptions (Settings area)
 
-- [ ] Settings → Snippets, Notizen, Pasteboards and Vorlagen each have the module switch at the top, all on by default.
+- [ ] Settings → Snippets, Notizen, Pasteboards and Templates each have the module switch at the top, all on by default.
 - [ ] Switching a module off removes its sidebar item at once (and the window leaves its area for Zwischenablage); the Darstellung menu, the menu bar menu ("Snippets öffnen", "Neue Notiz", "Alle Notizen anzeigen"), the palette (Tab skips Snippets or Templates; ⌃⌥S opens the clipboard palette instead when Snippets are off) and the "Kurzbefehle …" window (no "Snippet-Suche öffnen" / "Neue Notiz" row) follow. ⌃⌥K does nothing while Notizen is off, open sticky notes disappear and come back when it is switched on.
 - [ ] While Pasteboards is off, the clipboard area has no Pasteboard filter and no Pasteboard menu (a chosen filter is dropped), and in the palette `@Name` and pasteboard shortcuts are ordinary search text; switching it on restores all of it and the pasteboards are unchanged.
 - [ ] While Snippets is off, copying code does not add snippets; switching it on again keeps the earlier snippets and collection resumes.

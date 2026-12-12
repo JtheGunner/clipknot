@@ -4,19 +4,29 @@ import Foundation
 /// by an environment variable that only a developer sets; a normal launch never has it.
 public struct Sandbox: Equatable, Sendable {
     public static let environmentKey = "CLIPKNOT_SANDBOX_DIR"
+    /// The bundle identifier `scripts/sandbox.sh` gives the sandbox app. Under it the app has no
+    /// business with the real data, whatever started it.
+    public static let bundleIdentifier = AppInfo.bundleIdentifier + ".sandbox"
 
     public let directory: URL
 
     public enum SandboxError: Error, Equatable {
         /// The variable is set but is not an absolute path.
         case invalidDirectory(String)
+        /// The sandbox app was started without the variable, for example by an action that
+        /// launches it by bundle identifier.
+        case missingDirectory
     }
 
     /// The sandbox named by the environment, or nil for a normal launch (variable not set). A
     /// variable that is set but not an absolute path fails closed: falling back to a normal
-    /// launch would put a typo's run on the real data and the real Keychain.
-    public init?(environment: [String: String]) throws {
-        guard let path = environment[Self.environmentKey] else { return nil }
+    /// launch would put a typo's run on the real data and the real Keychain. The same holds for
+    /// the sandbox app (`bundleIdentifier`) without the variable.
+    public init?(environment: [String: String], bundleIdentifier: String? = nil) throws {
+        guard let path = environment[Self.environmentKey] else {
+            if bundleIdentifier == Self.bundleIdentifier { throw SandboxError.missingDirectory }
+            return nil
+        }
         guard path.hasPrefix("/"), path.count > 1 else {
             throw SandboxError.invalidDirectory(path)
         }

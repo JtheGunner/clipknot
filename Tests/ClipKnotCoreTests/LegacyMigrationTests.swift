@@ -447,6 +447,24 @@ import Testing
                 == "Recording inactive: Allow access and restart ClipKnot")
     }
 
+    @Test func aDatabaseFromANewerVersionNamesTheReasonInTheMenu() {
+        let error = DatabaseError.schemaTooNew(found: 24, supported: 23)
+        #expect(
+            CaptureProblem.menuText(for: error) == "Recording inactive: "
+                + "The database comes from a newer version – update ClipKnot")
+        #expect(CaptureProblem.detailText(for: error) == nil)
+    }
+
+    @Test func aSandboxProblemPointsToTheScriptInTheMenu() {
+        for error in [
+            Sandbox.SandboxError.missingDirectory, .invalidDirectory("data"),
+        ] {
+            #expect(
+                CaptureProblem.menuText(for: error)
+                    == "Recording inactive: Start the sandbox only through sandbox.sh")
+        }
+    }
+
     @Test func captureProblemKeepsTheGenericTextForOtherErrors() {
         #expect(
             CaptureProblem.menuText(for: KeyStoreError.missingKey)

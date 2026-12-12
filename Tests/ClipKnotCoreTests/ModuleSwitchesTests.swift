@@ -4,6 +4,13 @@ import Testing
 @testable import ClipKnotCore
 
 @Suite struct ModuleSwitchesTests {
+    @Test func templatesAreNeverCalledByTheGermanWord() {
+        #expect(AppModule.templates.title == "Templates")
+        for module in AppModule.allCases {
+            #expect(!"\(module.title) \(module.detail)".localizedCaseInsensitiveContains("vorlage"))
+        }
+    }
+
     @Test func everyModuleIsOnByDefault() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }

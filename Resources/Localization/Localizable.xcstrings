@@ -10033,6 +10033,22 @@
         }
       }
     },
+    "Start the sandbox only through sandbox.sh" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox nur über sandbox.sh starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start the sandbox only through sandbox.sh"
+          }
+        }
+      }
+    },
     "Step" : {
       "localizations" : {
         "de" : {
@@ -10366,7 +10382,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorlagen"
+            "value" : "Templates"
           }
         },
         "en" : {
@@ -10494,7 +10510,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Textvorlagen mit Feldern."
+            "value" : "Textbausteine mit Feldern."
           }
         },
         "en" : {
@@ -10805,6 +10821,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The comment was not saved because the snippet has a different comment in the meantime."
+          }
+        }
+      }
+    },
+    "The database comes from a newer version – update ClipKnot" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenbank stammt aus einer neueren Version – ClipKnot aktualisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The database comes from a newer version – update ClipKnot"
           }
         }
       }

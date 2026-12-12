@@ -375,10 +375,20 @@ private let dollarPasswordForms: [Form] = [
     Form("PASSWORD='", "$unshine," + " horse battery", "'"),
 ]
 
+/// Passwords that begin like a placeholder name: quoted, or starting with an uppercase letter.
+private let placeholderNamePasswordForms: [Form] = [
+    Form("DB_PASSWORD=\"", "Password" + "Summer2024!", "\""),
+    Form("password: ", "Password" + "Neu2024!"),
+    Form("password: ", "Password." + "Welt2024!"),
+    Form("password='", "password_" + "Prod2024", "'"),
+    Form("PASSWORD='", "Changeme" + "Sommer2024!", "'"),
+    Form("secret: \"", "example" + "Secret2024!", "\""),
+]
+
 private let positiveForms: [Form] = [
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
-    passwordOptionWordForms, chainShapedForms, dollarPasswordForms,
+    passwordOptionWordForms, chainShapedForms, dollarPasswordForms, placeholderNamePasswordForms,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorFormTests {

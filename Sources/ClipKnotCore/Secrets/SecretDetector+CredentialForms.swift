@@ -21,7 +21,7 @@ extension SecretDetector {
                 "(?:mysql|mariadb|mysqldump|mysqladmin|mysqlimport)",
                 names: "(?:mysql|mariadb|mysqldump|mysqladmin|mysqlimport)",
                 // `find -name mysql` and `docker run --name mysql` only name something.
-                notBehind: #"-i?name(?:=|[ \t]{1,4})"#)
+                notBehind: #"(?:\A|[\s"'(\[,])--?i?name(?:=|[ \t]{1,4})"#)
                 // Behind a space, --password takes no value: MySQL then asks for it.
                 + "(?:-p|--password=)" + shellValue,
             groups: [1, 2, 3], check: .mysqlPassword, trimsLastGroup: true,

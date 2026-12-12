@@ -408,6 +408,11 @@ private let commandLineForms: [Form] = [
     Form("\"jdbc:postgresql://u:", "ab<" + Fake.short, "@host\""),
     Form("tool --password=", "Sommerzeit" + "?"),
     Form("tool --password '", "supergeheimwort" + "!", "'"),
+    Form("docker exec -it shop-name mysql -uroot -p", Fake.short),
+    Form("x --service-name mysql -p", Fake.short),
+    Form("mysql -p", "$Pass" + "port:2024"),
+    Form("mysql -p", "$im" + "port:1234"),
+    Form("mysql -p", "$sup" + "port:1234"),
 ]
 
 private let commandLineNegatives = [
@@ -444,6 +449,14 @@ private let commandLineNegatives = [
     "tool --password Sommerzeit?",
     "tool --password Sommerzeit.",
     "tool --password supergeheimwort!",
+    "mysql -p$DB_PORT:3306",
+    "mysql -p$dbPort:3306",
+    "mysql -p$hostPort:3306",
+    "mysql -p$HOSTPORT:3306",
+    "mysql -p$portNumber:3306",
+    "\"postgres://u:`get_pw`@h/db\"",
+    "\"https://example.com:443<br>sales@example.com\"",
+    "git clone https://u:ab&cd@host/r",
 ]
 
 private let positiveForms: [Form] = [

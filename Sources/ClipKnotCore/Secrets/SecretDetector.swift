@@ -133,9 +133,14 @@ public struct SecretDetector: Sendable {
     private static let portMapping = try! NSRegularExpression(
         pattern: #"^(?:\d{1,3}(?:\.\d{1,3}){3}:)?"# + portNumber + "(?::" + portNumber
             + #"){1,2}(?:/(?:tcp|udp))?$"#)
+    /// The name of a variable that holds a port: `PORT`, `DB_PORT`, `dbport`, `hostPort`. A word
+    /// that only holds the letters is none: `Passport`, `import`.
+    private static let portName =
+        #"(?:[A-Za-z0-9_]*?(?:_|(?<=[a-z0-9])(?=P)))?"#
+        + #"(?i:(?:db|host|mysql|sql|server|local|container)?port)(?![a-z])"#
     /// `$name:1234` is a password made of a variable and a number, unless the name says port.
     private static let variableAndNumber = try! NSRegularExpression(
-        pattern: #"^\$(?![A-Za-z0-9_]*(?i:port))[A-Za-z_][A-Za-z0-9_]*+:\d{1,5}$"#)
+        pattern: #"^\$(?!"# + portName + #")[A-Za-z_][A-Za-z0-9_]*+:\d{1,5}$"#)
     private static let hashLengths: Set<Int> = [32, 40, 56, 64, 96, 128]
 
     /// Minimum Shannon entropy in bits per character for an unknown token.

@@ -38,9 +38,9 @@ extension SecretDetector {
         pattern: #"^["']\s*+(?:\+|\.|\|\||&|,)[\s\S]*(?:\+|\.|\|\||&|,)\s*+["']$"#)
     /// How far back on its line the quotes in front of a value are counted.
     private static let quoteReach = 1024
-    /// A port number followed by what can start a query or end a URL in code, and one followed
-    /// by a `name=` parameter.
-    private static let port = try! NSRegularExpression(pattern: #"^\d{1,5}[?#&;|]"#)
+    /// A port number followed by what can start a query or end a URL in code or markup, and one
+    /// followed by a `name=` parameter.
+    private static let port = try! NSRegularExpression(pattern: #"^\d{1,5}(?:[?#&;|]|</?[A-Za-z])"#)
     private static let portAndParameter = try! NSRegularExpression(
         pattern: #"^\d{1,5}[?&;][A-Za-z0-9_.\-\[\]]{1,64}="#)
     private static let mask = try! NSRegularExpression(
@@ -390,10 +390,11 @@ extension SecretDetector {
     }
 
     /// Whether a URL password is a reference in quotes of its own, as in `"…:'${PASS}'@host"`,
-    /// where the outer quotes let the shell expand it.
+    /// where the outer quotes let the shell expand it, or a command in backticks.
     static func isQuotedReference(_ value: Substring) -> Bool {
-        guard let quote = value.first, "\"'".contains(quote), value.count > 2, value.last == quote
+        guard let quote = value.first, "\"'`".contains(quote), value.count > 2, value.last == quote
         else { return false }
+        if quote == "`" { return true }
         // A copy, so that the quotes around it do not make it a literal.
         let inner = Substring(String(value.dropFirst().dropLast()))
         return isPlaceholder(inner) || isComposedOfReferences(inner)

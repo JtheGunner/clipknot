@@ -22,12 +22,20 @@ prose. The rules live in [`Sources/ClipKnotCore/Secrets`](../Sources/ClipKnotCor
 | `/` or a space in the password | `postgres://u:ab/cd@host` | it cannot be told from a path or from prose |
 | `"`, `'`, `<`, `>` or a backtick in a URL that no quote opens (`"…"`, `'…'` and a `jdbc:` URL in either do) | `postgres://u:ab<cd@host` | it ends the URL in text and markup |
 
+| `;`, `&` or a pipe in a URL that is an argument of a command and has no quotes | `git clone https://u:ab&cd@host` | the shell ends the argument there |
+
 Percent-encoded characters (`%2F`, `%20`) are recognised.
 
 ## Variables
 
 | Not reported | Example | Why |
 | --- | --- | --- |
-| `$name/…` outside single quotes | `password: $data/key` | the shell inserts a variable there |
+| `$name/…` outside single quotes, behind a key or `--password` | `password: $data/key` | the shell inserts a variable there |
 | `'$NAME/…'` in capitals | `'$HOME/.config/token'` | reads as a path |
 | `%NAME%` in one letter case and `$env:NAME` | `-p%SECRET%` | cmd and PowerShell insert a variable there |
+| `-p$name:1234` where the name says port | `mysql -p$DB_PORT:3306` | reads as a published port |
+
+## Reported although the shell inserts a variable
+
+A `$name` in single quotes is taken literally, also when double quotes around the whole command make
+the shell expand it: `sh -c "psql 'postgres://u:$pass@host'"` is reported.

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The prompt of an empty topic field: the topic that applies while none is chosen.
 func snippetAutomaticTopicPrompt(_ derived: String?) -> String {
-    "Automatisch (\(derived ?? "kein Thema"))"
+    String(localized: "Automatic (\(derived ?? String(localized: "no topic")))")
 }
 
 /// A menu of the topics already in use, to pick one instead of typing it.
@@ -17,12 +17,12 @@ struct SnippetTopicSuggestionMenu: View {
                 Button(name) { choose(name) }
             }
         } label: {
-            Label("Vorschläge", systemImage: "list.bullet")
+            Label("Suggestions", systemImage: "list.bullet")
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
         .disabled(suggestions.isEmpty)
-        .help("Ein bereits verwendetes Thema wählen")
+        .help("Choose a topic that is already in use")
     }
 }
 
@@ -40,17 +40,17 @@ struct SnippetClassificationRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AreaSpacing.heading) {
             HStack {
-                Text("Sprache").font(AreaFont.detail).foregroundStyle(.secondary)
+                Text("Language").font(AreaFont.detail).foregroundStyle(.secondary)
                 SnippetLanguagePicker(
                     selection: Binding(
                         get: { snippet.language },
                         set: { model.changeLanguage(of: snippet.id, to: $0) })
                 )
                 .labelsHidden()
-                .help("Die Sprache des Snippets ändern; Aufbau und Syntaxprüfung folgen ihr")
+                .help("Change the language of the snippet; structure and syntax check follow it")
                 Spacer(minLength: 0)
             }
-            Text("Thema").font(AreaFont.detail).foregroundStyle(.secondary)
+            Text("Topic").font(AreaFont.detail).foregroundStyle(.secondary)
             InputField(
                 text: $topicDraft,
                 prompt: snippetAutomaticTopicPrompt(model.derivedTopic(of: snippet)),
@@ -62,12 +62,12 @@ struct SnippetClassificationRow: View {
                     topicDraft = $0
                     applyTopic()
                 }
-                Button("Automatisch") {
+                Button("Automatic") {
                     topicDraft = ""
                     applyTopic()
                 }
                 .disabled(snippet.topicOverride == nil)
-                .help("Wieder das Thema aus dem Text verwenden")
+                .help("Use the topic from the text again")
                 Spacer(minLength: 0)
             }
         }

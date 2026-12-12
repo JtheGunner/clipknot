@@ -25,11 +25,11 @@ public final class NoteColorPalette {
     /// Every colour offered in the colour menu: the built-in ones, then the custom ones.
     public var choices: [NoteColor] { NoteColor.allCases + library.colors.map(\.noteColor) }
 
-    /// The name shown in the colour menu; a custom colour without a name reads "Eigene Farbe".
+    /// The name shown in the colour menu; a custom colour without a name reads "Custom colour".
     public func displayName(of color: NoteColor) -> String {
         guard color.isCustom else { return color.builtInName }
         guard let custom = library.color(for: color) else { return NoteColor.yellow.builtInName }
-        return custom.name.isEmpty ? "Eigene Farbe" : custom.name
+        return custom.name.isEmpty ? String(localized: "Custom colour") : custom.name
     }
 
     /// The paper colour of a note. A custom colour that was deleted shows as yellow.

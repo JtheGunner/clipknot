@@ -7,7 +7,7 @@ import Testing
     @Test func theSidebarListsGeneralTheClipboardAndEveryModule() {
         #expect(
             SettingsPane.allCases.map(\.title) == [
-                "Allgemein", "Zwischenablage", "Snippets", "Notes", "Pasteboards", "Templates",
+                "General", "Clipboard", "Snippets", "Notes", "Pasteboards", "Templates",
             ])
     }
 

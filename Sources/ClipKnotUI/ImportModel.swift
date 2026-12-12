@@ -34,8 +34,10 @@ public final class ImportModel {
     }
 
     public static let modes: [(mode: SplitMode, title: String)] = [
-        (.automatic, "Automatisch"), (.separatorLines, "Trennlinien (---, ===)"),
-        (.blankLines, "Leerzeilen"), (.everyLine, "Jede Zeile"),
+        (.automatic, String(localized: "Automatic")),
+        (.separatorLines, String(localized: "Separator lines (---, ===)")),
+        (.blankLines, String(localized: "Blank lines")),
+        (.everyLine, String(localized: "Every line")),
     ]
 
     private let importer: TextImporter
@@ -90,7 +92,7 @@ public final class ImportModel {
         mode = .automatic
         progress = 0
         canImport = false
-        summary = "Datei wird gelesen …"
+        summary = String(localized: "Reading the file …")
         sample = ""
         text = ""
         retentionPrompt = nil
@@ -118,7 +120,8 @@ public final class ImportModel {
             refreshPreview()
         case .failure(let error):
             Self.logger.error("Reading failed: \(String(describing: error), privacy: .public)")
-            summary = "Datei konnte nicht gelesen werden: keine Textdatei oder grösser als 200 MB."
+            summary = String(
+                localized: "The file could not be read: not a text file or larger than 200 MB.")
             phase = .finished
         }
     }
@@ -161,7 +164,7 @@ public final class ImportModel {
         let text = text
         let mode = mode
         canImport = false
-        summary = "Vorschau wird berechnet …"
+        summary = String(localized: "Calculating the preview …")
         sample = ""
         previewCancel?.cancel()
         let cancel = CancelFlag()
@@ -189,7 +192,7 @@ public final class ImportModel {
             canImport = importable + preview.secretCount > 0
         case .failure(let error):
             Self.logger.error("Preview failed: \(String(describing: error), privacy: .public)")
-            summary = "Vorschau fehlgeschlagen."
+            summary = String(localized: "The preview failed.")
         }
     }
 
@@ -201,27 +204,39 @@ public final class ImportModel {
 
     static func previewLines(_ preview: ImportPreview) -> [String] {
         var lines = [
-            "\(preview.entryCount) Einträge erkannt, davon neu: \(importableCount(of: preview))"
+            String(
+                localized:
+                    "\(preview.entryCount) entries recognised, of which new: \(importableCount(of: preview))"
+            )
         ]
         lines.append(
             preview.headingCount > 0
-                ? "\(preview.headingCount) Datumsüberschriften erkannt: Einträge erhalten das jeweilige Datum"
-                : "Keine Datumsüberschriften: jeder Block wird eine eigene Session")
+                ? String(
+                    localized:
+                        "\(preview.headingCount) date headings recognised: entries get the respective date"
+                )
+                : String(localized: "No date headings: every block becomes its own session"))
         if preview.alreadyStoredCount > 0 {
-            lines.append("\(preview.alreadyStoredCount) schon vorhanden (werden übersprungen)")
+            lines.append(
+                String(localized: "\(preview.alreadyStoredCount) already present (skipped)"))
         }
         if preview.secretCount > 0 {
             lines.append(
-                "\(preview.secretCount) mögliche Secrets: werden gesichert, nicht importiert")
+                String(localized: "\(preview.secretCount) possible secrets: secured, not imported"))
         }
         if preview.warnsAboutSecretBlocks {
             let percent = Int((preview.secretShare * 100).rounded())
             lines.append(
-                "⚠︎ Die \(preview.secretCount) Secret-Einträge machen \(percent) % des Textes aus und fallen komplett weg. Ein anderer Trennmodus (z. B. Leerzeilen) schneidet kleinere Blöcke."
+                String(
+                    localized:
+                        "⚠︎ The \(preview.secretCount) secret entries make up \(percent) % of the text and are dropped entirely. A different split mode (for example blank lines) cuts smaller blocks."
+                )
             )
         }
         let skipped = preview.tooShortCount + preview.tooLongCount
-        if skipped > 0 { lines.append("\(skipped) zu kurz oder zu lang (werden übersprungen)") }
+        if skipped > 0 {
+            lines.append(String(localized: "\(skipped) too short or too long (skipped)"))
+        }
         return lines
     }
 
@@ -288,7 +303,7 @@ public final class ImportModel {
     private func runImport() {
         phase = .importing
         canImport = false
-        summary = "Import läuft …"
+        summary = String(localized: "Importing …")
         progress = 0
         let flag = CancelFlag()
         importCancel = flag
@@ -320,7 +335,7 @@ public final class ImportModel {
     private func update(_ done: Int, of total: Int) {
         guard phase == .importing else { return }
         progress = total > 0 ? Double(done) / Double(total) : 1
-        summary = "Import läuft … \(done) von \(total)"
+        summary = String(localized: "Importing … \(done) of \(total)")
     }
 
     private func finish(_ result: Result<ImportReport, Error>) {
@@ -334,25 +349,28 @@ public final class ImportModel {
             sample = ""
         case .failure(let error):
             Self.logger.error("Import failed: \(String(describing: error), privacy: .public)")
-            summary = "Import fehlgeschlagen. Bereits importierte Einträge bleiben erhalten."
+            summary = String(
+                localized: "The import failed. Entries that were already imported are kept.")
         }
         reloadImports()
     }
 
     static func reportLines(_ report: ImportReport) -> [String] {
         var lines = [
-            report.wasCancelled ? "Abgebrochen." : "Fertig.",
-            "\(report.imported) importiert, \(report.duplicates) schon vorhanden",
+            report.wasCancelled ? String(localized: "Cancelled.") : String(localized: "Done."),
+            String(localized: "\(report.imported) imported, \(report.duplicates) already present"),
         ]
         if report.secrets > 0 {
-            lines.append("\(report.secrets) Secrets gesichert, nicht importiert")
+            lines.append(String(localized: "\(report.secrets) secrets secured, not imported"))
         }
         if report.secretsFailed > 0 {
             lines.append(
-                "⚠︎ \(report.secretsFailed) Secrets konnten nicht gesichert werden und wurden verworfen"
+                String(
+                    localized:
+                        "⚠︎ \(report.secretsFailed) secrets could not be secured and were discarded")
             )
         }
-        if report.skipped > 0 { lines.append("\(report.skipped) übersprungen") }
+        if report.skipped > 0 { lines.append(String(localized: "\(report.skipped) skipped")) }
         return lines
     }
 
@@ -366,7 +384,7 @@ public final class ImportModel {
             Self.logger.error(
                 "Listing imports failed: \(String(describing: error), privacy: .public)")
             imports = []
-            importsNote = "Importe konnten nicht geladen werden."
+            importsNote = String(localized: "The imports could not be loaded.")
         }
     }
 
@@ -376,13 +394,12 @@ public final class ImportModel {
         do {
             let removed = try remover.remove(source: item.source)
             lastRemoved = removed
-            importsNote =
-                removed.count == 1 ? "1 Eintrag gelöscht" : "\(removed.count) Einträge gelöscht"
+            importsNote = String(localized: "\(removed.count) entries deleted")
         } catch {
             Self.logger.error(
                 "Removing an import failed: \(String(describing: error), privacy: .public)")
             lastRemoved = []
-            importsNote = "Import konnte nicht gelöscht werden."
+            importsNote = String(localized: "The import could not be deleted.")
         }
         reloadImports()
     }
@@ -392,20 +409,18 @@ public final class ImportModel {
         guard !ids.isEmpty else { return }
         do {
             try remover.restore(ids)
-            importsNote =
-                ids.count == 1
-                ? "1 Eintrag wiederhergestellt" : "\(ids.count) Einträge wiederhergestellt"
+            importsNote = String(localized: "\(ids.count) entries restored")
             lastRemoved = []
         } catch {
             Self.logger.error(
                 "Restoring an import failed: \(String(describing: error), privacy: .public)")
-            importsNote = "Einträge konnten nicht wiederhergestellt werden."
+            importsNote = String(localized: "The entries could not be restored.")
         }
         reloadImports()
     }
 
-    /// "3 Einträge" or "1 Eintrag".
+    /// "3 entries" or "1 entry".
     public static func entryCountText(_ count: Int) -> String {
-        count == 1 ? "1 Eintrag" : "\(count) Einträge"
+        String(localized: "\(count) entries")
     }
 }

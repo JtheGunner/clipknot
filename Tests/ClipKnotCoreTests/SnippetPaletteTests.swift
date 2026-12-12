@@ -152,7 +152,7 @@ import Testing
             snippet: snippet(count: 4, variants: 3), now: now, calendar: calendar)
         #expect(merged.subtitle == "just now · SQL · 4× · 3 variants")
         let single = PaletteRow(snippet: snippet(count: 4), now: now, calendar: calendar)
-        #expect(!single.subtitle.contains("Varianten"))
+        #expect(!single.subtitle.contains("Variants"))
     }
 
     @Test func aSingleCopyShowsNoCount() {

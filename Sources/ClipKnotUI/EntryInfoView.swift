@@ -30,10 +30,10 @@ struct EntryInfoView: View {
         title: String, symbol: String, tint: Color
     ) {
         switch section {
-        case .occurrences: ("Vorkommen", "doc.on.doc", .blue)
-        case .session: ("Sitzung und Thema", "tag", .teal)
-        case .entities: ("Erkanntes", "text.viewfinder", .purple)
-        case .score: ("Warum so wichtig", "star.leadinghalf.filled", .orange)
+        case .occurrences: (String(localized: "Occurrences"), "doc.on.doc", .blue)
+        case .session: (String(localized: "Session and topic"), "tag", .teal)
+        case .entities: (String(localized: "Recognised"), "text.viewfinder", .purple)
+        case .score: (String(localized: "Why it matters"), "star.leadinghalf.filled", .orange)
         }
     }
 
@@ -58,13 +58,13 @@ struct EntryInfoView: View {
         VStack(alignment: .leading, spacing: AreaSpacing.heading) {
             ForEach(Array(info.occurrences.enumerated()), id: \.offset) { _, occurrence in
                 VStack(alignment: .leading, spacing: 1) {
-                    labelled("Datum", occurrence.date)
+                    labelled(String(localized: "Date"), occurrence.date)
                     if let app = occurrence.app { labelled("App", app) }
-                    if let place = occurrence.place { labelled("Ort", place) }
+                    if let place = occurrence.place { labelled(String(localized: "Place"), place) }
                 }
             }
             if info.olderOccurrences > 0 {
-                Text("… und \(info.olderOccurrences) ältere")
+                Text("… and \(info.olderOccurrences) older")
                     .font(AreaFont.detail).foregroundStyle(.secondary)
             }
         }
@@ -72,11 +72,15 @@ struct EntryInfoView: View {
 
     private var session: some View {
         VStack(alignment: .leading, spacing: 1) {
-            if let change = info.sessionChange { labelled("Sitzung", change) }
+            if let change = info.sessionChange { labelled(String(localized: "Session"), change) }
             if let topic = info.topic {
-                labelled("Thema", topic.label + (topic.isManual ? " (von Hand zugeordnet)" : ""))
-                if !topic.reason.isEmpty { labelled("Grund", topic.reason) }
-                if let similarity = topic.similarity { labelled("Ähnlichkeit", similarity) }
+                labelled(
+                    String(localized: "Topic"),
+                    topic.label + (topic.isManual ? String(localized: " (assigned manually)") : ""))
+                if !topic.reason.isEmpty { labelled(String(localized: "Reason"), topic.reason) }
+                if let similarity = topic.similarity {
+                    labelled(String(localized: "Similarity"), similarity)
+                }
             }
         }
     }

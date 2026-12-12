@@ -109,7 +109,9 @@ public final class NotesAreaModel {
     public func characterCount(of id: Int64) -> Int { searchIndex[id]?.characterCount ?? 0 }
 
     /// The length line under a note's title.
-    public func lengthLabel(of id: Int64) -> String { "\(characterCount(of: id)) Zeichen" }
+    public func lengthLabel(of id: Int64) -> String {
+        String(localized: "\(characterCount(of: id)) characters")
+    }
 
     /// Whether the note is open as a floating window, for the window column.
     public func isWindow(_ id: Int64) -> Bool { openPanelIDs.contains(id) }
@@ -288,7 +290,7 @@ public final class NotesAreaModel {
             text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .first { !$0.isEmpty } ?? ""
-        if line.isEmpty { return "Leere Notiz" }
+        if line.isEmpty { return String(localized: "Empty note") }
         return line.count > 60 ? String(line.prefix(59)) + "…" : line
     }
 

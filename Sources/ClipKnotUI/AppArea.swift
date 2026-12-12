@@ -34,12 +34,12 @@ public enum AppArea: String, CaseIterable, Identifiable, Sendable {
     /// The sidebar label and the window title.
     public var title: String {
         switch self {
-        case .clipboard: "Zwischenablage"
+        case .clipboard: String(localized: "Clipboard")
         case .snippets: "Snippets"
-        case .notes: "Notizen"
+        case .notes: String(localized: "Notes")
         case .pasteboards: "Pasteboards"
         case .templates: "Templates"
-        case .settings: "Einstellungen"
+        case .settings: String(localized: "Settings")
         }
     }
 

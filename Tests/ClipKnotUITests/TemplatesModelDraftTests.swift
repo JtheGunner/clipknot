@@ -77,12 +77,12 @@ import Testing
 
         fixture.model.body = "anders"
         #expect(fixture.model.hasUnsavedDraft)
-        #expect(fixture.model.subtitle(of: fixture.first) == "Nicht gespeichert")
+        #expect(fixture.model.subtitle(of: fixture.first) == "Not saved")
         #expect(fixture.model.subtitle(of: fixture.second) == nil)
 
         fixture.model.select(fixture.second)
         #expect(!fixture.model.hasUnsavedDraft)
-        #expect(fixture.model.subtitle(of: fixture.first) == "Nicht gespeichert")
+        #expect(fixture.model.subtitle(of: fixture.first) == "Not saved")
         #expect(fixture.model.unsavedDraftCount == 1)
 
         fixture.model.select(fixture.first)

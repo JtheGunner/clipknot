@@ -33,7 +33,7 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
 
     /// The label in the settings sidebar. A module pane carries the module's name.
     var title: String {
-        self == .general ? "Allgemein" : module?.title ?? area.title
+        self == .general ? String(localized: "General") : module?.title ?? area.title
     }
 
     /// The sections of the pane, top to bottom, below the module switch where there is one.

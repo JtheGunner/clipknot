@@ -79,7 +79,7 @@ import Testing
         await fixture.model.remainderTask?.value
 
         #expect(try fixture.texts() == ["DB_PASSWORD=\"<VALUE>\" ./run.sh"])
-        #expect(fixture.model.remainderCleanup == .finished("Bereinigte Snippets: 1."))
+        #expect(fixture.model.remainderCleanup == .finished("Cleaned snippets: 1."))
     }
 
     @Test func nothingToCleanIsReportedWithoutAsking() async throws {
@@ -89,7 +89,7 @@ import Testing
         await fixture.check()
 
         #expect(fixture.model.remainderPrompt == nil)
-        #expect(fixture.model.remainderCleanup == .finished("Keine Reste gefunden."))
+        #expect(fixture.model.remainderCleanup == .finished("No remnants found."))
     }
 
     @Test func theCheckNeedsAStore() {
@@ -106,7 +106,7 @@ import Testing
 
         #expect(
             SettingsModel.describe(report)
-                == "Bereinigte Snippets: 2. Von Hand zu prüfen: 1 (bereinigt gäbe es den Text doppelt)."
+                == "Cleaned snippets: 2. To check manually: 1 (cleaned, the text would exist twice)."
         )
     }
 }

@@ -96,7 +96,7 @@ extension FilterStep: Codable {
 
 /// A filter built by the user: a name, an optional group and shortcut, and the steps it runs.
 public struct CustomFilter: Equatable, Sendable, Codable, Identifiable {
-    public static let defaultGroup = "Eigene"
+    public static var defaultGroup: String { String(localized: "Custom") }
 
     public var id: UUID
     public var name: String

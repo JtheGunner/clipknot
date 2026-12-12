@@ -103,8 +103,8 @@ struct AreaListTests {
     @Test func theNotesEmptyStateSaysWhetherLoadingFailed() {
         let empty = AreaEmptyState.notes(loadFailed: false)
         let failed = AreaEmptyState.notes(loadFailed: true)
-        #expect(empty.title == "Keine Notizen")
-        #expect(failed.title == "Notizen nicht lesbar")
+        #expect(empty.title == "No notes")
+        #expect(failed.title == "Notes unreadable")
         #expect(empty != failed)
         #expect(empty == AreaEmptyState.notes(loadFailed: false))
     }

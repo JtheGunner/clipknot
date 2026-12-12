@@ -150,7 +150,7 @@ struct SQLSyntaxChecker {
             }
         case "UPDATE":
             if statement.second != "STATISTICS" && !statement.hasSet {
-                structureHint = "UPDATE ohne SET"
+                structureHint = String(localized: "UPDATE without SET")
             }
         default: break
         }

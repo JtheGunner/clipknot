@@ -50,7 +50,7 @@ public struct PaletteRow: Sendable, Equatable {
         isPinned = hit.isPinned
         preview = EntryPreview(kind: hit.kind, text: hit.text)
         var parts: [String] = []
-        if hit.isPinned { parts.append("angeheftet") }
+        if hit.isPinned { parts.append(String(localized: "pinned")) }
         if let app = hit.lastAppName { parts.append(app) }
         parts.append(Self.age(of: hit.lastCopiedAt, now: now, calendar: calendar))
         parts.append(Self.typeName(hit.kind))

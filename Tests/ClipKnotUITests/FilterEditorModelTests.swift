@@ -68,7 +68,7 @@ import Testing
                 kind: FilterStepDraft.replaceKind, first: "a",
                 second: String(repeating: "a", count: 1_000)),
             count: 5)
-        #expect(model.previewError == "Ergebnis zu gross")
+        #expect(model.previewError == "Result too large")
         #expect(model.preview.isEmpty)
         #expect(model.sample == "a")
         model.steps = [FilterStepDraft(kind: TextFilter.uppercase.rawValue)]
@@ -105,12 +105,12 @@ import Testing
         let model = try Self.makeModel()
         fill(model, name: " Laut ", shortcut: "LL")
         model.save()
-        #expect(model.message == "Gespeichert.")
+        #expect(model.message == "Saved.")
         #expect(!model.messageIsError)
         #expect(model.library.filters.map(\.name) == ["Laut"])
         #expect(model.shortcut == "ll")
         #expect(model.canDelete)
-        #expect(model.sections.map(\.name) == ["Eingebaut", "Eigene"])
+        #expect(model.sections.map(\.name) == ["Built-in", "Custom"])
     }
 
     @Test func aTakenShortcutIsShownWhileTypingAndRefusedOnSave() throws {
@@ -119,25 +119,25 @@ import Testing
         model.save()
         model.startNew()
         fill(model, name: "Zweiter", shortcut: "AA")
-        #expect(model.shortcutConflict == "Das Kürzel «aa» gehört schon zu «Erster».")
+        #expect(model.shortcutConflict == "The abbreviation “aa” already belongs to “Erster”.")
         model.save()
         #expect(model.messageIsError)
         #expect(model.library.filters.count == 1)
         model.shortcut = "uppercase"
         #expect(model.shortcutConflict?.contains(TextFilter.uppercase.title) == true)
         model.shortcut = "a b"
-        #expect(model.shortcutConflict?.contains("einem Wort") == true)
+        #expect(model.shortcutConflict?.contains("single word") == true)
     }
 
     @Test func invalidFiltersShowTheProblemAndKeepTheInput() throws {
         let model = try Self.makeModel()
         fill(model, name: "")
         model.save()
-        #expect(model.message == "Der Name ist leer.")
+        #expect(model.message == "The name is empty.")
         model.name = "N"
         model.steps = []
         model.save()
-        #expect(model.message == "Der Filter braucht mindestens einen Schritt.")
+        #expect(model.message == "The filter needs at least one step.")
         #expect(model.library.filters.isEmpty)
     }
 
@@ -150,7 +150,7 @@ import Testing
         #expect(model.library.filters.isEmpty)
         model.duplicate()
         #expect(!model.isReadOnly)
-        #expect(model.name == TextFilter.lowercase.title + " (Kopie)")
+        #expect(model.name == TextFilter.lowercase.title + " (copy)")
         #expect(model.steps.map(\.kind) == ["lowercase"])
     }
 
@@ -159,11 +159,11 @@ import Testing
         fill(model, name: "Mein Zitat", shortcut: "zz")
         model.save()
         model.search = "zitat"
-        #expect(model.sections.map(\.name) == ["Eigene"])
+        #expect(model.sections.map(\.name) == ["Custom"])
         model.search = "ZZ"
-        #expect(model.sections.map(\.name) == ["Eigene"])
+        #expect(model.sections.map(\.name) == ["Custom"])
         model.search = "lower"
-        #expect(model.sections.map(\.name) == ["Eingebaut"])
+        #expect(model.sections.map(\.name) == ["Built-in"])
         model.search = "gibtesnicht"
         #expect(model.sections.isEmpty)
     }
@@ -189,16 +189,16 @@ import Testing
 
         let target = try Self.makeModel()
         target.importData(data)
-        #expect(target.message == "1 Filter importiert.")
+        #expect(target.message == "1 filters imported.")
         #expect(target.library.filters.map(\.name) == ["A"])
     }
 
     @Test func aBadFileIsRejectedWithAMessageAndAddsNothing() throws {
         let model = try Self.makeModel()
         model.importData(Data("nope".utf8))
-        #expect(model.message == "Import abgewiesen: Die Datei ist kein JSON.")
+        #expect(model.message == "Import rejected: the file is not JSON.")
         model.importData(Data("{\"format\":\"x\"}".utf8))
-        #expect(model.message == "Import abgewiesen: Das ist keine Filter-Datei von ClipKnot.")
+        #expect(model.message == "Import rejected: this is not a ClipKnot filter file.")
         #expect(model.messageIsError)
         #expect(model.library.filters.isEmpty)
     }
@@ -284,7 +284,7 @@ import Testing
         model.startNew()
         fill(model, name: "Neu")
         model.save()
-        #expect(model.message == "Gespeichert.")
+        #expect(model.message == "Saved.")
         #expect(model.library.filters.map(\.name) == ["Alt", "Neu"])
     }
 }

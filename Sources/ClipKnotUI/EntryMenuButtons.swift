@@ -5,7 +5,7 @@ import SwiftUI
 /// an icon, then the destructive action last behind a divider. Every area builds its menu from
 /// these two, so the menus look and order the same.
 struct EntryMenuButton: View {
-    let title: LocalizedStringKey
+    let title: String
     let systemImage: String
     let action: () -> Void
 
@@ -16,10 +16,10 @@ struct EntryMenuButton: View {
 
 /// The destructive action of a row menu: always the last item, set off by a divider.
 struct EntryDeleteMenuButton: View {
-    let title: LocalizedStringKey
+    let title: String
     let action: () -> Void
 
-    init(_ title: LocalizedStringKey = "Löschen …", action: @escaping () -> Void) {
+    init(_ title: String = String(localized: "Delete …"), action: @escaping () -> Void) {
         self.title = title
         self.action = action
     }
@@ -35,7 +35,7 @@ struct EntryDeleteMenuButton: View {
 /// system on a selected row, so the symbol stays legible on the selection highlight. Under the
 /// pointer the button gets a rounded fill, a stronger symbol and the pointing-hand cursor.
 struct EntryRowButton: View {
-    let title: LocalizedStringKey
+    let title: String
     let systemImage: String
     var role: ButtonRole?
     let action: () -> Void

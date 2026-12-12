@@ -22,16 +22,18 @@ struct ImportSections: View {
         }
         .confirmationDialog(
             removal.map {
-                "\(ImportModel.entryCountText($0.entryCount)) aus „\($0.source)“ löschen?"
+                String(
+                    localized:
+                        "Delete \(ImportModel.entryCountText($0.entryCount)) from “\($0.source)”?")
             } ?? "",
             isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),
             presenting: removal
         ) { item in
-            Button("Löschen", role: .destructive) { model.remove(item) }
-            Button("Abbrechen", role: .cancel) {}
+            Button("Delete", role: .destructive) { model.remove(item) }
+            Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text(
-                "Löscht die Einträge, die nur aus diesem Import stammen. Einträge, die es schon vorher gab, bleiben. Gelöschte Einträge werden nach 30 Tagen endgültig entfernt."
+                "Deletes the entries that come only from this import. Entries that existed before stay. Deleted entries are removed for good after 30 days."
             )
         }
         .task { model.reloadImports() }
@@ -42,17 +44,21 @@ struct ImportSections: View {
     // MARK: - File
 
     private var fileSection: some View {
-        Section("Textdatei importieren") {
+        Section("Import text file") {
             HStack {
                 HelpButton(text: HelpTexts.importFile)
                 Text(
                     model.phase == .idle
-                        ? "Eine Textdatei mit gesammelten Einträgen wählen." : model.fileName
+                        ? String(localized: "Choose a text file with collected entries.")
+                        : model.fileName
                 )
                 .font(model.phase == .idle ? .body : AreaFont.heading)
                 .foregroundStyle(model.phase == .idle ? .secondary : .primary)
                 Spacer()
-                Button(model.phase == .idle ? "Datei wählen …" : "Andere Datei …") {
+                Button(
+                    model.phase == .idle
+                        ? String(localized: "Choose file …") : String(localized: "Other file …")
+                ) {
                     choosesFile = true
                 }
                 .disabled([.reading, .confirming, .importing].contains(model.phase))
@@ -63,7 +69,7 @@ struct ImportSections: View {
     private var previewSection: some View {
         Section {
             Picker(
-                "Einträge trennen an:",
+                "Split entries at:",
                 selection: Binding(get: { model.mode }, set: { model.setMode($0) })
             ) {
                 ForEach(ImportModel.modes, id: \.mode) { Text($0.title).tag($0.mode) }
@@ -91,10 +97,10 @@ struct ImportSections: View {
             HStack {
                 Spacer()
                 if model.phase == .importing {
-                    Button("Abbrechen") { model.cancelImport() }
+                    Button("Cancel") { model.cancelImport() }
                 } else {
-                    Button("Schliessen") { model.reset() }
-                    Button("Importieren") { model.startImport() }
+                    Button("Dismiss") { model.reset() }
+                    Button("Import") { model.startImport() }
                         .keyboardShortcut(.defaultAction)
                         .disabled(!model.canImport || model.phase != .ready)
                 }
@@ -108,9 +114,9 @@ struct ImportSections: View {
     // MARK: - Imports
 
     private var importsSection: some View {
-        Section("Importe") {
+        Section("Imports") {
             if model.imports.isEmpty {
-                Text("Es gibt keine importierten Einträge.").foregroundStyle(.secondary)
+                Text("There are no imported entries.").foregroundStyle(.secondary)
             }
             ForEach(model.imports, id: \.source) { item in
                 HStack {
@@ -123,9 +129,9 @@ struct ImportSections: View {
                         .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Löschen …", systemImage: "trash") { removal = item }
+                    Button("Delete …", systemImage: "trash") { removal = item }
                         .labelStyle(.iconOnly)
-                        .help("Import löschen …")
+                        .help("Delete import …")
                 }
             }
             if !model.importsNote.isEmpty {
@@ -133,7 +139,7 @@ struct ImportSections: View {
                     Text(model.importsNote).font(AreaFont.note)
                     Spacer()
                     if !model.lastRemoved.isEmpty {
-                        Button("Rückgängig") { model.undoRemoval() }
+                        Button("Undo removal") { model.undoRemoval() }
                     }
                 }
             }

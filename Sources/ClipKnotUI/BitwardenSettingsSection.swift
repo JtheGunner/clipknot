@@ -22,13 +22,13 @@ struct BitwardenSettingsSection: View {
             }
             WrappingLayout {
                 if model.canInstall {
-                    Button("Bitwarden-CLI installieren …") { confirmsInstall = true }
+                    Button("Install the Bitwarden CLI …") { confirmsInstall = true }
                 }
-                Button("Entsperren und Secrets übertragen …") { asksForPassword = true }
+                Button("Unlock and transfer secrets …") { asksForPassword = true }
                     .disabled(!model.unlockEnabled)
-                Button("Geparkte Secrets jetzt übertragen") { model.transfer() }
+                Button("Transfer parked secrets now") { model.transfer() }
                     .disabled(!model.transferEnabled)
-                Button("Sperren") { model.lock() }
+                Button("Lock") { model.lock() }
                     .disabled(!model.lockEnabled)
             }
         }
@@ -36,26 +36,28 @@ struct BitwardenSettingsSection: View {
             passwordSheet
         }
         .confirmationDialog(
-            "Bitwarden-CLI installieren", isPresented: $confirmsInstall
+            "Install the Bitwarden CLI", isPresented: $confirmsInstall
         ) {
-            Button("Installieren") { model.install() }
-            Button("Abbrechen", role: .cancel) {}
+            Button("Install") { model.install() }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("ClipKnot führt „brew install bitwarden-cli“ aus. Das kann einige Minuten dauern.")
+            Text("ClipKnot runs “brew install bitwarden-cli”. This can take a few minutes.")
         }
     }
 
     private var passwordSheet: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Bitwarden entsperren").font(AreaFont.heading)
-            Text("Das Masterpasswort wird nur an Bitwarden übergeben und nicht gespeichert.")
+            Text("Unlock Bitwarden").font(AreaFont.heading)
+            Text("The master password is only handed to Bitwarden and is not stored.")
                 .font(AreaFont.note).foregroundStyle(.secondary)
-            InputField(text: $masterPassword, prompt: "Masterpasswort", isSecure: true)
-                .onSubmit(unlock)
+            InputField(
+                text: $masterPassword, prompt: String(localized: "Master password"), isSecure: true
+            )
+            .onSubmit(unlock)
             HStack {
                 Spacer()
-                Button("Abbrechen", role: .cancel) { asksForPassword = false }
-                Button("Entsperren", action: unlock)
+                Button("Cancel", role: .cancel) { asksForPassword = false }
+                Button("Unlock", action: unlock)
                     .keyboardShortcut(.defaultAction)
                     .disabled(masterPassword.isEmpty)
             }

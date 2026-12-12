@@ -7,9 +7,9 @@ import Testing
 
 private let tooLargeText = String(repeating: "x", count: NoteStore.maximumRTFBytes + 1)
 private let tooLarge =
-    "Die Notiz ist zu gross und wird nicht gespeichert. Kürze den Text, dann wird er gespeichert."
-private let notSaved = "Die Notiz konnte nicht gespeichert werden. Der Text bleibt erhalten."
-private let noWindow = " Als Fenster lässt sie sich erst danach öffnen."
+    "The note is too large and is not saved. Shorten the text and it will be saved."
+private let notSaved = "The note could not be saved. The text is kept."
+private let noWindow = " It can only be opened as a window afterwards."
 
 @MainActor private struct Fixture {
     let store: NoteStore

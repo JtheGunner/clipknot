@@ -9,7 +9,7 @@ import SwiftUI
 struct TopicPicker: View {
     let options: [TopicOption]
     @Binding var selection: String?
-    var allLabel = "Alle Themen"
+    var allLabel = String(localized: "All topics")
 
     @State private var isOpen = false
 
@@ -139,7 +139,7 @@ private struct TopicPickerContent: View {
     var body: some View {
         VStack(spacing: 8) {
             if model.offersSearch {
-                TextField("Themen durchsuchen", text: $model.searchText)
+                TextField("Search topics", text: $model.searchText)
                     .textFieldStyle(.roundedBorder)
                     .focused($focus, equals: .search)
                     .onChange(of: model.searchText) { model.searchTextChanged() }
@@ -152,7 +152,7 @@ private struct TopicPickerContent: View {
                             row(title: "\($1.name) (\($1.count))", topic: $1.name, index: $0 + 1)
                         }
                         if model.visibleOptions.isEmpty {
-                            Text("Kein Thema gefunden").foregroundStyle(.secondary).padding(6)
+                            Text("No topic found").foregroundStyle(.secondary).padding(6)
                         }
                     }
                 }

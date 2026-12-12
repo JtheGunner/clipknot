@@ -99,14 +99,14 @@ struct AreaColumnFitTests {
 
     @Test func everyColumnTitleFitsWithItsSortArrow() {
         let columns: [(title: String, sortable: Bool, preset: AreaColumnWidth)] = [
-            ("Varianten", false, .symbolCount), ("Sprache", true, .shortLabel),
-            ("Fenster", true, .state), ("Entität", false, .name), ("Topic", true, .name),
-            ("Kürzel", false, .name), ("Zuletzt genutzt", true, .relativeDate),
-            ("Geändert", true, .relativeDate), ("Kopiert", false, .absoluteDate),
-            ("Angelegt", true, .absoluteDate), ("Hinzugefügt", false, .absoluteDate),
-            ("Einträge", true, .total), ("Häufigkeit", true, .total),
-            ("Entität", false, .compactName), ("Kürzel", false, .compactName),
-            ("Hinzugefügt", false, .stackedDate),
+            ("Variants", false, .symbolCount), ("Language", true, .shortLabel),
+            ("Window", true, .state), ("Entity", false, .name), ("Topic", true, .name),
+            ("Abbreviation", false, .name), ("Last used", true, .relativeDate),
+            ("Modified", true, .relativeDate), ("Copied", false, .absoluteDate),
+            ("Created", true, .absoluteDate), ("Added", false, .absoluteDate),
+            ("Entries", true, .total), ("Frequency", true, .total),
+            ("Entity", false, .compactName), ("Abbreviation", false, .compactName),
+            ("Added", false, .stackedDate),
         ]
         for column in columns {
             #expect(
@@ -121,7 +121,7 @@ struct AreaColumnFitTests {
             #expect(width(Text(name)) <= AreaColumnWidth.shortLabel.bounds.min)
         }
         #expect(
-            width(Label("Offen", systemImage: "macwindow")) <= AreaColumnWidth.state.bounds.min)
+            width(Label("Open", systemImage: "macwindow")) <= AreaColumnWidth.state.bounds.min)
         #expect(
             width(AreaCountCell(count: 999, style: .symbol("square.on.square")))
                 <= AreaColumnWidth.symbolCount.bounds.min)
@@ -144,7 +144,7 @@ struct AreaColumnFitTests {
     }
 
     @Test func theColumnForOneRowActionHoldsItsButton() {
-        let button = EntryRowButton(title: "Entfernen", systemImage: "trash") {}
+        let button = EntryRowButton(title: "Remove", systemImage: "trash") {}
         #expect(width(button) <= AreaColumnWidth.rowAction.bounds.min)
     }
 

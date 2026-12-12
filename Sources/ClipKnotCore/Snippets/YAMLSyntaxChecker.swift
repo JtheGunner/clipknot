@@ -82,7 +82,7 @@ struct YAMLSyntaxChecker {
     }
 
     private func onLine(_ message: String) -> SyntaxProblem {
-        .invalid("\(message) (Zeile \(lineNumber))")
+        .invalid(String(localized: "\(message) (line \(lineNumber))"))
     }
 
     // MARK: - Lines

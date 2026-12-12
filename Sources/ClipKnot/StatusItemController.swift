@@ -235,7 +235,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func updateIcon() {
         guard let button = statusItem.button else { return }
         let paused = control?.isPaused ?? false
-        let description = paused ? "\(AppInfo.name) pausiert" : AppInfo.name
+        let description = paused ? String(localized: "\(AppInfo.name) paused") : AppInfo.name
         if let logo = MenuBarIcon.logo() {
             logo.accessibilityDescription = description
             button.image = logo

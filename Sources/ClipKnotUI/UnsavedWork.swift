@@ -7,15 +7,11 @@ public struct UnsavedWork: Equatable, Sendable {
     /// What is unsaved, in words for the user; nil when there is nothing.
     public var summary: String? {
         let parts = [
-            Self.part(comments, one: "Snippet-Kommentar", many: "Snippet-Kommentare"),
-            Self.part(templates, one: "Template", many: "Templates"),
-            Self.part(notes, one: "Notiz", many: "Notizen"),
+            comments == 0 ? nil : String(localized: "\(comments) snippet comments"),
+            templates == 0 ? nil : String(localized: "\(templates) templates"),
+            notes == 0 ? nil : String(localized: "\(notes) notes"),
         ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
-    }
-
-    private static func part(_ count: Int, one: String, many: String) -> String? {
-        count == 0 ? nil : "\(count) \(count == 1 ? one : many)"
     }
 
     /// Saves the pending comment and note texts, then counts what is still not stored. Templates

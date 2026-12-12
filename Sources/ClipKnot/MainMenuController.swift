@@ -50,7 +50,7 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         menu.addItem(settings)
         menu.addItem(.separator())
         menu.addItem(
-            withTitle: "\(name) ausblenden", action: #selector(NSApplication.hide(_:)),
+            withTitle: String(localized: "Hide \(name)"), action: #selector(NSApplication.hide(_:)),
             keyEquivalent: "h")
         let hideOthers = menu.addItem(
             withTitle: String(localized: "Hide Others"),

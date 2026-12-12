@@ -5,7 +5,7 @@ import Testing
 
 @Suite struct CustomFilterTests {
     private func filter(
-        _ name: String, shortcut: String? = nil, group: String = "Eigene",
+        _ name: String, shortcut: String? = nil, group: String = "Custom",
         steps: [FilterStep] = [.builtIn(.trimWhitespace)]
     ) -> CustomFilter {
         CustomFilter(name: name, group: group, shortcut: shortcut, steps: steps)
@@ -86,7 +86,7 @@ import Testing
         #expect(other.filters.map(\.name) == library.filters.map(\.name))
         #expect(other.filters.map(\.steps) == library.filters.map(\.steps))
         #expect(other.filters.map(\.shortcut) == ["li", nil])
-        #expect(other.filters.map(\.group) == ["Eigene", "Text"])
+        #expect(other.filters.map(\.group) == ["Custom", "Text"])
         #expect(Set(other.filters.map(\.id)).isDisjoint(with: library.filters.map(\.id)))
     }
 
@@ -163,7 +163,7 @@ import Testing
 
     @Test func emptyGroupFallsBackToTheDefaultGroup() throws {
         var library = CustomFilterLibrary()
-        #expect(try library.save(filter("A", group: "  ")).group == "Eigene")
+        #expect(try library.save(filter("A", group: "  ")).group == "Custom")
     }
 
     @Test func shortcutIsOneWordAndLowerCased() throws {

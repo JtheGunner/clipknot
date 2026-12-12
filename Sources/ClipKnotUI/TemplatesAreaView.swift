@@ -18,23 +18,23 @@ struct TemplatesAreaView: View {
         .toolbar {
             AreaToolbar(
                 search: AreaToolbarSearch(
-                    text: $model.searchText, prompt: "Templates durchsuchen"),
+                    text: $model.searchText, prompt: String(localized: "Search templates")),
                 help: HelpTexts.templatesHelp,
                 actions: {
-                    Button("Neues Template", systemImage: "plus") { model.startNew() }
+                    Button("New template", systemImage: "plus") { model.startNew() }
                 }
             )
         }
         .confirmationDialog(
-            "Template löschen?",
+            "Delete template?",
             isPresented: Binding(
                 get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
             titleVisibility: .visible, presenting: pendingDeletion
         ) { template in
-            Button("Löschen", role: .destructive) { model.delete(id: template.id) }
-            Button("Abbrechen", role: .cancel) {}
+            Button("Delete", role: .destructive) { model.delete(id: template.id) }
+            Button("Cancel", role: .cancel) {}
         } message: { template in
-            Text("„\(template.name)“ wird unwiderruflich gelöscht.")
+            Text("“\(template.name)” will be deleted irrevocably.")
         }
         .task { model.reload() }
     }
@@ -65,16 +65,17 @@ struct TemplatesAreaView: View {
                 .width(min: 160, ideal: 340)
                 .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
-                TableColumn("Geändert") { AreaDateCell(date: $0.updatedAt) }
+                TableColumn("Modified") { AreaDateCell(date: $0.updatedAt) }
                     .width(.relativeDate)
                     .customizationID("updated")
-                TableColumn("Angelegt") { AreaDateCell(date: $0.createdAt, style: .absolute) }
+                TableColumn("Created") { AreaDateCell(date: $0.createdAt, style: .absolute) }
                     .width(.absoluteDate)
                     .customizationID("created")
                 TableColumn("") { template in
                     AreaRowActionsCell {
                         EntryRowButton(
-                            title: "Löschen …", systemImage: "trash", role: .destructive
+                            title: String(localized: "Delete …"), systemImage: "trash",
+                            role: .destructive
                         ) {
                             pendingDeletion = template
                         }
@@ -109,9 +110,9 @@ struct TemplatesAreaView: View {
                 }
                 Spacer()
                 if model.hasUnsavedDraft {
-                    Button("Verwerfen") { model.discardDraft() }
+                    Button("Discard") { model.discardDraft() }
                 }
-                Button("Speichern") { model.save() }
+                Button("Save") { model.save() }
                     .keyboardShortcut("s", modifiers: .command)
                     .buttonStyle(.borderedProminent)
             }

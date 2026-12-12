@@ -36,10 +36,10 @@ struct PasteboardsAreaView: View {
         .toolbar {
             AreaToolbar(
                 search: AreaToolbarSearch(
-                    text: $model.searchText, prompt: "Pasteboards durchsuchen"),
+                    text: $model.searchText, prompt: String(localized: "Search pasteboards")),
                 help: HelpTexts.pasteboards,
                 actions: {
-                    Button("Neues Pasteboard", systemImage: "plus") { open(.create) }
+                    Button("New pasteboard", systemImage: "plus") { open(.create) }
                 }
             )
         }
@@ -47,20 +47,20 @@ struct PasteboardsAreaView: View {
             sheet(for: request)
         }
         .confirmationDialog(
-            "Pasteboard „\(pendingDeletion?.name ?? "")“ löschen?",
+            "Delete pasteboard “\(pendingDeletion?.name ?? "")”?",
             isPresented: Binding(
                 get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
             titleVisibility: .visible, presenting: pendingDeletion
         ) { board in
-            Button("Löschen", role: .destructive) { model.delete(id: board.id) }
-            Button("Abbrechen", role: .cancel) {}
+            Button("Delete", role: .destructive) { model.delete(id: board.id) }
+            Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text(
-                "Die Einträge bleiben in der Zwischenablage, sind aber nicht mehr vor dem automatischen Aufräumen geschützt und verlieren ihre Kürzel."
+                "The entries stay in the clipboard, but are no longer protected from automatic cleanup and lose their abbreviations."
             )
         }
         .alert(
-            "Pasteboard nicht geändert",
+            String(localized: "Pasteboard not changed"),
             isPresented: Binding(
                 get: { model.problem != nil && request == nil },
                 set: { if !$0 { model.problem = nil } })
@@ -95,7 +95,7 @@ struct PasteboardsAreaView: View {
             onOpen: { _ in },
             menu: { id in
                 if let board = model.visibleBoards.first(where: { $0.id == id }) {
-                    EntryMenuButton(title: "Umbenennen …", systemImage: "pencil") {
+                    EntryMenuButton(title: String(localized: "Rename …"), systemImage: "pencil") {
                         open(.rename(id: board.id, current: board.name))
                     }
                     EntryDeleteMenuButton {
@@ -110,23 +110,25 @@ struct PasteboardsAreaView: View {
                 .width(min: 160, ideal: 340)
                 .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
-                TableColumn("Einträge", sortUsing: BoardSort(key: .entries, order: .reverse)) {
+                TableColumn("Entries", sortUsing: BoardSort(key: .entries, order: .reverse)) {
                     AreaCountCell(count: $0.entryCount, style: .times)
                 }
                 .width(.total)
                 .customizationID("entries")
-                TableColumn("Angelegt", sortUsing: BoardSort(key: .created, order: .reverse)) {
+                TableColumn("Created", sortUsing: BoardSort(key: .created, order: .reverse)) {
                     AreaDateCell(date: $0.createdAt, style: .absolute)
                 }
                 .width(.absoluteDate)
                 .customizationID("created")
                 TableColumn("") { board in
                     AreaRowActionsCell {
-                        EntryRowButton(title: "Umbenennen …", systemImage: "pencil") {
+                        EntryRowButton(title: String(localized: "Rename …"), systemImage: "pencil")
+                        {
                             open(.rename(id: board.id, current: board.name))
                         }
                         EntryRowButton(
-                            title: "Löschen …", systemImage: "trash", role: .destructive
+                            title: String(localized: "Delete …"), systemImage: "trash",
+                            role: .destructive
                         ) {
                             pendingDeletion = board
                         }
@@ -141,8 +143,8 @@ struct PasteboardsAreaView: View {
     @ViewBuilder private var entries: some View {
         if selectedBoard == nil {
             ContentUnavailableView(
-                "Kein Pasteboard gewählt", systemImage: "rectangle.stack",
-                description: Text("Wähle oben ein Pasteboard."))
+                String(localized: "No pasteboard selected"), systemImage: "rectangle.stack",
+                description: Text("Choose a pasteboard above."))
         } else {
             AreaTable(
                 area: "pasteboard-entries", rows: model.entries,
@@ -151,24 +153,26 @@ struct PasteboardsAreaView: View {
                 onOpen: { _ in },
                 menu: { contentID in
                     if let entry = model.entries.first(where: { $0.contentID == contentID }) {
-                        EntryMenuButton(title: "Kürzel festlegen …", systemImage: "command") {
+                        EntryMenuButton(
+                            title: String(localized: "Set abbreviation …"), systemImage: "command"
+                        ) {
                             open(.shortcut(contentID: entry.contentID))
                         }
                         if entry.shortcut != nil {
                             EntryMenuButton(
-                                title: "Kürzel entfernen", systemImage: "xmark.circle"
+                                title: String(localized: "Remove abbreviation"),
+                                systemImage: "xmark.circle"
                             ) {
                                 model.clearShortcut(for: entry.contentID)
                             }
                         }
-                        EntryDeleteMenuButton(LocalizedStringKey(PasteboardsModel.removeEntryTitle))
-                        {
+                        EntryDeleteMenuButton(PasteboardsModel.removeEntryTitle) {
                             model.removeEntry(entry.contentID)
                         }
                     }
                 },
                 columns: {
-                    TableColumn("Inhalt") { entry in
+                    TableColumn("Content") { entry in
                         AreaPrimaryLayout(
                             hasLeading: true, title: PasteboardsModel.title(of: entry.text),
                             subtitle: PasteboardsModel.detailLine(
@@ -185,19 +189,19 @@ struct PasteboardsAreaView: View {
                     .width(min: 160, ideal: 340)
                     .disabledCustomizationBehavior(.visibility)
                     .customizationID("content")
-                    TableColumn("Entität") { entry in
+                    TableColumn("Entity") { entry in
                         ClipboardEntityCell(entity: model.entities[entry.contentID])
                     }
                     .width(.compactName)
                     .customizationID("entity")
-                    TableColumn("Kürzel") { entry in
+                    TableColumn("Abbreviation") { entry in
                         if let shortcut = entry.shortcut {
                             AreaShortcutCell(shortcut: shortcut)
                         }
                     }
                     .width(.compactName)
                     .customizationID("shortcut")
-                    TableColumn("Hinzugefügt") {
+                    TableColumn("Added") {
                         AreaDateCell(date: $0.addedAt, style: .dayAndTime)
                     }
                     .width(.stackedDate)
@@ -205,7 +209,7 @@ struct PasteboardsAreaView: View {
                     TableColumn("") { entry in
                         AreaRowActionsCell {
                             EntryRowButton(
-                                title: LocalizedStringKey(PasteboardsModel.removeEntryTitle),
+                                title: PasteboardsModel.removeEntryTitle,
                                 systemImage: "trash", role: .destructive
                             ) {
                                 model.removeEntry(entry.contentID)
@@ -228,20 +232,26 @@ struct PasteboardsAreaView: View {
         switch request {
         case .create:
             TextInputSheet(
-                title: "Neues Pasteboard", detail: "Name des Pasteboards", confirmTitle: "Anlegen",
+                title: String(localized: "New pasteboard"),
+                detail: String(localized: "Name of the pasteboard"),
+                confirmTitle: String(localized: "Create"),
                 problem: model.problem
             ) { model.create(name: $0) }
         case .rename(let id, let current):
             TextInputSheet(
-                title: "Pasteboard umbenennen", detail: "Neuer Name", confirmTitle: "Umbenennen",
+                title: String(localized: "Rename pasteboard"),
+                detail: String(localized: "New name"), confirmTitle: String(localized: "Rename"),
                 initialText: current, problem: model.problem
             ) { model.rename(id: id, to: $0) }
         case .shortcut(let contentID):
             TextInputSheet(
-                title: "Kürzel festlegen",
+                title: String(localized: "Set abbreviation"),
                 detail:
-                    "Ein Wort aus Buchstaben, Ziffern, - oder _. In der Suchpalette einfach eintippen, der Eintrag steht dann ganz oben.",
-                confirmTitle: "Festlegen", problem: model.problem
+                    String(
+                        localized:
+                            "One word of letters, digits, - or _. Just type it in the search palette and the entry appears at the top."
+                    ),
+                confirmTitle: String(localized: "Set"), problem: model.problem
             ) { model.setShortcut($0, for: contentID) }
         }
     }

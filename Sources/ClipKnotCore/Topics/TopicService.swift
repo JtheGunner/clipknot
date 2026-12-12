@@ -137,7 +137,7 @@ public struct TopicService: Sendable {
                 }
                 try Self.assign(
                     document.id, to: topic,
-                    reason: reason?.text ?? "Erste Session dieses Themas",
+                    reason: reason?.text ?? String(localized: "First session of this topic"),
                     score: reason?.similarity ?? 1, locked: false, in: connection)
             }
         }

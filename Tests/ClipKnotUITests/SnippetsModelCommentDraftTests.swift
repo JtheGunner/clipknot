@@ -9,8 +9,8 @@ import Testing
 @Suite struct SnippetsModelCommentDraftTests {
     private static let rejected = "DB_PASSWORD=hunter2hunter2"
     private static let refusal =
-        "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte."
-    private static let leaving = refusal + " Der Entwurf bleibt beim vorherigen Snippet."
+        "The comment contains a secret that could not be removed."
+    private static let leaving = refusal + " The draft stays with the previous snippet."
 
     @MainActor private struct Fixture {
         let store: SnippetStore

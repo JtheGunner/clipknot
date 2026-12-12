@@ -375,7 +375,7 @@ import Testing
         let searching = try PaletteSearch(database: fixture.database).rows(for: "deploy", now: now)
 
         #expect(listing.map(\.contentID) == [new, old])
-        #expect(listing.last?.subtitle.hasPrefix("angeheftet") == true)
+        #expect(listing.last?.subtitle.hasPrefix("pinned") == true)
         #expect(searching.first?.contentID == old)
         #expect(searching.first?.isPinned == true)
     }

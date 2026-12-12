@@ -14,7 +14,7 @@ struct DataTransferSections: View {
             Section {
                 ForEach(ExportVariant.allCases, id: \.self) { variant in
                     LabeledContent {
-                        Button("Exportieren …") {
+                        Button("Export …") {
                             exportVariant = variant
                             choosesFolder = true
                         }
@@ -28,19 +28,22 @@ struct DataTransferSections: View {
                 Text("Export")
             } footer: {
                 Text(
-                    "Exportiert Zwischenablage, Snippets, Notizen, Pasteboards und Templates, auch wenn ein Modul ausgeschaltet ist. Secrets werden nie exportiert."
+                    String(
+                        localized:
+                            "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets are never exported."
+                    )
                 )
             }
             .fileImporter(isPresented: $choosesFolder, allowedContentTypes: [.folder]) {
                 if case .success(let url) = $0 { model.export(exportVariant, to: url) }
             }
-            Section("Sicherung importieren") {
+            Section("Import backup") {
                 LabeledContent {
-                    Button("Sicherung wählen …") { choosesBackup = true }
+                    Button("Choose backup …") { choosesBackup = true }
                         .disabled(model.isWorking)
                 } label: {
-                    Text("Eine Datei, die mit «Sicherung» exportiert wurde.")
-                    Text("Vorhandenes bleibt, nichts wird überschrieben oder doppelt angelegt.")
+                    Text("A file that was exported with “Backup”.")
+                    Text("Existing data stays; nothing is overwritten or created twice.")
                 }
                 if model.isWorking {
                     ProgressView().controlSize(.small)

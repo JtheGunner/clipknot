@@ -18,7 +18,7 @@ struct SnippetLanguagePicker: View {
     @Binding var selection: SnippetLanguage
 
     var body: some View {
-        Picker("Sprache", selection: $selection) {
+        Picker("Language", selection: $selection) {
             SnippetLanguageOptions { Text($0.displayName).tag($0) }
         }
         .pickerStyle(.menu)
@@ -35,17 +35,17 @@ struct SnippetLanguageSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Sprache des Snippets").font(AreaFont.heading)
-            Text("ClipKnot erkennt die Sprache dieses Eintrags nicht. Bitte wählen.")
+            Text("Language of the snippet").font(AreaFont.heading)
+            Text("ClipKnot does not recognise the language of this entry. Please choose one.")
                 .font(AreaFont.detail)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             SnippetLanguagePicker(selection: $language)
             HStack {
                 Spacer()
-                Button("Abbrechen", role: .cancel) { dismiss() }
+                Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("Speichern") {
+                Button("Save") {
                     save(language)
                     dismiss()
                 }

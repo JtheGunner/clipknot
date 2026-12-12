@@ -58,8 +58,8 @@ import Testing
         let fixture = try Fixture()
         fixture.model.reload()
         #expect(fixture.model.shown.isEmpty)
-        #expect(fixture.model.countText == "0 Snippets")
-        #expect(fixture.model.emptySelectionMessage.hasPrefix("Noch keine Snippets."))
+        #expect(fixture.model.countText == "0 snippets")
+        #expect(fixture.model.emptySelectionMessage.hasPrefix("No snippets yet."))
     }
 
     @Test func listsEverySnippetAndCountsThem() throws {
@@ -68,7 +68,7 @@ import Testing
         try fixture.add("SELECT 1;", .sql)
         fixture.model.reload()
         #expect(fixture.model.shown.count == 2)
-        #expect(fixture.model.countText == "2 Snippets")
+        #expect(fixture.model.countText == "2 snippets")
     }
 
     @Test func filtersByLanguageAndText() throws {
@@ -78,13 +78,13 @@ import Testing
         fixture.model.reload()
         fixture.model.query.language = .sql
         #expect(fixture.model.shown.map(\.language) == [.sql])
-        #expect(fixture.model.countText == "1 von 2 Snippets")
+        #expect(fixture.model.countText == "1 of 2 snippets")
         fixture.model.query.language = nil
         fixture.model.query.text = "users"
         #expect(fixture.model.shown.count == 1)
         fixture.model.query.text = "gibtesnicht"
         #expect(fixture.model.shown.isEmpty)
-        #expect(fixture.model.emptySelectionMessage == "Kein Snippet passt zu den Filtern.")
+        #expect(fixture.model.emptySelectionMessage == "No snippet matches the filters.")
     }
 
     @Test func aTopicThatVanishesWithTheLanguageIsDropped() throws {
@@ -189,7 +189,7 @@ import Testing
         let fixture = try Fixture()
         fixture.model.reload()
         #expect(
-            fixture.model.create(text: "  ", language: .shell, comment: "") == "Der Text ist leer.")
+            fixture.model.create(text: "  ", language: .shell, comment: "") == "The text is empty.")
         #expect(fixture.model.all.isEmpty)
     }
 
@@ -199,7 +199,7 @@ import Testing
         fixture.model.reload()
         #expect(fixture.model.create(text: "ls -la", language: .shell, comment: "") == nil)
         #expect(fixture.model.selectedID == id)
-        #expect(fixture.model.notice == "Zu einem bestehenden Snippet hinzugefügt.")
+        #expect(fixture.model.notice == "Added to an existing snippet.")
         #expect(fixture.model.all.count == 1)
     }
 
@@ -366,7 +366,7 @@ import Testing
         fixture.model.reload()
         fixture.model.select(id)
         #expect(fixture.model.infoLine.contains("Shell"))
-        #expect(fixture.model.infoLine.contains("von Hand hinzugefügt"))
+        #expect(fixture.model.infoLine.contains("added by hand"))
     }
 
     // MARK: - Editing
@@ -393,7 +393,7 @@ import Testing
 
         #expect(
             fixture.model.saveEditedText("   ", ofVariant: fixture.model.selectedVariantID)
-                == "Der Text ist leer.")
+                == "The text is empty.")
         #expect(fixture.model.displayedText == "ls -la /tmp/a")
     }
 
@@ -427,7 +427,7 @@ extension SnippetsModelTests {
 
         let labels = fixture.model.detailFacts.map(\.label)
 
-        #expect(labels.prefix(4) == ["Angelegt", "Zuletzt genutzt", "Häufigkeit", "Herkunft"])
+        #expect(labels.prefix(4) == ["Created", "Last used", "Frequency", "Origin"])
         #expect(fixture.model.detailFacts.allSatisfy { !$0.value.isEmpty })
     }
 
@@ -556,7 +556,7 @@ extension SnippetsModelTests {
 
         #expect(
             fixture.model.saveEditedText("ls -la /tmp/c", ofVariant: variantID)
-                == "Das Snippet existiert nicht mehr.")
+                == "The snippet no longer exists.")
 
         #expect(try texts(of: id, in: fixture) == ["ls -la /tmp/a", "ls -la /tmp/b"])
     }

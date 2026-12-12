@@ -111,7 +111,7 @@ import Testing
         fixture.model.setDayFilter(oldest.day)
         #expect(fixture.model.dayFilter == oldest.day)
         #expect(fixture.model.rows.map(\.row.title) == ["drei"])
-        #expect(fixture.model.header.hasSuffix("1 Session"))
+        #expect(fixture.model.header.hasSuffix("1 sessions"))
         fixture.model.setDayFilter(nil)
         #expect(fixture.model.rows.count == 2)
         #expect(fixture.model.header.isEmpty)
@@ -201,7 +201,7 @@ import Testing
         fixture.model.open()
         fixture.model.setQuery("gibtesnicht")
         #expect(fixture.model.rows.isEmpty)
-        #expect(fixture.model.emptyDetailText == "Keine Einträge.")
+        #expect(fixture.model.emptyDetailText == "No entries.")
     }
 
     @Test func openingClearsTheSearch() throws {
@@ -222,7 +222,7 @@ import Testing
         fixture.model.selectRow(fixture.model.rows.first?.id)
         let detail = try #require(fixture.model.detail)
         #expect(ClipboardModel.displayedText(of: detail) == "Hallo Welt")
-        #expect(EntryInfo(entry: detail).facts.first == "1× kopiert")
+        #expect(EntryInfo(entry: detail).facts.first == "copied 1×")
     }
 
     // MARK: - Previews
@@ -273,7 +273,7 @@ import Testing
         let text = NSAttributedString(rtf: note.rtf, documentAttributes: nil)?.string
         #expect(text == "Einkaufsliste\nMilch")
         #expect(created == 1)
-        #expect(fixture.model.header.contains("Als Notiz gespeichert."))
+        #expect(fixture.model.header.contains("Saved as a note."))
     }
 
     @Test func anImageEntryIsNotSavedAsANote() throws {
@@ -311,7 +311,7 @@ import Testing
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
         #expect(!fixture.model.saveAsNote())
-        #expect(fixture.model.header.contains("zu gross"))
+        #expect(fixture.model.header.contains("too large"))
         #expect(try fixture.notes.all().isEmpty)
     }
 
@@ -325,7 +325,7 @@ import Testing
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
         #expect(fixture.model.canSaveImage)
-        #expect(fixture.model.suggestedImageFileName() == "Bild.png")
+        #expect(fixture.model.suggestedImageFileName() == "Image.png")
         let target = fixture.directory.appendingPathComponent("saved.png")
         #expect(fixture.model.saveImage(to: target))
         #expect(try Data(contentsOf: target) == data)
@@ -337,7 +337,7 @@ import Testing
         try fixture.store.recordImage(image)
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
-        #expect(fixture.model.suggestedImageFileName() == "Bild.tiff")
+        #expect(fixture.model.suggestedImageFileName() == "Image.tiff")
     }
 
     @Test func aTextEntryHasNoImageToSave() throws {
@@ -360,7 +360,7 @@ import Testing
         fixture.model.selectRow(fixture.model.rows.first?.id)
         let missing = fixture.directory.appendingPathComponent("no/such/dir/x.png")
         #expect(!fixture.model.saveImage(to: missing))
-        #expect(fixture.model.header.contains("nicht gespeichert"))
+        #expect(fixture.model.header.contains("not saved"))
     }
 
     // MARK: - Double click
@@ -540,7 +540,7 @@ import Testing
         fixture.model.selectRow(fixture.model.rows.first?.id)
         let detail = try #require(fixture.model.detail)
         let info = EntryInfo(entry: detail, imageSize: PixelSize(width: 640, height: 480))
-        #expect(info.facts.prefix(2) == ["Grösse: 640 × 480 px", "1× kopiert"])
+        #expect(info.facts.prefix(2) == ["Size: 640 × 480 px", "copied 1×"])
     }
 
     @Test func theInfoKeepsDateAppAndPlaceOfAnOccurrenceApart() throws {
@@ -557,7 +557,7 @@ import Testing
         #expect(occurrence.place == "Docs · https://example.com")
         #expect(!occurrence.date.isEmpty)
         #expect(info.olderOccurrences == 0)
-        #expect(info.facts == ["1× kopiert"])
+        #expect(info.facts == ["copied 1×"])
     }
 
     @Test func theInfoOmitsAppAndPlaceWhenUnknown() throws {
@@ -596,7 +596,7 @@ import Testing
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
         let info = try #require(fixture.model.info(imageSize: nil))
-        #expect(info.facts == ["3× kopiert"])
+        #expect(info.facts == ["copied 3×"])
         #expect(info.occurrences.count == 3)
         #expect(Set(info.occurrences.map(\.place)) == ["https://a.b", "Main.swift", nil])
         #expect(Set(info.occurrences.map(\.app)) == ["Safari", "Xcode", nil])
@@ -679,11 +679,22 @@ import Testing
     @Test func aTopicReasonSplitsIntoTextAndSimilarity() {
         let topic = EntryInfo.topic(
             label: "Swift",
+            reason: "same repo clipknot; shared terms: a, b (similarity 83 %)",
+            isManual: false)
+        #expect(topic.reason == "same repo clipknot; shared terms: a, b")
+        #expect(topic.similarity == "83 %")
+        #expect(!topic.isManual)
+    }
+
+    /// Reasons are stored in the language that was active when the session was grouped, so a
+    /// reason written in German must keep splitting after the app language changed.
+    @Test func aTopicReasonStoredInGermanStillSplits() {
+        let topic = EntryInfo.topic(
+            label: "Swift",
             reason: "gleiches Repo clipknot; gemeinsame Begriffe: a, b (Ähnlichkeit 83 %)",
             isManual: false)
         #expect(topic.reason == "gleiches Repo clipknot; gemeinsame Begriffe: a, b")
         #expect(topic.similarity == "83 %")
-        #expect(!topic.isManual)
     }
 
     @Test func aTopicReasonWithoutSimilarityStaysWhole() {
@@ -709,7 +720,7 @@ import Testing
         fixture.model.selectRow(fixture.model.rows.first?.id)
         fixture.model.selectRow(nil)
         #expect(fixture.model.detail == nil)
-        #expect(fixture.model.emptyDetailText == "Eintrag auswählen.")
+        #expect(fixture.model.emptyDetailText == "Select an entry.")
     }
 
     @Test func rowsCarryTheEntityOfTheirContent() throws {
@@ -720,7 +731,7 @@ import Testing
             uniqueKeysWithValues: fixture.model.rows.map { ($0.row.title, $0.row) })
         #expect(byTitle["https://github.com/groue/GRDB.swift"]?.entity?.kindName == "Repo")
         #expect(byTitle["just words"]?.entity == nil)
-        #expect(byTitle["just words"]?.sizeLabel == "10 Zeichen")
+        #expect(byTitle["just words"]?.sizeLabel == "10 characters")
     }
 
     @Test func eachDayHeaderComesBeforeTheEntriesOfItsDayInTheTable() throws {
@@ -752,7 +763,7 @@ import Testing
         let row = try #require(fixture.model.rows.first?.row)
         #expect(
             ClipboardModel.detailLine(of: row, imageSize: nil)
-                == "4 Zeichen · angeheftet · markiert")
+                == "4 characters · pinned · marked")
     }
 
     @Test func anImageLineShowsItsTypeUntilThePixelSizeIsKnown() throws {
@@ -837,7 +848,7 @@ import Testing
         }
         let url = try #require(exported)
         #expect(try String(contentsOf: url, encoding: .utf8).contains("Inhalt zum Export"))
-        #expect(fixture.model.header.contains("Exportiert:"))
+        #expect(fixture.model.header.contains("Exported:"))
     }
 
     @Test func exportIsOnlyOfferedForAFilteredDayOrTopic() throws {
@@ -848,16 +859,16 @@ import Testing
     }
 
     @Test func snippetNotesNameTheOutcome() {
-        #expect(ClipboardModel.snippetNoteText(.stored(1)) == "Als Snippet gespeichert.")
-        #expect(ClipboardModel.snippetNoteText(.tooLarge).contains("zu gross"))
+        #expect(ClipboardModel.snippetNoteText(.stored(1)) == "Saved as a snippet.")
+        #expect(ClipboardModel.snippetNoteText(.tooLarge).contains("too large"))
         #expect(ClipboardModel.snippetNoteText(.needsLanguage).isEmpty)
     }
 
     @Test func secretFailuresGetAReadableMessage() {
-        #expect(ClipboardModel.secretFailureText(BitwardenError.locked).contains("gesperrt"))
-        #expect(ClipboardModel.secretFailureText(BitwardenError.offline).contains("Verbindung"))
-        #expect(ClipboardModel.secretFailureText(ParkingError.notFound).contains("nicht mehr"))
-        #expect(ClipboardModel.secretFailureText(CancellationError()) == "Aktion fehlgeschlagen.")
+        #expect(ClipboardModel.secretFailureText(BitwardenError.locked).contains("is locked"))
+        #expect(ClipboardModel.secretFailureText(BitwardenError.offline).contains("No connection"))
+        #expect(ClipboardModel.secretFailureText(ParkingError.notFound).contains("no longer"))
+        #expect(ClipboardModel.secretFailureText(CancellationError()) == "The action failed.")
     }
 
     // MARK: - Pasteboards
@@ -884,10 +895,10 @@ import Testing
         #expect(fixture.model.createPasteboardForSelected(name: "Doppelt") == nil)
         #expect(
             fixture.model.createPasteboardForSelected(name: "Doppelt")
-                == "Ein Pasteboard mit diesem Namen gibt es schon.")
+                == "A pasteboard with this name already exists.")
         #expect(
             fixture.model.createPasteboardForSelected(name: "  ")
-                == "Der Name darf nicht leer sein.")
+                == "The name must not be empty.")
     }
 
     @Test func togglingAPasteboardAddsAndRemovesTheEntry() throws {
@@ -1090,7 +1101,7 @@ import Testing
         fixture.model.setDayFilter(today.day)
         #expect(fixture.model.rows.count <= topicOnly)
         #expect(fixture.model.header.contains(first.label))
-        #expect(fixture.model.header.contains("Session"))
+        #expect(fixture.model.header.contains("sessions"))
         // A day and a topic together have no single scope to export.
         #expect(!fixture.model.canExport)
         fixture.model.setTopicFilter(id: nil)
@@ -1126,7 +1137,7 @@ import Testing
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
         #expect(fixture.model.shownTopic() == nil)
-        #expect(fixture.model.header.contains("keinem Thema"))
+        #expect(fixture.model.header.contains("does not belong to a topic"))
     }
 
     @Test func anEntityFilterNarrowsTheTopicChoicesAndDropsAnAbsentTopic() throws {
@@ -1146,7 +1157,7 @@ import Testing
         try fixture.copy(["eins"])
         fixture.model.open()
         #expect(fixture.model.topicChoices(excluding: []) == nil)
-        #expect(fixture.model.header.contains("Es gibt kein anderes Thema."))
+        #expect(fixture.model.header.contains("There is no other topic."))
     }
 
     @Test func reselectingAnEntryHighlightsItsRowAgain() throws {

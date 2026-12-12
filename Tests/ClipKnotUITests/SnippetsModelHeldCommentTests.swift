@@ -11,7 +11,7 @@ import Testing
 @Suite struct SnippetsModelHeldCommentTests {
     private static let rejected = "DB_PASSWORD=hunter2hunter2"
     private static let conflict =
-        "Der Kommentar wurde nicht gespeichert, weil das Snippet inzwischen einen anderen Kommentar hat."
+        "The comment was not saved because the snippet has a different comment in the meantime."
 
     @MainActor private struct Fixture {
         let database: Database

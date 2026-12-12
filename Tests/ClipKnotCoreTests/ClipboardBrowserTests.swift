@@ -496,7 +496,7 @@ import Testing
         let fromHit = ClipboardRow(hit: hit)
 
         #expect(fromHit.title == "pinned note text")
-        #expect(fromHit.sizeLabel == "16 Zeichen")
+        #expect(fromHit.sizeLabel == "16 characters")
         #expect(fromHit.copiedAt == base)
         #expect(fromHit.isPinned && fromHit.isStarred)
         #expect(fromHit.typeName == "Text")

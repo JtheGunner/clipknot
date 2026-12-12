@@ -162,7 +162,7 @@ public struct MarkdownExporter: Sendable {
             let ids = try TopicService(database: database).sessionIDs(inTopic: id)
             return Selection(
                 title: String(localized: "Topic: \(Self.oneLine(label))"),
-                baseName: "clipknot-thema-\(Self.slug(label))",
+                baseName: "clipknot-topic-\(Self.slug(label))",
                 sessions: try service.sessions(ids: ids))
         }
     }
@@ -176,7 +176,7 @@ public struct MarkdownExporter: Sendable {
         return formatter.string(from: date)
     }
 
-    /// Lower-case ASCII words joined by hyphens; "thema" if nothing is left.
+    /// Lower-case ASCII words joined by hyphens; "topic" if nothing is left.
     static func slug(_ text: String) -> String {
         let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
             .lowercased()
@@ -192,7 +192,7 @@ public struct MarkdownExporter: Sendable {
             result.trimmingCharacters(in: CharacterSet(charactersIn: "-")).prefix(40)
         )
         .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-        return trimmed.isEmpty ? "thema" : trimmed
+        return trimmed.isEmpty ? "topic" : trimmed
     }
 
     // MARK: - Content

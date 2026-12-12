@@ -39,7 +39,7 @@ struct NoteColorPaletteTests {
     @Test func aCustomColourWithoutANameIsCalledCustom() throws {
         let palette = NoteColorPalette(defaults: makeDefaults())
         let added = try #require(palette.addColor(name: "  ", paper: orange))
-        #expect(palette.displayName(of: added.noteColor) == "Eigene Farbe")
+        #expect(palette.displayName(of: added.noteColor) == "Custom colour")
     }
 
     @Test func builtInColoursKeepTheirNames() {

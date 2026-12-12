@@ -7,9 +7,9 @@ struct SettingsSnippetCaptureSection: View {
     @State private var confirmsBackfill = false
 
     var body: some View {
-        Section("Erfassung") {
+        Section("Capture") {
             Toggle(
-                "Snippets automatisch erfassen",
+                "Capture snippets automatically",
                 isOn: Binding(
                     get: { model.capturesSnippets }, set: { model.setCapturesSnippets($0) }))
             if model.services.promoter != nil { backfillRow }
@@ -19,25 +19,25 @@ struct SettingsSnippetCaptureSection: View {
 
     @ViewBuilder private var remainderRow: some View {
         HStack {
-            Button("Reste von Passwörtern bereinigen …") { model.startRemainderCheck() }
+            Button("Clean up password remnants …") { model.startRemainderCheck() }
                 .disabled(!model.canCleanRemainders)
             if model.remainderCleanup == .running {
                 ProgressView().controlSize(.small)
-                Text("Snippets werden geprüft …").foregroundStyle(.secondary)
+                Text("Checking snippets …").foregroundStyle(.secondary)
             }
         }
         .confirmationDialog(
-            "Reste von Passwörtern bereinigen?",
+            "Clean up password remnants?",
             isPresented: Binding(
                 get: { model.remainderPrompt != nil },
                 set: { if !$0 { model.cancelRemainderCleanup() } }),
             presenting: model.remainderPrompt
         ) { _ in
-            Button("Bereinigen", role: .destructive) { model.confirmRemainderCleanup() }
-            Button("Abbrechen", role: .cancel) { model.cancelRemainderCleanup() }
+            Button("Clean up", role: .destructive) { model.confirmRemainderCleanup() }
+            Button("Cancel", role: .cancel) { model.cancelRemainderCleanup() }
         } message: { affected in
             Text(
-                "Betroffene Snippets: \(affected). Hinter einem Platzhalter wie <VALUE> steht dort noch ein Rest des ersetzten Werts. Er wird aus Texten, Kommentaren und Themen entfernt; Snippets werden nicht gelöscht. Das lässt sich nicht rückgängig machen."
+                "Affected snippets: \(affected). Behind a placeholder such as <VALUE> there is still a remnant of the replaced value. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone."
             )
         }
         if case .finished(let text) = model.remainderCleanup {
@@ -47,21 +47,21 @@ struct SettingsSnippetCaptureSection: View {
 
     @ViewBuilder private var backfillRow: some View {
         HStack {
-            Button("Snippets aus der Zwischenablage übernehmen …") { confirmsBackfill = true }
+            Button("Adopt snippets from the clipboard …") { confirmsBackfill = true }
                 .disabled(!model.canBackfillSnippets)
             if model.backfill == .running {
                 ProgressView().controlSize(.small)
-                Text("Snippets werden übernommen …").foregroundStyle(.secondary)
+                Text("Adopting snippets …").foregroundStyle(.secondary)
             }
         }
         .confirmationDialog(
-            "Snippets aus der Zwischenablage übernehmen?", isPresented: $confirmsBackfill
+            "Adopt snippets from the clipboard?", isPresented: $confirmsBackfill
         ) {
-            Button("Übernehmen") { model.startBackfill() }
-            Button("Abbrechen", role: .cancel) {}
+            Button("Adopt") { model.startBackfill() }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "ClipKnot durchsucht die Zwischenablage nach Shell-, SQL- und YAML-Befehlen und übernimmt sie anonymisiert als Snippets. Gelöschte Snippets kommen nicht zurück, die Zwischenablage bleibt unverändert."
+                "ClipKnot searches the clipboard for shell, SQL and YAML commands and adopts them anonymised as snippets. Deleted snippets do not come back; the clipboard stays unchanged."
             )
         }
         if case .finished(let text) = model.backfill {

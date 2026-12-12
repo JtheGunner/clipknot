@@ -55,12 +55,12 @@ import Testing
     }
 
     @Test(arguments: [
-        (AppArea.clipboard, "Zwischenablage"),
+        (AppArea.clipboard, "Clipboard"),
         (.snippets, "Snippets"),
         (.templates, "Templates"),
         (.pasteboards, "Pasteboards"),
-        (.notes, "Notizen"),
-        (.settings, "Einstellungen"),
+        (.notes, "Notes"),
+        (.settings, "Settings"),
     ])
     func windowTitleIsAvailableBeforeTheWindowRenders(area: AppArea, title: String) {
         let coordinator = Self.makeCoordinator()

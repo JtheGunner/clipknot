@@ -71,28 +71,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    /// Starts a second instance of the app and quits this one, so a changed language applies.
-    /// Unsaved work is asked about first, and this instance quits only once the new one runs:
-    /// cancelling the question or a failed start leaves the app as it was.
+    /// Quits this instance and starts the app anew, so a changed language applies.
+    ///
+    /// Unsaved work is asked about first; cancelling the question, or a helper that cannot be
+    /// started, leaves the app running as it was. The new instance starts only after this
+    /// process has exited, so two instances never hold the database and the parked secrets at
+    /// once. A sandbox build passes its data directory on, or the new instance would open the
+    /// real database.
     private func relaunch() {
+        guard !isRelaunching else { return }
         let unsaved = mainWindowCoordinator.services.saveBeforeQuit(
             noteWindows: notes?.editors ?? [])
         if let summary = unsaved.summary, !confirmsDiscarding(summary) { return }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
-        {
-            [weak self] _, error in
-            Task { @MainActor in
-                if let error {
-                    Self.logger.error(
-                        "Relaunching failed: \(String(describing: error), privacy: .public)")
-                    return
-                }
-                self?.isRelaunching = true
-                NSApp.terminate(nil)
-            }
+        var openArguments = ["-n"]
+        if let directory = ProcessInfo.processInfo.environment[Sandbox.environmentKey] {
+            openArguments += ["--env", "\(Sandbox.environmentKey)=\(directory)"]
         }
+        openArguments.append(Bundle.main.bundleURL.path)
+        let helper = Process()
+        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+        helper.arguments =
+            [
+                "-c",
+                #"pid=$1; shift; while kill -0 "$pid" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open "$@""#,
+                "sh", String(ProcessInfo.processInfo.processIdentifier),
+            ] + openArguments
+        do {
+            try helper.run()
+        } catch {
+            Self.logger.error(
+                "Relaunching failed: \(String(describing: error), privacy: .public)")
+            return
+        }
+        isRelaunching = true
+        NSApp.terminate(nil)
     }
 
     /// Set once the question about unsaved work is answered, so quitting does not ask again.

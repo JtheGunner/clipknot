@@ -17,7 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- More passwords on a command line are recognised as secrets: behind `curl -U` and `--proxy-user`, behind `mysql --password=`, behind `--password` when the value ends in punctuation, a `$name` in single quotes behind `user:`, a password like `-p$name:1234`, and more special characters in a URL that stands in quotes.
+- More passwords on a command line are recognised as secrets: behind `curl -U` and `--proxy-user`, behind `mysql --password=`, behind `--password` when a value with a digit, or a capitalised word with `!`, ends in punctuation, a `$name` in single quotes behind `user:`, a password like `-p$name:1234`, and more special characters in a URL that stands in quotes.
 - No longer reported as passwords: PowerShell and cmd variables (`$env:NAME`, `%NAME%`), port ranges and `$(…)` ports behind `-p`, and `find -name mysql -print`.
 
 ### Security

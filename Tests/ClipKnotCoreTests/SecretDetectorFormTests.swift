@@ -406,6 +406,8 @@ private let commandLineForms: [Form] = [
     Form("mysql -p", "%Winter2024%", " app"),
     Form("sshpass -p ", "%WINTER%!", " ssh h"),
     Form("\"jdbc:postgresql://u:", "ab<" + Fake.short, "@host\""),
+    Form("tool --password=", "Sommerzeit" + "?"),
+    Form("tool --password '", "supergeheimwort" + "!", "'"),
 ]
 
 private let commandLineNegatives = [
@@ -439,6 +441,9 @@ private let commandLineNegatives = [
     "\"postgres://u:'${PASS}'@h/db\"",
     "\"postgres://u:'$PASS'@h/db\"",
     "'postgres://admin:\"+password+\"@localhost'",
+    "tool --password Sommerzeit?",
+    "tool --password Sommerzeit.",
+    "tool --password supergeheimwort!",
 ]
 
 private let positiveForms: [Form] = [

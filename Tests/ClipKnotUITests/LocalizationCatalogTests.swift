@@ -56,7 +56,9 @@ enum LocalizationCatalog {
                         else { return nil }
                         return "plural.\(form)=\(value)"
                     }
-                    if forms.count == plural.count { values[language] = forms.joined(separator: "|") }
+                    if forms.count == plural.count {
+                        values[language] = forms.joined(separator: "|")
+                    }
                 }
             }
             result[key] = values
@@ -111,7 +113,9 @@ struct LocalizationCatalogTests {
         #expect(
             LocalizationCatalog.placeholders(in: "%1$@ of %2$lld")
                 == LocalizationCatalog.placeholders(in: "%lld from %@"))
-        #expect(LocalizationCatalog.placeholders(in: "%@") != LocalizationCatalog.placeholders(in: "none"))
+        #expect(
+            LocalizationCatalog.placeholders(in: "%@")
+                != LocalizationCatalog.placeholders(in: "none"))
     }
 
     @Test func seedEntriesAreTranslated() throws {

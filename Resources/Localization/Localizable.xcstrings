@@ -49,6 +49,22 @@
         }
       }
     },
+    "%@ takes over your data from Clipkeep" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ übernimmt Ihre Daten von Clipkeep"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ takes over your data from Clipkeep"
+          }
+        }
+      }
+    },
     "%@ to %@" : {
       "localizations" : {
         "de" : {
@@ -265,6 +281,70 @@
         }
       }
     },
+    "About %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %@"
+          }
+        }
+      }
+    },
+    "Add ${text} to ClipKnot" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${text} zu ClipKnot hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add ${text} to ClipKnot"
+          }
+        }
+      }
+    },
+    "Add entry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add entry"
+          }
+        }
+      }
+    },
+    "Added to the queue (%lld)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In die Warteschlange gelegt (%lld)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added to the queue (%lld)."
+          }
+        }
+      }
+    },
     "Allow access and restart %@" : {
       "localizations" : {
         "de" : {
@@ -281,6 +361,38 @@
         }
       }
     },
+    "Another app already uses this shortcut." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine andere App nutzt diesen Kurzbefehl schon."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another app already uses this shortcut."
+          }
+        }
+      }
+    },
+    "Another app uses this shortcut." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine andere App nutzt diesen Kurzbefehl."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another app uses this shortcut."
+          }
+        }
+      }
+    },
     "Anthropic API key" : {
       "localizations" : {
         "de" : {
@@ -293,6 +405,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anthropic API key"
+          }
+        }
+      }
+    },
+    "Apply" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply"
           }
         }
       }
@@ -325,6 +453,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Assigned manually"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
           }
         }
       }
@@ -473,6 +617,38 @@
         }
       }
     },
+    "Cancel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "Click a shortcut and press the new key combination. Esc cancels." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf einen Kurzbefehl klicken und die neue Tastenkombination drücken. Esc bricht ab."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click a shortcut and press the new key combination. Esc cancels."
+          }
+        }
+      }
+    },
     "ClipKnot did not save the text." : {
       "localizations" : {
         "de" : {
@@ -505,6 +681,22 @@
         }
       }
     },
+    "Clipboard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischenablage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clipboard"
+          }
+        }
+      }
+    },
     "Clipboard %@" : {
       "localizations" : {
         "de" : {
@@ -517,6 +709,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clipboard %@"
+          }
+        }
+      }
+    },
+    "Clipboard entry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischenablage-Eintrag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clipboard entry"
           }
         }
       }
@@ -585,6 +793,38 @@
         }
       }
     },
+    "Close" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        }
+      }
+    },
+    "Close Window" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenster schließen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close Window"
+          }
+        }
+      }
+    },
     "Code collection, snippet search and automatic capture of snippets." : {
       "localizations" : {
         "de" : {
@@ -629,6 +869,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Colour"
+          }
+        }
+      }
+    },
+    "Colour %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farbe %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colour %@"
           }
         }
       }
@@ -777,6 +1033,22 @@
         }
       }
     },
+    "Continue" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
     "Control character in a string" : {
       "localizations" : {
         "de" : {
@@ -793,6 +1065,70 @@
         }
       }
     },
+    "Copied on" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert am"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied on"
+          }
+        }
+      }
+    },
+    "Copied only – allow Accessibility in Settings to paste." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur kopiert – zum Einfügen Bedienungshilfen unter Einstellungen erlauben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied only – allow Accessibility in Settings to paste."
+          }
+        }
+      }
+    },
+    "Copied only – no other app in the foreground." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur kopiert – keine andere App im Vordergrund."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied only – no other app in the foreground."
+          }
+        }
+      }
+    },
+    "Copied only – the previous app could not be activated." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur kopiert – die vorherige App ließ sich nicht aktivieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied only – the previous app could not be activated."
+          }
+        }
+      }
+    },
     "Copied to the clipboard" : {
       "localizations" : {
         "de" : {
@@ -805,6 +1141,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copied to the clipboard"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        }
+      }
+    },
+    "Copy entry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy entry"
+          }
+        }
+      }
+    },
+    "Copy entry ${entryID}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag ${entryID} kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy entry ${entryID}"
+          }
+        }
+      }
+    },
+    "Copying failed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieren fehlgeschlagen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copying failed."
           }
         }
       }
@@ -865,6 +1265,22 @@
         }
       }
     },
+    "Cut" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausschneiden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cut"
+          }
+        }
+      }
+    },
     "Dark" : {
       "localizations" : {
         "de" : {
@@ -897,6 +1313,86 @@
         }
       }
     },
+    "Discard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard"
+          }
+        }
+      }
+    },
+    "Discard and quit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen und beenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard and quit"
+          }
+        }
+      }
+    },
+    "Discard unsaved changes?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungespeicherte Änderungen verwerfen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard unsaved changes?"
+          }
+        }
+      }
+    },
+    "Discard unsaved text?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungespeicherten Text verwerfen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard unsaved text?"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        }
+      }
+    },
     "Email" : {
       "localizations" : {
         "de" : {
@@ -925,6 +1421,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Email address"
+          }
+        }
+      }
+    },
+    "Enter abbreviation …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kürzel eingeben …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter abbreviation …"
+          }
+        }
+      }
+    },
+    "Enter filter abbreviation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter-Kürzel eingeben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter filter abbreviation"
           }
         }
       }
@@ -977,6 +1505,86 @@
         }
       }
     },
+    "Fill in fields" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Felder ausfüllen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill in fields"
+          }
+        }
+      }
+    },
+    "Filter cancelled: the result is too large." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter abgebrochen: Ergebnis zu gross."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter cancelled: the result is too large."
+          }
+        }
+      }
+    },
+    "Filter cancelled: the text is too large (over 4 MB)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter abgebrochen: Der Text ist zu gross (über 4 MB)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter cancelled: the text is too large (over 4 MB)."
+          }
+        }
+      }
+    },
+    "Filters do not apply to images." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter gelten nicht für Bilder."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filters do not apply to images."
+          }
+        }
+      }
+    },
+    "Filters do not apply to templates." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter gelten nicht für Templates."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filters do not apply to templates."
+          }
+        }
+      }
+    },
     "First entry" : {
       "localizations" : {
         "de" : {
@@ -989,6 +1597,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "First entry"
+          }
+        }
+      }
+    },
+    "Forward" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forward"
           }
         }
       }
@@ -1073,6 +1697,22 @@
         }
       }
     },
+    "Hide Others" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Others"
+          }
+        }
+      }
+    },
     "INSERT without VALUES or SELECT" : {
       "localizations" : {
         "de" : {
@@ -1105,6 +1745,38 @@
         }
       }
     },
+    "Image preview" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildvorschau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image preview"
+          }
+        }
+      }
+    },
+    "Images cannot be added to the queue." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilder lassen sich nicht in die Warteschlange legen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Images cannot be added to the queue."
+          }
+        }
+      }
+    },
     "Inconsistent indentation" : {
       "localizations" : {
         "de" : {
@@ -1117,6 +1789,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inconsistent indentation"
+          }
+        }
+      }
+    },
+    "Insert" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insert"
           }
         }
       }
@@ -1393,6 +2081,22 @@
         }
       }
     },
+    "Maximum count" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höchstanzahl"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximum count"
+          }
+        }
+      }
+    },
     "Merged manually" : {
       "localizations" : {
         "de" : {
@@ -1405,6 +2109,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Merged manually"
+          }
+        }
+      }
+    },
+    "Minimize" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Dock ablegen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimize"
           }
         }
       }
@@ -1457,6 +2177,38 @@
         }
       }
     },
+    "No filter used yet – pick one with ⌥↩ in the palette." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Filter benutzt – wähle einen mit ⌥↩ in der Palette."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No filter used yet – pick one with ⌥↩ in the palette."
+          }
+        }
+      }
+    },
+    "No filter with the abbreviation “%@”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Filter mit dem Kürzel «%@»."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No filter with the abbreviation “%@”."
+          }
+        }
+      }
+    },
     "No matching entry was found." : {
       "localizations" : {
         "de" : {
@@ -1501,6 +2253,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No. 1 · next"
+          }
+        }
+      }
+    },
+    "Not a secret" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Secret"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not a secret"
+          }
+        }
+      }
+    },
+    "Not saved: %@. These changes are lost when you quit." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gespeichert: %@. Beim Beenden gehen diese Änderungen verloren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not saved: %@. These changes are lost when you quit."
           }
         }
       }
@@ -1649,6 +2433,22 @@
         }
       }
     },
+    "Open clipboard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischenablage öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open clipboard"
+          }
+        }
+      }
+    },
     "Open search palette" : {
       "localizations" : {
         "de" : {
@@ -1681,6 +2481,22 @@
         }
       }
     },
+    "Open snippets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snippets öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open snippets"
+          }
+        }
+      }
+    },
     "OpenAI API key" : {
       "localizations" : {
         "de" : {
@@ -1709,6 +2525,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paragraph tag"
+          }
+        }
+      }
+    },
+    "Paste" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einsetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste"
           }
         }
       }
@@ -1761,6 +2593,54 @@
         }
       }
     },
+    "Paste with filter …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfügen mit Filter …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste with filter …"
+          }
+        }
+      }
+    },
+    "Pasted – %lld left in the queue." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingefügt – noch %lld in der Warteschlange."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasted – %lld left in the queue."
+          }
+        }
+      }
+    },
+    "Pasted – the queue is empty." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingefügt – die Warteschlange ist leer."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasted – the queue is empty."
+          }
+        }
+      }
+    },
     "Path" : {
       "localizations" : {
         "de" : {
@@ -1773,6 +2653,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Path"
+          }
+        }
+      }
+    },
+    "Pause capturing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme pausieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause capturing"
           }
         }
       }
@@ -1889,6 +2785,38 @@
         }
       }
     },
+    "Press a key …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste drücken …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press a key …"
+          }
+        }
+      }
+    },
+    "Preview" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview"
+          }
+        }
+      }
+    },
     "Private key" : {
       "localizations" : {
         "de" : {
@@ -1921,6 +2849,22 @@
         }
       }
     },
+    "Puts the text of an entry on the clipboard." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legt den Text eines Eintrags in die Zwischenablage."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puts the text of an entry on the clipboard."
+          }
+        }
+      }
+    },
     "Queue" : {
       "localizations" : {
         "de" : {
@@ -1933,6 +2877,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Queue"
+          }
+        }
+      }
+    },
+    "Queue (⌥↑ ⌥↓ reorder, ⌘⌫ remove)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warteschlange (⌥↑ ⌥↓ umordnen, ⌘⌫ entfernen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queue (⌥↑ ⌥↓ reorder, ⌘⌫ remove)"
+          }
+        }
+      }
+    },
+    "Quit ClipKnot" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot beenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit ClipKnot"
           }
         }
       }
@@ -1985,6 +2961,38 @@
         }
       }
     },
+    "Read entry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag lesen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read entry"
+          }
+        }
+      }
+    },
+    "Read entry ${entryID}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag ${entryID} lesen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read entry ${entryID}"
+          }
+        }
+      }
+    },
     "Readable, for other programs. Without images, cannot be imported." : {
       "localizations" : {
         "de" : {
@@ -2013,6 +3021,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recency and frequency"
+          }
+        }
+      }
+    },
+    "Recording inactive" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufzeichnung inaktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording inactive"
           }
         }
       }
@@ -2065,6 +3089,22 @@
         }
       }
     },
+    "Redo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederholen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redo"
+          }
+        }
+      }
+    },
     "Repetition" : {
       "localizations" : {
         "de" : {
@@ -2097,6 +3137,22 @@
         }
       }
     },
+    "Reset" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurücksetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset"
+          }
+        }
+      }
+    },
     "Restart ClipKnot to apply the language." : {
       "localizations" : {
         "de" : {
@@ -2125,6 +3181,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restart now"
+          }
+        }
+      }
+    },
+    "Restored as a normal entry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als normaler Eintrag wiederhergestellt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored as a normal entry"
+          }
+        }
+      }
+    },
+    "Restoring failed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederherstellen fehlgeschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restoring failed"
+          }
+        }
+      }
+    },
+    "Resume capturing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme fortsetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume capturing"
+          }
+        }
+      }
+    },
+    "Returns the text of an entry in the clipboard history." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liefert den Text eines Eintrags der Zwischenablage-Historie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Returns the text of an entry in the clipboard history."
+          }
+        }
+      }
+    },
+    "Search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
           }
         }
       }
@@ -2193,6 +3329,150 @@
         }
       }
     },
+    "Search snippets …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snippets durchsuchen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search snippets …"
+          }
+        }
+      }
+    },
+    "Search templates …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Templates durchsuchen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search templates …"
+          }
+        }
+      }
+    },
+    "Search text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchtext"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search text"
+          }
+        }
+      }
+    },
+    "Search the clipboard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischenablage durchsuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search the clipboard"
+          }
+        }
+      }
+    },
+    "Search the clipboard for ${query}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischenablage nach ${query} durchsuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search the clipboard for ${query}"
+          }
+        }
+      }
+    },
+    "Search the clipboard … (@Pasteboard filters)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischenablage durchsuchen … (@Pasteboard filtert)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search the clipboard … (@Pasteboard filters)"
+          }
+        }
+      }
+    },
+    "Searches the clipboard history of ClipKnot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sucht in der Zwischenablage-Historie von ClipKnot."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searches the clipboard history of ClipKnot."
+          }
+        }
+      }
+    },
+    "Secret not secured" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secret nicht gesichert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secret not secured"
+          }
+        }
+      }
+    },
+    "Secret secured" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secret gesichert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secret secured"
+          }
+        }
+      }
+    },
     "Secret token" : {
       "localizations" : {
         "de" : {
@@ -2205,6 +3485,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Secret token"
+          }
+        }
+      }
+    },
+    "Select All" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select All"
           }
         }
       }
@@ -2237,6 +3533,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Session"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
+    "Settings …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings …"
+          }
+        }
+      }
+    },
+    "Shortcuts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shortcuts"
+          }
+        }
+      }
+    },
+    "Show All" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle einblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show All"
+          }
+        }
+      }
+    },
+    "Show all notes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Notizen anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show all notes"
+          }
+        }
+      }
+    },
+    "Show or hide the sidebar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste ein- oder ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show or hide the sidebar"
           }
         }
       }
@@ -2369,6 +3761,22 @@
         }
       }
     },
+    "Stores a text in the clipboard history and returns its ID." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legt einen Text in der Zwischenablage-Historie ab und liefert seine ID."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stores a text in the clipboard history and returns its ID."
+          }
+        }
+      }
+    },
     "Stripe key" : {
       "localizations" : {
         "de" : {
@@ -2413,6 +3821,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suggestion: %@"
+          }
+        }
+      }
+    },
+    "Suggestions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschläge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestions"
+          }
+        }
+      }
+    },
+    "Suggestions (typing searches the clipboard)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschläge (Tippen durchsucht die Zwischenablage)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestions (typing searches the clipboard)"
           }
         }
       }
@@ -2569,6 +4009,22 @@
         }
       }
     },
+    "Templates cannot be added to the queue." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Templates lassen sich nicht in die Warteschlange legen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Templates cannot be added to the queue."
+          }
+        }
+      }
+    },
     "Text after the end of the document" : {
       "localizations" : {
         "de" : {
@@ -2633,6 +4089,22 @@
         }
       }
     },
+    "The abbreviation of a custom filter (case does not matter)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Kürzel eines eigenen Filters (Gross-/Kleinschreibung egal)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The abbreviation of a custom filter (case does not matter)."
+          }
+        }
+      }
+    },
     "The action contains an invalid value." : {
       "localizations" : {
         "de" : {
@@ -2665,6 +4137,22 @@
         }
       }
     },
+    "The image is no longer available." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Bild ist nicht mehr verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image is no longer available."
+          }
+        }
+      }
+    },
     "The key of the old Clipkeep database is missing from this Mac's keychain (for example after moving to a new Mac). The clipboard cannot be opened." : {
       "localizations" : {
         "de" : {
@@ -2681,6 +4169,38 @@
         }
       }
     },
+    "The keychain was not accessible. The copied secret was not stored." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schlüsselbund war nicht zugänglich. Das kopierte Secret wurde nicht gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The keychain was not accessible. The copied secret was not stored."
+          }
+        }
+      }
+    },
+    "The last used filter no longer exists." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der zuletzt benutzte Filter existiert nicht mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last used filter no longer exists."
+          }
+        }
+      }
+    },
     "The old Clipkeep database cannot be opened with the key stored for %@. Please delete the entry “%@” (account “database-key”) in Keychain Access and restart %@." : {
       "localizations" : {
         "de" : {
@@ -2693,6 +4213,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The old Clipkeep database cannot be opened with the key stored for %@. Please delete the entry “%@” (account “database-key”) in Keychain Access and restart %@."
+          }
+        }
+      }
+    },
+    "The queue is empty." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Warteschlange ist leer."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The queue is empty."
+          }
+        }
+      }
+    },
+    "The queue is full (%lld entries)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Warteschlange ist voll (%lld Einträge)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The queue is full (%lld entries)."
           }
         }
       }
@@ -2725,6 +4277,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The scripting interface is switched off in ClipKnot. Switch it on in the settings under “Scripting interface”."
+          }
+        }
+      }
+    },
+    "The setting could not be saved" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellung konnte nicht gespeichert werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The setting could not be saved"
+          }
+        }
+      }
+    },
+    "The shortcut could not be saved." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Kurzbefehl konnte nicht gespeichert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shortcut could not be saved."
           }
         }
       }
@@ -2777,6 +4361,22 @@
         }
       }
     },
+    "The text of this note cannot be saved. Closing it loses the changes since the last save." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text dieser Notiz kann nicht gespeichert werden. Beim Schliessen gehen die Änderungen seit dem letzten Speichern verloren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text of this note cannot be saved. Closing it loses the changes since the last save."
+          }
+        }
+      }
+    },
     "The text was recognised as a secret and not added to the clipboard history." : {
       "localizations" : {
         "de" : {
@@ -2789,6 +4389,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The text was recognised as a secret and not added to the clipboard history."
+          }
+        }
+      }
+    },
+    "There is no entry yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt noch keinen Eintrag."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no entry yet."
+          }
+        }
+      }
+    },
+    "There is no previous item." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt kein vorheriges Element."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no previous item."
           }
         }
       }
@@ -2953,6 +4585,38 @@
         }
       }
     },
+    "Undo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widerrufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        }
+      }
+    },
+    "Undo no longer possible" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rückgängig nicht mehr möglich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo no longer possible"
+          }
+        }
+      }
+    },
     "Unlocking and transferring secrets …" : {
       "localizations" : {
         "de" : {
@@ -2997,6 +4661,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Value missing"
+          }
+        }
+      }
+    },
+    "View" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darstellung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        }
+      }
+    },
+    "Window" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenster"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Window"
           }
         }
       }
@@ -3093,6 +4789,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "last used %@"
+          }
+        }
+      }
+    },
+    "macOS may ask for your keychain password several times, because the database key and the parked secrets are still shared with Clipkeep. Please allow access, preferably with “Always Allow”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS kann gleich mehrmals nach Ihrem Schlüsselbund-Passwort fragen, weil der Datenbankschlüssel und die geparkten Geheimnisse noch für Clipkeep freigegeben sind. Bitte erlauben Sie den Zugriff, am besten mit «Immer erlauben»."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS may ask for your keychain password several times, because the database key and the parked secrets are still shared with Clipkeep. Please allow access, preferably with “Always Allow”."
           }
         }
       }

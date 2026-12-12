@@ -286,7 +286,7 @@ import Testing
         fixture.model.select(valid)
         #expect(fixture.model.infoLine.hasPrefix("✓ Syntax valid"))
         fixture.model.select(broken)
-        #expect(fixture.model.infoLine.hasPrefix("✗ Syntax ungültig"))
+        #expect(fixture.model.infoLine.hasPrefix("✗ Syntax invalid"))
     }
 
     @Test func syntaxCheckIsSeparateFromTheDetailLine() throws {

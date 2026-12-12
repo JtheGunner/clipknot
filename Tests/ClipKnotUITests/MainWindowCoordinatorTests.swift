@@ -59,7 +59,7 @@ import Testing
         (.snippets, "Snippets"),
         (.templates, "Templates"),
         (.pasteboards, "Pasteboards"),
-        (.notes, "Notes"),
+        (.notes, "Notizen"),
         (.settings, "Einstellungen"),
     ])
     func windowTitleIsAvailableBeforeTheWindowRenders(area: AppArea, title: String) {

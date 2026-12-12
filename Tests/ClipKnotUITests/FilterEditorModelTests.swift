@@ -162,7 +162,7 @@ import Testing
         #expect(model.sections.map(\.name) == ["Eigene"])
         model.search = "ZZ"
         #expect(model.sections.map(\.name) == ["Eigene"])
-        model.search = "klein"
+        model.search = "lower"
         #expect(model.sections.map(\.name) == ["Eingebaut"])
         model.search = "gibtesnicht"
         #expect(model.sections.isEmpty)

@@ -173,7 +173,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         fieldBar.translatesAutoresizingMaskIntoConstraints = false
         let icon = NSImageView()
         icon.image = NSImage(
-            systemSymbolName: "magnifyingglass", accessibilityDescription: "Suche")?
+            systemSymbolName: "magnifyingglass",
+            accessibilityDescription: String(localized: "Search"))?
             .withSymbolConfiguration(
                 .init(pointSize: Metrics.PaletteField.iconSize, weight: .regular))
         icon.contentTintColor = .secondaryLabelColor
@@ -313,21 +314,21 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
 
     private static func placeholder(for mode: PaletteMode) -> String {
         switch mode {
-        case .clipboard: "Zwischenablage durchsuchen … (@Pasteboard filtert)"
-        case .suggestions: "Vorschläge (Tippen durchsucht die Zwischenablage)"
-        case .snippets: "Snippets durchsuchen …"
-        case .templates: "Templates durchsuchen …"
-        case .queue: "Warteschlange (⌥↑ ⌥↓ umordnen, ⌘⌫ entfernen)"
+        case .clipboard: String(localized: "Search the clipboard … (@Pasteboard filters)")
+        case .suggestions: String(localized: "Suggestions (typing searches the clipboard)")
+        case .snippets: String(localized: "Search snippets …")
+        case .templates: String(localized: "Search templates …")
+        case .queue: String(localized: "Queue (⌥↑ ⌥↓ reorder, ⌘⌫ remove)")
         }
     }
 
     private static func title(for mode: PaletteMode) -> String {
         switch mode {
-        case .clipboard: "Zwischenablage"
-        case .suggestions: "Vorschläge"
+        case .clipboard: String(localized: "Clipboard")
+        case .suggestions: String(localized: "Suggestions")
         case .snippets: "Snippets"
         case .templates: "Templates"
-        case .queue: "Warteschlange"
+        case .queue: String(localized: "Queue")
         }
     }
 
@@ -457,8 +458,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         } catch {
             notice.show(
                 error as? CustomFilterError == .inputTooLarge
-                    ? "Filter abgebrochen: Der Text ist zu gross (über 4 MB)."
-                    : "Filter abgebrochen: Ergebnis zu gross.")
+                    ? String(localized: "Filter cancelled: the text is too large (over 4 MB).")
+                    : String(localized: "Filter cancelled: the result is too large."))
             return
         }
         if let remember { rememberFilter(remember) }
@@ -524,7 +525,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
             Self.logger.error(
                 "Reading the image failed: \(String(describing: error), privacy: .public)")
         }
-        notice.show("Das Bild ist nicht mehr verfügbar.")
+        notice.show(String(localized: "The image is no longer available."))
         return nil
     }
 
@@ -554,14 +555,14 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     private func chooseFilter() {
         guard rows.indices.contains(table.selectedRow) else { return }
         guard mode != .templates else {
-            notice.show("Filter gelten nicht für Templates.")
+            notice.show(String(localized: "Filters do not apply to templates."))
             return
         }
         guard !rows[table.selectedRow].isImage else {
-            notice.show("Filter gelten nicht für Bilder.")
+            notice.show(String(localized: "Filters do not apply to images."))
             return
         }
-        let menu = NSMenu(title: "Einfügen mit Filter …")
+        let menu = NSMenu(title: String(localized: "Paste with filter …"))
         for filter in TextFilter.allCases {
             let item = NSMenuItem(
                 title: filter.title, action: #selector(filterPicked(_:)), keyEquivalent: "")
@@ -584,7 +585,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         if custom.contains(where: { $0.shortcut != nil }) {
             menu.addItem(.separator())
             let item = NSMenuItem(
-                title: "Kürzel eingeben …", action: #selector(filterShortcutRequested(_:)),
+                title: String(localized: "Enter abbreviation …"),
+                action: #selector(filterShortcutRequested(_:)),
                 keyEquivalent: "")
             item.target = self
             menu.addItem(item)
@@ -610,12 +612,13 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     /// applies nothing and says so.
     @objc private func filterShortcutRequested(_ sender: NSMenuItem) {
         let alert = NSAlert()
-        alert.messageText = "Filter-Kürzel eingeben"
-        alert.informativeText = "Das Kürzel eines eigenen Filters (Gross-/Kleinschreibung egal)."
+        alert.messageText = String(localized: "Enter filter abbreviation")
+        alert.informativeText = String(
+            localized: "The abbreviation of a custom filter (case does not matter).")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
         alert.accessoryView = field
-        alert.addButton(withTitle: "Anwenden")
-        alert.addButton(withTitle: "Abbrechen")
+        alert.addButton(withTitle: String(localized: "Apply"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -624,7 +627,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         guard
             let filter = CustomFilterLibrary(filters: customFilters()).filter(forShortcut: typed)
         else {
-            notice.show("Kein Filter mit dem Kürzel «\(typed)».")
+            notice.show(String(localized: "No filter with the abbreviation “\(typed)”."))
             return
         }
         chooseSelected(filter: { try filter.apply(to: $0) }, remember: .custom(filter.id))
@@ -643,11 +646,12 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         switch outcome {
         case .pasted: nil
         case .copiedOnly(.accessibilityMissing):
-            "Nur kopiert – zum Einfügen Bedienungshilfen unter Einstellungen erlauben."
-        case .copiedOnly(.noTargetApp): "Nur kopiert – keine andere App im Vordergrund."
+            String(localized: "Copied only – allow Accessibility in Settings to paste.")
+        case .copiedOnly(.noTargetApp):
+            String(localized: "Copied only – no other app in the foreground.")
         case .copiedOnly(.focusNotReturned):
-            "Nur kopiert – die vorherige App ließ sich nicht aktivieren."
-        case .copyFailed: "Kopieren fehlgeschlagen."
+            String(localized: "Copied only – the previous app could not be activated.")
+        case .copyFailed: String(localized: "Copying failed.")
         }
     }
 
@@ -691,17 +695,18 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
         guard mode != .templates else {
-            notice.show("Templates lassen sich nicht in die Warteschlange legen.")
+            notice.show(String(localized: "Templates cannot be added to the queue."))
             return
         }
         guard !rows[index].isImage else {
-            notice.show("Bilder lassen sich nicht in die Warteschlange legen.")
+            notice.show(String(localized: "Images cannot be added to the queue."))
             return
         }
         if queue.append(rows[index].text) {
-            notice.show("In die Warteschlange gelegt (\(queue.count)).")
+            notice.show(String(localized: "Added to the queue (\(queue.count))."))
         } else {
-            notice.show("Die Warteschlange ist voll (\(PasteQueue.maximumEntries) Einträge).")
+            notice.show(
+                String(localized: "The queue is full (\(PasteQueue.maximumEntries) entries)."))
         }
     }
 

@@ -119,14 +119,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return confirmsDiscarding(summary) ? .terminateNow : .terminateCancel
     }
 
-    /// The first button, "Abbrechen", is the default one.
+    /// The first button, "Cancel", is the default one.
     private func confirmsDiscarding(_ summary: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Ungespeicherte Änderungen verwerfen?"
+        alert.messageText = String(localized: "Discard unsaved changes?")
         alert.informativeText =
-            "Nicht gespeichert: \(summary). Beim Beenden gehen diese Änderungen verloren."
-        alert.addButton(withTitle: "Abbrechen")
-        alert.addButton(withTitle: "Verwerfen und beenden").hasDestructiveAction = true
+            String(localized: "Not saved: \(summary). These changes are lost when you quit.")
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Discard and quit")).hasDestructiveAction =
+            true
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertSecondButtonReturn
     }

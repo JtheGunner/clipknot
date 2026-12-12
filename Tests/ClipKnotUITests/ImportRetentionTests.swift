@@ -130,7 +130,7 @@ import Testing
     @Test func thePromptNamesNumberPeriodConsequenceAndTheWayToKeep() {
         let prompt = ImportRetentionPrompt(period: .days90, affected: 12)
         #expect(prompt.title == "Trotz Aufbewahrung von 90 Tagen importieren?")
-        #expect(prompt.message.hasPrefix("12 entries sind älter als 90 Tage"))
+        #expect(prompt.message.hasPrefix("12 Einträge sind älter als 90 Tage"))
         #expect(prompt.message.contains("innerhalb etwa einer Stunde"))
         #expect(prompt.message.contains("unwiderruflich gelöscht"))
         #expect(prompt.message.contains("«Für immer»"))

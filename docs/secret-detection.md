@@ -5,6 +5,22 @@ randomness. It reads text only, without knowing which shell or program will run 
 are deliberately not reported, because reporting them would also flag help texts, paths or ordinary
 prose. The rules live in [`Sources/ClipKnotCore/Secrets`](../Sources/ClipKnotCore/Secrets).
 
+## Values behind a key
+
+Behind a key such as `password:`, a value that reads like code, a label or markup is left alone.
+Known token formats are still recognised in it.
+
+| Not reported | Example | Recognised instead |
+| --- | --- | --- |
+| Without quotes, a name starting in lower case or with `_`, `$` or `@` that reads as an element or optional member, with no digits outside indexes of one or two digits | `geheim[12]`, `geheim[Welt]`, `geheim?.Welt` | in quotes |
+| A passphrase in quotes made of plain words, also with a number as a word of its own | `"correct horse battery staple"`, `"Sommer 2024 Berlin"` | with a word that mixes letters and digits: `"Sommer2024 in Berlin"` |
+| A value that opens a markup tag which is closed within 512 characters on the same line | `<a>Geheim2024</a>` | not in quotes either |
+| Parentheses that look like a call: no `)` runs straight into a letter or digit, or the value starts with `(` or holds `()`, `((`, `func(` or `.name(` | `"Sommer(2024)"`, `"(Sommer2024)"` | `Ab3(x)Yz9kq` |
+| A `)` without a `(`, unless the value is in quotes: it reads as the end of a call | `Sommer2024)` | `"Sommer2024)"` |
+| The same in quotes, when the value starts about 1,000 bytes or more into its line | `"Sommer2024)"` at the end of a long line | nearer to the start of the line |
+| A template marker such as `{name}` or `%s`, also with `&` and a plain word behind it | `{summer2024}`, `%s&geheim` | `{Summer2024}`, `%s&Rest9abc` |
+| Without quotes, a name starting with `password`, `passwords`, `changeme`, `example`, `nullable`, `null` or `none` that goes on with a capital letter, or with `_` or `.` and a letter | `passwordSommer2024`, `passwordHash2!` | `"passwordSommer2024"`, `passwordSommer2024!` |
+
 ## Command lines
 
 | Not reported | Example | Recognised instead |

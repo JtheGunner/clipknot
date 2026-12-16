@@ -507,7 +507,7 @@ private let lookalikeNegatives = [
     "q(x?\"password=\":p.value)+\"&a=1\"",
 ]
 
-/// Passwords the detector misses, as the README says: each reads like code, a label or markup.
+/// Passwords the detector misses, as docs/secret-detection.md says.
 private let knownLimits = [
     "password: geheim[Welt]",
     "password: geheim[12]",
@@ -521,6 +521,17 @@ private let knownLimits = [
     "password: {summer2024}",
     "password: %s&geheim",
     "password: passwordSommer2024",
+    "password: passwordHash2!",
+]
+
+/// What docs/secret-detection.md says is recognised next to those limits.
+private let besideKnownLimits = [
+    "password: \"geheim[Welt]\"",
+    "password: \"geheim[12]\"",
+    "password: \"geheim?.Welt\"",
+    "password: \"Sommer2024 in Berlin\"",
+    "password: Ab3(x)Yz9kq",
+    "password: \"passwordSommer2024\"",
 ]
 
 private let positiveForms: [Form] = [
@@ -608,6 +619,17 @@ private let positiveForms: [Form] = [
     @Test(arguments: knownLimits)
     func missesTheDocumentedLimits(text: String) {
         #expect(values(text) == [])
+    }
+
+    @Test(arguments: besideKnownLimits)
+    func reportsWhatStandsBesideTheDocumentedLimits(text: String) {
+        #expect(values(text).count == 1)
+    }
+
+    @Test func missesAnUnopenedParenthesisFarDownALongLine() {
+        let filler = String(repeating: "a", count: 1_100)
+
+        #expect(values(filler + " password: \"Sommer2024)\"") == [])
     }
 
     @Test(arguments: positionPlaceholders)

@@ -476,7 +476,7 @@ private let dollarNumberForms: [Form] =
             Form("password: ", "$ummer" + "2024" + end),
             Form("password: \"", "$ummer" + "2024" + end, "\""),
         ]
-    }.filter { !$0.value.hasSuffix("=") } + [
+    } + [
         Form("PASSWORD=", "$ummer" + "2024"),
         Form("password: ", "$ummer" + "2024="),
         Form("mysql -p", "$ummer" + "2024", " app"),
@@ -520,6 +520,30 @@ private let assignmentForms: [Form] = [
     Form("PASSWORD==", "Abcd1234x"),
     Form("password == \"", "Abcd1234x", "\""),
     Form("if password === '", "Abcd1234x", "' {"),
+]
+
+/// Comparisons without spaces and a doubled `=` in a string: the operator is not part of the value.
+private let comparisonForms: [Form] = [
+    Form("password==\"", "Abcd1234x", "\""),
+    Form("password==='", "Abcd1234x", "'"),
+    Form("if token==\"", "Abcd1234x", "\":"),
+    Form("password=='", "Abcd1234x", "';"),
+    Form("\"password==", "Abcd1234x", "\""),
+    Form("PASSWORD==", "abcd;efgh1234"),
+    Form("PASSWORD==", "abc'defgh1234'"),
+]
+
+/// A quoted value that reads as an assignment itself is matched as a whole.
+private let assignmentInValueForms: [Form] = [
+    Form("password='", "token=Abcd1234x{", "'"),
+    Form("password=\"", "secret=Abcd1234x", "\""),
+    Form("password: \"", "password=Abcd1234x", "\""),
+]
+
+/// A word that is not judged a secret as a whole leaves the part in front of its quotes.
+private let failedWordForms: [Form] = [
+    Form("PASSWORD=", "Secret2024", "'(!)'"),
+    Form("PASSWORD=", "Hunter2024", "'('"),
 ]
 
 /// Quotes escaped inside a string, as in JSON held by JSON.
@@ -621,7 +645,8 @@ private let expansionNegatives = [
 
 private let positiveForms: [Form] = [
     dollarNumberForms, shellWordForms, assignmentForms, escapedQuoteForms, outerStringForms,
-    longForms, substitutionForms, codeBehindStringForms,
+    longForms, substitutionForms, codeBehindStringForms, comparisonForms, failedWordForms,
+    assignmentInValueForms,
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
     passwordOptionWordForms, chainShapedForms, dollarPasswordForms, commandLineForms,
@@ -706,6 +731,47 @@ private let positiveForms: [Form] = [
         }
     }
 
+    @Test func aWordThatIsNotJudgedASecretDoesNotHideTheNextAssignment() {
+        let text = "PASSWORD=" + Fake.mixed + "1'('token=" + Fake.mixed + "2"
+
+        #expect(values(text) == [Fake.mixed + "1", Fake.mixed + "2"])
+    }
+
+    @Test func anInnerAssignmentDoesNotHideTheStartOfTheValue() {
+        let value = Fake.mixed + "&token=" + Fake.mixed + "1"
+
+        #expect(values("password=" + value + "'y'") == [value + "'y'"])
+    }
+
+    @Test func aValueGluedToATokenIsStillFound() {
+        let token = "gh" + "p_" + String(repeating: "aB3dE5fG7hJ9", count: 3)
+        let text = "PASSWORD=" + Fake.mixed + "1'" + token + "'"
+
+        #expect(values(text) == [Fake.mixed + "1", token])
+    }
+
+    @Test(arguments: [
+        "[[ $password==\"$EXPECTED\" ]]",
+        "password==\"Password\"",
+        "password==\"<VALUE>\"",
+        "if token==\"Abc123\":",
+        "password==='changeme'",
+        "\"password==$PASSWORD\"",
+        "token=0;exit",
+        "secret=1;x",
+        "token=1'x'",
+        "mysql -p\"$PASS\"$SUFFIX app",
+        "mysql -p\"$A\"\"$B\" app",
+        "mysql -p\"$A\"-\"$B\"",
+        "sshpass -p \"$PASS\"$SUFFIX ssh h",
+        "curl -u a:\"$A\"\"$B\" url",
+        "tool --password \"$PASS\"$SUFFIX",
+    ])
+    func ignoresComparisonsShortAssignmentsAndComposedVariables(text: String) {
+        #expect(values(text) == [])
+        #expect(SnippetAnonymizer().anonymize(text) == text)
+    }
+
     @Test func aTokenKeepsItsOwnKindInsideAURL() {
         let token = "gh" + "p_" + String(repeating: "aB3dE5fG7hJ9", count: 3)
         let text = "https://user:\(token)@github.com/o/r"
@@ -769,6 +835,9 @@ private let positiveForms: [Form] = [
         String(repeating: "password=a[", count: 15_000),
         String(repeating: "password=$a/", count: 15_000),
         String(repeating: "password=abcdefg1'", count: 10_000),
+        String(repeating: "password=abcdefg1'('", count: 10_000),
+        String(repeating: "password=a'('", count: 12_000),
+        String(repeating: "password='password=abcdefg1'", count: 6_000),
         String(repeating: "password=\\\"a ", count: 12_000),
         String(repeating: "\"password=a b ", count: 12_000),
         "password=" + String(repeating: "abcdefg1", count: 20_000),

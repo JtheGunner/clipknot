@@ -68,27 +68,33 @@ extension SecretDetector {
         // the next `;` ends the value, not a blank.
         Rule(
             kind: .keyValueSecret, confidence: .medium,
-            // A quote behind a word closes a string instead of opening one.
-            pattern: #"(?i)(?<![A-Za-z0-9_])(["'])(?:[^"'\r\n]{0,256};[ \t]{0,8})?"#
+            // A quote behind a word closes a string instead of opening one. The quote of a value
+            // behind a key opens that value, which counts as a whole.
+            pattern: #"(?i)(?<![A-Za-z0-9_])(["'])"#
+                + #"(?<!(?:secret|token|passw(?:or)?d|passwort|kennwort)\s{0,8}[:=]\s{0,8}["'])"#
+                + #"(?:[^"'\r\n]{0,256};[ \t]{0,8})?"#
                 + credentialNamePattern
-                + #"=(?!\s)((?:(?![ \t][A-Za-z0-9_\-]{1,32}=)[^"'\r\n;\\])"#
+                // All of `==` is the operator, never the start of the value.
+                + #"={1,3}+(?!\s)((?:(?![ \t][A-Za-z0-9_\-]{1,32}=)[^"'\r\n;\\])"#
                 + #"{\#(minimumValueLength),\#(maximumValueLength)})(?=\1|;)"#,
             groups: [2], check: .stringAssignment, requiredLiterals: [["="], ["\"", "'"]]),
         // An env file takes `;` as part of the value, up to the end of the line.
         Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: #"(?im)^[ \t]{0,16}+(?:export[ \t]{1,4}+)?"# + credentialNamePattern
-                + #"=([^\s"'`;]{0,512}+(?:(?!;[A-Za-z_][A-Za-z0-9_. ]{0,64}=);"#
+                + #"={1,3}+([^\s"'`;]{0,512}+(?:(?!;[A-Za-z_][A-Za-z0-9_. ]{0,64}=);"#
                 + #"[^\s"'`;]{0,512}+){1,8}+)(?<!;)(?=[ \t]{0,64}+$)"#,
             groups: [1], check: .assignmentLine, requiredLiterals: [["="], [";"]]),
-        // A shell assignment whose first part is too short for the key/value rule.
-        Rule(
-            kind: .keyValueSecret, confidence: .medium,
-            pattern: #"(?i)"# + credentialNamePattern
-                + #"=(?:'([^'\r\n]{1,512})(?=')|([^\s"'`;,&|<>\\]{1,512}+)(?=["']))"#,
-            groups: [1, 2], check: .assigned, wordRest: .assigned, requiresWordRest: true,
-            requiredLiterals: [["="], ["'", "\""]]),
     ]
+
+    /// A shell assignment whose first part is too short for the key/value rule. It comes behind
+    /// that rule: where a longer value holds such an assignment, the longer one counts.
+    static let shortStartRule = Rule(
+        kind: .keyValueSecret, confidence: .medium,
+        pattern: #"(?i)"# + credentialNamePattern
+            + #"={1,3}+(?:'([^'\r\n]{1,512})(?=')|([^\s"'`;,&|<>\\]{1,512}+)(?=["']))"#,
+        groups: [1, 2], check: .assigned, wordRest: .assigned, requiresWordRest: true,
+        requiredLiterals: [["="], ["'", "\""]])
 
     /// Server and proxy credentials are searched on their own: one command may hold both.
     private static func curlRule(short: String, long: String) -> Rule {

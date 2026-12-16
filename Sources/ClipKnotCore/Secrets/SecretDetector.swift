@@ -59,7 +59,8 @@ public struct SecretDetector: Sendable {
     // are capped so one huge token-like run cannot exhaust ICU's backtracking stack and
     // silently end the scan.
     private static let rules: [Rule] =
-        tokenRules + credentialFormRules + assignmentRules + [keyValueRule, quotedPhraseRule]
+        tokenRules + credentialFormRules + assignmentRules
+        + [keyValueRule, shortStartRule, quotedPhraseRule]
 
     private static let tokenRules: [Rule] = [
         Rule(
@@ -190,15 +191,32 @@ public struct SecretDetector: Sendable {
             var claimIndex = 0
             // A value that goes on may reach over later matches, which are not read again.
             var readUpTo = text.startIndex
+            // Within a word that did not count, no other word is followed, so that a long run of
+            // glued matches is read once.
+            var rejectedUpTo = text.startIndex
             var failedSearches = FailedQuoteSearches()
             for result in regex.matches(in: text, range: whole) {
                 guard
-                    let range = Self.value(
-                        of: result, rule: rule, after: readUpTo, in: text,
+                    let value = Self.value(
+                        of: result, rule: rule, after: readUpTo,
+                        followingWordsFrom: rejectedUpTo, in: text,
                         failedSearches: &failedSearches)
                 else { continue }
-                readUpTo = range.upperBound
-                guard Self.passes(text[range], check: rule.check) else { continue }
+                let range: Range<String.Index>
+                // Only a positional value is matched around an earlier claim; any other word
+                // that runs into one would be dropped as a whole.
+                if let word = value.word, Self.passes(word: word, rule: rule, in: text),
+                    rule.isPositional || !Self.overlaps(word, claims)
+                {
+                    range = word
+                    readUpTo = word.upperBound
+                } else {
+                    rejectedUpTo = value.word?.upperBound ?? rejectedUpTo
+                    guard let captured = value.captured else { continue }
+                    readUpTo = captured.upperBound
+                    guard Self.passes(text[captured], check: rule.check) else { continue }
+                    range = captured
+                }
                 // A password that holds a known token is matched around it, so that no part of
                 // it stays unmatched. A value the user allowed stays whole.
                 let parts =
@@ -229,34 +247,73 @@ public struct SecretDetector: Sendable {
         !detect(in: text, includingEntropyTokens: includingEntropyTokens).isEmpty
     }
 
-    /// The range of the captured value; nil when no group of the rule took part, or when the
-    /// value starts in front of `readUpTo`.
+    /// What a match may report: the whole word the value goes on to, and the captured value,
+    /// which counts when the word does not.
+    private struct Value {
+        let word: Range<String.Index>?
+        /// `nil` for a rule that only reports a value that goes on.
+        let captured: Range<String.Index>?
+    }
+
+    /// The value of a match; nil when no group of the rule took part, or when the value starts in
+    /// front of `readUpTo`.
     private static func value(
-        of result: NSTextCheckingResult, rule: Rule, after readUpTo: String.Index, in text: String,
+        of result: NSTextCheckingResult, rule: Rule, after readUpTo: String.Index,
+        followingWordsFrom wordStart: String.Index, in text: String,
         failedSearches: inout FailedQuoteSearches
-    ) -> Range<String.Index>? {
+    ) -> Value? {
         for group in rule.groups {
             guard let range = Range(result.range(at: group), in: text), !range.isEmpty else {
                 continue
             }
             guard range.lowerBound >= readUpTo else { return nil }
-            if let rest = rule.wordRest,
-                let word = shellWord(
+            var word: Range<String.Index>?
+            if let rest = rule.wordRest, range.lowerBound >= wordStart {
+                word = shellWord(
                     startingWith: range, rest: rest, in: text, failedSearches: &failedSearches)
-            {
-                return word
             }
-            if rule.requiresWordRest { return nil }
-            guard rule.trimsLastGroup, group == rule.groups.last else { return range }
+            if rule.requiresWordRest { return Value(word: word, captured: nil) }
+            // The `$` of `$'…'` alone is no value to fall back to.
+            if word != nil, text[range] == "$" { return Value(word: word, captured: nil) }
+            guard rule.trimsLastGroup, group == rule.groups.last else {
+                return Value(word: word, captured: range)
+            }
             var value = text[range]
             var unopened = value.filter { $0 == ")" }.count - value.filter { $0 == "(" }.count
             while unopened > 0, value.last == ")" {
                 value.removeLast()
                 unopened -= 1
             }
-            return value.isEmpty ? nil : value.startIndex..<value.endIndex
+            return Value(
+                word: word, captured: value.isEmpty ? nil : value.startIndex..<value.endIndex)
         }
         return nil
+    }
+
+    private static func passes(word: Range<String.Index>, rule: Rule, in text: String) -> Bool {
+        let value = text[word]
+        // A new finding, which has to be as long as what the key/value rule reports.
+        if rule.requiresWordRest, value.count < minimumValueLength { return false }
+        // A shell word may keep the quote that opened it: `"$A""$B"`, `"$PASS"$SUFFIX`.
+        if rule.wordRest == .shell, value.first == "\"", isComposedOfReferences(value.dropFirst()) {
+            return false
+        }
+        return passes(value, check: rule.check)
+    }
+
+    /// Whether a claim holds a part of `range`. The claims are sorted and do not overlap.
+    private static func overlaps(_ range: Range<String.Index>, _ claims: [Claim]) -> Bool {
+        var low = 0
+        var high = claims.count
+        while low < high {
+            let middle = (low + high) / 2
+            if claims[middle].range.upperBound <= range.lowerBound {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        return low < claims.count && claims[low].range.lowerBound < range.upperBound
     }
 
     private static func passes(_ value: Substring, check: Rule.Check) -> Bool {
@@ -285,7 +342,8 @@ public struct SecretDetector: Sendable {
             openQuote(at: value.startIndex, in: value.base) != nil
                 && !isCommandBehindAssignment(value) && looksLikeSecretValueOrPhrase(value)
         case .assignmentLine:
-            looksLikeSecretValue(value) && !isPlaceholder(value.prefix { $0 != ";" })
+            value.count >= minimumValueLength && looksLikeSecretValue(value)
+                && !isPlaceholder(value.prefix { $0 != ";" })
         }
     }
 

@@ -21,6 +21,8 @@ prose. The rules live in [`Sources/ClipKnotCore/Secrets`](../Sources/ClipKnotCor
 | --- | --- | --- |
 | `;` in a value, unless the assignment stands alone on its line without spaces around `=` | `export TOKEN=abc;defgh1234 && ./run`, `TOKEN="abc;defgh1234"` | unquoted and alone on its line |
 | `!`, `#`, `%`, `^`, `*`, `?`, `~` or `-` and what follows, glued behind the closing quote of a value behind a key | `PASSWORD="Ab3xyz9q"-old` | only the part in quotes; behind a command (`mysql -p"…"-old`) the whole word |
+| The first `=` of a password that starts with one, behind `=` or `:`, when the rest alone does not count | `PASSWORD==secretpassword` | `==`, `===` and `:=` are read as operators |
+| What is glued behind a value, when the whole word does not count, for example because it reads as code | `PASSWORD=Secret2024'(!)'` | only the part in front of the quotes |
 | `=>` | `password => 'Ab3xyz9q'` | with `=` or `:` |
 | A value with spaces in a string, behind `:` | `"password: correct horse 42"` | behind `=`, or with quotes of its own |
 | A value with spaces in a string that reads as a command: a variable first, or options or paths behind it | `"PASSWORD=$PW psql -h db"` | |

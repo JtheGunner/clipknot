@@ -367,7 +367,8 @@ extension SecretDetector {
         before.removeLast()
         let statement = String(String.UnicodeScalarView(before)).lowercased()
         return statement.range(
-            of: #"identified\s+by\s*[\\']*$"#, options: .regularExpression) == nil
+            of: identifiedByPattern + #"(?:\s+password)?\s*[\\']*$"#,
+            options: .regularExpression) == nil
     }
 
     private static func rest(of text: String, behind pattern: NSRegularExpression) -> Substring? {

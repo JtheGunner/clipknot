@@ -45,12 +45,42 @@ extension SecretDetector {
             requiredLiterals: [["--password"]]),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
-            pattern: #"(?i)(?<![A-Za-z0-9_])identified\s{1,16}by\s{1,16}"#
+            pattern: #"(?i)(?<![A-Za-z0-9_])"# + identifiedByPattern
+                + #"\s{1,16}(?:password\s{1,16})?"#
                 + #"(?:'((?:[^'\\\r\n]|''|\\.){1,512})'|"((?:[^"\\\r\n]|""|\\.){1,512})")"#,
             groups: [1, 2], check: .position,
             // Not all of "identified": ignoring case, `fi` also matches the ligature "ﬁ".
             requiredLiterals: [["dent"]]),
+        Rule(
+            kind: .keyValueSecret, confidence: .medium,
+            pattern: unquotedSQLPassword, groups: [1], check: .position,
+            requiredLiterals: [["dent"]]),
     ]
+
+    /// `IDENTIFIED BY`, also with the authentication plugin: `IDENTIFIED WITH <plugin> BY`.
+    static let identifiedByPattern =
+        #"identified\s{1,16}(?:with\s{1,16}(?:'\w{1,64}'|"\w{1,64}"|`\w{1,64}`|\w{1,64}+)"#
+        + #"\s{1,16})?by"#
+
+    /// A name in SQL, bare or quoted.
+    private static let sqlName =
+        #"(?:"[^"\r\n]{1,128}"|'[^'\r\n]{1,128}'|`[^`\r\n]{1,128}`|[\p{L}\p{N}_$#]{1,128}+)"#
+
+    /// Oracle's password without quotes. Prose says "identified by" too, so the statement has to
+    /// name the user right in front of it and go on as SQL behind the password.
+    private static let unquotedSQLPassword =
+        #"(?i)(?<![A-Za-z0-9_])"#
+        + #"(?:(?:create|alter)\s{1,16}(?:user|role)\s{1,16}(?:if\s{1,16}(?:not\s{1,16})?"#
+        + #"exists\s{1,16})?|(?:grant\s[^;]{0,256}?\sto|connect\s{1,16}to)\s{1,16})"#
+        + sqlName + #"(?:@(?:"# + sqlName + #"|[A-Za-z0-9_.%\-]{1,255}+))?"#
+        + #"\s{1,16}identified\s{1,16}by\s{1,16}"#
+        + #"([\p{L}\p{N}_$#]{1,128}+)"#
+        // The end of the statement or line, a closing quote of code around it, or a clause.
+        // A quote that opens a literal (`X'…'`) is none.
+        + #"(?=["'`](?![\p{L}\p{N}"'`])|[ \t]{0,16}(?:;|--|/\*|[\r\n]|\z)"#
+        + #"|\s{1,16}(?:(?:replace|quota|profile|container|temporary\s{1,16}tablespace"#
+        + #"|default\s{1,16}(?:tablespace|role|collation)|password\s{1,16}expire"#
+        + #"|account\s{1,16}(?:un)?lock|with\s{1,16}(?:grant|admin)|require|using|enable)\b))"#
 
     /// Server and proxy credentials are searched on their own: one command may hold both.
     private static func curlRule(short: String, long: String) -> Rule {

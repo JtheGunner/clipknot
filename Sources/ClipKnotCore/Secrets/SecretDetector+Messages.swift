@@ -68,6 +68,9 @@ extension SecretDetector {
     /// Whether a value behind a key only names or formats something. Each of these forms could be
     /// a password too, so what follows it decides.
     static func isMessageOrCodeValue(_ value: Substring) -> Bool {
+        // Only these characters start such a value. Every value behind a key comes here, so the
+        // others are spared the regexes and the copies these need.
+        guard let first = value.first, "PK%{pi".contains(first) else { return false }
         if matches(fieldLabel, value) || matches(numberedFormat, value)
             || matches(placeholderChain, value)
         {
@@ -122,12 +125,13 @@ extension SecretDetector {
     /// Whether a word of a phrase reads like part of a password: letters mixed with digits or
     /// symbols, and more than slots, a technical term or a field label.
     static func isPasswordLikeWord(_ word: Substring) -> Bool {
-        if matches(slotWord, word) || matches(technicalTerm, word) || matches(fieldLabel, word) {
-            return false
-        }
         let trimmed = word.reversed().drop { trailingPunctuation.contains($0) }
-        return trimmed.contains(where: \.isLetter)
-            && trimmed.contains { $0.isNumber || "!@#$%^&*+=~".contains($0) }
+        // The regexes can only rule a word out, so the other words are spared them.
+        guard trimmed.contains(where: \.isLetter),
+            trimmed.contains(where: { $0.isNumber || "!@#$%^&*+=~".contains($0) })
+        else { return false }
+        return !matches(slotWord, word) && !matches(technicalTerm, word)
+            && !matches(fieldLabel, word)
     }
 
     /// Whether the first word of a phrase is a configuration variable in front of a sentence

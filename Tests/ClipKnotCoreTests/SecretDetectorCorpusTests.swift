@@ -362,6 +362,9 @@ private let messagesWithValues = [
     "\"password\": \"Password* required\"",
     "password: Password* required",
     "passwortLabel: \"Passwort* (Pflichtfeld)\"",
+    // A documented limit: the name of a closed substitution with arguments is not judged, also
+    // when it could be a word of a passphrase.
+    "password: \"horse $(tr0ub4dor x) battery\"",
 ]
 
 private let ordinaryLines = [

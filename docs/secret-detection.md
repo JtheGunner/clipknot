@@ -55,6 +55,7 @@ of the value, so `DB_PASSWORD=Password* docker compose up` is reported.
 | A number format with a word when words follow | `"%d-stelliger Code"` | a message with a slot |
 | `{name}@{name}` when words follow | `"{user}@{host}'s password"` | a prompt |
 | `process.env.NAME!` and `import.meta.env.NAME!` without quotes, when no word with a digit or symbol follows on the line | `token: process.env.API_TOKEN!` | TypeScript code |
+| The name behind `$(` in a phrase, when arguments and `)` follow; the arguments are still judged | `"$(sha256sum file)"`, also a passphrase such as `"horse $(tr0ub4dor x) battery"` | reads as a command substitution |
 
 | Still reported | Example | Why |
 | --- | --- | --- |

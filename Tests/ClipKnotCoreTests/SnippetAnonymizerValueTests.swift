@@ -98,6 +98,9 @@ private let harmless: [String] = [
     "grep -r 'password=\"' Sources/Main",
     "read -p 'Enter password: ' PW && echo Done",
     "password: Enter your password",
+    "password: Password* required",
+    "const token = process.env.X!;",
+    "token: process.env.API_TOKEN!,",
     "password: \"\",\nuser: \"Someone Else\"",
     "DB_PASSWORD=<VALUE> ./scripts/test.sh --filter Core",
     "export PASSWORD=<VALUE>; echo done",
@@ -118,6 +121,15 @@ private let harmless: [String] = [
         #expect(once == sample.expected)
         #expect(anonymizer.anonymize(once) == once)
         #expect(SecretDetector().detect(in: once).isEmpty)
+    }
+
+    /// A documented limit: in quotes behind a key, a message cannot be told from a passphrase.
+    @Test(arguments: [
+        ("token: \"Paste your OAuth2 token\"", "token: \"<VALUE>\""),
+        ("passwordError: \"Password* required\"", "passwordError: \"<VALUE>\""),
+    ])
+    func replacesAQuotedMessageBehindAKey(text: String, expected: String) {
+        #expect(anonymizer.anonymize(text) == expected)
     }
 
     @Test(arguments: harmless)

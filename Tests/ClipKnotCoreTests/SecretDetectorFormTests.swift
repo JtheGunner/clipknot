@@ -469,11 +469,25 @@ private let placeholderNamePasswordForms: [Form] = [
     Form("secret: \"", "example" + "Secret2024!", "\""),
 ]
 
+/// Passwords that stand close to the messages with values: a placeholder, a variable, a
+/// technical term or a required-field mark must not hide the rest.
+private let nearMessageForms: [Form] = [
+    Form("password: \"", "OAuth2 " + "Summer2024 horse", "\""),
+    Form("password: \"", "%d-stellig " + "Ab3xyz9q", "\""),
+    Form("password: \"", "$DATABASE_USER " + "Ab3xyz9q", "\""),
+    Form("password='", "$DATABASE_USER " + "horse battery", "'"),
+    Form("password: \"", "$SOMMERZEIT " + "horse battery", "\""),
+    Form("password: \"", "horse " + "$geh@$Eim2 battery", "\""),
+    Form("password: \"", "say $(echo " + "Ab3xyz9q) twice", "\""),
+    Form("password: ", "Password*" + "Ab3xyz9q"),
+    Form("password: ", "process.env.X!" + "Ab3xyz9q"),
+]
+
 private let positiveForms: [Form] = [
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
     passwordOptionWordForms, chainShapedForms, dollarPasswordForms, commandLineForms,
-    placeholderNamePasswordForms,
+    placeholderNamePasswordForms, nearMessageForms,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorFormTests {

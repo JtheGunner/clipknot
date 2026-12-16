@@ -36,6 +36,28 @@ Percent-encoded characters (`%2F`, `%20`) are recognised.
 | `%NAME%` in one letter case and `$env:NAME` | `-p%SECRET%` | cmd and PowerShell insert a variable there |
 | `-p$name:1234` where the name says port | `mysql -p$DB_PORT:3306` | reads as a published port |
 
+## Messages and UI texts
+
+A quoted phrase behind a key, such as `"password_hint": "…"`, is reported when one of its words
+mixes letters with digits or symbols. Format and template slots (`%d`, `%{count}`, `{user}@{host}`,
+`$(cmd)`) do not count.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| A first word that is a variable in capitals with `_`, outside single quotes | `"$DATABASE_USER is missing"` | reads as a configuration variable, also if a passphrase starts like it |
+| The terms `OAuth1`, `OAuth2`, `2FA`, `Base64`, `SHA-1`/`256`/`512`, `IPv4`, `IPv6` and `S3` | `"Paste your OAuth2 token"` | names of standards, not parts of a password |
+| `Password*`, `Passwort*`, `Kennwort*`, `Passphrase*` | `"Password* required"` | the label of a required field |
+| `process.env.NAME!` and `import.meta.env.NAME!` without quotes | `token: process.env.API_TOKEN!` | TypeScript code |
+
+| Still reported | Example | Why |
+| --- | --- | --- |
+| Another word with a digit or symbol in a message | `"Token for the iOS17 app"` | it cannot be told from a passphrase |
+| A first word of 8 or more characters that is another `$name` | `"$HOSTNAME is missing"` | it may be the start of a passphrase |
+
+Snippets are stricter: the anonymiser replaces the whole quoted value behind a key with `<VALUE>`,
+also when it is a message (`"token": "Paste your OAuth2 token"`), because a passphrase of plain
+words looks the same.
+
 ## Variables in single quotes
 
 A `$name` in single quotes is taken literally, also behind `user:` or a header name. So

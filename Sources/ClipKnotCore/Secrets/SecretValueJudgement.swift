@@ -199,12 +199,14 @@ extension SecretDetector {
     }
 
     /// Whether a string holds a `)` but no `(`, as in `"Sommer2024)"`: between quotes that is
-    /// no code. Unquoted, it ends the arguments of a call.
+    /// no code. Unquoted, it ends the arguments of a call, as it does between a quote that closes
+    /// one string and one that opens the next: `"password="+userPwd)+"&a=1"`.
     private static func isUnopenedInQuotes(_ value: Substring) -> Bool {
         guard !value.contains("("), value.endIndex < value.base.endIndex,
-            let quote = value.base[..<value.startIndex].last, quote == "\"" || quote == "'"
+            let quote = value.base[..<value.startIndex].last,
+            value.base[value.endIndex] == quote
         else { return false }
-        return value.base[value.endIndex] == quote
+        return closesString(inFrontOf: value) == false
     }
 
     /// A mask such as `***`, which hides a value instead of being one.
@@ -268,13 +270,19 @@ extension SecretDetector {
             return nestedConcatenation.firstMatch(in: text, range: range) != nil
         }
         guard first.isWhitespace || "+.,&|".contains(first) else { return false }
+        return closesString(inFrontOf: value) == true
+    }
+
+    /// Whether the quote right in front of `value` closes a string (true) or opens one (false);
+    /// nil without such a quote or when its line starts out of reach.
+    private static func closesString(inFrontOf value: Substring) -> Bool? {
         // Bytes, as a text full of such values reads this far for each of them.
         var before = value.base.utf8[..<value.startIndex].suffix(quoteReach)
         // Without the start of the line within reach, the parity of its quotes says nothing.
         var isLineStartSeen = before.startIndex == value.base.startIndex
         guard let quote = before.popLast(),
             quote == UInt8(ascii: "\"") || quote == UInt8(ascii: "'")
-        else { return false }
+        else { return nil }
         var isOpen = false
         var isEscaped = false
         for byte in before {
@@ -286,7 +294,7 @@ extension SecretDetector {
             }
             isEscaped = byte == UInt8(ascii: "\\") && !isEscaped
         }
-        return isOpen && isLineStartSeen
+        return isLineStartSeen ? isOpen : nil
     }
 
     /// A value with parentheses reads as code. It counts as a password only when a `)` runs

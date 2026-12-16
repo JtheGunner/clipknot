@@ -256,7 +256,7 @@ The two key errors show a short menu line ("Recording inactive: Key does not mat
   - without quotes, what reads like an element or member (`geheim[12]`, `geheim?.Welt`)
   - a passphrase of plain words, also with a number as a word of its own (`"Sommer 2024 Berlin"`)
   - text in a markup tag (`<a>…</a>`)
-  - most values with parentheses that look like a call or the end of one (`Sommer(2024)`, unquoted `Sommer2024)`)
+  - most values with parentheses that look like a call or the end of one (`Sommer(2024)`, unquoted `Sommer2024)`, or a quoted one more than 1,000 characters into a line)
   - what reads like a placeholder or a name in code (`{summer2024}`, `%s&geheim`, `passwordSommer2024` without `!`)
 - **Optional Bitwarden transfer.** If the `bw` command-line client is installed, a parked secret can be handed to your Bitwarden vault. If it is missing and Homebrew is available, the Bitwarden section under Settings → Clipboard offers to install it.
 - **Images are encrypted too, but not scanned for secrets.** Image bytes are stored in the same encrypted database, and a screenshot that shows a password or token is stored as it is; pause capture or ignore the app for sensitive work. Only the text read from an image is checked: if it looks like a secret, it is not stored or searchable. Text recognition can garble characters, so this check cannot catch every secret.

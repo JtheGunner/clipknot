@@ -481,6 +481,7 @@ private let lookalikeForms: [Form] = [
     Form("password: ", "password" + "Sommer2024!"),
     Form("password: \"", "Sommer" + "2024)", "\""),
     Form("password='", "Sommer" + "2024)!", "'"),
+    Form("{\"user\": \"a\", \"password\": \"", "Sommer" + "2024)", "\"}"),
 ]
 
 /// What still looks like a placeholder or code next to the forms above.
@@ -500,6 +501,10 @@ private let lookalikeNegatives = [
     "login(password: passwordField2024!)",
     "password: refreshToken2)",
     "password: \"%env(APP_SECRET)%\"",
+    // The first quote closes one string, the second opens the next: code between two strings.
+    "f(\"password=\"+userPwd)+\"&a=1\"",
+    "f('password='+userPwd)+'&a=1'",
+    "q(x?\"password=\":p.value)+\"&a=1\"",
 ]
 
 /// Passwords the detector misses, as the README says: each reads like code, a label or markup.
@@ -591,6 +596,13 @@ private let positiveForms: [Form] = [
     @Test(arguments: lookalikeNegatives)
     func ignoresWhatStillReadsLikeAPlaceholderOrCode(text: String) {
         #expect(values(text) == [])
+    }
+
+    /// Further back than the quotes are counted, a quote may as well close a string.
+    @Test func ignoresCodeBetweenTwoStringsFarDownALongLine() {
+        let filler = "s=\"" + String(repeating: "a", count: 2_000) + "\";"
+
+        #expect(values(filler + "f(\"password=\"+userPwd)+\"&a=1\"") == [])
     }
 
     @Test(arguments: knownLimits)

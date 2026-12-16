@@ -185,11 +185,12 @@ public final class CaptureControl: @unchecked Sendable {
         return Self.matchResult(of: expressions, in: text) != .noMatch
     }
 
-    private enum MatchResult { case matched, timedOut, noMatch }
+    enum MatchResult: Equatable { case matched, timedOut, noMatch }
 
-    private static func matchResult(of expressions: [NSRegularExpression], in text: String)
-        -> MatchResult
-    {
+    /// `onProgress` runs on every progress report of the matcher; tests use it to let time pass.
+    static func matchResult(
+        of expressions: [NSRegularExpression], in text: String, onProgress: () -> Void = {}
+    ) -> MatchResult {
         let scanned = prefix(of: text)
         let range = NSRange(location: 0, length: (scanned as NSString).length)
         let totalDeadline = threadCPUTime() + totalBudget
@@ -198,6 +199,7 @@ public final class CaptureControl: @unchecked Sendable {
             var result = MatchResult.noMatch
             expression.enumerateMatches(in: scanned, options: [.reportProgress], range: range) {
                 match, flags, stop in
+                if flags.contains(.progress) { onProgress() }
                 if match != nil {
                     result = .matched
                     stop.pointee = true

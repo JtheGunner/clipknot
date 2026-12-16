@@ -110,10 +110,17 @@ import Testing
         #expect(control.rules.patterns.isEmpty)
     }
 
-    @Test func timeSpentWaitingDoesNotCountAgainstThePatternBudget() {
-        let start = CaptureControl.threadCPUTime()
-        Thread.sleep(forTimeInterval: 0.5)
-        #expect(CaptureControl.threadCPUTime() - start < CaptureControl.patternBudget)
+    @Test func timeSpentWaitingDoesNotCountAgainstThePatternBudget() throws {
+        let harmless = try NSRegularExpression(pattern: "\\w+x")
+        var reports = 0
+        let text = String(repeating: "a", count: 1_000)
+        let result = CaptureControl.matchResult(of: [harmless], in: text) {
+            // Longer than the budget of all patterns together, once.
+            if reports == 0 { Thread.sleep(forTimeInterval: 0.4) }
+            reports += 1
+        }
+        #expect(reports > 0, "without a progress report the deadline is never checked")
+        #expect(result == .noMatch)
     }
 
     @Test func pausingStaysInEffectWhenSavingFails() throws {

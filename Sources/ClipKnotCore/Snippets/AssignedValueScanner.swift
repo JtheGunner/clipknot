@@ -224,8 +224,10 @@ struct AssignedValueScanner {
 
     /// Only a missing closing quote is remembered, not a found one. A `''` pair lets the search
     /// behind one key run over the quotes of later keys, yet no input was found where this adds up
-    /// to quadratic time: `password='''x ` repeated up to `SnippetCapture.maximumSourceBytes`
-    /// takes 0.13 s in a release build.
+    /// to quadratic time. Inputs of `SnippetCapture.maximumSourceBytes` in a release build:
+    /// `password='''x ` repeated, where every search ends at the next key, takes 0.12 s. One
+    /// `password='''x ` followed by `password=''x ` repeated, where the first search runs to the
+    /// end of the text and each later one closes at once, takes 0.07 s.
     private mutating func closingQuote(_ quote: Scalar, from start: String.Index) -> String.Index? {
         // An empty string closes at once, whatever was found further up.
         if start < scalars.endIndex, scalars[start] == quote, isSeparator(at: after(start)) {

@@ -70,7 +70,7 @@ cp "$bin_dir/ClipKnot" "$app/Contents/MacOS/ClipKnot"
 # SwiftPM stamps the binary as linked against the deployment target's SDK (14.0). macOS then runs
 # the app in compatibility mode with the old control look. Stamp the SDK that built it instead,
 # keeping the minimum OS version.
-sdk_version="$(xcrun --show-sdk-version)"
+sdk_version="$(xcrun --sdk macosx --show-sdk-version)"
 vtool -set-build-version macos 14.0 "$sdk_version" -replace \
   -output "$app/Contents/MacOS/ClipKnot" "$app/Contents/MacOS/ClipKnot"
 

@@ -551,6 +551,34 @@ private let longForms: [Form] = [
     Form("\"password=", longValue, "\""),
 ]
 
+/// Values inside a command substitution: its closing parenthesis is not part of them.
+private let substitutionForms: [Form] = [
+    Form("x=$(mysql -p", "abc'def'", ")"),
+    Form("x=$(curl -u a:", "abc'def'", ")"),
+    Form("x=$(sshpass -p ", "\"ab\"cd", ") && y"),
+    Form("x=\"$(mysql -p", "abc'def'", ")\""),
+    Form("x=$(echo $(mysql -p", "abc'def'", "))"),
+    Form("x=$(mysql -p$'", "ab cd", "')"),
+    Form("x=$(mysql -p", "ab'(cd'", ")"),
+    Form("x=$(cmd PASSWORD=", "abcd1234'efgh'", ")"),
+    Form("x=$(mysql -p", longValue, ")"),
+    Form("x=$(curl -u a:", longValue, ")"),
+    Form("x=$(cmd password=", longValue, ")"),
+    // Parentheses the value opened itself, or holds in quotes, stay.
+    Form("x=$(mysql -p", "ab(c)'def'", ")"),
+    Form("x=$(mysql -p", "abc'de)'", ")"),
+    Form("mysql -p", "abc'def'(g)", " app"),
+]
+
+/// A string that ends in front of code, as in minified sources.
+private let codeBehindStringForms: [Form] =
+    ["?b:c", "%2", "!==b", "#x", "-1", "*n", "^m", "~m"].flatMap { code in
+        [
+            Form("password=\"", "abc12345", "\"" + code),
+            Form("x='?token=", "abc12345", "'" + code),
+        ]
+    } + [Form("password=\"", longValue, "\"?b:c")]
+
 /// Variables a surrounding string expands, `$$(…)` of Makefiles, and code that only looks like
 /// glued shell words.
 private let expansionNegatives = [
@@ -593,7 +621,7 @@ private let expansionNegatives = [
 
 private let positiveForms: [Form] = [
     dollarNumberForms, shellWordForms, assignmentForms, escapedQuoteForms, outerStringForms,
-    longForms,
+    longForms, substitutionForms, codeBehindStringForms,
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
     passwordOptionWordForms, chainShapedForms, dollarPasswordForms, commandLineForms,
@@ -745,6 +773,8 @@ private let positiveForms: [Form] = [
         String(repeating: "\"password=a b ", count: 12_000),
         "password=" + String(repeating: "abcdefg1", count: 20_000),
         String(repeating: "mysql -p'a'", count: 12_000),
+        String(repeating: "password=abcdefg1\\\"x ", count: 12_000),
+        String(repeating: "mysql -pabc\\\"x ", count: 12_000),
         // Long ordinary text: no rule may do costly work at every position.
         String(repeating: "some ordinary words in a line.\n", count: 29_000),
     ])
@@ -778,6 +808,9 @@ private let positiveForms: [Form] = [
         ("tool --password \(Fake.mixed) run", "tool --password <VALUE> run"),
         ("IDENTIFIED BY '\(Fake.short)''s';", "IDENTIFIED BY '<VALUE>';"),
         ("password: \"\(Fake.phrase)\"", "password: \"<VALUE>\""),
+        ("x=$(mysql -pabc'def')", "x=$(mysql -p<VALUE>)"),
+        ("x=$(curl -u a:abc'def')", "x=$(curl -u a:<VALUE>)"),
+        ("x=$(mysql -p\(longValue))", "x=$(mysql -p<VALUE>)"),
     ])
     func anonymisingKeepsTheSurroundingCommand(input: String, expected: String) {
         #expect(SnippetAnonymizer().anonymize(input) == expected)

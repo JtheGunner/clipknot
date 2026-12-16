@@ -12,15 +12,41 @@ extension SecretDetector {
         case assigned
     }
 
+    /// The kinds of closing quote a rule searched for in vain, each with the end of the line it
+    /// reached. A search further along that line cannot succeed either, so a line full of unclosed
+    /// quotes is read only once. Calls have to come with ascending positions.
+    struct FailedQuoteSearches {
+        fileprivate struct Kind: Hashable {
+            let quote: UInt8
+            let takesEscapes: Bool
+        }
+
+        fileprivate var lineEnds: [Kind: String.Index] = [:]
+    }
+
+    /// How many of the unquoted parentheses close one that was opened in front of the word.
+    private struct OpenParentheses {
+        var unopened = 0
+
+        mutating func read(_ byte: UInt8) {
+            if byte == UInt8(ascii: "(") { unopened -= 1 }
+            if byte == UInt8(ascii: ")") { unopened += 1 }
+        }
+    }
+
     /// How far back on its line the quotes in front of a value are followed.
     private static let quoteContextReach = 1024
     /// What may follow a closing quote within the same word, besides letters, digits, another
     /// quote and an escaped quote. Anything else is read as the code around a string.
-    private static let gluedCharacters = Array("$_!@#%^*?~-".utf8)
+    private static let gluedCharacters = Array("$_@".utf8)
+    /// These carry a word on in a shell only. Behind a key, the string may as well end in front of
+    /// code, as in `password="…"?a:b`.
+    private static let codeCharacters = Array("!#%^*?~-".utf8)
 
     /// The value of the whole word that starts with `fragment`; nil when the word ends there.
     static func shellWord(
-        startingWith fragment: Range<String.Index>, rest: WordRest, in text: String
+        startingWith fragment: Range<String.Index>, rest: WordRest, in text: String,
+        failedSearches: inout FailedQuoteSearches
     ) -> Range<String.Index>? {
         let bytes = text.utf8
         var index = fragment.upperBound
@@ -45,6 +71,12 @@ extension SecretDetector {
         var segments = 0
         var end = index
         var isClosedAtEnd = false
+        var parentheses = OpenParentheses()
+        if surrounding == nil {
+            for byte in bytes[fragment] { parentheses.read(byte) }
+        }
+        // Up to here the word is quoted: a parenthesis in there is part of the value.
+        var quotedEnd = fragment.lowerBound
         while index < bytes.endIndex {
             let byte = bytes[index]
             let next = bytes.index(after: index)
@@ -54,11 +86,15 @@ extension SecretDetector {
                     guard isCut, !isQuote(byte), !isWordEnd(byte, rest: rest) else { break }
                     index = next
                     end = index
+                    quotedEnd = end
                     continue
                 }
                 enclosing = nil
+                quotedEnd = index
                 index = next
-                guard index < bytes.endIndex, isGlued(at: index, in: bytes) else {
+                guard index < bytes.endIndex,
+                    isGlued(at: index, takesCode: rest == .shell, in: bytes)
+                else {
                     isClosedAtEnd = true
                     break
                 }
@@ -69,12 +105,14 @@ extension SecretDetector {
                 let isANSI =
                     byte == UInt8(ascii: "'") && index > bytes.startIndex
                     && bytes[bytes.index(before: index)] == UInt8(ascii: "$")
-                guard let close = closingQuote(behind: index, isANSI: isANSI, in: bytes) else {
-                    break
-                }
+                guard
+                    let close = closingQuote(
+                        behind: index, isANSI: isANSI, in: bytes, failed: &failedSearches)
+                else { break }
                 segments += 1
                 index = bytes.index(after: close)
                 end = index
+                quotedEnd = end
             } else if isWordEnd(byte, rest: rest) {
                 break
             } else if byte == UInt8(ascii: "\\"), next < bytes.endIndex {
@@ -82,9 +120,17 @@ extension SecretDetector {
                 index = bytes.index(after: next)
                 end = index
             } else {
+                parentheses.read(byte)
                 index = next
                 end = index
             }
+        }
+        // A parenthesis the word never opened closes a substitution around the command.
+        while parentheses.unopened > 0, end > quotedEnd,
+            bytes[bytes.index(before: end)] == UInt8(ascii: ")")
+        {
+            bytes.formIndex(before: &end)
+            parentheses.unopened -= 1
         }
         guard end > fragment.upperBound else { return nil }
         // A quote that closes the one around the value stays outside, as in `'ab'\''cd'`.
@@ -109,9 +155,12 @@ extension SecretDetector {
         // `$'ab cd'` is one quoted word: its content is the value.
         var opening = start
         if opening < end, bytes[opening] == UInt8(ascii: "$") { bytes.formIndex(after: &opening) }
+        var failedSearches = FailedQuoteSearches()
         if segments == 1, !isClosedAtEnd, opening < last, isQuote(bytes[opening]),
             bytes[last] == bytes[opening],
-            closingQuote(behind: opening, isANSI: opening != start, in: bytes) == last
+            closingQuote(
+                behind: opening, isANSI: opening != start, in: bytes, failed: &failedSearches)
+                == last
         {
             return bytes.index(after: opening)..<last
         }
@@ -129,7 +178,9 @@ extension SecretDetector {
     }
 
     /// Whether the word goes on at `index`, right behind a closing quote.
-    private static func isGlued(at index: String.Index, in bytes: String.UTF8View) -> Bool {
+    private static func isGlued(
+        at index: String.Index, takesCode: Bool, in bytes: String.UTF8View
+    ) -> Bool {
         let byte = bytes[index]
         let next = bytes.index(after: index)
         if byte == UInt8(ascii: "\\") { return next < bytes.endIndex && isQuote(bytes[next]) }
@@ -139,7 +190,7 @@ extension SecretDetector {
         }
         let scalar = Unicode.Scalar(byte)
         return byte >= 0x80 || scalar.properties.isAlphabetic || ("0"..."9").contains(scalar)
-            || gluedCharacters.contains(byte)
+            || gluedCharacters.contains(byte) || takesCode && codeCharacters.contains(byte)
     }
 
     private static func isQuote(_ byte: UInt8) -> Bool {
@@ -160,20 +211,24 @@ extension SecretDetector {
 
     /// The quote that closes the one at `index`, on the same line.
     private static func closingQuote(
-        behind index: String.Index, isANSI: Bool, in bytes: String.UTF8View
+        behind index: String.Index, isANSI: Bool, in bytes: String.UTF8View,
+        failed: inout FailedQuoteSearches
     ) -> String.Index? {
         let quote = bytes[index]
         let takesEscapes = isANSI || quote == UInt8(ascii: "\"")
+        let kind = FailedQuoteSearches.Kind(quote: quote, takesEscapes: takesEscapes)
+        if let lineEnd = failed.lineEnds[kind], index < lineEnd { return nil }
         var cursor = bytes.index(after: index)
         while cursor < bytes.endIndex {
             let byte = bytes[cursor]
-            if byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") { return nil }
+            if byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") { break }
             if byte == quote { return cursor }
             bytes.formIndex(after: &cursor)
             if takesEscapes, byte == UInt8(ascii: "\\"), cursor < bytes.endIndex {
                 bytes.formIndex(after: &cursor)
             }
         }
+        failed.lineEnds[kind] = cursor
         return nil
     }
 

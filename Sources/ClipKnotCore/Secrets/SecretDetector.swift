@@ -190,8 +190,12 @@ public struct SecretDetector: Sendable {
             var claimIndex = 0
             // A value that goes on may reach over later matches, which are not read again.
             var readUpTo = text.startIndex
+            var failedSearches = FailedQuoteSearches()
             for result in regex.matches(in: text, range: whole) {
-                guard let range = Self.value(of: result, rule: rule, after: readUpTo, in: text)
+                guard
+                    let range = Self.value(
+                        of: result, rule: rule, after: readUpTo, in: text,
+                        failedSearches: &failedSearches)
                 else { continue }
                 readUpTo = range.upperBound
                 guard Self.passes(text[range], check: rule.check) else { continue }
@@ -228,7 +232,8 @@ public struct SecretDetector: Sendable {
     /// The range of the captured value; nil when no group of the rule took part, or when the
     /// value starts in front of `readUpTo`.
     private static func value(
-        of result: NSTextCheckingResult, rule: Rule, after readUpTo: String.Index, in text: String
+        of result: NSTextCheckingResult, rule: Rule, after readUpTo: String.Index, in text: String,
+        failedSearches: inout FailedQuoteSearches
     ) -> Range<String.Index>? {
         for group in rule.groups {
             guard let range = Range(result.range(at: group), in: text), !range.isEmpty else {
@@ -236,7 +241,8 @@ public struct SecretDetector: Sendable {
             }
             guard range.lowerBound >= readUpTo else { return nil }
             if let rest = rule.wordRest,
-                let word = shellWord(startingWith: range, rest: rest, in: text)
+                let word = shellWord(
+                    startingWith: range, rest: rest, in: text, failedSearches: &failedSearches)
             {
                 return word
             }

@@ -54,7 +54,7 @@ extension SecretDetector {
     /// A variable, substitution or placeholder inside a value.
     private static let reference = try! NSRegularExpression(
         pattern:
-            #"\$\$?+\{[^{}]{0,128}+\}|\$\([^()]{0,128}+\)|\{\{[^{}]{0,128}+\}\}|\{[A-Za-z0-9_.]{0,64}+\}|<[^<>]{0,128}+>"#
+            #"\$\$?+\{[^{}]{0,128}+\}|\$\([^()]{0,128}+\)|\{\{[^{}]{0,128}+\}\}|<[^<>]{0,128}+>"#
             + #"|\$\$?+(?:[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)(?![A-Za-z0-9_])"#)
     /// A call on something: `.name(`.
     private static let memberCall = try! NSRegularExpression(
@@ -311,11 +311,11 @@ extension SecretDetector {
         guard value.contains(where: \.isWhitespace), !isPlaceholder(value), !isVariablePath(value),
             !isMarkup(value)
         else { return false }
-        let words = value.split(whereSeparator: \.isWhitespace)
+        let words = phraseWords(value)
         // The key/value rule would read a long first word as the whole value, so `$name` there
         // is as likely the start of a passphrase as a variable.
         if let first = words.first, startsWithName(first),
-            !isConfigurationVariable(first, of: value),
+            !isConfigurationVariable(words, of: value),
             first.prefix(while: { !",;\"'".contains($0) }).count >= minimumValueLength
         {
             return true

@@ -254,6 +254,7 @@ The two key errors show a short menu line ("Recording inactive: Key does not mat
 - **Secrets are parked.** Passwords, tokens and keys that ClipKnot recognises are stored in the Keychain; the database only holds a placeholder and a fingerprint for duplicate detection.
 - **Optional Bitwarden transfer.** If the `bw` command-line client is installed, a parked secret can be handed to your Bitwarden vault. If it is missing and Homebrew is available, the Bitwarden section under Settings → Clipboard offers to install it.
 - **Images are encrypted too, but not scanned for secrets.** Image bytes are stored in the same encrypted database, and a screenshot that shows a password or token is stored as it is; pause capture or ignore the app for sensitive work. Only the text read from an image is checked: if it looks like a secret, it is not stored or searchable. Text recognition can garble characters, so this check cannot catch every secret.
+- **Stored entries are not scanned again.** Clipboard history entries and snippets are checked for secrets when they are stored. A later version that recognises more secrets does not go back over them, so a secret that an earlier version missed stays in the encrypted database until the entry is deleted. "Clean up password remnants …" in the snippet settings only removes what is left behind a placeholder.
 - **Content is never logged.** Error logs contain error descriptions only.
 
 > [!NOTE]

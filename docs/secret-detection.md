@@ -14,6 +14,7 @@ prose. The rules live in [`Sources/ClipKnotCore/Secrets`](../Sources/ClipKnotCor
 | A word with punctuation behind it, after `--password` and a space (except a capitalised word with `!`) | `--password Sommerzeit?`, `--password supersecretword!` | in quotes or with `=`, if it ends in `!` or `?` and has a capital letter or 12 characters |
 | A path behind `--password` and a space | `--password /run/secrets/db` | in quotes, or with `=` |
 | A value starting with `-` behind `--password` and a space | `--password -Ab3xyz9q` | with `=` |
+| `ath`, `erm`, `rint`, `rint0`, `rintf` or `rune` directly behind `-p` of a MySQL client, as they are options of `find` | `find /var/lib/mysql -print` | `mysql -p'rune'`, `mysql --password=rune` |
 
 ## URLs
 
@@ -34,7 +35,23 @@ Percent-encoded characters (`%2F`, `%20`) are recognised.
 | `$name/…` outside single quotes, behind a key or `--password` | `password: $data/key` | the shell inserts a variable there |
 | `'$NAME/…'` in capitals | `'$HOME/.config/token'` | reads as a path |
 | `%NAME%` in one letter case and `$env:NAME` | `-p%SECRET%` | cmd and PowerShell insert a variable there |
-| `-p$name:1234` where the name says port | `mysql -p$DB_PORT:3306` | reads as a published port |
+| `$ENV{'NAME'}` and PHP's `{$name['key']}` or `{$name->property}` | `"mysql://u:{$config['pw']}@host"` | Perl and PHP insert a variable there |
+| `-p$name:1234` where the name is a [port name](#port-names) | `mysql -p$DB_PORT:3306` | reads as a published port |
+
+### Port names
+
+A variable name counts as a port name when it starts with the word `port`, or holds it in one of
+these places:
+
+| Form | Examples |
+| --- | --- |
+| at the start, in any letter case | `PORT`, `port`, `portNumber` |
+| behind `db`, `host`, `my`, `mysql`, `sql`, `server`, `local` or `container` at the start, in any letter case | `dbport`, `MYPORT`, `HOSTPORT` |
+| behind `_`, also with one of these prefixes in between | `DB_PORT`, `app_port`, `app_dbport` |
+| as a camel-case word with a capital `P` | `dbPort`, `appPort` |
+
+No lowercase letter may follow `port`. So `$ports`, `$Passport`, `$import`, `$support` and
+`$appport` are no port names, and `-p$Passport:2024` is reported as a password.
 
 ## Variables in single quotes
 

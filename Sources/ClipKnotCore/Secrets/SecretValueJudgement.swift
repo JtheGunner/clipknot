@@ -11,17 +11,20 @@ extension SecretDetector {
     /// Compose and Makefiles write `$$NAME` for a variable the shell reads later.
     private static let variablePlaceholder = try! NSRegularExpression(
         pattern: #"^\$(?:\$?+(?:[A-Z_][A-Z0-9_]*|[a-z_][a-z0-9_]*)|[0-9]{1,2})"#)
-    /// A variable of PowerShell (`$env:NAME`) or cmd (`%NAME%`, in a single letter case like
-    /// `$NAME`).
-    private static let windowsVariable = try! NSRegularExpression(
+    /// A variable of PowerShell (`$env:NAME`), Perl (`$ENV{'NAME'}`) or cmd (`%NAME%`, in a
+    /// single letter case like `$NAME`).
+    private static let environmentVariable = try! NSRegularExpression(
         pattern: #"^(?:\$(?i:env):[A-Za-z_][A-Za-z0-9_]*+"#
+            + #"|\$ENV\{(["']?+)[A-Za-z_][A-Za-z0-9_]*+\1\}"#
             + #"|%(?:[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)%)"#)
-    /// `{name}`, `%s`, `%(name)s`, `#{…}` and `\(…)`.
+    /// `{name}`, `%s`, `%(name)s`, `#{…}`, `\(…)` and PHP's `{$name['key']}`.
     private static let templateMarker = try! NSRegularExpression(
         pattern: #"^(?:\{[A-Za-z0-9_.]{0,64}+\}|%(?:\([A-Za-z0-9_.]{1,64}+\))?[sd]"#
             + #"|#\{[^{}]{0,128}+\}|\\\([^()]{0,128}+(?:\([^()]{0,128}+\)[^()]{0,64}+)?\)"#
             // `{config['password']}`, `{os.getenv("PW")}`.
-            + #"|\{[A-Za-z_][A-Za-z0-9_.]{0,64}+[\[(][^{}]{0,128}(?<=[\])])\})"#)
+            + #"|\{[A-Za-z_][A-Za-z0-9_.]{0,64}+[\[(][^{}]{0,128}(?<=[\])])\}"#
+            + #"|\{\$[A-Za-z_][A-Za-z0-9_]*+"#
+            + #"(?:->[A-Za-z_][A-Za-z0-9_]*+|\[[^\[\]{}]{0,64}+\]){0,16}+\})"#)
     /// A path below a variable: `${HOME}/.aws/credentials`, `$(pwd)/token`.
     private static let variablePath = try! NSRegularExpression(
         pattern: #"^\$\$?+(?:\{[^{}]{0,128}+\}|\([^()]{0,128}+\)"#
@@ -105,7 +108,7 @@ extension SecretDetector {
     static func isPlaceholder(_ value: Substring) -> Bool {
         if isSingleQuotedLiteral(value) { return false }
         if let first = value.first, "$%".contains(first),
-            let rest = rest(of: String(value), behind: windowsVariable),
+            let rest = rest(of: String(value), behind: environmentVariable),
             !isEmphasised(rest) && rest.allSatisfy(trailingPunctuation.contains)
                 || isURLHost(rest, behind: value)
         {

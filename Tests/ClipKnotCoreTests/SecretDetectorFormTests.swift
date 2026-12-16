@@ -413,6 +413,12 @@ private let commandLineForms: [Form] = [
     Form("mysql -p", "$Pass" + "port:2024"),
     Form("mysql -p", "$im" + "port:1234"),
     Form("mysql -p", "$sup" + "port:1234"),
+    Form("mysql -p", "$myp" + "ortal:1234"),
+    Form("curl -u $env:DB_USER:", Fake.short, " url"),
+    Form("curl -u \"$env:DB_USER:", Fake.short, "\" url"),
+    Form("mysql -p'", "rune", "' app"),
+    Form("mysql -p", "rune" + Fake.short, " app"),
+    Form("/usr/bin/mysql -p", Fake.short, " -e status"),
 ]
 
 private let commandLineNegatives = [
@@ -457,6 +463,26 @@ private let commandLineNegatives = [
     "\"postgres://u:`get_pw`@h/db\"",
     "\"https://example.com:443<br>sales@example.com\"",
     "git clone https://u:ab&cd@host/r",
+    "\"mysql://root:{$config['pw']}@localhost\"",
+    "\"mysql://root:{$_ENV['PW']}@localhost\"",
+    "\"mysql://root:{$config[\"db\"]['pw']}@localhost\"",
+    "\"mysql://root:{$this->config->pw}@localhost\"",
+    "\"mysql://root:$ENV{'PW'}@localhost\"",
+    "\"mysql://root:$ENV{PW}@localhost\"",
+    "mysql -p$myport:3306",
+    "mysql -p$MYPORT:3306",
+    "curl -u $env:DB_USER:$env:DB_PASS url",
+    "curl -u \"$env:DB_USER:$env:DB_PASS\" url",
+    "curl -u ${env:DB_USER}:${env:DB_PASS} url",
+    "curl -u $env:DB_CREDENTIALS url",
+    "find /var/lib/mysql -print",
+    "find /var/lib/mysql -print0 | xargs -0 ls",
+    "find /var/lib/mysql -type f -printf '%p'",
+    "find /var/lib/mysql -perm 600",
+    "find . -path ./mysql -prune",
+    "find . -path ./mysql -prune -o -print",
+    "find /etc/mysql -path '*/conf.d'",
+    "(find /var/lib/mariadb -print)",
 ]
 
 /// Passwords that begin like a placeholder name: quoted, or starting with an uppercase letter.

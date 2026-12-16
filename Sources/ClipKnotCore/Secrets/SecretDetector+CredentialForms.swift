@@ -23,7 +23,7 @@ extension SecretDetector {
                 // `find -name mysql` and `docker run --name mysql` only name something.
                 notBehind: #"(?:\A|[\s"'(\[,])--?i?name(?:=|[ \t]{1,4})"#)
                 // Behind a space, --password takes no value: MySQL then asks for it.
-                + "(?:-p|--password=)" + shellValue,
+                + "(?:-p" + notFindPrimary + "|--password=)" + shellValue,
             groups: [1, 2, 3], check: .mysqlPassword, trimsLastGroup: true,
             requiredLiterals: [["mysql", "mariadb"]]),
         Rule(
@@ -51,6 +51,10 @@ extension SecretDetector {
             // Not all of "identified": ignoring case, `fi` also matches the ligature "ﬁ".
             requiredLiterals: [["dent"]]),
     ]
+
+    /// What follows `-p` in `-path`, `-perm`, `-print` and `-prune` of `find`, whose path may end
+    /// in the name of a client: `find /var/lib/mysql -print`.
+    private static let notFindPrimary = #"(?!(?:ath|erm|rint[0f]?|rune)(?![^\s;&|<>)]))"#
 
     /// Server and proxy credentials are searched on their own: one command may hold both.
     private static func curlRule(short: String, long: String) -> Rule {
@@ -91,12 +95,18 @@ extension SecretDetector {
     private static let shellValue =
         #"(?:"((?:[^"\\\r\n]|\\.){1,512})"|'([^'\r\n]{1,512})'|"# + unquotedValue + ")"
 
+    /// `$env:` or `${env:NAME}` at the start of a user name, so that its colon is not read as the
+    /// one in front of the password.
+    private static let powerShellUser =
+        #"(?:\$(?i:env):|\$\{(?i:env):[A-Za-z0-9_]{1,64}+\})?+"#
+
     /// `user:password`, quoted as a whole, with a quoted password or unquoted. The user may be
     /// empty.
     private static let curlCredentials =
-        #"(?:"[^":\r\n]{0,128}:((?:[^"\\\r\n]|\\.){1,512})""#
+        #"(?:""# + powerShellUser + #"[^":\r\n]{0,128}:((?:[^"\\\r\n]|\\.){1,512})""#
         + #"|'[^':\r\n]{0,128}:([^'\r\n]{1,512})'"#
-        + #"|[^\s:"'`;&|<>]{0,128}:(?:"((?:[^"\\\r\n]|\\.){1,512})"|'([^'\r\n]{1,512})'|"#
+        + "|" + powerShellUser + #"[^\s:"'`;&|<>]{0,128}:"#
+        + #"(?:"((?:[^"\\\r\n]|\\.){1,512})"|'([^'\r\n]{1,512})'|"#
         + #""((?:[^"\\\r\n]|\\.){1,512})|"# + unquotedValue + "))"
 
     /// `scheme://[user]:password@host`. The password reaches the last `@` before the host; one

@@ -192,25 +192,30 @@ public final class CaptureControl: @unchecked Sendable {
     {
         let scanned = prefix(of: text)
         let range = NSRange(location: 0, length: (scanned as NSString).length)
-        let clock = ContinuousClock()
-        let totalDeadline = clock.now + totalBudget
+        let totalDeadline = threadCPUTime() + totalBudget
         for expression in expressions {
-            let deadline = min(clock.now + patternBudget, totalDeadline)
+            let deadline = min(threadCPUTime() + patternBudget, totalDeadline)
             var result = MatchResult.noMatch
             expression.enumerateMatches(in: scanned, options: [.reportProgress], range: range) {
                 match, flags, stop in
                 if match != nil {
                     result = .matched
                     stop.pointee = true
-                } else if flags.contains(.progress), clock.now > deadline {
+                } else if flags.contains(.progress), threadCPUTime() > deadline {
                     result = .timedOut
                     stop.pointee = true
                 }
             }
             if result != .noMatch { return result }
-            if clock.now > totalDeadline { return .timedOut }
+            if threadCPUTime() > totalDeadline { return .timedOut }
         }
         return .noMatch
+    }
+
+    /// CPU time of the calling thread. The budgets count the work a pattern does, not the time the
+    /// thread waits for a busy machine.
+    static func threadCPUTime() -> Duration {
+        .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)))
     }
 
     /// The first `maximumScannedCharacters` UTF-16 units, never cutting a character in half.

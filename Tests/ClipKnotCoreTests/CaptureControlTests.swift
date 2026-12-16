@@ -110,6 +110,12 @@ import Testing
         #expect(control.rules.patterns.isEmpty)
     }
 
+    @Test func timeSpentWaitingDoesNotCountAgainstThePatternBudget() {
+        let start = CaptureControl.threadCPUTime()
+        Thread.sleep(forTimeInterval: 0.5)
+        #expect(CaptureControl.threadCPUTime() - start < CaptureControl.patternBudget)
+    }
+
     @Test func pausingStaysInEffectWhenSavingFails() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }

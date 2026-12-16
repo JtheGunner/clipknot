@@ -125,6 +125,15 @@ private let sqlUnquotedForms: [Form] = [
     Form("GRANT ALL ON db.* TO 'app'@'%' IDENTIFIED BY ", Fake.short, " WITH GRANT OPTION;"),
     Form("CREATE DATABASE LINK l CONNECT TO app IDENTIFIED BY ", Fake.short, " USING 'db';"),
     Form("sql = \"ALTER USER app IDENTIFIED BY ", Fake.mixed, "\""),
+    // A password that looks like a word needs ";" or a clause no sentence holds.
+    Form("CREATE USER app IDENTIFIED BY ", "zebrafish", ";"),
+    Form("alter user app identified by ", "Zebrafish", " ;"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebrafish", " WITH GRANT OPTION"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebrafish", "\nDEFAULT TABLESPACE users"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebrafish", " QUOTA UNLIMITED ON users"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebrafish", " PASSWORD EXPIRE"),
+    Form("CREATE DATABASE LINK l CONNECT TO app IDENTIFIED BY ", "zebrafish", " USING 'db'"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebraFish"),
 ]
 
 private let keyForms: [Form] = [
@@ -245,6 +254,18 @@ private let sqlNegatives = [
     "Grant access to users identified by email.",
     "Create user accounts identified by email address.",
     "Connect to the server identified by hostname",
+    "Grant access to users identified by email",
+    "Create user accounts identified by email",
+    "Connect to device identified by name\nThen press OK",
+    "Grant access to users identified by UID",
+    "Create user accounts identified by Email",
+    "Grant access to users identified by badge using the portal",
+    "Connect to devices identified by name require a PIN",
+    "Grant access to users identified by role enable it",
+    "Create user accounts identified by email replace old ones",
+    "Create user accounts identified by email profile settings",
+    "Grant access to users identified by email -- see below",
+    "Create user accounts identified by email\"",
 ]
 
 private let keyNegatives = [

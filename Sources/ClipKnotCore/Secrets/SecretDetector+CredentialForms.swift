@@ -54,7 +54,7 @@ extension SecretDetector {
 
     /// What follows `-p` in `-path`, `-perm`, `-print` and `-prune` of `find`, whose path may end
     /// in the name of a client: `find /var/lib/mysql -print`.
-    private static let notFindPrimary = #"(?!(?:ath|erm|rint[0f]?|rune)(?![^\s;&|<>)]))"#
+    private static let notFindPrimary = #"(?!(?:ath|erm|rint[0f]?|rune)(?![^\s;&|<>)"'`]))"#
 
     /// Server and proxy credentials are searched on their own: one command may hold both.
     private static func curlRule(short: String, long: String) -> Rule {

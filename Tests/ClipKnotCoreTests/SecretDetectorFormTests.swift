@@ -483,6 +483,9 @@ private let commandLineNegatives = [
     "find . -path ./mysql -prune -o -print",
     "find /etc/mysql -path '*/conf.d'",
     "(find /var/lib/mariadb -print)",
+    "sh -c \"find /var/lib/mysql -print\"",
+    "ssh host 'find . -path ./mysql -prune'",
+    "Run `find /var/lib/mysql -print0` first.",
 ]
 
 /// Passwords that begin like a placeholder name: quoted, or starting with an uppercase letter.

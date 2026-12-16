@@ -25,6 +25,7 @@ extension SecretDetector {
                 // Behind a space, --password takes no value: MySQL then asks for it.
                 + "(?:-p|--password=)" + shellValue,
             groups: [1, 2, 3], check: .mysqlPassword, trimsLastGroup: true,
+            wordRest: .shell,
             requiredLiterals: [["mysql", "mariadb"]]),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
@@ -33,7 +34,7 @@ extension SecretDetector {
             pattern: #"(?<![A-Za-z0-9_.\-])sshpass(?:\.exe)?"# + space
                 + #"(?:(?:-[vhV]{1,3}|-P(?:"# + space + ")?+" + promptValue + ")" + space
                 + #"){0,4}+-[vhV]{0,3}p(?:"# + space + ")?+" + shellValue,
-            groups: [1, 2, 3], check: .position, trimsLastGroup: true,
+            groups: [1, 2, 3], check: .position, trimsLastGroup: true, wordRest: .shell,
             requiredLiterals: [["sshpass"]]),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
@@ -42,6 +43,7 @@ extension SecretDetector {
                 + #"(?:"(?!\s)((?:[^"\\\r\n]|\\.){1,512})"|'(?!\s)([^'\r\n]{1,512})'|"#
                 + unquotedValue + ")",
             groups: [1, 2, 3], check: .passwordOption, trimsLastGroup: true,
+            wordRest: .shell,
             requiredLiterals: [["--password"]]),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
@@ -52,6 +54,42 @@ extension SecretDetector {
             requiredLiterals: [["dent"]]),
     ]
 
+    /// Assignments the key/value rule reads only in part or not at all. They come before it.
+    static let assignmentRules: [Rule] = [
+        // Quotes escaped inside a string, as in JSON held by JSON.
+        Rule(
+            kind: .keyValueSecret, confidence: .medium,
+            pattern: #"(?i)"# + credentialNamePattern + #"(?:\\{1,3}+["'])?\s{0,8}"#
+                + assignmentOperatorPattern + #"\s{0,8}\\{1,3}+""#
+                + authorizationSchemePattern + #"(?!\s)((?:[^"\\\r\n]|\\[^"\r\n])"#
+                + #"{\#(minimumValueLength),\#(maximumValueLength)}?)\\{1,3}+""#,
+            groups: [1], check: .assignedOrPhrase, requiredLiterals: [["\\\""]]),
+        // `Name=value` right behind the quote of a string or behind a `;` in it: the string or
+        // the next `;` ends the value, not a blank.
+        Rule(
+            kind: .keyValueSecret, confidence: .medium,
+            // A quote behind a word closes a string instead of opening one.
+            pattern: #"(?i)(?<![A-Za-z0-9_])(["'])(?:[^"'\r\n]{0,256};[ \t]{0,8})?"#
+                + credentialNamePattern
+                + #"=(?!\s)((?:(?![ \t][A-Za-z0-9_\-]{1,32}=)[^"'\r\n;\\])"#
+                + #"{\#(minimumValueLength),\#(maximumValueLength)})(?=\1|;)"#,
+            groups: [2], check: .stringAssignment, requiredLiterals: [["="], ["\"", "'"]]),
+        // An env file takes `;` as part of the value, up to the end of the line.
+        Rule(
+            kind: .keyValueSecret, confidence: .medium,
+            pattern: #"(?im)^[ \t]{0,16}+(?:export[ \t]{1,4}+)?"# + credentialNamePattern
+                + #"=([^\s"'`;]{0,512}+(?:(?!;[A-Za-z_][A-Za-z0-9_. ]{0,64}=);"#
+                + #"[^\s"'`;]{0,512}+){1,8}+)(?<!;)(?=[ \t]{0,64}+$)"#,
+            groups: [1], check: .assignmentLine, requiredLiterals: [["="], [";"]]),
+        // A shell assignment whose first part is too short for the key/value rule.
+        Rule(
+            kind: .keyValueSecret, confidence: .medium,
+            pattern: #"(?i)"# + credentialNamePattern
+                + #"=(?:'([^'\r\n]{1,512})(?=')|([^\s"'`;,&|<>\\]{1,512}+)(?=["']))"#,
+            groups: [1, 2], check: .assigned, wordRest: .assigned, requiresWordRest: true,
+            requiredLiterals: [["="], ["'", "\""]]),
+    ]
+
     /// Server and proxy credentials are searched on their own: one command may hold both.
     private static func curlRule(short: String, long: String) -> Rule {
         Rule(
@@ -60,7 +98,8 @@ extension SecretDetector {
                 // Also behind flags without an argument (-sSu).
                 + "(?:-[sSkvLfgiIN#]{0,6}?" + short + "(?:" + space + ")?+|--" + long
                 + "(?:=|" + space + "))" + curlCredentials,
-            groups: [1, 2, 3, 4, 5, 6], check: .position, trimsLastGroup: true,
+            groups: [1, 2, 3, 4, 5, 6, 7], check: .position, trimsLastGroup: true,
+            wordRest: .shell,
             requiredLiterals: [["curl"]])
     }
 
@@ -73,7 +112,7 @@ extension SecretDetector {
         pattern: keywordAssignmentPattern
             + #"(?:""# + authorizationSchemePattern
             + #"(?!\s)((?:[^"\\\r\n]|\\.){\#(minimumValueLength),\#(maximumValueLength)})""#
-            + #"|'"# + authorizationSchemePattern
+            + #"|\$?'"# + authorizationSchemePattern
             + #"(?!\s)([^'\r\n]{\#(minimumValueLength),\#(maximumValueLength)})')"#
             + #"(?![A-Za-z0-9_$])"#,
         groups: [1, 2], check: .quotedPhrase,
@@ -96,6 +135,7 @@ extension SecretDetector {
     private static let curlCredentials =
         #"(?:"[^":\r\n]{0,128}:((?:[^"\\\r\n]|\\.){1,512})""#
         + #"|'[^':\r\n]{0,128}:([^'\r\n]{1,512})'"#
+        + #"|\$'[^':\r\n]{0,128}:((?:[^'\\\r\n]|\\.){1,512})'"#
         + #"|[^\s:"'`;&|<>]{0,128}:(?:"((?:[^"\\\r\n]|\\.){1,512})"|'([^'\r\n]{1,512})'|"#
         + #""((?:[^"\\\r\n]|\\.){1,512})|"# + unquotedValue + "))"
 

@@ -469,7 +469,131 @@ private let placeholderNamePasswordForms: [Form] = [
     Form("secret: \"", "example" + "Secret2024!", "\""),
 ]
 
+/// A `$` in front of one word and a number of three or more digits is a password, not a variable.
+private let dollarNumberForms: [Form] =
+    ["", ".", ":", "]", "}", ">", "="].flatMap { end in
+        [
+            Form("password: ", "$ummer" + "2024" + end),
+            Form("password: \"", "$ummer" + "2024" + end, "\""),
+        ]
+    }.filter { !$0.value.hasSuffix("=") } + [
+        Form("PASSWORD=", "$ummer" + "2024"),
+        Form("password: ", "$ummer" + "2024="),
+        Form("mysql -p", "$ummer" + "2024", " app"),
+    ]
+
+/// Shell words glued together from quoted and unquoted parts, ANSI-C quoting included.
+private let shellWordForms: [Form] = [
+    Form("mysql -p", "abc'def'", " app"),
+    Form("mysql -p'", "ab'\\''cd", "' app"),
+    Form("mysql -p", "abcdefgh'def'", " app"),
+    Form("sshpass -p ", "abc'def'", " ssh h"),
+    Form("sshpass -p '", "ab'\\''cd", "' ssh h"),
+    Form("sshpass -p ", "\"ab\"cd", " ssh h"),
+    Form("tool --password ", "abc1'def2'", " x"),
+    Form("tool --password '", "abcd1234'\\''efgh", "' x"),
+    Form("curl -u a:'", "ab'\\''cd", "' url"),
+    Form("curl -u 'a:", "ab'\\''cd", "' url"),
+    Form("PASSWORD='", "abcd1234'\\''efgh", "'"),
+    Form("PASSWORD=", "abcd1234'efgh'"),
+    Form("PASSWORD=", "abc'defgh1234'"),
+    Form("PASSWORD='", "ab'\\''cdefgh12", "'"),
+    Form("mysql -p$'", "ab cd", "' app"),
+    Form("mysql -p$'", "ab\\'cd", "' app"),
+    Form("sshpass -p $'", "abcd", "' ssh h"),
+    Form("tool --password $'", "Abcd1234", "' x"),
+    Form("curl -u a:$'", "abcd", "' url"),
+    Form("curl -u $'a:", "abcd", "' url"),
+    Form("PASSWORD=$'", "Abcd1234xy", "'"),
+    Form("PASSWORD=$'", "abc def 1234", "'"),
+]
+
+/// Assignments other than a single `:` or `=`, and `;` in an assignment on its own line.
+private let assignmentForms: [Form] = [
+    Form("PASSWORD=", "abc;defgh1234"),
+    Form("export PASSWORD=", "abc;defgh1234"),
+    Form("# env\nDB_PASSWORD=", "abcd1234;efgh", "\nUSER=a"),
+    Form("PASSWORD:=", "Abcd1234x"),
+    Form("PASSWORD := ", "Abcd1234x"),
+    Form("PASSWORD::=", "Abcd1234x"),
+    Form("password := \"", "Abcd1234x", "\""),
+    Form("PASSWORD==", "Abcd1234x"),
+    Form("password == \"", "Abcd1234x", "\""),
+    Form("if password === '", "Abcd1234x", "' {"),
+]
+
+/// Quotes escaped inside a string, as in JSON held by JSON.
+private let escapedQuoteForms: [Form] = [
+    Form("{\\\"password\\\": \\\"", "Abcd1234x", "\\\"}"),
+    Form("{\\\"password\\\":\\\"", "Abcd1234x", "\\\"}"),
+    Form("\"{\\\"password\\\": \\\"", "correct horse 42x", "\\\"}\""),
+    Form("password=\\\"", "Abcd1234x", "\\\""),
+    Form("{\\\"Authorization\\\": \\\"Bearer ", "Abcd1234x", "\\\"}"),
+]
+
+/// Unquoted values with spaces that an outer string ends.
+private let outerStringForms: [Form] = [
+    Form("\"Server=x;Password=", "my pass w0rd", ";Db=y\""),
+    Form("\"PASSWORD=", "correct horse 42x", "\""),
+    Form("-e 'DB_PASSWORD=", "abc defgh1234", "'"),
+    Form("\"password=", "abcd1234 efgh5678", "\""),
+]
+
+private let longValue = String(repeating: "aB3x", count: 200)
+
+private let longForms: [Form] = [
+    Form("password=", longValue),
+    Form("mysql -p", longValue, " app"),
+    Form("tool --password ", longValue),
+    Form("curl -u a:", longValue, " url"),
+    Form("sshpass -p ", longValue, " h"),
+    Form("password: \"", longValue, "\""),
+    Form("\"password=", longValue, "\""),
+]
+
+/// Variables a surrounding string expands, `$$(…)` of Makefiles, and code that only looks like
+/// glued shell words.
+private let expansionNegatives = [
+    "sh -c \"mysql -p'$MYSQL_PWD' app\"",
+    "sh -c \"mysql -p'$pw' app\"",
+    "bash -c \"curl -u 'admin:$PASS' url\"",
+    "ssh h \"sshpass -p '$PASS' ssh x\"",
+    "sh -c \"PASSWORD='$DB_PASSWORD' ./run\"",
+    "\"password='$PASSWORD'\"",
+    "\"Password='$db_password';\"",
+    "sh -c \"psql 'postgres://u:$pass@host'\"",
+    "eval \"export TOKEN='$GITHUB_TOKEN'\"",
+    "mysql -p$$(cat /run/secrets/pw)",
+    "mysql -p\"$$(cat pw)\" app",
+    "sshpass -p $$(cat pw) ssh h",
+    "sshpass -p \"$$(cat pw)\" ssh h",
+    "curl -u a:$$(cat pw) url",
+    "curl -u \"a:$$(cat pw)\" url",
+    "DB_PASSWORD=\"$$(openssl rand -hex 16)\"",
+    "mysql -p$$(PW)",
+    "mysql -p\"$DB_PORT\":3306",
+    "password=\"+password+\"",
+    "url = 'x?password=' + encodeURIComponent(pw1)",
+    "password=\"\"",
+    "if password == confirmPassword {",
+    "token = TOKEN_PREFIX::default()",
+    "TOKEN=$TOKEN_1;run",
+    "Server=x;Password=abc;Timeout=30",
+    "\"token = ? AND user_id = 1\"",
+    "\"password=abc user=bob1\"",
+    "sh -c \"PGPASSWORD=$PGPASS psql -h db1\"",
+    "ssh h \"TOKEN=${TOKEN} ./deploy.sh v2\"",
+    "sh -c \"PGPASSWORD=abc psql -h db1\"",
+    "f\"password={pw} for host1\"",
+    "echo \"x\" token=abc run1 \"y\"",
+    "{\"url\":\"?token=abc\",\"b\":\"c1\"}",
+    String(repeating: " ", count: 1_100) + "{\"url\":\"?token=abc\",\"b\":\"c1\"}",
+    "x = \"token=abc\"+suffix1+\"&y\"",
+]
+
 private let positiveForms: [Form] = [
+    dollarNumberForms, shellWordForms, assignmentForms, escapedQuoteForms, outerStringForms,
+    longForms,
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
     passwordOptionWordForms, chainShapedForms, dollarPasswordForms, commandLineForms,
@@ -535,6 +659,12 @@ private let positiveForms: [Form] = [
 
     @Test(arguments: [nameChainNegatives, variablePathNegatives].flatMap { $0 })
     func ignoresNameChainsAndVariablePaths(text: String) {
+        #expect(values(text) == [])
+        #expect(SnippetAnonymizer().anonymize(text) == text)
+    }
+
+    @Test(arguments: expansionNegatives)
+    func ignoresExpandedVariablesAndCodeThatLooksGlued(text: String) {
         #expect(values(text) == [])
         #expect(SnippetAnonymizer().anonymize(text) == text)
     }
@@ -610,6 +740,11 @@ private let positiveForms: [Form] = [
         String(repeating: "sshpass -p '+x' ", count: 10_000),
         String(repeating: "password=a[", count: 15_000),
         String(repeating: "password=$a/", count: 15_000),
+        String(repeating: "password=abcdefg1'", count: 10_000),
+        String(repeating: "password=\\\"a ", count: 12_000),
+        String(repeating: "\"password=a b ", count: 12_000),
+        "password=" + String(repeating: "abcdefg1", count: 20_000),
+        String(repeating: "mysql -p'a'", count: 12_000),
         // Long ordinary text: no rule may do costly work at every position.
         String(repeating: "some ordinary words in a line.\n", count: 29_000),
     ])

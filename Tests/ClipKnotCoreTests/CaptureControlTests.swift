@@ -110,6 +110,20 @@ import Testing
         #expect(control.rules.patterns.isEmpty)
     }
 
+    @Test func timeSpentWaitingDoesNotCountAgainstThePatternBudget() throws {
+        let harmless = try NSRegularExpression(pattern: "\\w+x")
+        var reports = 0
+        // Short enough that the matching itself stays far below the budget on a slow runner.
+        let text = String(repeating: "a", count: 200)
+        let result = CaptureControl.matchResult(of: [harmless], in: text) {
+            // Longer than the budget of all patterns together, once.
+            if reports == 0 { Thread.sleep(forTimeInterval: 0.4) }
+            reports += 1
+        }
+        #expect(reports > 0, "without a progress report the deadline is never checked")
+        #expect(result == .noMatch)
+    }
+
     @Test func pausingStaysInEffectWhenSavingFails() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }

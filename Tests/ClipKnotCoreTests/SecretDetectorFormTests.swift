@@ -469,11 +469,60 @@ private let placeholderNamePasswordForms: [Form] = [
     Form("secret: \"", "example" + "Secret2024!", "\""),
 ]
 
+/// Passwords that look like a template marker, a placeholder or a name in code, but are none.
+private let lookalikeForms: [Form] = [
+    Form("password: ", "{Summer" + "2024}"),
+    Form("password: \"", "{Sommer" + "2024}!", "\""),
+    Form("password: ", "%s&" + "Rest9abc"),
+    Form("password: ", "{x}&" + "Rest9abc"),
+    Form("password: ", "<x>|" + "Rest9abc"),
+    Form("password: \"", "${VAR}|" + "Rest9abc", "\""),
+    Form("password: ", "your_" + "Abc123X"),
+    Form("password: ", "password" + "Sommer2024!"),
+    Form("password: \"", "Sommer" + "2024)", "\""),
+    Form("password='", "Sommer" + "2024)!", "'"),
+]
+
+/// What still looks like a placeholder or code next to the forms above.
+private let lookalikeNegatives = [
+    "password: {password}",
+    "password: {param1}",
+    "password: {SHA256}",
+    "password=%s&user=x",
+    "url?password={password}&page=2",
+    "url?password=<VALUE>&userId=Ab12",
+    "password=${DB_PASS}|base64",
+    "password={{pw}}&&Retry2x()",
+    "api_key: your_api_key_here",
+    "api_key: your_OAuth2_Token",
+    "password: passwordHash2!",
+    "password: passwordHash2024",
+    "login(password: passwordField2024!)",
+    "password: refreshToken2)",
+    "password: \"%env(APP_SECRET)%\"",
+]
+
+/// Passwords the detector misses, as the README says: each reads like code, a label or markup.
+private let knownLimits = [
+    "password: geheim[Welt]",
+    "password: geheim[12]",
+    "password: geheim?.Welt",
+    "password: \"correct horse battery staple\"",
+    "password: \"Sommer 2024 Berlin\"",
+    "password: <a>Geheim2024</a>",
+    "password: Sommer2024)",
+    "password: \"Sommer(2024)\"",
+    "password: \"(Sommer2024)\"",
+    "password: {summer2024}",
+    "password: %s&geheim",
+    "password: passwordSommer2024",
+]
+
 private let positiveForms: [Form] = [
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
     passwordOptionWordForms, chainShapedForms, dollarPasswordForms, commandLineForms,
-    placeholderNamePasswordForms,
+    placeholderNamePasswordForms, lookalikeForms,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorFormTests {
@@ -537,6 +586,16 @@ private let positiveForms: [Form] = [
     func ignoresNameChainsAndVariablePaths(text: String) {
         #expect(values(text) == [])
         #expect(SnippetAnonymizer().anonymize(text) == text)
+    }
+
+    @Test(arguments: lookalikeNegatives)
+    func ignoresWhatStillReadsLikeAPlaceholderOrCode(text: String) {
+        #expect(values(text) == [])
+    }
+
+    @Test(arguments: knownLimits)
+    func missesTheDocumentedLimits(text: String) {
+        #expect(values(text) == [])
     }
 
     @Test(arguments: positionPlaceholders)

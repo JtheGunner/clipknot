@@ -113,7 +113,8 @@ import Testing
     @Test func timeSpentWaitingDoesNotCountAgainstThePatternBudget() throws {
         let harmless = try NSRegularExpression(pattern: "\\w+x")
         var reports = 0
-        let text = String(repeating: "a", count: 1_000)
+        // Short enough that the matching itself stays far below the budget on a slow runner.
+        let text = String(repeating: "a", count: 200)
         let result = CaptureControl.matchResult(of: [harmless], in: text) {
             // Longer than the budget of all patterns together, once.
             if reports == 0 { Thread.sleep(forTimeInterval: 0.4) }

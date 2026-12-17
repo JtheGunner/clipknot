@@ -153,6 +153,115 @@ wait
 
 Use a new directory for every round; the cache is filled after the first success.
 
+### Stalls in the debug test run
+
+`ci.yml` runs the tests twice: a debug build in parallel and a release build with `--no-parallel`.
+In the parallel run, tests that need milliseconds report minutes. Figures from the hosted `macos-15`
+runner, pushes to `main`:
+
+| Run | Debug step, parallel | Release step, `--no-parallel` |
+| --- | --- | --- |
+| [50089706351](https://github.com/JtheGunner/clipknot/actions/runs/50089706351) | 665 s, 2348 tests | 293 s |
+| [50068087574](https://github.com/JtheGunner/clipknot/actions/runs/50068087574) | 667 s, 2344 tests | 260 s |
+
+In the debug step, most tests report nearly the same duration, whatever they do: the median is 285 s
+in the first run and 301 s in the second. A second, smaller group reports about 400–500 s, and a
+small one, with tests such as `PasteCoordinatorTests` and `BitwardenCLITests`, 535–550 s. Single
+tests compared with the release step:
+
+| Test | Debug step, parallel | Release step, `--no-parallel` |
+| --- | --- | --- |
+| `actionFailsAtOnceWhenTheDatabaseCannotBeOpened` | 291–301 s | 0.001 s |
+| `hostileHTMLOfTheSizeLimitIsVettedQuickly` | 285–301 s | 6 s |
+| `adversarialLargeInputsTerminate` | 590–640 s | 39–46 s |
+| `repeatedOpenersStayLinear` | 658–660 s | 2 s |
+
+**Cause.** swift-testing starts nearly all tests of a bundle at once, and they share the few threads
+of Swift's cooperative pool. A synchronous test keeps its thread until it returns, so every other
+started test waits in the queue, also each time it resumes after an `await`. The reported duration
+includes that wait. The first assumption was that only a few long compute tests cause it:
+`adversarialLargeInputsTerminate`, `adversarialMegabyteInputsTerminate` and
+`repeatedOpenersStayLinear`. The measurements confirm only part of that: these tests make the wait
+longer, but it stays without them.
+
+Measured with the debug build on an M4 Max (16 logical cores, macOS 27.3, Swift 6.4.4). Other work
+ran on the Mac: the load average was between 3.7 and 12.4 at the start of the runs. "Total" adds up
+the four test bundles; "median" is the median of the durations that the tests report.
+
+| Debug run | Runs | Total | CPU time, user + system | Median | `actionFailsAtOnce…` | `hostileHTML…` |
+| --- | --- | --- | --- | --- | --- | --- |
+| Parallel | 4 | 115–118 s | 463–509 s + 96–130 s | 21–27 s | 23–27 s | 23–27 s |
+| Parallel, without the compute tests | 2 | 54–58 s | 210 s + 110–118 s | 20 s | 20 s | 20 s |
+| `--no-parallel` | 2 | 339–353 s | 295–308 s + 7 s | under 0.01 s | 0.001 s | 5 s |
+| Parallel, one pool thread | 3 | 322–330 s | 299–307 s + 7 s | 135–140 s | 142–174 s | 136–140 s |
+| Parallel, one pool thread, without the compute tests | 1 | 129 s | 112 s + 6 s | 101 s | 101 s | 101 s |
+| Parallel, at most 3 tests at a time | 1 | 143 s | 335 s + 8 s | 14 s | 18 s | 49 s |
+
+- With one pool thread, the run needs as much CPU time as with `--no-parallel`, but the median rises
+  from milliseconds to more than two minutes. The pattern is the one from CI: most tests report
+  nearly the same duration, and the median is a bit less than half of the total (41–43 % here,
+  43–45 % on CI).
+- The wait is outside the measured code. For each of the 8 inputs of
+  `hostileHTMLOfTheSizeLimitIsVettedQuickly`, the measured block took 0.2–1.7 s, and the CPU time of
+  its thread differed by less than 5 ms, while the test reported 23 s. The measured block of
+  `actionFailsAtOnceWhenTheDatabaseCannotBeOpened` contains an `await` and took 6.6 s instead of
+  1 ms.
+- The high system time of the parallel runs has a second cause: a sample of the process shows most
+  pool threads waiting for the mutex of SQLite's allocator (`sqlite3Malloc`), because many tests open
+  a database at the same time. With at most 3 tests at a time it disappears.
+
+Not confirmed: the local runs do not reproduce the absolute times from CI. The hosted runner has
+fewer and slower cores than this Mac, and one pool thread is only a stand-in for that. The
+measurements also do not explain why the measured block of
+`hostileHTMLOfTheSizeLimitIsVettedQuickly` once exceeded its limit on CI: it has no `await`, so only
+a thread that gets no CPU time would slow it down.
+
+Two failed runs had causes of their own, which have been addressed since:
+
+- [49998467846](https://github.com/JtheGunner/clipknot/actions/runs/49998467846), debug step: the
+  test process ended with signal 13 (`SIGPIPE`), and `stalledReaderIsDroppedWhileTheReplyIsSent`
+  failed. The script server now skips a client that left before its turn, and the test waits longer
+  in debug builds (676f59c).
+- [49994830158](https://github.com/JtheGunner/clipknot/actions/runs/49994830158), release step:
+  `SecretDetectorFormTests.staysFastOnLargeInput` exceeded its limit. The release run is serial, so
+  the stall is not the reason. Values that start with a dollar sign are now judged without a search
+  (380be5a).
+
+**Consequence for tests.** Only the release run enforces time limits. Compare a measured duration
+with `PerformanceBudget.limit(_:)`, or with `enforcedLimit(_:)` in `ClipKnotCommandLineTests`; in a
+debug build both return a whole day. The debug run still checks that the test ends with the right
+result. For the time a test waits for an event, use `PerformanceBudget.waitSeconds(_:)`.
+
+To repeat the measurements, build once and run one variant at a time:
+
+```sh
+swift build --build-tests
+heavy="adversarialLargeInputsTerminate|adversarialMegabyteInputsTerminate|repeatedOpenersStayLinear"
+
+/usr/bin/time -l ./scripts/test.sh --skip-build                  # parallel
+/usr/bin/time -l ./scripts/test.sh --skip-build --skip "$heavy"  # without the compute tests
+/usr/bin/time -l ./scripts/test.sh --skip-build --no-parallel
+
+# One thread per priority in the cooperative pool
+LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 /usr/bin/time -l ./scripts/test.sh --skip-build \
+  --skip aLargeCleanWordIsRead
+LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 /usr/bin/time -l ./scripts/test.sh --skip-build \
+  --skip "aLargeCleanWordIsRead|$heavy"
+
+# At most 3 tests at a time
+SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=3 /usr/bin/time -l ./scripts/test.sh --skip-build
+```
+
+> [!WARNING]
+> With one pool thread, always skip `aLargeCleanWordIsRead`. Vision waits for work that needs a
+> second pool thread, so the test never ends. It also keeps `VisionTestLock`, which blocks the tests
+> of every other job on the Mac.
+
+**Possible follow-up.** With `--no-parallel` the debug step would report real durations, and no test
+would wait for another one. On this Mac the run then takes about three times as long as in parallel;
+the effect on the hosted runner is not measured. A limit on the number of parallel tests keeps
+part of the speed, but the variable for it is experimental.
+
 ## Pull requests from forks
 
 This repository is public, so anyone can open a pull request from a fork. The workflows select the

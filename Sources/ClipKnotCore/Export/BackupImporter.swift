@@ -27,13 +27,14 @@ public struct BackupImportReport: Sendable, Equatable {
 /// Reads a backup written by `DataExporter` and merges it into the database. Importing the same
 /// file twice adds nothing: clipboard copies are matched by text and time, snippets by their
 /// variant texts, notes by creation time and text, pasteboards by name and templates by name and
-/// text. Stored data changes in two cases: a copy that is new here can set the pin and star of its
-/// entry and shows the entry again if it was deleted, and a snippet that gets a new variant takes
-/// the comment in the file. An entry that is already in a pasteboard keeps its shortcut, or stays
-/// without one. A text the detector flags is skipped, whatever the file says, so an edited file
-/// cannot bring a secret in as plain text. Clipboard entries are identified by the hash computed
-/// from their content, not by the one in the file, which older backups made from the exact bytes.
-/// Snippet variants the import creates take their copy count and last copy from the file.
+/// text. An entry that is already in a pasteboard keeps its shortcut, or stays without one. Other
+/// stored data can change: for example, a copy that is new here can set the pin and star of its
+/// entry and shows the entry again if it was deleted, and a manual variant in the file makes the
+/// stored snippet a manual one. A text the detector flags is skipped, whatever the file says, so
+/// an edited file cannot bring a secret in as plain text. Clipboard entries are identified by the
+/// hash computed from their content, not by the one in the file, which older backups made from the
+/// exact bytes. Snippet variants the import creates take their copy count and last copy from the
+/// file.
 public struct BackupImporter: Sendable {
     public static let maximumFileBytes = 1_000_000_000
 

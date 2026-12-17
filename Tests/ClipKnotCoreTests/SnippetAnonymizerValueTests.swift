@@ -93,11 +93,39 @@ private let specificRules: [Case] = [
     Case("token: \(Fake.github) \(Fake.tail)", "token: <VALUE>"),
 ]
 
+/// Passwords that start like a message or code: what follows them must not stay readable.
+private let messageLikeStarts = ["Password*", "Passwort*", "%d-Words", "process.env.X!"]
+
+private let behindMessageLikeStarts: [Case] = messageLikeStarts.flatMap { start in
+    [
+        Case("password: \(start) \(Fake.tail)", "password: <VALUE>"),
+        Case("DB_PASSWORD=\(start);\(Fake.tail)", "DB_PASSWORD=<VALUE>"),
+        Case("DB_PASSWORD=\(start),\(Fake.tail)", "DB_PASSWORD=<VALUE>"),
+    ]
+}
+
+/// A field label or format without prose behind it may be a password.
+private let messageLikeValuesAlone: [Case] = [
+    Case("DB_PASSWORD=Password*", "DB_PASSWORD=<VALUE>"),
+    Case("password: Password*", "password: <VALUE>"),
+    Case("password: \"Password*\"", "password: \"<VALUE>\""),
+    Case("password=%d-Geheimnis!", "password=<VALUE>"),
+    Case("DB_PASSWORD=Password* docker compose up", "DB_PASSWORD=<VALUE> docker compose up"),
+]
+
+private let replacements: [Case] = [
+    unquoted, quoted, surroundings, specificRules, behindMessageLikeStarts, messageLikeValuesAlone,
+].flatMap { $0 }
+
 private let harmless: [String] = [
     "echo \"Password: \"; read -s DB_PASS_INPUT",
     "grep -r 'password=\"' Sources/Main",
     "read -p 'Enter password: ' PW && echo Done",
     "password: Enter your password",
+    "password: Password* required",
+    "passwortLabel: \"Passwort* (Pflichtfeld)\"",
+    "const token = process.env.X!;",
+    "token: process.env.API_TOKEN!,",
     "password: \"\",\nuser: \"Someone Else\"",
     "DB_PASSWORD=<VALUE> ./scripts/test.sh --filter Core",
     "export PASSWORD=<VALUE>; echo done",
@@ -111,13 +139,22 @@ private let harmless: [String] = [
 @Suite struct SnippetAnonymizerValueTests {
     private let anonymizer = SnippetAnonymizer()
 
-    @Test(arguments: unquoted + quoted + surroundings + specificRules)
+    @Test(arguments: replacements)
     fileprivate func replacesTheWholeValue(sample: Case) {
         let once = anonymizer.anonymize(sample.input)
 
         #expect(once == sample.expected)
         #expect(anonymizer.anonymize(once) == once)
         #expect(SecretDetector().detect(in: once).isEmpty)
+    }
+
+    /// A documented limit: in quotes behind a key, a message cannot be told from a passphrase.
+    @Test(arguments: [
+        ("token: \"Paste your OAuth2 token\"", "token: \"<VALUE>\""),
+        ("passwordError: \"Password* required\"", "passwordError: \"<VALUE>\""),
+    ])
+    func replacesAQuotedMessageBehindAKey(text: String, expected: String) {
+        #expect(anonymizer.anonymize(text) == expected)
     }
 
     @Test(arguments: harmless)

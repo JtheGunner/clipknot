@@ -23,7 +23,7 @@ extension SecretDetector {
                 // `find -name mysql` and `docker run --name mysql` only name something.
                 notBehind: #"(?:\A|[\s"'(\[,])--?i?name(?:=|[ \t]{1,4})"#)
                 // Behind a space, --password takes no value: MySQL then asks for it.
-                + "(?:-p|--password=)" + shellValue,
+                + "(?:-p" + notFindPrimary + "|--password=)" + shellValue,
             groups: [1, 2, 3], check: .mysqlPassword, trimsLastGroup: true,
             requiredLiterals: [["mysql", "mariadb"]]),
         Rule(
@@ -45,12 +45,62 @@ extension SecretDetector {
             requiredLiterals: [["--password"]]),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
-            pattern: #"(?i)(?<![A-Za-z0-9_])identified\s{1,16}by\s{1,16}"#
+            pattern: #"(?i)(?<![A-Za-z0-9_])"# + identifiedByPattern
+                + #"\s{1,16}(?:password\s{1,16})?"#
                 + #"(?:'((?:[^'\\\r\n]|''|\\.){1,512})'|"((?:[^"\\\r\n]|""|\\.){1,512})")"#,
             groups: [1, 2], check: .position,
             // Not all of "identified": ignoring case, `fi` also matches the ligature "ﬁ".
             requiredLiterals: [["dent"]]),
+        Rule(
+            kind: .keyValueSecret, confidence: .medium,
+            pattern: unquotedSQLPassword, groups: [1, 2], check: .position,
+            requiredLiterals: [["dent"]]),
     ]
+
+    /// What follows `-p` in `-path`, `-perm`, `-print` and `-prune` of `find`, whose path may end
+    /// in the name of a client: `find /var/lib/mysql -print`.
+    private static let notFindPrimary = #"(?!(?:ath|erm|rint[0f]?|rune)(?![^\s;&|<>)"'`]))"#
+
+    /// `IDENTIFIED BY`, also with the authentication plugin: `IDENTIFIED WITH <plugin> BY`.
+    static let identifiedByPattern =
+        #"identified\s{1,16}(?:with\s{1,16}(?:'\w{1,64}'|"\w{1,64}"|`\w{1,64}`|\w{1,64}+)"#
+        + #"\s{1,16})?by"#
+
+    /// A name in SQL, bare or quoted.
+    private static let sqlName =
+        #"(?:"[^"\r\n]{1,128}"|'[^'\r\n]{1,128}'|`[^`\r\n]{1,128}`|[\p{L}\p{N}_$#]{1,128}+)"#
+
+    /// A character of a password without quotes.
+    private static let sqlPasswordCharacter = #"[\p{L}\p{N}_$#]"#
+
+    /// Letters as a word in a sentence has them: lowercase, capitalised or all capitals.
+    private static let plainWord =
+        #"(?-i:\p{Lu}?+\p{Ll}{1,128}+|\p{Lu}{1,128}+)(?!"# + sqlPasswordCharacter + ")"
+
+    /// What only SQL puts behind a password.
+    private static let sqlOnlyClause =
+        #"(?:(?:default|temporary)\s{1,16}tablespace\b|quota\s{1,16}(?:unlimited\b|\d)"#
+        + #"|password\s{1,16}expire\b|account\s{1,16}(?:un)?lock\b"#
+        + #"|with\s{1,16}(?:grant|admin)\s{1,16}option\b|using\s{1,16}')"#
+
+    /// Oracle's password without quotes. Prose says "identified by" too, so the statement has to
+    /// name the user right in front of it and go on as SQL behind the password. A password that
+    /// looks like a word needs `;` or a clause no sentence holds.
+    private static let unquotedSQLPassword =
+        #"(?i)(?<![A-Za-z0-9_])"#
+        + #"(?:(?:create|alter)\s{1,16}(?:user|role)\s{1,16}(?:if\s{1,16}(?:not\s{1,16})?"#
+        + #"exists\s{1,16})?|(?:grant\s[^;]{0,256}?\sto|connect\s{1,16}to)\s{1,16})"#
+        + sqlName + #"(?:@(?:"# + sqlName + #"|[A-Za-z0-9_.%\-]{1,255}+))?"#
+        + #"\s{1,16}identified\s{1,16}by\s{1,16}"#
+        + "(?:(" + plainWord + ")"
+        + #"(?=[ \t]{0,16};|\s{1,16}"# + sqlOnlyClause + ")"
+        + "|(?!" + plainWord + ")(" + sqlPasswordCharacter + "{1,128}+)"
+        // The end of the statement or line, a closing quote of code around it, or a clause.
+        // A quote that opens a literal (`X'…'`) is none.
+        + #"(?=["'`](?![\p{L}\p{N}"'`])|[ \t]{0,16}(?:;|--|/\*|[\r\n]|\z)"#
+        + #"|\s{1,16}(?:"# + sqlOnlyClause
+        + #"|(?:replace|profile|container|default\s{1,16}(?:role|collation)"#
+        + #"|require|using|enable)\b)))"#
 
     /// Server and proxy credentials are searched on their own: one command may hold both.
     private static func curlRule(short: String, long: String) -> Rule {
@@ -91,12 +141,18 @@ extension SecretDetector {
     private static let shellValue =
         #"(?:"((?:[^"\\\r\n]|\\.){1,512})"|'([^'\r\n]{1,512})'|"# + unquotedValue + ")"
 
+    /// `$env:` or `${env:NAME}` at the start of a user name, so that its colon is not read as the
+    /// one in front of the password.
+    private static let powerShellUser =
+        #"(?:\$(?i:env):|\$\{(?i:env):[A-Za-z0-9_]{1,64}+\})?+"#
+
     /// `user:password`, quoted as a whole, with a quoted password or unquoted. The user may be
     /// empty.
     private static let curlCredentials =
-        #"(?:"[^":\r\n]{0,128}:((?:[^"\\\r\n]|\\.){1,512})""#
+        #"(?:""# + powerShellUser + #"[^":\r\n]{0,128}:((?:[^"\\\r\n]|\\.){1,512})""#
         + #"|'[^':\r\n]{0,128}:([^'\r\n]{1,512})'"#
-        + #"|[^\s:"'`;&|<>]{0,128}:(?:"((?:[^"\\\r\n]|\\.){1,512})"|'([^'\r\n]{1,512})'|"#
+        + "|" + powerShellUser + #"[^\s:"'`;&|<>]{0,128}:"#
+        + #"(?:"((?:[^"\\\r\n]|\\.){1,512})"|'([^'\r\n]{1,512})'|"#
         + #""((?:[^"\\\r\n]|\\.){1,512})|"# + unquotedValue + "))"
 
     /// `scheme://[user]:password@host`. The password reaches the last `@` before the host; one

@@ -331,10 +331,47 @@ private let variablePorts = [
     "docker run --name mysql -p$$DB_PORT:3306/tcp mysql",
 ]
 
+/// Messages whose words around the values are prose.
+private let messagesWithValues = [
+    "\"password_hint\": \"Mindestens %{count} Zeichen\"",
+    "\"token_hint\": \"%{total_count} tokens left\"",
+    "\"password_strength\": \"Password strength: %d%%\"",
+    "\"token_usage\": \"Token %d%% used\"",
+    "\"token_progress\": \"Token %d/%d used\"",
+    "\"token_progress\": \"%d/%d tokens\"",
+    "\"password_hint\": \"Bitte %d-stellig eingeben\"",
+    "\"passwordHint\" = \"%d-stelliger Code\";",
+    "SECRET_MESSAGE=\"Login as $A@$B failed\"",
+    "SECRET_MESSAGE=\"Login as $USER@$HOST failed\"",
+    "\"password_prompt\": \"Password for {user}@{host}:\"",
+    "\"password_prompt\": \"{user}@{host}'s password:\"",
+    "PASSWORD_PROMPT=\"Password for $(whoami): \"",
+    "PASSWORD_PROMPT=\"Password for $(hostname -s) now\"",
+    "PASSWORD_PROMPT=\"Password for $(cmd)\"",
+    "TOKEN_MSG=\"$DATABASE_USER darf nicht leer sein\"",
+    "TOKEN_MSG=\"$DATABASE_PASSWORD is not set\"",
+    "const token = process.env.X!;",
+    "secret: process.env.X!",
+    "token: process.env.API_TOKEN!,",
+    "const apiKey = process.env.API_KEY_V2!;",
+    "secret: import.meta.env.VITE_SECRET_V2!,",
+    "token: \"Paste your OAuth2 token\"",
+    "tokenPlaceholder: \"Paste your OAuth 2.0 token\",",
+    "\"token_label\": \"Dein OAuth2-Token einfügen\"",
+    "passwordError: \"Password* required\",",
+    "\"password\": \"Password* required\"",
+    "password: Password* required",
+    "passwortLabel: \"Passwort* (Pflichtfeld)\"",
+    // A documented limit: the name of a closed substitution with arguments is not judged, also
+    // when it could be a word of a passphrase.
+    "password: \"horse $(tr0ub4dor x) battery\"",
+]
+
 private let ordinaryLines = [
     javaScript, goAndRust, swiftAndCSharp, pythonAndRuby, shellAndConfiguration, helpAndProse,
     namesAndReferences, moreCode, commandsAndURLs, frameworks, operations, nearPositions,
     markupAndMembers, escapedReferences, formatPlaceholdersInPhrases, variablePorts,
+    messagesWithValues,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorCorpusTests {

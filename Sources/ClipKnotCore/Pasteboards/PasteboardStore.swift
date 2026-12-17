@@ -105,7 +105,9 @@ public struct PasteboardStore: Sendable {
     // MARK: - Entries
 
     /// Adds an entry; adding it again changes nothing.
-    public func add(contentID: Int64, to pasteboardID: Int64, now: Date = Date()) throws {
+    /// - Returns: whether the entry is new in the pasteboard.
+    @discardableResult
+    public func add(contentID: Int64, to pasteboardID: Int64, now: Date = Date()) throws -> Bool {
         try database.write { connection in
             try Self.requireExists(pasteboardID, in: connection)
             let known = try connection.query(
@@ -118,6 +120,7 @@ public struct PasteboardStore: Sendable {
                 VALUES (?, ?, ?)
                 """,
                 [.int(pasteboardID), .int(contentID), SQLValue(now)])
+            return connection.changedRowCount > 0
         }
     }
 

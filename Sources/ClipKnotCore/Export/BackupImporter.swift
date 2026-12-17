@@ -24,14 +24,16 @@ public struct BackupImportReport: Sendable, Equatable {
     public var total: Int { clipboardEntries + snippets + notes + pasteboards + templates }
 }
 
-/// Reads a backup written by `DataExporter` and merges it into the database. Nothing is
-/// overwritten and importing the same file twice adds nothing: clipboard copies are matched by
-/// text and time, snippets by their variant texts, notes by creation time and text, pasteboards
-/// by name and templates by name and text. A text the detector flags is skipped, whatever the
-/// file says, so an edited file cannot bring a secret in as plain text. Clipboard entries are
-/// identified by the hash computed from their content, not by the one in the file, which older
-/// backups made from the exact bytes. Snippet variants the import creates take their copy count
-/// and last copy from the file.
+/// Reads a backup written by `DataExporter` and merges it into the database. Importing the same
+/// file twice adds nothing: clipboard copies are matched by text and time, snippets by their
+/// variant texts, notes by creation time and text, pasteboards by name and templates by name and
+/// text. Stored data changes in two cases: a copy that is new here can set the pin and star of its
+/// entry and shows the entry again if it was deleted, and a snippet that gets a new variant takes
+/// the comment in the file. An entry that is already in a pasteboard keeps its shortcut, or stays
+/// without one. A text the detector flags is skipped, whatever the file says, so an edited file
+/// cannot bring a secret in as plain text. Clipboard entries are identified by the hash computed
+/// from their content, not by the one in the file, which older backups made from the exact bytes.
+/// Snippet variants the import creates take their copy count and last copy from the file.
 public struct BackupImporter: Sendable {
     public static let maximumFileBytes = 1_000_000_000
 
@@ -372,6 +374,9 @@ public struct BackupImporter: Sendable {
         into report: inout BackupImportReport
     ) throws {
         let store = PasteboardStore(database: database)
+        // Entries this import added, by pasteboard. Two entries of an older file can be one
+        // stored entry, and only the second may carry the shortcut.
+        var added: [Int64: Set<Int64>] = [:]
         for board in boards {
             let existing = try store.list().first {
                 SearchText.fold($0.name) == SearchText.fold(board.name)
@@ -391,8 +396,11 @@ public struct BackupImporter: Sendable {
             for entry in board.entries {
                 let hash = storedHashes[entry.hash] ?? entry.hash
                 guard let contentID = try contentID(forHash: hash) else { continue }
-                try store.add(contentID: contentID, to: target.id, now: entry.addedAt)
-                if let shortcut = entry.shortcut {
+                if try store.add(contentID: contentID, to: target.id, now: entry.addedAt) {
+                    added[target.id, default: []].insert(contentID)
+                }
+                // An entry that was in the pasteboard before keeps the shortcut it has here.
+                if let shortcut = entry.shortcut, added[target.id]?.contains(contentID) == true {
                     // A shortcut another entry holds stays with that entry.
                     try? store.setShortcut(shortcut, contentID: contentID, in: target.id)
                 }

@@ -7,7 +7,7 @@ breaking the privacy statements of the README?
 Answer: through an encrypted file per Mac in a folder the user chooses, off by default. The app
 needs no account, no new entitlement and no network connection for it. This is a conditional yes:
 the import merge that exists today must not run repeatedly as a sync, because it brings deleted
-data back and resets changed pasteboard shortcuts. Stable identities and deletion records have to
+data back and does not transfer later changes. Stable identities and deletion records have to
 come first. Mac-to-Mac over Bonjour is deferred, CloudKit is rejected as long as there is no
 Developer ID. App Attest is not available on a Mac with any of them.
 
@@ -209,10 +209,10 @@ ClipKnot. The sync key proves only that the other side knows the key.
 ### Conflict resolution: what the existing merge does
 
 [`BackupImporter`](../Sources/ClipKnotCore/Export/BackupImporter.swift) mostly adds what is missing.
-It changes stored data in two cases: it overwrites the shortcut of a pasteboard entry, and a copy
-that is new to this Mac can set the pin and star of its entry and shows the entry again if it was
-deleted. It matches clipboard copies by content hash and time, notes by creation time and text, and
-pasteboards by name.
+Of the data covered here it changes stored data in one case: a copy that is new to this Mac can set
+the pin and star of its entry and shows the entry again if it was deleted. An entry that is already
+in a pasteboard keeps its shortcut. The importer matches clipboard copies by content hash and time,
+notes by creation time and text, and pasteboards by name.
 
 Together with "each Mac writes only its own file" this avoids write conflicts on the files, and
 reading the same file twice in a row adds no data the second time. After a local change in between,
@@ -230,8 +230,8 @@ runs again and again it has these gaps, confirmed by the local check unless mark
 | Notes | Change only the colour | Not transferred. The same holds for position and formatting (from the code) |
 | Notes | Delete a note | It comes back |
 | Pasteboards | Rename, or take an entry out | The old pasteboard comes back with its entry |
-| Pasteboards | Change the shortcut of an entry that both Macs have in the same pasteboard | The import **overwrites** the local shortcut with the one in the file. The old shortcut returns on the Mac that changed it, and two Macs can swap their values (from the code) |
-| Pasteboards | Remove the shortcut of such an entry | Not transferred, and the shortcut comes back from the other Mac's file (from the code) |
+| Pasteboards | Change the shortcut of an entry that both Macs have in the same pasteboard | Not transferred: each Mac keeps its own shortcut (from the code) |
+| Pasteboards | Remove the shortcut of such an entry | Not transferred: the other Mac keeps the shortcut (from the code) |
 | Pasteboards | Give the same shortcut to different entries on both Macs | Each Mac keeps its own: a shortcut that another entry holds is refused (from the code) |
 | Filters | Import the same file again | They are missing from `ExportDocument`. Their own import gives them new IDs and adds " (imported)" to the name. If a filter has a shortcut, the second import is refused as a whole |
 

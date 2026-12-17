@@ -20,7 +20,8 @@ public enum LegacyMigrationError: Error, Equatable, LocalizedError {
             String(
                 localized: """
                     The key of the old Clipkeep database is missing from this Mac's keychain \
-                    (for example after moving to a new Mac). The clipboard cannot be opened.
+                    (for example after copying the data folder to a new Mac without the keychain). \
+                    The clipboard cannot be opened.
                     """)
         case .databaseKeyMismatch:
             String(

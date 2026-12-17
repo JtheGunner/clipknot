@@ -11337,18 +11337,18 @@
         }
       }
     },
-    "The key of the old Clipkeep database is missing from this Mac's keychain (for example after moving to a new Mac). The clipboard cannot be opened." : {
+    "The key of the old Clipkeep database is missing from this Mac's keychain (for example after copying the data folder to a new Mac without the keychain). The clipboard cannot be opened." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Schlüssel der alten Clipkeep-Datenbank fehlt im Schlüsselbund dieses Macs (etwa nach einem Umzug auf einen neuen Mac). Die Zwischenablage lässt sich nicht öffnen."
+            "value" : "Der Schlüssel der alten Clipkeep-Datenbank fehlt im Schlüsselbund dieses Macs (etwa wenn der Datenordner ohne den Schlüsselbund auf einen neuen Mac kopiert wurde). Die Zwischenablage lässt sich nicht öffnen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The key of the old Clipkeep database is missing from this Mac's keychain (for example after moving to a new Mac). The clipboard cannot be opened."
+            "value" : "The key of the old Clipkeep database is missing from this Mac's keychain (for example after copying the data folder to a new Mac without the keychain). The clipboard cannot be opened."
           }
         }
       }

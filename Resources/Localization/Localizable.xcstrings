@@ -2905,22 +2905,6 @@
         }
       }
     },
-    "ClipKnot does not recognise the language of this entry. Please choose one." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ClipKnot erkennt die Sprache dieses Eintrags nicht. Bitte wählen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ClipKnot does not recognise the language of this entry. Please choose one."
-          }
-        }
-      }
-    },
     "ClipKnot is not ready. Open ClipKnot and try again." : {
       "localizations" : {
         "de" : {
@@ -7981,6 +7965,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Please allow it in System Settings under Login Items"
+          }
+        }
+      }
+    },
+    "Please check or choose the language of this entry." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte prüfe oder wähle die Sprache dieses Eintrags."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please check or choose the language of this entry."
           }
         }
       }

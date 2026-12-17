@@ -42,7 +42,7 @@ struct SnippetLanguageSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Language of the snippet").font(AreaFont.heading)
-            Text("ClipKnot does not recognise the language of this entry. Please choose one.")
+            Text("Please check or choose the language of this entry.")
                 .font(AreaFont.detail)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

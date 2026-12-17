@@ -238,7 +238,7 @@ private enum Matrix {
 
         // Each input takes about 0.13 s at most on an Apple silicon Mac, but 1.12 s was seen on a
         // CI runner, so the limit leaves more room than elsewhere. It still catches a quadratic
-        // scan: without the cache of word ends, five of these inputs take 12 s or more.
+        // scan, which takes many times longer than this on inputs of this size.
         #expect(elapsed < .seconds(PerformanceBudget.limit(3)))
     }
 

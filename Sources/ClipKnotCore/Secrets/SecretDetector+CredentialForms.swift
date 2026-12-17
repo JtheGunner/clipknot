@@ -122,6 +122,12 @@ extension SecretDetector {
     private static let plainWord =
         #"(?-i:\p{Lu}?+\p{Ll}{1,128}+|\p{Lu}{1,128}+)(?!"# + sqlPasswordCharacter + ")"
 
+    /// The name of a column, as a sentence about identifiers ends with it: `user_id`, `userId`.
+    private static let columnName =
+        #"(?-i:[a-z]{1,32}(?:_[a-z]{1,32}){0,3}?"#
+        + #"(?:_(?:id|uuid|guid|name|number|email)|I[dD]|U[uU][iI][dD]|Name|Number|Email))(?!"#
+        + sqlPasswordCharacter + ")"
+
     /// What only SQL puts behind a password.
     private static let sqlOnlyClause =
         #"(?:(?:default|temporary)\s{1,16}tablespace\b|quota\s{1,16}(?:unlimited\b|\d)"#
@@ -130,16 +136,16 @@ extension SecretDetector {
 
     /// Oracle's password without quotes. Prose says "identified by" too, so the statement has to
     /// name the user right in front of it and go on as SQL behind the password. A password that
-    /// looks like a word needs `;` or a clause no sentence holds.
+    /// looks like a word or the name of a column needs `;` or a clause no sentence holds.
     private static let unquotedSQLPassword =
         #"(?i)(?<![A-Za-z0-9_])"#
         + #"(?:(?:create|alter)\s{1,16}(?:user|role)\s{1,16}(?:if\s{1,16}(?:not\s{1,16})?"#
         + #"exists\s{1,16})?|(?:grant\s[^;]{0,256}?\sto|connect\s{1,16}to)\s{1,16})"#
         + sqlName + #"(?:@(?:"# + sqlName + #"|[A-Za-z0-9_.%\-]{1,255}+))?"#
         + #"\s{1,16}identified\s{1,16}by\s{1,16}"#
-        + "(?:(" + plainWord + ")"
+        + "(?:(" + plainWord + "|" + columnName + ")"
         + #"(?=[ \t]{0,16};|\s{1,16}"# + sqlOnlyClause + ")"
-        + "|(?!" + plainWord + ")(" + sqlPasswordCharacter + "{1,128}+)"
+        + "|(?!" + plainWord + "|" + columnName + ")(" + sqlPasswordCharacter + "{1,128}+)"
         // The end of the statement or line, a closing quote of code around it, or a clause.
         // A quote that opens a literal (`X'…'`) is none.
         + #"(?=["'`](?![\p{L}\p{N}"'`])|[ \t]{0,16}(?:;|--|/\*|[\r\n]|\z)"#
@@ -160,8 +166,8 @@ extension SecretDetector {
             requiredLiterals: [["curl"]])
     }
 
-    /// A value with spaces in quotes behind a key. It applies only where the key/value rule did
-    /// not already match the start of the value.
+    /// A value with spaces or `;` in quotes behind a key. It applies only where the key/value rule
+    /// did not already match the start of the value.
     static let quotedPhraseRule = Rule(
         kind: .keyValueSecret, confidence: .medium,
         // A closing quote is not followed by a word; otherwise it is the opening quote of the
@@ -187,10 +193,15 @@ extension SecretDetector {
     private static let shellValue =
         #"(?:"((?:[^"\\\r\n]|\\.){1,512})"|'([^'\r\n]{1,512})'|"# + unquotedValue + ")"
 
-    /// `$env:` or `${env:NAME}` at the start of a user name, so that its colon is not read as the
-    /// one in front of the password.
+    /// `$env:` or `${env:NAME}` at the start of a user name, also behind a Windows domain, so that
+    /// its colon is not read as the one in front of the password.
     private static let powerShellUser =
-        #"(?:\$(?i:env):|\$\{(?i:env):[A-Za-z0-9_]{1,64}+\})?+"#
+        #"(?:(?:(?:\$(?i:env):)?+[A-Za-z0-9_.\-]{1,64}+\\{1,2}+)?"#
+        + #"(?:\$(?i:env):|\$\{(?i:env):[A-Za-z0-9_]{1,64}+\}))?+"#
+    /// The same in a URL, where a password may follow a variable that is called `$env`:
+    /// `$env:` only counts in front of a name and a further colon.
+    private static let powerShellURLUser =
+        #"(?:\$(?i:env):(?=[A-Za-z0-9_]{1,64}+:)|\$\{(?i:env):[A-Za-z0-9_]{1,64}+\})?+"#
 
     /// `user:password`, quoted as a whole, with a quoted password or unquoted. The user may be
     /// empty.
@@ -213,7 +224,7 @@ extension SecretDetector {
         return Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: #"(?<![A-Za-z0-9+.\-])"# + scheme + position
-                + #"[^\s/?#:\[\]"'<>`;&|]{0,256}+:"#
+                + powerShellURLUser + #"[^\s/?#:\[\]"'<>`;&|]{0,256}+:"#
                 + "([^\(excluded)@]{0,512}(?:@[^\(excluded)@?#]{0,128}(?=@)){0,4}+)"
                 // `image:tag@sha256:…` names a digest, not a host.
                 + #"@(?!sha\d{3}:)(?=[^\s/@"'])"#,

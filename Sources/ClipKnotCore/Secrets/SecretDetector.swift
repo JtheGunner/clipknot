@@ -15,6 +15,7 @@ public struct SecretDetector: Sendable {
             case urlPassword
             case mysqlPassword
             case passwordOption
+            /// A quoted value with spaces or `;`, which the key/value rule reads only in part.
             case quotedPhrase
             /// Like `assigned`, or like `quotedPhrase` for a value with spaces.
             case assignedOrPhrase
@@ -273,8 +274,11 @@ public struct SecretDetector: Sendable {
                     startingWith: range, rest: rest, in: text, failedSearches: &failedSearches)
             }
             if rule.requiresWordRest { return Value(word: word, captured: nil) }
-            // The `$` of `$'…'` alone is no value to fall back to.
-            if word != nil, text[range] == "$" { return Value(word: word, captured: nil) }
+            // The `$` of `$'…'` alone is no value to fall back to, nor is the start of Perl's
+            // `$ENV{'NAME'}`.
+            if word != nil, ["$", "$ENV{"].contains(text[range]) {
+                return Value(word: word, captured: nil)
+            }
             guard rule.trimsLastGroup, group == rule.groups.last else {
                 return Value(word: word, captured: range)
             }
@@ -334,7 +338,7 @@ public struct SecretDetector: Sendable {
         case .passwordOption:
             passesPasswordOption(value)
         case .quotedPhrase:
-            looksLikeSecretPhrase(value)
+            looksLikeSecretPhrase(value) || looksLikeValueWithSemicolon(value)
         case .assignedOrPhrase:
             looksLikeSecretValueOrPhrase(value)
         case .stringAssignment:

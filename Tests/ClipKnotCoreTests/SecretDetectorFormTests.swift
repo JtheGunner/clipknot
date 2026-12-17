@@ -134,6 +134,11 @@ private let sqlUnquotedForms: [Form] = [
     Form("CREATE USER app IDENTIFIED BY ", "zebrafish", " PASSWORD EXPIRE"),
     Form("CREATE DATABASE LINK l CONNECT TO app IDENTIFIED BY ", "zebrafish", " USING 'db'"),
     Form("CREATE USER app IDENTIFIED BY ", "zebraFish"),
+    // Only a word that ends like the name of a column reads like one.
+    Form("CREATE USER app IDENTIFIED BY ", "zebra_fish"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebra_id", ";"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebra2_id"),
+    Form("CREATE USER app IDENTIFIED BY ", "user_id", "\nDEFAULT TABLESPACE users"),
 ]
 
 private let keyForms: [Form] = [
@@ -266,6 +271,12 @@ private let sqlNegatives = [
     "Create user accounts identified by email profile settings",
     "Grant access to users identified by email -- see below",
     "Create user accounts identified by email\"",
+    // The name of a column at the end of a sentence.
+    "Create user accounts identified by user_id",
+    "Grant access to users identified by account_number",
+    "Create user accounts identified by user_id\nThen continue",
+    "Create user accounts identified by userId",
+    "Grant access to users identified by accountID",
 ]
 
 private let keyNegatives = [
@@ -489,6 +500,14 @@ private let commandLineForms: [Form] = [
     Form("mysql -p", "$myp" + "ortal:1234"),
     Form("curl -u $env:DB_USER:", Fake.short, " url"),
     Form("curl -u \"$env:DB_USER:", Fake.short, "\" url"),
+    Form("curl -u DOMAIN\\$env:USER:", Fake.short, " url"),
+    Form("curl -u DOMAIN\\user:", Fake.short, " url"),
+    Form("curl -u $env:USERDOMAIN\\user:", Fake.short, " url"),
+    Form("\"mysql://$env:DB_USER:", Fake.short, "@localhost\""),
+    Form("\"mysql://${env:DB_USER}:", Fake.short, "@localhost\""),
+    // `$env` is also an ordinary variable, followed by the password.
+    Form("\"mysql://$env:", "Geheim2024", "@localhost\""),
+    Form("mysql -p", "$ENV{'PW'}" + Fake.short, " app"),
     Form("mysql -p'", "rune", "' app"),
     Form("mysql -p", "rune" + Fake.short, " app"),
     Form("/usr/bin/mysql -p", Fake.short, " -e status"),
@@ -548,6 +567,19 @@ private let commandLineNegatives = [
     "curl -u \"$env:DB_USER:$env:DB_PASS\" url",
     "curl -u ${env:DB_USER}:${env:DB_PASS} url",
     "curl -u $env:DB_CREDENTIALS url",
+    "curl -u DOMAIN\\$env:USER:$env:DB_PASS url",
+    "curl -u \"DOMAIN\\$env:USER:$env:DB_PASS\" url",
+    "curl -u $env:USERDOMAIN\\$env:USERNAME:$env:DB_PASS url",
+    "curl -u DOMAIN\\${env:USER}:${env:DB_PASS} url",
+    "\"mysql://$env:DB_USER:$env:DB_PASS@localhost\"",
+    "\"mysql://${env:DB_USER}:${env:DB_PASS}@localhost\"",
+    "mysql://$env:DB_USER:$env:DB_PASS@localhost",
+    "mysql -p$ENV{'PW'}",
+    "mysql -p$ENV{'PW'} app",
+    "mysql -p$ENV{\"PW\"} app",
+    "sshpass -p $ENV{'PW'} ssh h",
+    "curl -u admin:$ENV{'PW'} url",
+    "tool --password $ENV{'DB_PASSWORD'} x",
     "find /var/lib/mysql -print",
     "find /var/lib/mysql -print0 | xargs -0 ls",
     "find /var/lib/mysql -type f -printf '%p'",
@@ -630,6 +662,25 @@ private let assignmentForms: [Form] = [
     Form("PASSWORD==", "Abcd1234x"),
     Form("password == \"", "Abcd1234x", "\""),
     Form("if password === '", "Abcd1234x", "' {"),
+]
+
+/// `;` in a quoted value whose start alone is too short for the key/value rule.
+private let quotedSemicolonForms: [Form] = [
+    Form("TOKEN=\"", "abc;defgh1234", "\""),
+    Form("TOKEN='", "abc;defgh1234", "'"),
+    Form("export TOKEN=\"", "abc;defgh1234", "\" && ./run"),
+    Form("token: \"", "abc;defgh1234", "\""),
+    Form("{\"password\": \"", "Ab;1x;9z", "\"}"),
+]
+
+/// `;` in a quoted text that is code, markup or a list of parameters.
+private let quotedSemicolonNegatives = [
+    "password: \"&Uuml;ber&nbsp;1234\"",
+    "password: \"&lt;Passwort2&gt;\"",
+    "password: \"$PW;$OTHER1234\"",
+    "token: \"a;Path=/;Max=3600\"",
+    "a=\"password=\"+p;b1=\"c\"",
+    "password: \"changeme;changeme2\"",
 ]
 
 /// Comparisons without spaces and a doubled `=` in a string: the operator is not part of the value.
@@ -774,6 +825,8 @@ private let nearMessageForms: [Form] = [
     Form("password: \"", "horse " + "$(sesame2024 battery", "\""),
     // A leading variable in capitals in front of words that do not read as a sentence.
     Form("password: \"", "$SECRET_WORD " + "horse battery", "\""),
+    Form("password: \"", "$SUMMER2024_PW " + "is not mine", "\""),
+    Form("password: \"", "$OAUTH2_SECRET " + "horse battery", "\""),
 ]
 
 /// Passwords that look like a template marker, a placeholder or a name in code, but are none.
@@ -786,6 +839,13 @@ private let lookalikeForms: [Form] = [
     Form("password: \"", "${VAR}|" + "Rest9abc", "\""),
     Form("password: ", "your_" + "Abc123X"),
     Form("password: ", "password" + "Sommer2024!"),
+    Form("{password: ", "password" + "Sommer2024!}"),
+    Form("[password: ", "password" + "Sommer2024!]"),
+    Form("password: ", "password" + "Sommer2024!:"),
+    Form("api_key: ", "your_" + "S3cretKey"),
+    Form("api_key: ", "your_" + "S3Summer2024"),
+    Form("password=", "${PW}|" + "base64Decode7"),
+    Form("password=", "{x}&" + "useTLSv1"),
     Form("password: \"", "Sommer" + "2024)", "\""),
     Form("password='", "Sommer" + "2024)!", "'"),
     Form("{\"user\": \"a\", \"password\": \"", "Sommer" + "2024)", "\"}"),
@@ -803,6 +863,15 @@ private let lookalikeNegatives = [
     "password={{pw}}&&Retry2x()",
     "api_key: your_api_key_here",
     "api_key: your_OAuth2_Token",
+    "api_key: your_S3SecretKey",
+    "token=your_OAuth2Token",
+    "url?password=<pw>&useTLSv1",
+    "url?user=a&password=${PW}&useTLSv1",
+    "url?password={password}&useTLSv1",
+    "password=${PW}|base64Decode",
+    "password={{pw}}|sha256",
+    "password: \"$OAUTH2_CLIENT_SECRET is not set\"",
+    "password: \"$DB1_USER is missing\"",
     "password: passwordHash2!",
     "password: passwordHash2024",
     "login(password: passwordField2024!)",
@@ -829,6 +898,25 @@ private let knownLimits = [
     "password: %s&geheim",
     "password: passwordSommer2024",
     "password: passwordHash2!",
+    "login(password: passwordSommer2024!)",
+    "password: %s&geheim123",
+    "password: {name}&geheim123",
+    "password: <x>&geheim123",
+    "password: ${VAR}|geheim",
+    "url?password={x}&Rest9abc",
+    "CREATE USER app IDENTIFIED BY user_id",
+    "password: \\\"open $esame1 now\\\"",
+    "password: \"open $esame1 now\"",
+    "password: \"{summer}@{winter} horse battery\"",
+    "password: \"{summer}:{winter} horse battery\"",
+    "password: \"{summer}/{winter} horse battery\"",
+    "password: {summer}:{winter} horse battery",
+    "password: \"My Password*\"",
+    "TOKEN=\"abc;defgh=1234\"",
+    "TOKEN=\"abc&amp;defgh1234\"",
+    "TOKEN=\"abc,defgh1234\"",
+    "api_key: your_S3Geheim",
+    "export TOKEN=abc;defgh1234 && ./run",
 ]
 
 /// What docs/secret-detection.md says is recognised next to those limits.
@@ -839,12 +927,18 @@ private let besideKnownLimits = [
     "password: \"Sommer2024 in Berlin\"",
     "password: Ab3(x)Yz9kq",
     "password: \"passwordSommer2024\"",
+    "{password: passwordSommer2024!}",
+    "password: %s&Rest9abc",
+    "password: %s|geheim123",
+    "password: {name}|geheim",
+    "password: \"Password*\"",
+    "CREATE USER app IDENTIFIED BY user_id;",
 ]
 
 private let positiveForms: [Form] = [
     dollarNumberForms, shellWordForms, assignmentForms, escapedQuoteForms, outerStringForms,
     longForms, substitutionForms, codeBehindStringForms, comparisonForms, failedWordForms,
-    assignmentInValueForms,
+    assignmentInValueForms, quotedSemicolonForms,
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, sqlPluginForms,
     sqlHashForms, sqlUnquotedForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
@@ -919,6 +1013,11 @@ private let positiveForms: [Form] = [
     func ignoresExpandedVariablesAndCodeThatLooksGlued(text: String) {
         #expect(values(text) == [])
         #expect(SnippetAnonymizer().anonymize(text) == text)
+    }
+
+    @Test(arguments: quotedSemicolonNegatives)
+    func ignoresSemicolonsInQuotedCodeAndMarkup(text: String) {
+        #expect(values(text) == [])
     }
 
     @Test(arguments: lookalikeNegatives)
@@ -1080,6 +1179,14 @@ private let positiveForms: [Form] = [
         String(repeating: "mysql -p'a'", count: 12_000),
         String(repeating: "password=abcdefg1\\\"x ", count: 12_000),
         String(repeating: "mysql -pabc\\\"x ", count: 12_000),
+        String(repeating: "?password=<x>&Ab1cdefg ", count: 8_000),
+        String(repeating: "&password=<x>&Ab1cdefg", count: 8_000),
+        String(repeating: "token=\"abc;d1;", count: 12_000),
+        String(repeating: "token=\"abc;defgh1234\" ", count: 8_000),
+        String(repeating: "mysql -p$ENV{'x ", count: 10_000),
+        String(repeating: "a://$env:b:", count: 15_000),
+        String(repeating: "curl -u a\\$env:b", count: 10_000),
+        String(repeating: "create user a identified by a_b_c_d ", count: 5_000),
         // Long ordinary text: no rule may do costly work at every position.
         String(repeating: "some ordinary words in a line.\n", count: 29_000),
     ])

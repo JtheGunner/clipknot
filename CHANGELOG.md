@@ -25,6 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - No longer reported as passwords: a `'$VAR'` that surrounding double quotes expand, and `$$(…)` of Makefiles.
 - Also no longer reported as passwords: PHP and Perl variables (`{$config['pw']}`, `$ENV{'PW'}`) in a URL, `$myport:3306` behind `-p`, `curl -u $env:DB_USER:$env:DB_PASS`, and the `find` options behind a path that ends in `mysql` (`find /var/lib/mysql -print`).
 - No longer reported as passwords: messages with slots such as `%{count}`, `%d/%d`, `{user}@{host}` or `$(cmd)`, sentences that start with a variable like `$DATABASE_USER`, `process.env.NAME!`, and UI texts such as "Paste your OAuth2 token" or "Password* required". Snippets are stricter and still replace most quoted messages behind a key.
+- A few more passwords are recognised as secrets: a quoted value with `;` (`TOKEN="abc;defgh1234"`) and `passwordSommer2024!` in front of `}` or `]`.
+- Also no longer reported as passwords: query parameters and encodings behind a placeholder (`?password=<pw>&useTLSv1`, `${PW}|base64Decode`), `your_S3SecretKey`, messages about variables with a digit (`$OAUTH2_CLIENT_SECRET is not set`), sentences that end in "identified by user_id", `$env:NAME` as the user of a URL or behind a Windows domain, and `mysql -p$ENV{'PW'}` without quotes.
 - More passwords in SQL statements are recognised as secrets: behind `IDENTIFIED WITH <plugin> BY`, the hash behind `IDENTIFIED BY PASSWORD`, and a password without quotes behind `CREATE` or `ALTER USER` or `ROLE`, `GRANT … TO` and `CONNECT TO`.
 
 ### Security

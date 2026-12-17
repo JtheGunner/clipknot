@@ -153,8 +153,21 @@ private let harmless: [String] = [
     @Test(arguments: [
         ("token: \"Paste your OAuth2 token\"", "token: \"<VALUE>\""),
         ("passwordError: \"Password* required\"", "passwordError: \"<VALUE>\""),
+        ("label: {password: \"My Password*\"}", "label: {password: \"<VALUE>\"}"),
     ])
     func replacesAQuotedMessageBehindAKey(text: String, expected: String) {
+        #expect(anonymizer.anonymize(text) == expected)
+    }
+
+    /// A documented limit: what is glued to a closing quote goes with the value, also when it is
+    /// code, because it may as well be the rest of a password.
+    @Test(arguments: [
+        ("password=\"abc12345\"?b:c", "password=\"<VALUE>\""),
+        ("password=\"abc12345\"!==b && run", "password=\"<VALUE>\" && run"),
+        ("password=\"abc12345\" ? b : c", "password=\"<VALUE>\" ? b : c"),
+        ("x='?token=abc12345'?b:c", "x='?token=<VALUE>"),
+    ])
+    func replacesWhatIsGluedToTheClosingQuote(text: String, expected: String) {
         #expect(anonymizer.anonymize(text) == expected)
     }
 
@@ -245,6 +258,16 @@ private let harmless: [String] = [
         let elapsed = ContinuousClock().measure { _ = anonymizer.anonymize(text) }
 
         #expect(elapsed < .seconds(PerformanceBudget.limit(1)))
+    }
+
+    /// Every pass only recognises the last key, so the text takes all passes there are. That costs
+    /// a constant factor: about 0.9 s for this size on an Apple silicon Mac in a release build.
+    @Test func staysLinearWhenEveryPassFindsAnotherValue() {
+        let unit = "$(token: \""
+        let text = "password=\"" + String(repeating: unit, count: 32 * 1_024 / unit.utf8.count)
+        let elapsed = ContinuousClock().measure { _ = anonymizer.anonymize(text) }
+
+        #expect(elapsed < .seconds(PerformanceBudget.limit(5)))
     }
 
     /// The `''` inputs of `AssignedValueScanner.closingQuote` at the largest size a snippet can

@@ -38,6 +38,7 @@ Known token formats are still recognised in it.
 | --- | --- | --- |
 | `;` in a value, unless the assignment stands alone on its line without spaces around `=` | `export TOKEN=abc;defgh1234 && ./run`, `TOKEN="abc;defgh1234"` | unquoted and alone on its line |
 | `!`, `#`, `%`, `^`, `*`, `?`, `~` or `-` and what follows, glued behind the closing quote of a value behind a key | `PASSWORD="Ab3xyz9q"-old` | only the part in quotes; behind a command (`mysql -p"…"-old`) the whole word |
+| `.`, `/`, `=` or `:` glued behind the closing quote of a value behind a key, and a full stop, `/`, `=` or `:` that no letter or digit follows | `PASSWORD="Ab3xyz9q".old`, `mysql -p'Ab3xyz9q'.` | only the part in quotes; behind a command, with a letter or digit after it (`mysql -p'…'.old`, `-p"…"/old`), the whole word |
 | The first `=` of a password that starts with one, behind `=` or `:`, when the rest alone does not count | `PASSWORD==secretpassword` | `==`, `===` and `:=` are read as operators |
 | What is glued behind a value, when the whole word does not count, for example because it reads as code | `PASSWORD=Secret2024'(!)'` | only the part in front of the quotes |
 | `=>` | `password => 'Ab3xyz9q'` | with `=` or `:` |

@@ -42,6 +42,7 @@ extension SecretDetector {
     /// These carry a word on in a shell only. Behind a key, the string may as well end in front of
     /// code, as in `password="…"?a:b`.
     private static let codeCharacters = Array("!#%^*?~-".utf8)
+    private static let pathAndOperatorCharacters = Array("./=:".utf8)
 
     /// The value of the whole word that starts with `fragment`; nil when the word ends there.
     static func shellWord(
@@ -191,6 +192,17 @@ extension SecretDetector {
         let scalar = Unicode.Scalar(byte)
         return byte >= 0x80 || scalar.properties.isAlphabetic || ("0"..."9").contains(scalar)
             || gluedCharacters.contains(byte) || takesCode && codeCharacters.contains(byte)
+            || takesCode && isPathOrOperatorBetweenWords(byte, at: next, in: bytes)
+    }
+
+    /// `.`, `/`, `=` and `:` carry a shell word on only when a letter or digit follows:
+    /// `-p'ab'.cd`, but not the full stop that ends a sentence.
+    private static func isPathOrOperatorBetweenWords(
+        _ byte: UInt8, at next: String.Index, in bytes: String.UTF8View
+    ) -> Bool {
+        guard pathAndOperatorCharacters.contains(byte), next < bytes.endIndex else { return false }
+        let following = Unicode.Scalar(bytes[next])
+        return following.properties.isAlphabetic || ("0"..."9").contains(following)
     }
 
     private static func isQuote(_ byte: UInt8) -> Bool {

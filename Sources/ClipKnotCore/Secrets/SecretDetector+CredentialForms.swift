@@ -97,8 +97,9 @@ extension SecretDetector {
     static let shortStartRule = Rule(
         kind: .keyValueSecret, confidence: .medium,
         pattern: #"(?i)"# + credentialNamePattern
-            + #"={1,3}+(?:'([^'\r\n]{1,512})(?=')|([^\s"'`;,&|<>\\]{1,512}+)(?=["']))"#,
-        groups: [1, 2], check: .assigned, wordRest: .assigned, requiresWordRest: true,
+            + #"={1,3}+(?:'([^'\r\n]{1,512})(?=')|"([^"\\\r\n]{1,512})(?=")"#
+            + #"|([^\s"'`;,&|<>\\]{1,512}+)(?=["']))"#,
+        groups: [1, 2, 3], check: .assigned, wordRest: .assigned, requiresWordRest: true,
         requiredLiterals: [["="], ["'", "\""]])
 
     /// What follows `-p` in `-path`, `-perm`, `-print` and `-prune` of `find`, whose path may end

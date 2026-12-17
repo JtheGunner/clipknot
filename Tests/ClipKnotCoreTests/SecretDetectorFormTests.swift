@@ -608,6 +608,14 @@ private let shellWordForms: [Form] = [
     Form("curl -u $'a:", "abcd", "' url"),
     Form("PASSWORD=$'", "Abcd1234xy", "'"),
     Form("PASSWORD=$'", "abc def 1234", "'"),
+    // A short start in double quotes, glued to more quotes or to a plain word.
+    Form("PASSWORD=\"", "abc\"'defgh1234'"),
+    Form("export PASSWORD=\"", "ab\"cdefgh12"),
+    // `.`, `/`, `=` and `:` between a quote and a letter or digit carry the word on.
+    Form("mysql -p", "'Abcd1234'.efgh", " app"),
+    Form("mysql -p", "\"ab\"/cdefgh", " app"),
+    Form("mysql -p", "\"ab\"=cdefgh", " app"),
+    Form("mysql -p", "'Abcd1234':efgh1", " app"),
 ]
 
 /// Assignments other than a single `:` or `=`, and `;` in an assignment on its own line.
@@ -923,6 +931,12 @@ private let positiveForms: [Form] = [
         let filler = "s=\"" + String(repeating: "a", count: 2_000) + "\";"
 
         #expect(values(filler + "f(\"password=\"+userPwd)+\"&a=1\"") == [])
+    }
+
+    @Test func endsTheValueAtAQuoteWhenNoLetterOrDigitFollowsPunctuation() {
+        #expect(values("mysql -p'Abcd1234'.") == ["Abcd1234"])
+        #expect(values("mysql -p\"abcdefgh\"/ app") == ["abcdefgh"])
+        #expect(values("mysql -p'Abcd1234'= app") == ["Abcd1234"])
     }
 
     @Test(arguments: knownLimits)

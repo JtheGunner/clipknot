@@ -88,6 +88,9 @@ extension SecretDetector {
         pattern:
             #"\$\$?+\{[^{}]{0,128}+\}|\$\$?+\([^()]{0,128}+\)|\{\{[^{}]{0,128}+\}\}|<[^<>]{0,128}+>"#
             + #"|\$\$?+(?:[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)(?![A-Za-z0-9_])"#)
+    /// Two names without a separator: `$ecure$ystem`.
+    private static let adjacentNames = try! NSRegularExpression(
+        pattern: #"\$[A-Za-z0-9_]+\$\$?[A-Za-z_]"#)
     /// A call on something: `.name(`.
     private static let memberCall = try! NSRegularExpression(
         pattern: #"\.[A-Za-z_][A-Za-z0-9_]{0,128}+\("#)
@@ -384,9 +387,7 @@ extension SecretDetector {
         else { return false }
         let text = String(value)
         // `$ecure$ystem` and `$$ecure$$ystem` are words, not two variables.
-        if text.range(of: #"\$[A-Za-z0-9_]+\$\$?[A-Za-z_]"#, options: .regularExpression) != nil {
-            return false
-        }
+        if matches(adjacentNames, value) { return false }
         let between = reference.stringByReplacingMatches(
             in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
         return between != text && between.allSatisfy { "-_.:/@,;+=|&\"'\\)]}".contains($0) }
@@ -440,11 +441,19 @@ extension SecretDetector {
     /// say nothing.
     private static func isSingleQuotedLiteral(_ value: Substring) -> Bool {
         guard startsWithName(value), value.endIndex < value.base.endIndex,
-            !isInExpandingString(value)
+            let last = value.base[..<value.startIndex].unicodeScalars.last
         else { return false }
         let following = value.base[value.endIndex]
+        // Every `$` value comes here several times, so the two characters around it decide first:
+        // the rest copies and searches what stands in front. `$` in `quotedUser` also matches in
+        // front of a final line break.
+        let isPossible =
+            last == "'"
+            ? "',;\"".contains(following)
+            : (last == ":" || last.properties.isWhitespace) && "'@".contains(following)
+        guard isPossible, !isInExpandingString(value) else { return false }
         var before = value.base[..<value.startIndex].unicodeScalars.suffix(256)[...]
-        guard before.last == "'" else {
+        guard last == "'" else {
             let opening = String(String.UnicodeScalarView(before))
             guard let user = opening.range(of: quotedUser, options: .regularExpression) else {
                 return false
@@ -452,7 +461,6 @@ extension SecretDetector {
             // In a URL, the host follows the password.
             return following == "'" || (following == "@" && opening[user].contains("://"))
         }
-        guard "',;\"".contains(following) else { return false }
         before.removeLast()
         let statement = String(String.UnicodeScalarView(before)).lowercased()
         return statement.range(

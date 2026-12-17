@@ -1184,6 +1184,7 @@ private let positiveForms: [Form] = [
         String(repeating: "token=\"abc;d1;", count: 12_000),
         String(repeating: "token=\"abc;defgh1234\" ", count: 8_000),
         String(repeating: "mysql -p$ENV{'x ", count: 10_000),
+        String(repeating: "mysql -p$ENV{'PW'} ", count: 10_000),
         String(repeating: "a://$env:b:", count: 15_000),
         String(repeating: "curl -u a\\$env:b", count: 10_000),
         String(repeating: "create user a identified by a_b_c_d ", count: 5_000),

@@ -21,10 +21,11 @@ Developer ID. App Attest is not available on a Mac with any of them.
 | Architecture | arm64 |
 
 The findings come from three sources: the code of this repository, the headers of the macOS 27.3
-SDK, and two local checks outside the repository. One check ran a small program, signed ad hoc with
-the hardened runtime and no entitlements, against the Secure Enclave and App Attest. The other ran
-`DataExporter`, `BackupImporter` and `CustomFilterLibrary` on temporary data that stood for two
-Macs. Nothing was synchronised between two real Macs.
+SDK, and three local checks outside the repository. One check ran a small program, signed ad hoc
+with the hardened runtime and no entitlements, against the Secure Enclave and App Attest. Another
+ran `DataExporter`, `BackupImporter` and `CustomFilterLibrary` on temporary data that stood for two
+Macs. The third stored throwaway items in the login keychain and tried the data protection keychain,
+signed ad hoc and with the self-signed certificate. Nothing was synchronised between two real Macs.
 
 ## Comparison
 
@@ -185,7 +186,7 @@ Developer ID and its release process.
 | Key in the Secure Enclave, its representation kept by the app | **Works** | Local check: a program signed ad hoc created a `SecureEnclave.P256.KeyAgreement` key, and a second process used it to open data sealed for it with HPKE |
 | Binding of that key to the app | **No** | Local check: the second process was a program with another identifier and signature. It only needed the 284-byte representation of the key |
 | Sync key itself in the Secure Enclave | **No** | `SecItem.h`: only 256-bit elliptic curve keys, generated inside; importing is not possible. The enclave can wrap the sync key, not hold it |
-| "This device only" for an item in the login keychain | **No effect** | Local check on macOS 27.3: the item is stored without the attribute, and an invalid value is accepted as well. An item in a copied keychain file could be read with the password of that file, checked on the same Mac |
+| "This device only" for an item in the login keychain | **No effect** | Local check on macOS 27.3, repeated by a test in [`KeychainDatabaseKeyStoreTests`](../Tests/ClipKnotCoreTests/KeychainDatabaseKeyStoreTests.swift): the item is stored without the attribute, and an invalid value is accepted as well. An item in a copied keychain file could be read with the password of that file, checked on the same Mac |
 | Data protection keychain, which honours that attribute | **No** | Local check, ad hoc and self-signed: adding an item fails with -34018 (missing entitlement). With `keychain-access-groups`, macOS ends the program at launch because no provisioning profile matches |
 | Attestation (App Attest) | **No, on any Mac** | `DCAppAttestService.h`: `supported` is false for an app running on a Mac. Local check: `isSupported` is `false`. The header makes no exception for a Developer ID |
 
@@ -395,8 +396,9 @@ background, the other tasks are dropped.
 
 **Secure Enclave, attestation and keychain**
 
-- The check ran with an ad hoc signature on one Mac with Apple silicon. Not tried: the self-signed
-  release certificate, an Intel Mac, and that the representation of a key is useless on another Mac.
+- The Secure Enclave check ran with an ad hoc signature on one Mac with Apple silicon. Not tried
+  for it: the self-signed release certificate, an Intel Mac, and that the representation of a key is
+  useless on another Mac.
 - A permanent Secure Enclave key in the keychain (`kSecAttrIsPermanent`) without entitlements.
   `SecItem.h` derives access groups from entitlements, which suggests that it needs one.
 - That an item in a copied login keychain can be read on another Mac.

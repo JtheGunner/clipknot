@@ -294,6 +294,127 @@ enum NewLanguageExamples {
         #expect(SnippetLanguageDetector.suggestion(for: text) == .plaintext)
     }
 
+    /// Notes, lists and sentences whose shape comes close to a single rule.
+    @Test(arguments: [
+        // TypeScript
+        "The server is down.\n(Cause: unknown)",
+        "(Status: unknown)",
+        "(Note: number of guests may change.)",
+        "Status: unknown;\nCause: unknown;",
+        "export type definitions next week",
+        "export interface design",
+        "declare function names early",
+        "declare global variables",
+        "type A = 'small'\ntype B = 'large'",
+        // JavaScript
+        "export default function of the tool",
+        "Next step:\nexport default settings;",
+        "async function call (see the docs)",
+        "module.exports is an object",
+        "window.location is empty",
+        "document.body is empty",
+        // Python
+        "Everyone is invited,\nexcept:\n- Bob",
+        "Alle kommen,\nexcept:\n  - Bob\n  - Anna",
+        "class schedule:\n  Monday: maths\n  Tuesday: art",
+        "class Schedule:\n  Monday = maths",
+        "class notes:\n  pass the exam",
+        "class list:\n  @anna\n  @bob",
+        "class topics:\n  topic: set theory",
+        "import json\nexport csv",
+        "import requests\nexport forms",
+        "from collections import duties",
+        // C, C++ and C#
+        "long * wide = area",
+        "class notes: public holidays",
+        "using namespace conventions",
+        "private:\ncall mum;\nbuy milk;",
+        "auto repair = expensive",
+        "Use std::vector here",
+        "using Excel;",
+        // CSS and SCSS
+        "$5: coffee and cake;",
+        "content: $HOME\nposition: $TITLE",
+        // Go
+        "package deal\ntype of service",
+        "go running(5km)",
+        // Java
+        "public final exam results;",
+        // Kotlin
+        "suspend fun activities",
+        "fun quiz(Host: Anna)",
+        "data class schedule (see below)",
+        // PHP
+        "$100->200",
+        "public function room (first floor)",
+        // PowerShell
+        "Get-Together",
+        "Get-Together (Samstag)",
+        "Start-Service\nEnd-Service",
+        "Start-Service (neu)",
+        "Start-Service | 5 CHF",
+        // Ruby
+        "if you are late\ncall me\nend",
+        "while waiting\nread a book\nend",
+        "class A < B",
+        "A = { |x| < 1 }",
+        // Rust
+        "panic! (just kidding)",
+        // Swift
+        "guard case closed",
+        "case .pdf files are broken",
+        "import Testing",
+        "#define your goals early",
+        "@property\nplease call me back",
+        "let me: any time is fine",
+        "See the list:\n@use \"good words\"",
+    ])
+    func notesThatResembleOneRuleAreNoCode(text: String) {
+        #expect(SnippetLanguageDetector.suggestion(for: text) == .plaintext)
+    }
+
+    /// Code of languages ClipKnot does not offer, or of one that shares a form with another.
+    @Test(arguments: [
+        ("pub struct Px { width: u32 }", SnippetLanguage.plaintext),
+        ("pub struct Px {\n    width: u32\n}", .plaintext),
+        ("public struct Px { width: 3 }", .plaintext),
+        ("abstract class Px { width: 3 }", .plaintext),
+        ("declare class Px { width: 3 }", .plaintext),
+        ("Px { width: 3 }", .plaintext),
+        ("Rectangle {\n    width: 100\n    color: \"red\"\n}", .plaintext),
+        ("type Box {\n  width: Int\n}", .plaintext),
+        ("if x then\n  print(x)\nend", .plaintext),
+        ("while x > 1\n  x -= 1\nend", .plaintext),
+        ("if test $x = 1\n  echo a\nend", .plaintext),
+        ("module Shapes\nexport area\nend", .plaintext),
+        ("local json = require(\"json\")\nrequire \"setup\"", .plaintext),
+        ("defmodule Demo do\n  def run(x) do\n    x\n  end\nend", .plaintext),
+        ("my $user = shift;\n$user->save();", .plaintext),
+        ("sub save {\n    $count = 1;\n}", .plaintext),
+        ("procedure Show(text: string);\nvar\n  Name: string;", .plaintext),
+        ("for i := 1 to 10 do", .plaintext),
+        ("total := Sum(1, 2);", .plaintext),
+        ("const std = @import(\"std\");", .plaintext),
+        ("pub fn main() !void {\n}", .plaintext),
+        ("var f = (int x) => x + 1;", .plaintext),
+        ("let today: Date = new Date()", .plaintext),
+        ("struct Marker;", .plaintext),
+        ("use std::thread;", .rust),
+        ("match Shape::load() {\n    _ => {}\n}\nlet mut x = 1;", .rust),
+        ("try:\n    run()\nexcept:\n    pass", .python),
+        ("class Color(Enum):\n    RED = 1", .python),
+        ("class Point:\n    x: int\n    y: int = 0", .python),
+        ("from flask import Flask", .python),
+        ("(a: number, b: number) => a + b", .typescript),
+        ("function add(a: number, b: number) {\n  return a + b;\n}", .typescript),
+        ("ul li, .a > b {\n  margin: 0\n}", .css),
+        ("items.map { |item| item.name }", .ruby),
+        ("Get-Date", .powershell),
+    ])
+    func formsSharedWithOtherLanguagesProveNothing(text: String, expected: SnippetLanguage) {
+        #expect(SnippetLanguageDetector.suggestion(for: text) == expected)
+    }
+
     @Test func featuresOfUnrelatedLanguagesCancelEachOther() {
         let python = "def add(a, b):\n    return a + b"
         let rust = "fn main() {\n    let mut x = 5;\n}"
@@ -346,7 +467,8 @@ enum NewLanguageExamples {
         "**", "a::", "a, ", "$a = ", "$a->", "import ", "from a import b, ", "function (", "fn a<",
         "def a(", "class A ", "std::", "public ", "const a ", "| --- ", "a.b.", ":= ", "/*",
         "[[a\n", "a = [\n", "a {", "a {\n", "template <", "func a(b ", "func a(b c, ", "Get-A -",
-        "- [ ] ", "int *", "\t", " ", "\n", "é", "let a: [", "@State(", "FROM a:b ",
+        "- [ ] ", "int *", "\t", " ", "\n", "é", "let a: [", "std::map ", "a(b: string ",
+        "if a := ", "@State(", "FROM a:b ",
         "a:", "case ", "if $", "def a()->", "color: ", "a = new ", "resource \"a\" ",
     ])
     func hostileInputsBelowTheSizeLimitStayFast(unit: String) {

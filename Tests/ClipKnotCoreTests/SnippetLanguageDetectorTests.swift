@@ -1,0 +1,364 @@
+import Foundation
+import Testing
+
+@testable import ClipKnotCore
+
+struct LanguageExample: Sendable, CustomTestStringConvertible {
+    let language: SnippetLanguage
+    let text: String
+
+    init(_ language: SnippetLanguage, _ text: String) {
+        self.language = language
+        self.text = text
+    }
+
+    var testDescription: String { "\(language.rawValue): \(text.prefix(60))" }
+}
+
+/// Texts the detector recognises as one of the languages that automatic capture leaves alone.
+/// The capture and backfill tests use them as well.
+enum NewLanguageExamples {
+    /// The languages the detector adds to the three of `SnippetFilter`.
+    static let languages = Set(SnippetLanguage.allCases)
+        .subtracting([.shell, .sql, .yaml, .plaintext])
+
+    static let positive: [LanguageExample] = [
+        LanguageExample(
+            .c,
+            "#include <stdio.h>\n\nint main(void) {\n    printf(\"hello\\n\");\n    return 0;\n}"),
+        LanguageExample(.c, "typedef struct node {\n    struct node *next;\n    int id;\n} node;"),
+        LanguageExample(.c, "#define MAX_ITEMS 20\nint items[MAX_ITEMS];"),
+        LanguageExample(
+            .csharp,
+            "using System;\n\nnamespace Demo.App;\n\npublic class Program\n{\n"
+                + "    static void Main(string[] args)\n    {\n        Console.WriteLine(\"hi\");\n    }\n}"
+        ),
+        LanguageExample(.csharp, "public string Name { get; set; }"),
+        LanguageExample(
+            .cpp,
+            "#include <iostream>\n\nint main() {\n    std::cout << \"hi\" << std::endl;\n    return 0;\n}"
+        ),
+        LanguageExample(
+            .cpp, "template <typename T>\nT largest(T a, T b) {\n    return a > b ? a : b;\n}"),
+        LanguageExample(.cpp, "#include <stdio.h>\n#include \"x.h\"\nauto total = sum(1, 2);"),
+        LanguageExample(.css, ".button {\n  color: red;\n  padding: 4px 8px;\n}"),
+        LanguageExample(.css, "a:hover { text-decoration: underline; }"),
+        LanguageExample(
+            .css, "/* narrow */\n@media (max-width: 600px) {\n  body {\n    margin: 0;\n  }\n}"),
+        LanguageExample(
+            .dockerfile,
+            "FROM node:20 AS build\nWORKDIR /app\nCOPY package.json package-lock.json ./\n"
+                + "RUN npm ci\nCMD [\"node\", \"server.js\"]"),
+        LanguageExample(
+            .dockerfile, "# syntax=docker/dockerfile:1\nARG VERSION=3.20\nFROM alpine:${VERSION}"),
+        LanguageExample(
+            .go,
+            "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hi\")\n}"),
+        LanguageExample(.go, "func add(a int, b int) int {\n\treturn a + b\n}"),
+        LanguageExample(.go, "res, err := client.Do(req)\nif err != nil {\n\treturn err\n}"),
+        LanguageExample(
+            .hcl,
+            "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"demo-logs\"\n  tags = {\n"
+                + "    Name = \"logs\"\n  }\n}"),
+        LanguageExample(.hcl, "variable \"region\" {\n  type    = string\n  default = \"eu\"\n}"),
+        LanguageExample(
+            .html,
+            "<!DOCTYPE html>\n<html>\n<head>\n<script>\nconst x = 1;\nconsole.log(x);\n</script>\n"
+                + "</head>\n<body><br>Hello</body>\n</html>"),
+        LanguageExample(.html, "<div class=\"card\">\n  <p>Hello <b>you</b></p>\n</div>"),
+        LanguageExample(.html, "<img src=\"a.png\" alt=\"A\">"),
+        LanguageExample(.ini, "[server]\nhost = localhost\nport = 8080"),
+        LanguageExample(
+            .ini, "; unit\n[Unit]\nDescription=Demo service\n\n[Service]\nExecStart=/usr/bin/demo"),
+        // Nothing here is TOML only, so it stays with the base language.
+        LanguageExample(.ini, "[package]\nname = \"demo\"\nversion = \"0.1.0\""),
+        LanguageExample(
+            .java,
+            "import java.util.List;\n\npublic class Demo {\n"
+                + "    public static void main(String[] args) {\n"
+                + "        System.out.println(\"hi\");\n    }\n}"),
+        LanguageExample(
+            .java, "@Override\npublic String toString() {\n    return name;\n}"),
+        LanguageExample(.javascript, "const total = items.reduce((a, b) => a + b, 0);"),
+        LanguageExample(
+            .javascript, "import fs from 'fs';\n\nexport default function run() {\n  return 1;\n}"),
+        LanguageExample(.javascript, "function add(a, b) {\n  return a + b;\n}"),
+        LanguageExample(.javascript, "document.querySelector('#a').remove();"),
+        LanguageExample(.json, "{\"name\": \"demo\", \"tags\": [1, 2]}"),
+        LanguageExample(.json, "[\n  {\"id\": 1},\n  {\"id\": 2}\n]"),
+        LanguageExample(
+            .kotlin, "data class User(val name: String, val age: Int)\n\nval user = User(\"A\", 1)"),
+        LanguageExample(.kotlin, "fun greet(name: String): String {\n    return \"Hi $name\"\n}"),
+        LanguageExample(.kotlin, "fun square(x: Int) = x * x"),
+        LanguageExample(
+            .markdown,
+            "# Setup\n\nInstall the tool first. See the [guide](https://example.com/guide).\n\n"
+                + "- one\n- two"),
+        LanguageExample(.markdown, "Run this:\n\n```python\nimport os\nprint(os.getcwd())\n```"),
+        LanguageExample(.markdown, "end of a block\n```\n\nThen:\n\n```js\nconst x = 1;"),
+        LanguageExample(.markdown, "| Name | Value |\n|------|-------|\n| a | 1 |"),
+        LanguageExample(.markdown, "- [x] write\n- [ ] test"),
+        LanguageExample(.php, "<?php\n\necho 'hi';"),
+        LanguageExample(
+            .php, "<html>\n<?php foreach ($rows as $row): ?>\n<p>x</p>\n<?php endforeach; ?>"
+        ),
+        LanguageExample(
+            .php, "public function name(): string\n{\n    return $this->name;\n}"),
+        LanguageExample(.php, "$user = User::find(1);\n$user->name = 'Ada';"),
+        LanguageExample(
+            .powershell,
+            "Get-ChildItem -Path C:\\Temp | Where-Object { $_.Length -gt 1MB }"),
+        LanguageExample(
+            .powershell,
+            "$items = Get-Process\nforeach ($item in $items) {\n"
+                + "    Write-Host $item.Name\n}"),
+        LanguageExample(
+            .python,
+            "import os\n\ndef main():\n    print(os.getcwd())\n\n"
+                + "if __name__ == \"__main__\":\n    main()"),
+        LanguageExample(.python, "def add(a: int, b: int) -> int:\n    return a + b"),
+        LanguageExample(.python, "from pathlib import Path\nhome = Path.home()"),
+        LanguageExample(
+            .ruby,
+            "class User < ApplicationRecord\n  attr_reader :name\n\n"
+                + "  def greet\n    puts \"Hi #{name}\"\n  end\nend"),
+        LanguageExample(.ruby, "items.each do |item|\n  puts item\nend"),
+        LanguageExample(
+            .rust, "fn main() {\n    let mut x = 5;\n    println!(\"{}\", x);\n}"),
+        LanguageExample(
+            .rust, "#[derive(Debug)]\npub struct Point {\n    x: i32,\n}\n\nimpl Point {}"),
+        LanguageExample(
+            .scss,
+            "$primary: #336699;\n\n.button {\n  color: $primary;\n  &__icon {\n"
+                + "    width: 10px;\n  }\n}"),
+        LanguageExample(.scss, ".card {\n  @include shadow(2px);\n}"),
+        LanguageExample(
+            .swift,
+            "import SwiftUI\n\nstruct Card: View {\n    @State private var open = false\n"
+                + "    var body: some View { Text(\"hi\") }\n}"),
+        LanguageExample(
+            .swift, "func load(from url: URL) async throws -> Data {\n    try await fetch(url)\n}"),
+        LanguageExample(.swift, "guard let user = session.user else { return }"),
+        LanguageExample(
+            .toml, "[project]\nname = \"demo\"\ndependencies = [\n  \"httpx\",\n  \"rich\",\n]"),
+        LanguageExample(.toml, "[[bin]]\nname = \"demo\"\npath = \"src/main.rs\""),
+        LanguageExample(.toml, "[dependencies]\nserde = { version = \"1\" }"),
+        LanguageExample(
+            .typescript, "interface User {\n  name: string;\n  age?: number;\n}"),
+        LanguageExample(
+            .typescript,
+            "import { a } from './a';\n\nexport const add = (x: number, y: number): number => x + y;"
+        ),
+        LanguageExample(
+            .xml, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<note>\n  <to>Ada</to>\n</note>"),
+        LanguageExample(
+            .xml,
+            "<dependency>\n  <!-- pinned -->\n  <groupId>org.demo</groupId>\n"
+                + "  <version>1.0</version>\n</dependency>"),
+    ]
+}
+
+@Suite struct SnippetLanguageDetectorTests {
+    @Test(arguments: NewLanguageExamples.positive)
+    func recognisesTheLanguage(example: LanguageExample) {
+        #expect(SnippetLanguageDetector.detect(example.text) == example.language)
+    }
+
+    /// Texts that come close to the named language without proving it.
+    private static let negative: [(LanguageExample, SnippetLanguage?)] = [
+        (LanguageExample(.c, "int count = 5;"), nil),
+        (LanguageExample(.c, "#include <vector>"), .cpp),
+        (LanguageExample(.csharp, "public class Demo {\n}"), nil),
+        (LanguageExample(.csharp, "using the system every day;"), nil),
+        (LanguageExample(.cpp, "#include <stdlib.h>\nint *p = malloc(4);"), .c),
+        (LanguageExample(.cpp, "use std::io;"), .rust),
+        (LanguageExample(.css, "color: red;"), nil),
+        (LanguageExample(.css, "interface Box {\n  width: number;\n}"), .typescript),
+        (LanguageExample(.dockerfile, "FROM Berlin with love"), nil),
+        (LanguageExample(.dockerfile, "FROM users\nWHERE id = 1"), nil),
+        (LanguageExample(.go, "go to the next package"), nil),
+        (LanguageExample(.go, "func run() {\n}"), nil),
+        (LanguageExample(.hcl, "variable costs and output {see below}"), nil),
+        (LanguageExample(.html, "<user@example.com>"), nil),
+        (LanguageExample(.html, "<div"), nil),
+        (LanguageExample(.html, "<note><to>Ada</to></note>"), .xml),
+        (LanguageExample(.html, "<data><item>1</item></data>"), .xml),
+        (LanguageExample(.ini, "HOST=localhost\nPORT=8080"), nil),
+        (LanguageExample(.ini, "[Chorus]\nWe sing together\nall day long"), nil),
+        (LanguageExample(.java, "package deal;"), nil),
+        (LanguageExample(.java, "public class Demo extends Base {\n}"), nil),
+        (LanguageExample(.javascript, "let x = 5;"), nil),
+        (LanguageExample(.javascript, "const id: number = 5;"), .typescript),
+        (LanguageExample(.json, "{\"a\" 1}"), nil),
+        (LanguageExample(.typescript, "The field (name: string) is required here"), nil),
+        (LanguageExample(.json, "{name}"), nil),
+        (LanguageExample(.kotlin, "fun times (with friends)"), nil),
+        (LanguageExample(.markdown, "# only a comment"), nil),
+        (LanguageExample(.markdown, "- milk\n- eggs"), nil),
+        (LanguageExample(.markdown, "# Model\n\nclasses: 80\nlayers:\n- [1, 2]\n- [3, 4]"), nil),
+        (LanguageExample(.php, "Write <?php at the start of the file."), nil),
+        (LanguageExample(.php, "namespace App;"), nil),
+        (LanguageExample(.powershell, "Import-Export-Firma in Bern"), nil),
+        (LanguageExample(.powershell, "Set-Top boxes are old"), nil),
+        (LanguageExample(.powershell, "Get-ChildItem lists the files of a folder."), nil),
+        (LanguageExample(.python, "class notes:\nbring a pen"), nil),
+        (LanguageExample(.python, "def gem(name) # :doc:"), nil),
+        (LanguageExample(.javascript, "let user = await load(id)"), nil),
+        (LanguageExample(.python, "from overseas import goods"), nil),
+        (LanguageExample(.ruby, "def total(items)"), nil),
+        (LanguageExample(.rust, "fn key and shift"), nil),
+        (LanguageExample(.scss, ".a {\n  color: red;\n}"), .css),
+        (LanguageExample(.swift, "let x = 5"), nil),
+        (LanguageExample(.swift, "import Data"), nil),
+        (LanguageExample(.toml, "[a]\nb = \"c\""), .ini),
+        (LanguageExample(.typescript, "const x = 5;"), .javascript),
+        (LanguageExample(.typescript, "type = 'a'"), nil),
+        (LanguageExample(.xml, "<one>\n<two>\n</one>"), nil),
+        (LanguageExample(.xml, "Hello <name>, welcome to <place>"), nil),
+        (LanguageExample(.xml, "<name>"), nil),
+        (LanguageExample(.xml, "<p>Hello</p>"), .html),
+    ]
+
+    @Test(arguments: negative)
+    func staysWithTheWeakerReading(example: LanguageExample, expected: SnippetLanguage?) {
+        #expect(expected != example.language)
+        #expect(SnippetLanguageDetector.detect(example.text) == expected)
+    }
+
+    @Test func everyNewLanguageHasAPositiveAndANegativeExample() {
+        #expect(NewLanguageExamples.languages.count == 24)
+        #expect(
+            Set(NewLanguageExamples.positive.map(\.language)) == NewLanguageExamples.languages)
+        #expect(Set(Self.negative.map(\.0.language)) == NewLanguageExamples.languages)
+    }
+
+    @Test(arguments: [
+        "SELECT id, name FROM users;",
+        "git status\ngit pull --rebase",
+        "services:\n  web:\n    image: nginx:1.27\n    ports:\n      - \"80:80\"",
+    ])
+    func theFilterDecidesFirst(text: String) {
+        #expect(SnippetLanguageDetector.detect(text) != nil)
+        #expect(SnippetLanguageDetector.detect(text) == SnippetFilter.evaluate(text))
+    }
+
+    @Test(arguments: [
+        "", "   \n\t ", "hello there", "ls", "git status",
+        "Please import the class into the function before lunch.",
+        "import duties are rising again",
+        "Import taxes rose, and the class of goods changed its function;",
+        "class trip to the museum: bring lunch and a raincoat",
+        "The function (see above) returns a class, for example: import.",
+        "function follows form",
+        "export default settings to a file",
+        "Die Klasse hat die Funktion, den Import zu prüfen.",
+        "Der Import der Klasse (class) ruft die function auf: bitte prüfen!",
+        "let me know when you are done; var is fine too",
+        "Select the best option from the list.",
+        "for everyone in the office:\nlunch is at noon",
+        "public holidays:\nMonday and Tuesday are off",
+        """
+        Hello Ada,
+
+        the import of the new class did not work. The function that reads the file
+        import data from the old system; please have a look at it when you have time.
+        class and function names stay as they are.
+
+        Thanks,
+        Grace
+        """,
+        """
+        Hallo zusammen,
+
+        der Import läuft wieder. Die class heisst jetzt anders, und die function
+        import wird am Montag (nach dem Essen) entfernt. Bitte meldet euch,
+        falls etwas fehlt: wir sind bis 17 Uhr da.
+
+        Viele Grüsse
+        """,
+        "Agenda:\n- import of the data\n- class planning\n- function of the team",
+        "Bitte schaut euch diese Zeile im Skript einmal genauer an:\nimport os\n"
+            + "Sie wird in dieser Datei wohl gar nicht mehr gebraucht.",
+        "https://example.com/a/b?import=class&function=1",
+        "www.example.com/index.html",
+        "https://example.com/a.js\nhttps://example.com/b.css",
+        "See https://example.com/docs/import.html#class for the function.",
+        "someone@example.com", "/usr/local/lib/demo.py", "42", "#ff8800", "+41 79 123 45 67",
+        """
+        Exception in thread "main" java.lang.IllegalStateException: boom
+            at com.example.App.run(App.java:42)
+            at com.example.App.main(App.java:10)
+        """,
+    ])
+    func proseURLsAndOtherKindsAreNoCode(text: String) {
+        #expect(SnippetLanguageDetector.suggestion(for: text) == .plaintext)
+    }
+
+    @Test func featuresOfUnrelatedLanguagesCancelEachOther() {
+        let python = "def add(a, b):\n    return a + b"
+        let rust = "fn main() {\n    let mut x = 5;\n}"
+
+        #expect(SnippetLanguageDetector.detect(python) == .python)
+        #expect(SnippetLanguageDetector.detect(rust) == .rust)
+        #expect(SnippetLanguageDetector.detect(python + "\n\n" + rust) == nil)
+    }
+
+    @Test func lineBreaksAndSurroundingSpaceDoNotChangeTheVerdict() {
+        for example in NewLanguageExamples.positive {
+            let windows =
+                "\r\n\r\n" + example.text.replacingOccurrences(of: "\n", with: "  \r\n") + " \r\n"
+            #expect(
+                SnippetLanguageDetector.detect(windows) == example.language,
+                "\(example.testDescription)")
+        }
+    }
+
+    @Test func onlyTheStartOfALongTextIsInspected() {
+        let filler = String(
+            repeating: "word\n", count: SnippetFilter.Threshold.maximumInspectedLines)
+        let items = String(repeating: "  <item>1</item>\n", count: 200)
+
+        #expect(SnippetLanguageDetector.detect(filler + "#include <stdio.h>") == nil)
+        #expect(SnippetLanguageDetector.detect("#include <stdio.h>\n" + filler) == .c)
+        #expect(SnippetLanguageDetector.detect("<items>\n" + items + "</items>") == .xml)
+    }
+
+    @Test func textOverTheSizeLimitIsNotInspected() {
+        let head = "#include <stdio.h>\n"
+        let limit = SnippetFilter.Threshold.maximumBytes
+        let fitting = head + String(repeating: "a", count: limit - head.utf8.count)
+
+        #expect(SnippetLanguageDetector.detect(fitting) == .c)
+        #expect(SnippetLanguageDetector.detect(fitting + "a") == nil)
+    }
+
+    @Test func hugeInputReturnsInBoundedTime() {
+        let text = String(repeating: "const a = b;\n", count: 200_000)
+        let started = Date()
+
+        #expect(SnippetLanguageDetector.suggestion(for: text) == .plaintext)
+
+        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.1))
+    }
+
+    @Test(arguments: [
+        "<", "<a ", "<a b=\"", "<!--", "<a>", "<?php ", "{ ", "(", "[", "[](", "```\n", "\"", "\\(",
+        "**", "a::", "a, ", "$a = ", "$a->", "import ", "from a import b, ", "function (", "fn a<",
+        "def a(", "class A ", "std::", "public ", "const a ", "| --- ", "a.b.", ":= ", "/*",
+        "[[a\n", "a = [\n", "a {", "a {\n", "template <", "func a(b ", "func a(b c, ", "Get-A -",
+        "- [ ] ", "int *", "\t", " ", "\n", "é", "let a: [", "@State(", "FROM a:b ",
+        "a:", "case ", "if $", "def a()->", "color: ", "a = new ", "resource \"a\" ",
+    ])
+    func hostileInputsBelowTheSizeLimitStayFast(unit: String) {
+        let count = SnippetFilter.Threshold.maximumBytes / unit.utf8.count
+        let long = String(repeating: unit, count: count)
+        // Sixty full lines, the most the rules ever look at.
+        let line = String(repeating: unit.filter { $0 != "\n" }, count: 540 / unit.utf8.count)
+        let wide = String(repeating: line + "\n", count: 60)
+        let started = Date()
+
+        for text in [long, wide, "x " + wide] { _ = SnippetLanguageDetector.detect(text) }
+
+        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+    }
+}

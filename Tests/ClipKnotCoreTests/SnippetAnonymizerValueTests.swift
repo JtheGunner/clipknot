@@ -132,8 +132,9 @@ private let harmless: [String] = [
     "curl -H 'Authorization: Bearer <VALUE>' https://example.com",
     "{\"password\": \"<VALUE>\", \"user\": \"x\"}",
     "token: <GITHUB_TOKEN> # from CI",
-    // The first fragment is too short to be detected: unquoted values are then left alone.
-    "PASSWORD=abc;defgh1234",
+    // The first fragment is too short to be detected: unquoted values are then left alone. Alone
+    // on its line, such an assignment is taken whole instead.
+    "export PASSWORD=abc;defgh1234 && ./run",
 ]
 
 @Suite struct SnippetAnonymizerValueTests {

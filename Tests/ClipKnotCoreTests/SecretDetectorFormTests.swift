@@ -571,6 +571,188 @@ private let placeholderNamePasswordForms: [Form] = [
     Form("secret: \"", "example" + "Secret2024!", "\""),
 ]
 
+/// A `$` in front of one word and a number of three or more digits is a password, not a variable.
+private let dollarNumberForms: [Form] =
+    ["", ".", ":", "]", "}", ">", "="].flatMap { end in
+        [
+            Form("password: ", "$ummer" + "2024" + end),
+            Form("password: \"", "$ummer" + "2024" + end, "\""),
+        ]
+    } + [
+        Form("PASSWORD=", "$ummer" + "2024"),
+        Form("password: ", "$ummer" + "2024="),
+        Form("mysql -p", "$ummer" + "2024", " app"),
+    ]
+
+/// Shell words glued together from quoted and unquoted parts, ANSI-C quoting included.
+private let shellWordForms: [Form] = [
+    Form("mysql -p", "abc'def'", " app"),
+    Form("mysql -p'", "ab'\\''cd", "' app"),
+    Form("mysql -p", "abcdefgh'def'", " app"),
+    Form("sshpass -p ", "abc'def'", " ssh h"),
+    Form("sshpass -p '", "ab'\\''cd", "' ssh h"),
+    Form("sshpass -p ", "\"ab\"cd", " ssh h"),
+    Form("tool --password ", "abc1'def2'", " x"),
+    Form("tool --password '", "abcd1234'\\''efgh", "' x"),
+    Form("curl -u a:'", "ab'\\''cd", "' url"),
+    Form("curl -u 'a:", "ab'\\''cd", "' url"),
+    Form("PASSWORD='", "abcd1234'\\''efgh", "'"),
+    Form("PASSWORD=", "abcd1234'efgh'"),
+    Form("PASSWORD=", "abc'defgh1234'"),
+    Form("PASSWORD='", "ab'\\''cdefgh12", "'"),
+    Form("mysql -p$'", "ab cd", "' app"),
+    Form("mysql -p$'", "ab\\'cd", "' app"),
+    Form("sshpass -p $'", "abcd", "' ssh h"),
+    Form("tool --password $'", "Abcd1234", "' x"),
+    Form("curl -u a:$'", "abcd", "' url"),
+    Form("curl -u $'a:", "abcd", "' url"),
+    Form("PASSWORD=$'", "Abcd1234xy", "'"),
+    Form("PASSWORD=$'", "abc def 1234", "'"),
+    // A short start in double quotes, glued to more quotes or to a plain word.
+    Form("PASSWORD=\"", "abc\"'defgh1234'"),
+    Form("export PASSWORD=\"", "ab\"cdefgh12"),
+    // `.`, `/`, `=` and `:` between a quote and a letter or digit carry the word on.
+    Form("mysql -p", "'Abcd1234'.efgh", " app"),
+    Form("mysql -p", "\"ab\"/cdefgh", " app"),
+    Form("mysql -p", "\"ab\"=cdefgh", " app"),
+    Form("mysql -p", "'Abcd1234':efgh1", " app"),
+]
+
+/// Assignments other than a single `:` or `=`, and `;` in an assignment on its own line.
+private let assignmentForms: [Form] = [
+    Form("PASSWORD=", "abc;defgh1234"),
+    Form("export PASSWORD=", "abc;defgh1234"),
+    Form("# env\nDB_PASSWORD=", "abcd1234;efgh", "\nUSER=a"),
+    Form("PASSWORD:=", "Abcd1234x"),
+    Form("PASSWORD := ", "Abcd1234x"),
+    Form("PASSWORD::=", "Abcd1234x"),
+    Form("password := \"", "Abcd1234x", "\""),
+    Form("PASSWORD==", "Abcd1234x"),
+    Form("password == \"", "Abcd1234x", "\""),
+    Form("if password === '", "Abcd1234x", "' {"),
+]
+
+/// Comparisons without spaces and a doubled `=` in a string: the operator is not part of the value.
+private let comparisonForms: [Form] = [
+    Form("password==\"", "Abcd1234x", "\""),
+    Form("password==='", "Abcd1234x", "'"),
+    Form("if token==\"", "Abcd1234x", "\":"),
+    Form("password=='", "Abcd1234x", "';"),
+    Form("\"password==", "Abcd1234x", "\""),
+    Form("PASSWORD==", "abcd;efgh1234"),
+    Form("PASSWORD==", "abc'defgh1234'"),
+]
+
+/// A quoted value that reads as an assignment itself is matched as a whole.
+private let assignmentInValueForms: [Form] = [
+    Form("password='", "token=Abcd1234x{", "'"),
+    Form("password=\"", "secret=Abcd1234x", "\""),
+    Form("password: \"", "password=Abcd1234x", "\""),
+]
+
+/// A word that is not judged a secret as a whole leaves the part in front of its quotes.
+private let failedWordForms: [Form] = [
+    Form("PASSWORD=", "Secret2024", "'(!)'"),
+    Form("PASSWORD=", "Hunter2024", "'('"),
+]
+
+/// Quotes escaped inside a string, as in JSON held by JSON.
+private let escapedQuoteForms: [Form] = [
+    Form("{\\\"password\\\": \\\"", "Abcd1234x", "\\\"}"),
+    Form("{\\\"password\\\":\\\"", "Abcd1234x", "\\\"}"),
+    Form("\"{\\\"password\\\": \\\"", "correct horse 42x", "\\\"}\""),
+    Form("password=\\\"", "Abcd1234x", "\\\""),
+    Form("{\\\"Authorization\\\": \\\"Bearer ", "Abcd1234x", "\\\"}"),
+]
+
+/// Unquoted values with spaces that an outer string ends.
+private let outerStringForms: [Form] = [
+    Form("\"Server=x;Password=", "my pass w0rd", ";Db=y\""),
+    Form("\"PASSWORD=", "correct horse 42x", "\""),
+    Form("-e 'DB_PASSWORD=", "abc defgh1234", "'"),
+    Form("\"password=", "abcd1234 efgh5678", "\""),
+]
+
+private let longValue = String(repeating: "aB3x", count: 200)
+
+private let longForms: [Form] = [
+    Form("password=", longValue),
+    Form("mysql -p", longValue, " app"),
+    Form("tool --password ", longValue),
+    Form("curl -u a:", longValue, " url"),
+    Form("sshpass -p ", longValue, " h"),
+    Form("password: \"", longValue, "\""),
+    Form("\"password=", longValue, "\""),
+]
+
+/// Values inside a command substitution: its closing parenthesis is not part of them.
+private let substitutionForms: [Form] = [
+    Form("x=$(mysql -p", "abc'def'", ")"),
+    Form("x=$(curl -u a:", "abc'def'", ")"),
+    Form("x=$(sshpass -p ", "\"ab\"cd", ") && y"),
+    Form("x=\"$(mysql -p", "abc'def'", ")\""),
+    Form("x=$(echo $(mysql -p", "abc'def'", "))"),
+    Form("x=$(mysql -p$'", "ab cd", "')"),
+    Form("x=$(mysql -p", "ab'(cd'", ")"),
+    Form("x=$(cmd PASSWORD=", "abcd1234'efgh'", ")"),
+    Form("x=$(mysql -p", longValue, ")"),
+    Form("x=$(curl -u a:", longValue, ")"),
+    Form("x=$(cmd password=", longValue, ")"),
+    // Parentheses the value opened itself, or holds in quotes, stay.
+    Form("x=$(mysql -p", "ab(c)'def'", ")"),
+    Form("x=$(mysql -p", "abc'de)'", ")"),
+    Form("mysql -p", "abc'def'(g)", " app"),
+]
+
+/// A string that ends in front of code, as in minified sources.
+private let codeBehindStringForms: [Form] =
+    ["?b:c", "%2", "!==b", "#x", "-1", "*n", "^m", "~m"].flatMap { code in
+        [
+            Form("password=\"", "abc12345", "\"" + code),
+            Form("x='?token=", "abc12345", "'" + code),
+        ]
+    } + [Form("password=\"", longValue, "\"?b:c")]
+
+/// Variables a surrounding string expands, `$$(…)` of Makefiles, and code that only looks like
+/// glued shell words.
+private let expansionNegatives = [
+    "sh -c \"mysql -p'$MYSQL_PWD' app\"",
+    "sh -c \"mysql -p'$pw' app\"",
+    "bash -c \"curl -u 'admin:$PASS' url\"",
+    "ssh h \"sshpass -p '$PASS' ssh x\"",
+    "sh -c \"PASSWORD='$DB_PASSWORD' ./run\"",
+    "\"password='$PASSWORD'\"",
+    "\"Password='$db_password';\"",
+    "sh -c \"psql 'postgres://u:$pass@host'\"",
+    "eval \"export TOKEN='$GITHUB_TOKEN'\"",
+    "mysql -p$$(cat /run/secrets/pw)",
+    "mysql -p\"$$(cat pw)\" app",
+    "sshpass -p $$(cat pw) ssh h",
+    "sshpass -p \"$$(cat pw)\" ssh h",
+    "curl -u a:$$(cat pw) url",
+    "curl -u \"a:$$(cat pw)\" url",
+    "DB_PASSWORD=\"$$(openssl rand -hex 16)\"",
+    "mysql -p$$(PW)",
+    "mysql -p\"$DB_PORT\":3306",
+    "password=\"+password+\"",
+    "url = 'x?password=' + encodeURIComponent(pw1)",
+    "password=\"\"",
+    "if password == confirmPassword {",
+    "token = TOKEN_PREFIX::default()",
+    "TOKEN=$TOKEN_1;run",
+    "Server=x;Password=abc;Timeout=30",
+    "\"token = ? AND user_id = 1\"",
+    "\"password=abc user=bob1\"",
+    "sh -c \"PGPASSWORD=$PGPASS psql -h db1\"",
+    "ssh h \"TOKEN=${TOKEN} ./deploy.sh v2\"",
+    "sh -c \"PGPASSWORD=abc psql -h db1\"",
+    "f\"password={pw} for host1\"",
+    "echo \"x\" token=abc run1 \"y\"",
+    "{\"url\":\"?token=abc\",\"b\":\"c1\"}",
+    String(repeating: " ", count: 1_100) + "{\"url\":\"?token=abc\",\"b\":\"c1\"}",
+    "x = \"token=abc\"+suffix1+\"&y\"",
+]
+
 /// Passwords that stand close to the messages with values: a placeholder, a variable, a
 /// technical term or a required-field mark must not hide the rest.
 private let nearMessageForms: [Form] = [
@@ -660,6 +842,9 @@ private let besideKnownLimits = [
 ]
 
 private let positiveForms: [Form] = [
+    dollarNumberForms, shellWordForms, assignmentForms, escapedQuoteForms, outerStringForms,
+    longForms, substitutionForms, codeBehindStringForms, comparisonForms, failedWordForms,
+    assignmentInValueForms,
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, sqlPluginForms,
     sqlHashForms, sqlUnquotedForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
@@ -730,6 +915,12 @@ private let positiveForms: [Form] = [
         #expect(SnippetAnonymizer().anonymize(text) == text)
     }
 
+    @Test(arguments: expansionNegatives)
+    func ignoresExpandedVariablesAndCodeThatLooksGlued(text: String) {
+        #expect(values(text) == [])
+        #expect(SnippetAnonymizer().anonymize(text) == text)
+    }
+
     @Test(arguments: lookalikeNegatives)
     func ignoresWhatStillReadsLikeAPlaceholderOrCode(text: String) {
         #expect(values(text) == [])
@@ -740,6 +931,12 @@ private let positiveForms: [Form] = [
         let filler = "s=\"" + String(repeating: "a", count: 2_000) + "\";"
 
         #expect(values(filler + "f(\"password=\"+userPwd)+\"&a=1\"") == [])
+    }
+
+    @Test func endsTheValueAtAQuoteWhenNoLetterOrDigitFollowsPunctuation() {
+        #expect(values("mysql -p'Abcd1234'.") == ["Abcd1234"])
+        #expect(values("mysql -p\"abcdefgh\"/ app") == ["abcdefgh"])
+        #expect(values("mysql -p'Abcd1234'= app") == ["Abcd1234"])
     }
 
     @Test(arguments: knownLimits)
@@ -765,6 +962,47 @@ private let positiveForms: [Form] = [
 
             #expect(values(text) == [], "\(text)")
         }
+    }
+
+    @Test func aWordThatIsNotJudgedASecretDoesNotHideTheNextAssignment() {
+        let text = "PASSWORD=" + Fake.mixed + "1'('token=" + Fake.mixed + "2"
+
+        #expect(values(text) == [Fake.mixed + "1", Fake.mixed + "2"])
+    }
+
+    @Test func anInnerAssignmentDoesNotHideTheStartOfTheValue() {
+        let value = Fake.mixed + "&token=" + Fake.mixed + "1"
+
+        #expect(values("password=" + value + "'y'") == [value + "'y'"])
+    }
+
+    @Test func aValueGluedToATokenIsStillFound() {
+        let token = "gh" + "p_" + String(repeating: "aB3dE5fG7hJ9", count: 3)
+        let text = "PASSWORD=" + Fake.mixed + "1'" + token + "'"
+
+        #expect(values(text) == [Fake.mixed + "1", token])
+    }
+
+    @Test(arguments: [
+        "[[ $password==\"$EXPECTED\" ]]",
+        "password==\"Password\"",
+        "password==\"<VALUE>\"",
+        "if token==\"Abc123\":",
+        "password==='changeme'",
+        "\"password==$PASSWORD\"",
+        "token=0;exit",
+        "secret=1;x",
+        "token=1'x'",
+        "mysql -p\"$PASS\"$SUFFIX app",
+        "mysql -p\"$A\"\"$B\" app",
+        "mysql -p\"$A\"-\"$B\"",
+        "sshpass -p \"$PASS\"$SUFFIX ssh h",
+        "curl -u a:\"$A\"\"$B\" url",
+        "tool --password \"$PASS\"$SUFFIX",
+    ])
+    func ignoresComparisonsShortAssignmentsAndComposedVariables(text: String) {
+        #expect(values(text) == [])
+        #expect(SnippetAnonymizer().anonymize(text) == text)
     }
 
     @Test func aTokenKeepsItsOwnKindInsideAURL() {
@@ -832,6 +1070,16 @@ private let positiveForms: [Form] = [
         String(repeating: "sshpass -p '+x' ", count: 10_000),
         String(repeating: "password=a[", count: 15_000),
         String(repeating: "password=$a/", count: 15_000),
+        String(repeating: "password=abcdefg1'", count: 10_000),
+        String(repeating: "password=abcdefg1'('", count: 10_000),
+        String(repeating: "password=a'('", count: 12_000),
+        String(repeating: "password='password=abcdefg1'", count: 6_000),
+        String(repeating: "password=\\\"a ", count: 12_000),
+        String(repeating: "\"password=a b ", count: 12_000),
+        "password=" + String(repeating: "abcdefg1", count: 20_000),
+        String(repeating: "mysql -p'a'", count: 12_000),
+        String(repeating: "password=abcdefg1\\\"x ", count: 12_000),
+        String(repeating: "mysql -pabc\\\"x ", count: 12_000),
         // Long ordinary text: no rule may do costly work at every position.
         String(repeating: "some ordinary words in a line.\n", count: 29_000),
     ])
@@ -865,6 +1113,9 @@ private let positiveForms: [Form] = [
         ("tool --password \(Fake.mixed) run", "tool --password <VALUE> run"),
         ("IDENTIFIED BY '\(Fake.short)''s';", "IDENTIFIED BY '<VALUE>';"),
         ("password: \"\(Fake.phrase)\"", "password: \"<VALUE>\""),
+        ("x=$(mysql -pabc'def')", "x=$(mysql -p<VALUE>)"),
+        ("x=$(curl -u a:abc'def')", "x=$(curl -u a:<VALUE>)"),
+        ("x=$(mysql -p\(longValue))", "x=$(mysql -p<VALUE>)"),
         ("ALTER USER a IDENTIFIED BY \(Fake.short);", "ALTER USER a IDENTIFIED BY <VALUE>;"),
     ])
     func anonymisingKeepsTheSurroundingCommand(input: String, expected: String) {

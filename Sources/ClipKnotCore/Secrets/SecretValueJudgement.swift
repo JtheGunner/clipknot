@@ -15,6 +15,10 @@ extension SecretDetector {
     /// Compose and Makefiles write `$$NAME` for a variable the shell reads later.
     private static let variablePlaceholder = try! NSRegularExpression(
         pattern: #"^\$(?:\$?+(?:[A-Z_][A-Z0-9_]*|[a-z_][a-z0-9_]*)|[0-9]{1,2})"#)
+    /// `$ummer2024`: one word without `_` and a number of three or more digits reads like a
+    /// password, not like the name of a variable.
+    private static let dollarAndNumber = try! NSRegularExpression(
+        pattern: #"^\$\$?+[A-Za-z]{2,64}+[0-9]{3,64}+[.,;:!?)\]}>="'`\\]*+$"#)
     /// A variable of PowerShell (`$env:NAME`), Perl (`$ENV{'NAME'}`) or cmd (`%NAME%`, in a
     /// single letter case like `$NAME`).
     private static let environmentVariable = try! NSRegularExpression(
@@ -69,7 +73,7 @@ extension SecretDetector {
     /// A variable, substitution or placeholder inside a value.
     private static let reference = try! NSRegularExpression(
         pattern:
-            #"\$\$?+\{[^{}]{0,128}+\}|\$\([^()]{0,128}+\)|\{\{[^{}]{0,128}+\}\}|<[^<>]{0,128}+>"#
+            #"\$\$?+\{[^{}]{0,128}+\}|\$\$?+\([^()]{0,128}+\)|\{\{[^{}]{0,128}+\}\}|<[^<>]{0,128}+>"#
             + #"|\$\$?+(?:[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)(?![A-Za-z0-9_])"#)
     /// A call on something: `.name(`.
     private static let memberCall = try! NSRegularExpression(
@@ -88,7 +92,8 @@ extension SecretDetector {
     /// A rest behind a bracket placeholder that starts like this is the code around it.
     private static let restStarts: Set<Character> = ["&", "|", "<", ">", ")", "]", "}"]
     private static let brackets: [(open: String, close: Character, nesting: Character?)] = [
-        ("${", "}", "{"), ("$${", "}", "{"), ("$(", ")", "("), ("{{", "}", "{"), ("<", ">", nil),
+        ("${", "}", "{"), ("$${", "}", "{"), ("$(", ")", "("), ("$$(", ")", "("), ("{{", "}", "{"),
+        ("<", ">", nil),
     ]
     /// How far a placeholder with spaces in it is followed on its line.
     private static let openPlaceholderReach = 256
@@ -114,7 +119,7 @@ extension SecretDetector {
 
     /// Whether the whole value stands for a secret instead of being one.
     static func isPlaceholder(_ value: Substring) -> Bool {
-        if isSingleQuotedLiteral(value) { return false }
+        if isSingleQuotedLiteral(value) || isDollarAndNumber(value) { return false }
         if let first = value.first, "$%".contains(first),
             let rest = rest(of: String(value), behind: environmentVariable),
             !isEmphasised(rest) && rest.allSatisfy(trailingPunctuation.contains)
@@ -169,6 +174,18 @@ extension SecretDetector {
             rest = rest.dropFirst()
         }
         return endsPlaceholder(rest, of: value)
+    }
+
+    private static func isDollarAndNumber(_ value: Substring) -> Bool {
+        guard value.first == "$", rest(of: String(value), behind: dollarAndNumber) != nil else {
+            return false
+        }
+        // Behind a quote and in front of a blank it begins a phrase, which is judged as a whole.
+        let before = value.base[..<value.startIndex].unicodeScalars.last
+        guard before == "\"" || before == "'", value.endIndex < value.base.endIndex else {
+            return true
+        }
+        return !" \t".contains(value.base[value.endIndex])
     }
 
     private static func isEmphasised(_ rest: Substring) -> Bool {
@@ -341,9 +358,9 @@ extension SecretDetector {
 
     /// Nothing but references and the separators between them: `${USER}:${PASS}`, `<id>/<key>`.
     static func isComposedOfReferences(_ value: Substring) -> Bool {
-        guard let first = value.first, "$<{".contains(first), !isSingleQuotedLiteral(value) else {
-            return false
-        }
+        guard let first = value.first, "$<{".contains(first), !isSingleQuotedLiteral(value),
+            !isDollarAndNumber(value)
+        else { return false }
         let text = String(value)
         // `$ecure$ystem` and `$$ecure$$ystem` are words, not two variables.
         if text.range(of: #"\$[A-Za-z0-9_]+\$\$?[A-Za-z_]"#, options: .regularExpression) != nil {
@@ -388,10 +405,13 @@ extension SecretDetector {
     /// Whether `value` is a `$name` in single quotes, which a shell takes literally: right behind
     /// the quote, or behind `'user:` or `'scheme://user:`. The character behind it tells an
     /// opening quote from one that closes a string in front of a variable, as in
-    /// `'Bearer '$TOKEN`. The quotes of `IDENTIFIED BY '…'` are SQL, not shell, so they say
-    /// nothing.
+    /// `'Bearer '$TOKEN`. Within double quotes the shell expands the name after all, as in
+    /// `sh -c "mysql -p'$PW'"`. The quotes of `IDENTIFIED BY '…'` are SQL, not shell, so they
+    /// say nothing.
     private static func isSingleQuotedLiteral(_ value: Substring) -> Bool {
-        guard startsWithName(value), value.endIndex < value.base.endIndex else { return false }
+        guard startsWithName(value), value.endIndex < value.base.endIndex,
+            !isInExpandingString(value)
+        else { return false }
         let following = value.base[value.endIndex]
         var before = value.base[..<value.startIndex].unicodeScalars.suffix(256)[...]
         guard before.last == "'" else {
@@ -408,6 +428,13 @@ extension SecretDetector {
         return statement.range(
             of: identifiedByPattern + #"(?:\s+password)?\s*[\\']*$"#,
             options: .regularExpression) == nil
+    }
+
+    /// Whether the single quote in front of `value` stands within a string in double quotes.
+    private static func isInExpandingString(_ value: Substring) -> Bool {
+        let before = value.base.utf8[..<value.startIndex].suffix(256)
+        guard let quote = before.lastIndex(of: UInt8(ascii: "'")) else { return false }
+        return openQuote(at: quote, in: value.base) == UInt8(ascii: "\"")
     }
 
     private static func rest(of text: String, behind pattern: NSRegularExpression) -> Substring? {

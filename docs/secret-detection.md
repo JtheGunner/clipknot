@@ -32,6 +32,21 @@ Known token formats are still recognised in it.
 | A value starting with `-` behind `--password` and a space | `--password -Ab3xyz9q` | with `=` |
 | `ath`, `erm`, `rint`, `rint0`, `rintf` or `rune` directly behind `-p` of a MySQL client, as they are options of `find` | `find /var/lib/mysql -print` | `mysql -p'rune'`, `mysql --password=rune` |
 
+## Assignments and quoting
+
+| Not reported | Example | Recognised instead |
+| --- | --- | --- |
+| `;` in a value, unless the assignment stands alone on its line without spaces around `=` | `export TOKEN=abc;defgh1234 && ./run`, `TOKEN="abc;defgh1234"` | unquoted and alone on its line |
+| `!`, `#`, `%`, `^`, `*`, `?`, `~` or `-` and what follows, glued behind the closing quote of a value behind a key | `PASSWORD="Ab3xyz9q"-old` | only the part in quotes; behind a command (`mysql -p"…"-old`) the whole word |
+| `.`, `/`, `=` or `:` glued behind the closing quote of a value behind a key, and a full stop, `/`, `=` or `:` that no letter or digit follows | `PASSWORD="Ab3xyz9q".old`, `mysql -p'Ab3xyz9q'.` | only the part in quotes; behind a command, with a letter or digit after it (`mysql -p'…'.old`, `-p"…"/old`), the whole word |
+| The first `=` of a password that starts with one, behind `=` or `:`, when the rest alone does not count | `PASSWORD==secretpassword` | `==`, `===` and `:=` are read as operators |
+| What is glued behind a value, when the whole word does not count, for example because it reads as code | `PASSWORD=Secret2024'(!)'` | only the part in front of the quotes |
+| `=>` | `password => 'Ab3xyz9q'` | with `=` or `:` |
+| A value with spaces in a string, behind `:` | `"password: correct horse 42"` | behind `=`, or with quotes of its own |
+| A value with spaces in a string that reads as a command: a variable first, or options or paths behind it | `"PASSWORD=$PW psql -h db"` | |
+| A whole `$name` as a word of a quoted phrase, also in escaped quotes | `password: \"open $esame1 now\"` | a phrase with another word that mixes letters and digits or symbols |
+| A value over 512 characters in quotes behind a command, or as the password of a URL | `mysql -p"…"` | unquoted, or behind a key |
+
 ## URLs
 
 | Not reported | Example | Why |
@@ -66,6 +81,7 @@ such as `DEFAULT TABLESPACE`, `ACCOUNT UNLOCK` or `USING '…'`.
 
 | Not reported | Example | Why |
 | --- | --- | --- |
+| `$name` outside single quotes, unless it is one word without `_` in front of three or more digits (`$ummer2024` is reported) or a `!` or `?` follows | `password: $ummer`, `password: $ummer24` | the shell inserts a variable there |
 | `$name/…` outside single quotes, behind a key or `--password` | `password: $data/key` | the shell inserts a variable there |
 | `'$NAME/…'` in capitals | `'$HOME/.config/token'` | reads as a path |
 | `%NAME%` in one letter case and `$env:NAME` | `-p%SECRET%` | cmd and PowerShell insert a variable there |
@@ -122,5 +138,6 @@ the same. Not every message is replaced: a value with parentheses reads as code,
 ## Variables in single quotes
 
 A `$name` in single quotes is taken literally, also behind `user:` or a header name. So
-`-H 'X-Api-Token:$API_TOKEN'` is reported. It is also reported when double quotes around the whole
-command make the shell expand it: `sh -c "psql 'postgres://u:$pass@host'"`.
+`-H 'X-Api-Token:$API_TOKEN'` is reported. It is not reported when double quotes around it make the
+shell expand it: `sh -c "psql 'postgres://u:$pass@host'"`. This also holds for code in another
+language that only looks that way, such as `"password='$name'"`.

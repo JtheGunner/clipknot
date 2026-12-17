@@ -16,6 +16,12 @@ public struct SecretDetector: Sendable {
             case mysqlPassword
             case passwordOption
             case quotedPhrase
+            /// Like `assigned`, or like `quotedPhrase` for a value with spaces.
+            case assignedOrPhrase
+            /// The same for `Name=value` in a string, which may also be a command that follows.
+            case stringAssignment
+            /// An assigned value with `;`, unless a variable and a further command.
+            case assignmentLine
         }
 
         let kind: SecretKind
@@ -27,6 +33,10 @@ public struct SecretDetector: Sendable {
         /// Whether the last group is unquoted, so a `)` closing a substitution around the
         /// command is not part of the value.
         var trimsLastGroup = false
+        /// Set when the value may go on behind the captured group.
+        var wordRest: WordRest?
+        /// Whether the rule only reports a value that goes on behind the captured group.
+        var requiresWordRest = false
         /// Literals every match holds: one of each group. A text without them is not scanned.
         var requiredLiterals: [[String]] = []
 
@@ -34,7 +44,9 @@ public struct SecretDetector: Sendable {
         var isPositional: Bool {
             switch check {
             case .position, .urlPassword, .mysqlPassword, .passwordOption: true
-            case .none, .assigned, .quotedPhrase: false
+            case .none, .assigned, .quotedPhrase, .assignedOrPhrase, .stringAssignment,
+                .assignmentLine:
+                false
             }
         }
     }
@@ -47,7 +59,8 @@ public struct SecretDetector: Sendable {
     // are capped so one huge token-like run cannot exhaust ICU's backtracking stack and
     // silently end the scan.
     private static let rules: [Rule] =
-        tokenRules + credentialFormRules + [keyValueRule, quotedPhraseRule]
+        tokenRules + credentialFormRules + assignmentRules
+        + [keyValueRule, shortStartRule, quotedPhraseRule]
 
     private static let tokenRules: [Rule] = [
         Rule(
@@ -97,16 +110,23 @@ public struct SecretDetector: Sendable {
 
     private static let keyValueRule = Rule(
         kind: .keyValueSecret, confidence: .medium,
-        pattern: keywordAssignmentPattern + #"["']?"# + authorizationSchemePattern
+        // `$` in front of a quote starts an ANSI-C string.
+        pattern: keywordAssignmentPattern + #"(?:\$?["'])?"# + authorizationSchemePattern
             + #"([^\s"',;]{\#(minimumValueLength),\#(maximumValueLength)})"#,
-        groups: [1], check: .assigned)
+        groups: [1], check: .assigned, wordRest: .assigned)
 
     /// A key that names a credential, up to and including its `:` or `=`. The name may carry a
     /// prefix or suffix (DB_PASSWORD, aws_secret_access_key) because the start is anchored at the
     /// beginning of an identifier-like run, which keeps the scan linear. `SnippetAnonymizer` uses
     /// it as well to find where an assigned value ends.
     static let keywordAssignmentPattern =
-        #"(?i)(?<![A-Za-z0-9_\-.])[A-Za-z0-9_\-.]{0,64}?(?:api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?)[A-Za-z0-9_\-.]{0,32}["']?\s{0,8}[:=]\s{0,8}"#
+        #"(?i)"# + credentialNamePattern + #"["']?\s{0,8}"# + assignmentOperatorPattern
+        + #"\s{0,8}"#
+    /// An identifier that names a credential.
+    static let credentialNamePattern =
+        #"(?<![A-Za-z0-9_\-.])[A-Za-z0-9_\-.]{0,64}?(?:api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?)[A-Za-z0-9_\-.]{0,32}"#
+    /// `:=`, `::=`, `==`, `===`, `:` or `=`.
+    static let assignmentOperatorPattern = #"(?::{1,2}=|={1,3}|:)"#
     /// An optional authorisation scheme between the key and its value.
     static let authorizationSchemePattern = #"(?:(?:bearer|basic|token)\s{1,4})?"#
     /// Length limits of the value the key/value rule captures.
@@ -169,10 +189,34 @@ public struct SecretDetector: Sendable {
         for (rule, regex) in Self.compiled where literals.holds(rule.requiredLiterals) {
             var found: [Claim] = []
             var claimIndex = 0
+            // A value that goes on may reach over later matches, which are not read again.
+            var readUpTo = text.startIndex
+            // Within a word that did not count, no other word is followed, so that a long run of
+            // glued matches is read once.
+            var rejectedUpTo = text.startIndex
+            var failedSearches = FailedQuoteSearches()
             for result in regex.matches(in: text, range: whole) {
-                guard let range = Self.value(of: result, rule: rule, in: text),
-                    Self.passes(text[range], check: rule.check)
+                guard
+                    let value = Self.value(
+                        of: result, rule: rule, after: readUpTo,
+                        followingWordsFrom: rejectedUpTo, in: text,
+                        failedSearches: &failedSearches)
                 else { continue }
+                let range: Range<String.Index>
+                // Only a positional value is matched around an earlier claim; any other word
+                // that runs into one would be dropped as a whole.
+                if let word = value.word, Self.passes(word: word, rule: rule, in: text),
+                    rule.isPositional || !Self.overlaps(word, claims)
+                {
+                    range = word
+                    readUpTo = word.upperBound
+                } else {
+                    rejectedUpTo = value.word?.upperBound ?? rejectedUpTo
+                    guard let captured = value.captured else { continue }
+                    readUpTo = captured.upperBound
+                    guard Self.passes(text[captured], check: rule.check) else { continue }
+                    range = captured
+                }
                 // A password that holds a known token is matched around it, so that no part of
                 // it stays unmatched. A value the user allowed stays whole.
                 let parts =
@@ -203,24 +247,73 @@ public struct SecretDetector: Sendable {
         !detect(in: text, includingEntropyTokens: includingEntropyTokens).isEmpty
     }
 
-    /// The range of the captured value; nil when no group of the rule took part.
+    /// What a match may report: the whole word the value goes on to, and the captured value,
+    /// which counts when the word does not.
+    private struct Value {
+        let word: Range<String.Index>?
+        /// `nil` for a rule that only reports a value that goes on.
+        let captured: Range<String.Index>?
+    }
+
+    /// The value of a match; nil when no group of the rule took part, or when the value starts in
+    /// front of `readUpTo`.
     private static func value(
-        of result: NSTextCheckingResult, rule: Rule, in text: String
-    ) -> Range<String.Index>? {
+        of result: NSTextCheckingResult, rule: Rule, after readUpTo: String.Index,
+        followingWordsFrom wordStart: String.Index, in text: String,
+        failedSearches: inout FailedQuoteSearches
+    ) -> Value? {
         for group in rule.groups {
             guard let range = Range(result.range(at: group), in: text), !range.isEmpty else {
                 continue
             }
-            guard rule.trimsLastGroup, group == rule.groups.last else { return range }
+            guard range.lowerBound >= readUpTo else { return nil }
+            var word: Range<String.Index>?
+            if let rest = rule.wordRest, range.lowerBound >= wordStart {
+                word = shellWord(
+                    startingWith: range, rest: rest, in: text, failedSearches: &failedSearches)
+            }
+            if rule.requiresWordRest { return Value(word: word, captured: nil) }
+            // The `$` of `$'…'` alone is no value to fall back to.
+            if word != nil, text[range] == "$" { return Value(word: word, captured: nil) }
+            guard rule.trimsLastGroup, group == rule.groups.last else {
+                return Value(word: word, captured: range)
+            }
             var value = text[range]
             var unopened = value.filter { $0 == ")" }.count - value.filter { $0 == "(" }.count
             while unopened > 0, value.last == ")" {
                 value.removeLast()
                 unopened -= 1
             }
-            return value.isEmpty ? nil : value.startIndex..<value.endIndex
+            return Value(
+                word: word, captured: value.isEmpty ? nil : value.startIndex..<value.endIndex)
         }
         return nil
+    }
+
+    private static func passes(word: Range<String.Index>, rule: Rule, in text: String) -> Bool {
+        let value = text[word]
+        // A new finding, which has to be as long as what the key/value rule reports.
+        if rule.requiresWordRest, value.count < minimumValueLength { return false }
+        // A shell word may keep the quote that opened it: `"$A""$B"`, `"$PASS"$SUFFIX`.
+        if rule.wordRest == .shell, value.first == "\"", isComposedOfReferences(value.dropFirst()) {
+            return false
+        }
+        return passes(value, check: rule.check)
+    }
+
+    /// Whether a claim holds a part of `range`. The claims are sorted and do not overlap.
+    private static func overlaps(_ range: Range<String.Index>, _ claims: [Claim]) -> Bool {
+        var low = 0
+        var high = claims.count
+        while low < high {
+            let middle = (low + high) / 2
+            if claims[middle].range.upperBound <= range.lowerBound {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        return low < claims.count && claims[low].range.lowerBound < range.upperBound
     }
 
     private static func passes(_ value: Substring, check: Rule.Check) -> Bool {
@@ -242,7 +335,31 @@ public struct SecretDetector: Sendable {
             passesPasswordOption(value)
         case .quotedPhrase:
             looksLikeSecretPhrase(value)
+        case .assignedOrPhrase:
+            looksLikeSecretValueOrPhrase(value)
+        case .stringAssignment:
+            // The quote the expression took for an opening one may close a string.
+            openQuote(at: value.startIndex, in: value.base) != nil
+                && !isCommandBehindAssignment(value) && looksLikeSecretValueOrPhrase(value)
+        case .assignmentLine:
+            value.count >= minimumValueLength && looksLikeSecretValue(value)
+                && !isPlaceholder(value.prefix { $0 != ";" })
         }
+    }
+
+    private static func looksLikeSecretValueOrPhrase(_ value: Substring) -> Bool {
+        value.contains(where: \.isWhitespace)
+            ? looksLikeSecretPhrase(value) : looksLikeSecretValue(value)
+    }
+
+    /// `NAME=$VALUE ./run` or `NAME=abc psql -h db`: a variable, or options and paths behind it.
+    private static func isCommandBehindAssignment(_ value: Substring) -> Bool {
+        let words = value.split(whereSeparator: \.isWhitespace)
+        guard words.count > 1, let first = words.first else { return false }
+        return isPlaceholder(first)
+            || words.dropFirst().contains { word in
+                ["-", "./", "/", "$", "&", "|", "<", ">"].contains(where: word.hasPrefix)
+            }
     }
 
     private static func passesPasswordOption(_ value: Substring) -> Bool {

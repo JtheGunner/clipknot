@@ -26,12 +26,18 @@ struct SnippetLanguagePicker: View {
     }
 }
 
-/// Asks for the language of a snippet whose text does not show it.
+/// Asks for the language of a snippet that automatic capture would not recognise. The suggestion
+/// is preselected.
 struct SnippetLanguageSheet: View {
     let save: (SnippetLanguage) -> Void
 
-    @State private var language = SnippetLanguage.shell
+    @State private var language: SnippetLanguage
     @Environment(\.dismiss) private var dismiss
+
+    init(suggestion: SnippetLanguage, save: @escaping (SnippetLanguage) -> Void) {
+        self.save = save
+        _language = State(initialValue: suggestion)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

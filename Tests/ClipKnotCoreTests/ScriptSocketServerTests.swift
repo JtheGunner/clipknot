@@ -269,12 +269,12 @@ import Testing
         defer { next.close() }
         try next.send(try ScriptFraming.encode(ScriptRequest.filters))
         if trickle {
-            stalled.startTrickleRead(seconds: PerformanceBudget.limit(4))
+            stalled.startTrickleRead(seconds: PerformanceBudget.waitSeconds(4))
         }
 
         let started = Date()
         // Building the large reply alone takes seconds in a debug build on a busy runner.
-        let reply = next.readReply(waitSeconds: PerformanceBudget.limit(3))
+        let reply = next.readReply(waitSeconds: PerformanceBudget.waitSeconds(3))
 
         #expect(reply == .filters([]))
         #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(2))
@@ -296,7 +296,7 @@ import Testing
         let next = try TestSocketClient(connectingTo: fixture.socketURL)
         defer { next.close() }
         try next.send(try ScriptFraming.encode(ScriptRequest.filters))
-        #expect(next.readReply(waitSeconds: PerformanceBudget.limit(5)) == .filters([]))
+        #expect(next.readReply(waitSeconds: PerformanceBudget.waitSeconds(5)) == .filters([]))
         let rows = try fixture.database.open().read { connection in
             try connection.query("SELECT text FROM contents") { $0.text(0) }
         }

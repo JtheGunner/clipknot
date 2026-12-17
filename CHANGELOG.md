@@ -33,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
+- The README no longer says that the database key stays behind when you move to a new Mac. The key and the parked secrets are in the login keychain and move with it. The "this device only" setting ClipKnot asked for never had an effect there and is removed; stored items do not change. The message about a missing Clipkeep key now names the likely cause.
 - Builds signed ad hoc or with a self-signed certificate, which includes the releases, now use the hardened runtime. Before, another program running as the same user could start ClipKnot with `DYLD_INSERT_LIBRARIES` and have its own code run inside the app. Such builds switch off library validation to load the embedded SQLCipher, so foreign code can still get in through a replaced `SQLCipher.framework`. That needs no write access to the installed app, because a changed copy of the bundle loads it as well. Whether such a copy can use the app's Keychain items or permissions has not been verified.
 
 ## [0.5.0] - 2026-12-09

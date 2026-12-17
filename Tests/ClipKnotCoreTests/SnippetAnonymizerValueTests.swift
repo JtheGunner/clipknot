@@ -245,4 +245,21 @@ private let harmless: [String] = [
 
         #expect(elapsed < .seconds(PerformanceBudget.limit(1)))
     }
+
+    /// The `''` inputs of `AssignedValueScanner.closingQuote` at the largest size a snippet can
+    /// have. Each takes about 0.12 s at most on an Apple silicon Mac in a release build; the limit
+    /// leaves room for a CI runner and still catches a scan that grows with the square of the
+    /// input.
+    @Test(arguments: [
+        // Every second key searches for its closing quote and finds it in the key behind it.
+        String(repeating: "password='''x ", count: SnippetCapture.maximumSourceBytes / 14),
+        // Only the first key searches, to the end of the text.
+        "password='''x "
+            + String(repeating: "password=''x ", count: SnippetCapture.maximumSourceBytes / 13 - 1),
+    ])
+    func staysFastOnQuotePairsAtTheLargestSize(text: String) {
+        let elapsed = ContinuousClock().measure { _ = anonymizer.anonymize(text) }
+
+        #expect(elapsed < .seconds(PerformanceBudget.limit(3)))
+    }
 }

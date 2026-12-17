@@ -28,7 +28,9 @@ public struct SnippetAnonymizer: Sendable {
 
     /// A redaction can make what is left read as a secret, for example by removing the
     /// parenthesis that made a value look like a call. So the pass repeats until it changes
-    /// nothing; the limit only bounds the work on contrived text.
+    /// nothing; the limit only bounds the work on contrived text. Such text can cost several passes:
+    /// `$(token: "` repeated behind `password="` up to `SnippetCapture.maximumSourceBytes` takes
+    /// about 3 s in a release build.
     private static func settled(_ text: String, by pass: (String) -> String) -> String {
         var current = text
         for _ in 0..<maximumPasses {

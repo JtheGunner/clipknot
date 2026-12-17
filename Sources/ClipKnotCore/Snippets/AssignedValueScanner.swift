@@ -222,6 +222,13 @@ struct AssignedValueScanner {
         return index
     }
 
+    /// Only a missing closing quote is remembered, not a found one. A `''` pair lets the search
+    /// behind one key run over the quotes of later keys, yet no input was found where this adds up
+    /// to quadratic time. Inputs of `SnippetCapture.maximumSourceBytes` in a release build:
+    /// `password='''x ` repeated, where every second key searches and finds its closing quote in
+    /// the key behind it, takes 0.12 s. One `password='''x ` followed by `password=''x ` repeated,
+    /// where only the first key searches, to the end of the text, takes 0.07 s: the quote behind
+    /// each later key reads as closing the string that the first one opened.
     private mutating func closingQuote(_ quote: Scalar, from start: String.Index) -> String.Index? {
         // An empty string closes at once, whatever was found further up.
         if start < scalars.endIndex, scalars[start] == quote, isSeparator(at: after(start)) {

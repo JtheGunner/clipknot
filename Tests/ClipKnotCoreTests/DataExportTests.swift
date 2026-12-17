@@ -481,6 +481,83 @@ import Testing
         #expect(variants.allSatisfy { $0.lastCopiedAt >= $0.createdAt })
     }
 
+    // MARK: - Pasteboard shortcuts
+
+    /// A backup with one pasteboard "Arbeit"; every text is a clipboard entry in it.
+    private func pasteboardBackup(
+        _ entries: [(text: String, shortcut: String?)]
+    ) -> ExportDocument {
+        ExportDocument(
+            exportedAt: base, withheldSecrets: 0,
+            clipboard: entries.map {
+                ExportDocument.Entry(
+                    hash: ContentHashing.exactHash($0.text), text: $0.text, kind: "text",
+                    pinned: false, starred: false, copies: [ExportDocument.Copy(copiedAt: base)])
+            },
+            snippets: [], notes: [],
+            pasteboards: [
+                ExportDocument.Pasteboard(
+                    name: "Arbeit", createdAt: base,
+                    entries: entries.map {
+                        ExportDocument.PasteboardEntry(
+                            hash: ContentHashing.exactHash($0.text), shortcut: $0.shortcut,
+                            addedAt: base)
+                    })
+            ], templates: [])
+    }
+
+    @Test(arguments: ["new", nil])
+    func anImportKeepsAShortcutChangedOrRemovedSinceTheBackup(local: String?) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let importer = BackupImporter(database: fixture.database)
+        let backup = pasteboardBackup([("uptime", "old")])
+        _ = try importer.run(backup)
+        let boards = PasteboardStore(database: fixture.database)
+        let entry = try #require(try boards.entry(forShortcut: "old"))
+        try boards.setShortcut(local, contentID: entry.contentID, in: entry.pasteboardID)
+
+        #expect(try importer.run(backup).total == 0)
+        #expect(try boards.entries(in: entry.pasteboardID).map(\.shortcut) == [local])
+    }
+
+    @Test func anEntryTheImportAddsToAnExistingPasteboardGetsItsShortcut() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let boards = PasteboardStore(database: fixture.database)
+        let board = try boards.create(name: "Arbeit")
+        _ = try BackupImporter(database: fixture.database)
+            .run(pasteboardBackup([("uptime", "up")]))
+        #expect(try boards.entry(forShortcut: "up")?.pasteboardID == board.id)
+    }
+
+    @Test func aShortcutAnotherEntryHoldsStaysWithThatEntry() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let boards = PasteboardStore(database: fixture.database)
+        let board = try boards.create(name: "Arbeit")
+        let holder = try ContentStore(database: fixture.database, sessions: nil)
+            .record(text: "whoami", copiedAt: base).contentID
+        try boards.add(contentID: holder, to: board.id)
+        try boards.setShortcut("up", contentID: holder, in: board.id)
+
+        _ = try BackupImporter(database: fixture.database)
+            .run(pasteboardBackup([("uptime", "up")]))
+        #expect(try boards.entry(forShortcut: "up")?.contentID == holder)
+        #expect(try boards.entries(in: board.id).filter { $0.shortcut == nil }.count == 1)
+    }
+
+    /// Both texts have the same canonical hash, so they become one entry.
+    @Test func aShortcutOnTheSecondCopyOfAnEntryInTheFileIsKept() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try BackupImporter(database: fixture.database)
+            .run(pasteboardBackup([("a\r\nb", nil), ("a\nb", "two")]))
+        let boards = PasteboardStore(database: fixture.database)
+        let board = try #require(try boards.list().first)
+        #expect(try boards.entries(in: board.id).map(\.shortcut) == ["two"])
+    }
+
     // MARK: - Backups from before canonical hashes
 
     /// A backup as written before schema 22: hashes are those of the exact bytes.

@@ -5,8 +5,12 @@ import Foundation
 /// The values are slices of the scanned text. Some decisions also read what surrounds them: a
 /// bracket placeholder with spaces in it, the user of a URL and the quote in front of a value.
 extension SecretDetector {
+    /// `your_…` stands for a value, unless one unseparated word behind it mixes upper case, lower
+    /// case and digits: `your_Abc123X`.
     private static let wordPlaceholder = try! NSRegularExpression(
-        pattern: #"^(?i:password|changeme|example|null|none|your_[a-z0-9_\-]*)"#)
+        pattern: #"^(?i:password|changeme|example|null|none"#
+            + #"|your_(?!(?-i:(?=[a-z0-9]*[A-Z])(?=[A-Z0-9]*[a-z])(?=[A-Za-z]*[0-9]))"#
+            + #"[a-z0-9]++(?![a-z0-9_\-]))[a-z0-9_\-]*)"#)
     /// `$NAME` in a single letter case (a mixed one reads like a password) or `$1`. Docker
     /// Compose and Makefiles write `$$NAME` for a variable the shell reads later.
     private static let variablePlaceholder = try! NSRegularExpression(
@@ -17,9 +21,10 @@ extension SecretDetector {
         pattern: #"^(?:\$(?i:env):[A-Za-z_][A-Za-z0-9_]*+"#
             + #"|\$ENV\{(["']?+)[A-Za-z_][A-Za-z0-9_]*+\1\}"#
             + #"|%(?:[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)%)"#)
-    /// `{name}`, `%s`, `%(name)s`, `#{…}`, `\(…)` and PHP's `{$name['key']}`.
+    /// `{name}`, `%s`, `%(name)s`, `%{name}`, `#{…}`, `\(…)` and PHP's `{$name['key']}`.
     private static let templateMarker = try! NSRegularExpression(
         pattern: #"^(?:\{[A-Za-z0-9_.]{0,64}+\}|%(?:\([A-Za-z0-9_.]{1,64}+\))?[sd]"#
+            + #"|%\{[A-Za-z0-9_.]{1,64}+\}"#
             + #"|#\{[^{}]{0,128}+\}|\\\([^()]{0,128}+(?:\([^()]{0,128}+\)[^()]{0,64}+)?\)"#
             // `{config['password']}`, `{os.getenv("PW")}`.
             + #"|\{[A-Za-z_][A-Za-z0-9_.]{0,64}+[\[(][^{}]{0,128}(?<=[\])])\}"#
@@ -53,19 +58,19 @@ extension SecretDetector {
     private static let placeholderName = try! NSRegularExpression(
         pattern: #"^(?i:passwords?|changeme|example|nullable|null|none)"#
             + #"(?=[A-Z]|[_.][A-Za-z])[A-Za-z0-9_.]*+[?!]*+[,;:)\]}]*+$"#)
+    /// A capitalised word, a year and `!`, which a name in code hardly ends with:
+    /// `passwordSommer2024!`.
+    private static let yearAndExclamation = try! NSRegularExpression(
+        pattern: #"[A-Z][a-z]{2,}+(?:19|20)[0-9]{2}!$"#)
+    /// A capitalised word and a year in braces, which a template field is hardly named like:
+    /// `{Summer2024}`.
+    private static let bracedPassword = try! NSRegularExpression(
+        pattern: #"^\{[A-Z][a-z]{2,}+(?:19|20)[0-9]{2}\}"#)
     /// A variable, substitution or placeholder inside a value.
     private static let reference = try! NSRegularExpression(
         pattern:
             #"\$\$?+\{[^{}]{0,128}+\}|\$\([^()]{0,128}+\)|\{\{[^{}]{0,128}+\}\}|<[^<>]{0,128}+>"#
             + #"|\$\$?+(?:[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)(?![A-Za-z0-9_])"#)
-    /// A word of a phrase that only stands for a value: `%d`, `%1$s`, `%(user)s`, `$DB_USER:`,
-    /// `{0}`.
-    private static let slotWord = try! NSRegularExpression(
-        pattern: #"^[(\["'`]*+(?:%(?:[0-9]{1,2}\$|\([A-Za-z0-9_.]{1,64}+\))?+[-+#0-9.]{0,8}+"#
-            + #"(?:l{0,2}+[A-Za-z]|@)"#
-            + #"|\$(?:\$?+(?:\{[^{}]{0,128}+\}|[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)|[0-9]{1,2})"#
-            + #"|\{\{?+[A-Za-z0-9_.]{0,64}+\}\}?+|#\{[^{}]{0,128}+\}|\\\([^()]{0,128}+\))"#
-            + #"[.,;:!?)\]}>"'`\\…]*+$"#)
     /// A call on something: `.name(`.
     private static let memberCall = try! NSRegularExpression(
         pattern: #"\.[A-Za-z_][A-Za-z0-9_]{0,128}+\("#)
@@ -77,7 +82,7 @@ extension SecretDetector {
     /// How far on its line the closing tag of markup is looked for.
     private static let markupReach = 512
     /// What may follow a placeholder without being part of a value.
-    private static let trailingPunctuation: Set<Character> = [
+    static let trailingPunctuation: Set<Character> = [
         ".", ",", ";", ":", "!", "?", ")", "]", "}", ">", "\"", "'", "`", "\\",
     ]
     /// A rest behind a bracket placeholder that starts like this is the code around it.
@@ -90,7 +95,10 @@ extension SecretDetector {
 
     /// A key/value hint only counts when the value is not a placeholder, a call or an identifier.
     static func looksLikeSecretValue(_ value: Substring) -> Bool {
-        if isPlaceholder(value) || looksLikeCode(value) { return false }
+        if isPlaceholder(value) || looksLikeCode(value) && !isUnopenedInQuotes(value) {
+            return false
+        }
+        if isMessageOrCodeValue(value) { return false }
         if isMemberAccess(value) || isVariablePath(value) { return false }
         if isPlaceholderName(value) || isComposedOfReferences(value) || isMarkup(value) {
             return false
@@ -130,8 +138,10 @@ extension SecretDetector {
         }
         // Short markers start real passwords too, so less may follow them than a bracket.
         if let first = value.first, "{%#\\".contains(first),
+            rest(of: String(value), behind: bracedPassword) == nil,
             let rest = rest(of: String(value), behind: templateMarker),
-            rest.allSatisfy(trailingPunctuation.contains) || "&<".contains(rest.prefix(1))
+            rest.allSatisfy(trailingPunctuation.contains)
+                || "&<".contains(rest.prefix(1)) && !isGluedPassword(rest)
                 || isURLHost(rest, behind: value)
         {
             return true
@@ -171,7 +181,29 @@ extension SecretDetector {
         let remainder = rest.drop {
             trailingPunctuation.contains($0) && !restStarts.contains($0)
         }
-        return remainder.first.map(restStarts.contains) ?? true
+        guard let next = remainder.first else { return true }
+        return restStarts.contains(next) && !isGluedPassword(remainder)
+    }
+
+    /// `&Rest9abc` or `|Rest9abc` behind a placeholder: one word that mixes upper case, lower
+    /// case and digits is the rest of a password, not the next parameter or command.
+    private static func isGluedPassword(_ rest: Substring) -> Bool {
+        guard let first = rest.first, "&|".contains(first) else { return false }
+        let word = rest.dropFirst()
+        return word.allSatisfy { $0.isLetter || $0.isNumber || "!?#*+-_@%^~".contains($0) }
+            && word.contains(where: \.isUppercase) && word.contains(where: \.isLowercase)
+            && word.contains(where: \.isNumber)
+    }
+
+    /// Whether a string holds a `)` but no `(`, as in `"Sommer2024)"`: between quotes that is
+    /// no code. Unquoted, it ends the arguments of a call, as it does between a quote that closes
+    /// one string and one that opens the next: `"password="+userPwd)+"&a=1"`.
+    private static func isUnopenedInQuotes(_ value: Substring) -> Bool {
+        guard !value.contains("("), value.endIndex < value.base.endIndex,
+            let quote = value.base[..<value.startIndex].last,
+            value.base[value.endIndex] == quote
+        else { return false }
+        return closesString(inFrontOf: value) == false
     }
 
     /// A mask such as `***`, which hides a value instead of being one.
@@ -235,13 +267,19 @@ extension SecretDetector {
             return nestedConcatenation.firstMatch(in: text, range: range) != nil
         }
         guard first.isWhitespace || "+.,&|".contains(first) else { return false }
+        return closesString(inFrontOf: value) == true
+    }
+
+    /// Whether the quote right in front of `value` closes a string (true) or opens one (false);
+    /// nil without such a quote or when its line starts out of reach.
+    private static func closesString(inFrontOf value: Substring) -> Bool? {
         // Bytes, as a text full of such values reads this far for each of them.
         var before = value.base.utf8[..<value.startIndex].suffix(quoteReach)
         // Without the start of the line within reach, the parity of its quotes says nothing.
         var isLineStartSeen = before.startIndex == value.base.startIndex
         guard let quote = before.popLast(),
             quote == UInt8(ascii: "\"") || quote == UInt8(ascii: "'")
-        else { return false }
+        else { return nil }
         var isOpen = false
         var isEscaped = false
         for byte in before {
@@ -253,7 +291,7 @@ extension SecretDetector {
             }
             isEscaped = byte == UInt8(ascii: "\\") && !isEscaped
         }
-        return isOpen && isLineStartSeen
+        return isLineStartSeen ? isOpen : nil
     }
 
     /// A value with parentheses reads as code. It counts as a password only when a `)` runs
@@ -296,7 +334,9 @@ extension SecretDetector {
         guard let first = value.first, "pcen".contains(first) else { return false }
         let before = value.base[..<value.startIndex].unicodeScalars.last
         if before == "\"" || before == "'" || before == "`" { return false }
-        return rest(of: String(value), behind: placeholderName) != nil
+        let text = String(value)
+        return rest(of: text, behind: placeholderName) != nil
+            && rest(of: text, behind: yearAndExclamation) == nil
     }
 
     /// Nothing but references and the separators between them: `${USER}:${PASS}`, `<id>/<key>`.
@@ -320,20 +360,16 @@ extension SecretDetector {
         guard value.contains(where: \.isWhitespace), !isPlaceholder(value), !isVariablePath(value),
             !isMarkup(value)
         else { return false }
-        let words = value.split(whereSeparator: \.isWhitespace)
+        let words = phraseWords(value)
         // The key/value rule would read a long first word as the whole value, so `$name` there
         // is as likely the start of a passphrase as a variable.
         if let first = words.first, startsWithName(first),
+            !isConfigurationVariable(words, of: value),
             first.prefix(while: { !",;\"'".contains($0) }).count >= minimumValueLength
         {
             return true
         }
-        return words.contains { word in
-            if rest(of: String(word), behind: slotWord) != nil { return false }
-            let trimmed = word.reversed().drop { trailingPunctuation.contains($0) }
-            return trimmed.contains(where: \.isLetter)
-                && trimmed.contains { $0.isNumber || "!@#$%^&*+=~".contains($0) }
-        }
+        return words.contains(where: isPasswordLikeWord)
     }
 
     /// `$name` or `$$name`, as opposed to `${…}`, `$(…)` and `$1`.
@@ -370,7 +406,8 @@ extension SecretDetector {
         before.removeLast()
         let statement = String(String.UnicodeScalarView(before)).lowercased()
         return statement.range(
-            of: #"identified\s+by\s*[\\']*$"#, options: .regularExpression) == nil
+            of: identifiedByPattern + #"(?:\s+password)?\s*[\\']*$"#,
+            options: .regularExpression) == nil
     }
 
     private static func rest(of text: String, behind pattern: NSRegularExpression) -> Substring? {

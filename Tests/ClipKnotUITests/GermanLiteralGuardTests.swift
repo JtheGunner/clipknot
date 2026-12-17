@@ -43,6 +43,9 @@ struct GermanLiteralScanner {
             fileSuffix: "ClipKnotCore/Secrets/SecretDetector.swift", fragment: nil,
             reason: "Recognises German secret words in copied text."),
         Exception(
+            fileSuffix: "ClipKnotCore/Secrets/SecretDetector+Messages.swift", fragment: nil,
+            reason: "Recognises German sentences about a setting in copied text."),
+        Exception(
             fileSuffix: "ClipKnotCore/Storage/ContentHashing.swift", fragment: "Bild",
             reason: "Stored search text of image entries; changing it would split old and new rows."
         ),

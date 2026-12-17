@@ -5,6 +5,22 @@ randomness. It reads text only, without knowing which shell or program will run 
 are deliberately not reported, because reporting them would also flag help texts, paths or ordinary
 prose. The rules live in [`Sources/ClipKnotCore/Secrets`](../Sources/ClipKnotCore/Secrets).
 
+## Values behind a key
+
+Behind a key such as `password:`, a value that reads like code, a label or markup is left alone.
+Known token formats are still recognised in it.
+
+| Not reported | Example | Recognised instead |
+| --- | --- | --- |
+| Without quotes, a name starting in lower case or with `_`, `$` or `@` that reads as an element or optional member, with no digits outside indexes of one or two digits | `geheim[12]`, `geheim[Welt]`, `geheim?.Welt` | in quotes |
+| A passphrase in quotes made of plain words, also with a number as a word of its own | `"correct horse battery staple"`, `"Sommer 2024 Berlin"` | with a word that mixes letters and digits: `"Sommer2024 in Berlin"` |
+| A value that opens a markup tag which is closed within 512 characters on the same line | `<a>Geheim2024</a>` | not in quotes either |
+| Parentheses that look like a call: no `)` runs straight into a letter or digit, or the value starts with `(` or holds `()`, `((`, `func(` or `.name(` | `"Sommer(2024)"`, `"(Sommer2024)"` | `Ab3(x)Yz9kq` |
+| A `)` without a `(`, unless the value is in quotes: it reads as the end of a call | `Sommer2024)` | `"Sommer2024)"` |
+| The same in quotes, when the value starts about 1,000 bytes or more into its line | `"Sommer2024)"` at the end of a long line | nearer to the start of the line |
+| A template marker such as `{name}` or `%s`, also with `&` and a plain word behind it | `{summer2024}`, `%s&geheim` | `{Summer2024}`, `%s&Rest9abc` |
+| Without quotes, a name starting with `password`, `passwords`, `changeme`, `example`, `nullable`, `null` or `none` that goes on with a capital letter, or with `_` or `.` and a letter | `passwordSommer2024`, `passwordHash2!` | `"passwordSommer2024"`, `passwordSommer2024!` |
+
 ## Command lines
 
 | Not reported | Example | Recognised instead |
@@ -27,6 +43,24 @@ prose. The rules live in [`Sources/ClipKnotCore/Secrets`](../Sources/ClipKnotCor
 | Digits followed by `<` and a letter, when the user name holds a dot | `"postgres://j.doe:2024<x@host"` | reads as a port followed by markup |
 
 Percent-encoded characters (`%2F`, `%20`) are recognised.
+
+## SQL statements
+
+A quoted password is recognised behind `IDENTIFIED BY`, `IDENTIFIED WITH <plugin> BY` and
+`IDENTIFIED BY PASSWORD`. One without quotes is recognised behind `CREATE` or `ALTER USER` or
+`ROLE`, `GRANT … TO` and `CONNECT TO` with the name right in front of `IDENTIFIED BY`, when the
+statement or line ends behind the password or a clause such as `REPLACE` follows. A password that
+looks like a word (`secret`, `Secret`, `SECRET`) only counts with `;` behind it or before a clause
+such as `DEFAULT TABLESPACE`, `ACCOUNT UNLOCK` or `USING '…'`.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| A password without quotes and without such a statement | `IDENTIFIED BY Ab3xyz9q` | prose says "identified by" too |
+| A password that looks like a word, without quotes, `;` or such a clause | `ALTER USER u IDENTIFIED BY secret` | a sentence such as "create user accounts identified by email" ends the same way |
+| A password without quotes that holds other characters than letters, digits, `_`, `$` and `#` | `ALTER USER u IDENTIFIED BY Ab3!xyz9` | SQL needs quotes there |
+| The hash behind `IDENTIFIED WITH <plugin> AS` or `IDENTIFIED BY VALUES` | `IDENTIFIED BY VALUES 'S:3F2A…'` | not covered |
+| The old password behind `REPLACE` | `IDENTIFIED BY 'new' REPLACE 'old'` | not covered |
+| `'$name'` | `IDENTIFIED BY '$password'` | the quotes belong to SQL, a script may insert a variable there |
 
 ## Variables
 
@@ -52,6 +86,38 @@ these places:
 
 No lowercase letter may follow `port`. So `$ports`, `$Passport`, `$import`, `$support` and
 `$appport` are no port names, and `-p$Passport:2024` is reported as a password.
+
+## Messages and UI texts
+
+A quoted phrase behind a key, such as `"password_hint": "…"`, is reported when one of its words
+mixes letters with digits or symbols. Format and template slots (`%d`, `%{count}`, `{user}@{host}`,
+`$(cmd)`) do not count. Slots joined to one word count as slots only if their `$name`s are in
+capitals without digits (`$USER@$HOST`, not `$user@$host`).
+
+"Words follow" below means: only words without digits, symbols or inner capitals stand behind the
+value, up to the closing quote or the end of the line. Without quotes, a space has to stand in front
+of the value, so `DB_PASSWORD=Password* docker compose up` is reported.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| A first word that is a variable in capitals with `_`, outside single quotes, in a phrase with a word such as `is`, `not`, `missing`, `nicht` or `fehlt` | `"$DATABASE_USER is missing"` | reads as a sentence about a configuration variable, also if a passphrase starts like it |
+| The terms `OAuth1`, `OAuth2`, `2FA`, `Base64`, `SHA-1`/`256`/`512`, `IPv4`, `IPv6` and `S3` in a phrase | `"Paste your OAuth2 token"` | names of standards, not parts of a password |
+| `Password*`, `Passwort*`, `Kennwort*`, `Passphrase*` when words follow | `"Password* required"`, also a passphrase such as `password: Password* horse battery` | the label of a required field |
+| A number format with a word when words follow | `"%d-stelliger Code"` | a message with a slot |
+| `{name}@{name}` when words follow | `"{user}@{host}'s password"` | a prompt |
+| `process.env.NAME!` and `import.meta.env.NAME!` without quotes, when no word with a digit or symbol follows on the line | `token: process.env.API_TOKEN!` | TypeScript code |
+| The name behind `$(` in a phrase, when arguments and `)` follow; the arguments are still judged | `"$(sha256sum file)"`, also a passphrase such as `"horse $(tr0ub4dor x) battery"` | reads as a command substitution |
+
+| Still reported | Example | Why |
+| --- | --- | --- |
+| Another word with a digit or symbol in a message | `"Token for the iOS17 app"` | it cannot be told from a passphrase |
+| A first word of 8 or more characters that is another `$name`, or a variable in front of words that do not read as a sentence | `"$HOSTNAME is missing"`, `"$API_USER and token"` | it may be the start of a passphrase |
+| A label or format with nothing, or something like a password, behind it | `password: "Password*"`, `password=%d-Geheimnis!` | it may be a password |
+
+Snippets are stricter: the anonymiser replaces a quoted value behind a key with `<VALUE>` also when
+it is a message (`"token": "Paste your OAuth2 token"`), because a passphrase of plain words looks
+the same. Not every message is replaced: a value with parentheses reads as code, so
+`"Passwort* (Pflichtfeld)"` stays unchanged.
 
 ## Variables in single quotes
 

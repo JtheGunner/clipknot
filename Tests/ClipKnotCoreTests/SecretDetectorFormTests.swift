@@ -542,6 +542,29 @@ private let placeholderNamePasswordForms: [Form] = [
     Form("secret: \"", "example" + "Secret2024!", "\""),
 ]
 
+/// Passwords that stand close to the messages with values: a placeholder, a variable, a
+/// technical term or a required-field mark must not hide the rest.
+private let nearMessageForms: [Form] = [
+    Form("password: \"", "OAuth2 " + "Summer2024 horse", "\""),
+    Form("password: \"", "%d-stellig " + "Ab3xyz9q", "\""),
+    Form("password: \"", "$DATABASE_USER " + "Ab3xyz9q", "\""),
+    Form("password='", "$DATABASE_USER " + "horse battery", "'"),
+    Form("password: \"", "$SOMMERZEIT " + "horse battery", "\""),
+    Form("password: \"", "horse " + "$geh@$Eim2 battery", "\""),
+    Form("password: \"", "say $(echo " + "Ab3xyz9q) twice", "\""),
+    Form("password: ", "Password*" + "Ab3xyz9q"),
+    Form("password: ", "process.env.X!" + "Ab3xyz9q"),
+    // Braces and `$name` chains that are not clear placeholders.
+    Form("DB_PASSWORD=", "{summer2024}" + "{winter2025}"),
+    Form("postgres://admin:", "{summer}" + "{winter}", "@db.local/app"),
+    Form("mysql -p", "{summer}" + "{winter}", " app"),
+    Form("password: \"", "horse " + "$pass1@$word2 battery", "\""),
+    Form("password: \"", "horse " + "$open@$sesame battery", "\""),
+    Form("password: \"", "horse " + "$(sesame2024 battery", "\""),
+    // A leading variable in capitals in front of words that do not read as a sentence.
+    Form("password: \"", "$SECRET_WORD " + "horse battery", "\""),
+]
+
 /// Passwords that look like a template marker, a placeholder or a name in code, but are none.
 private let lookalikeForms: [Form] = [
     Form("password: ", "{Summer" + "2024}"),
@@ -612,7 +635,7 @@ private let positiveForms: [Form] = [
     sqlHashForms, sqlUnquotedForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
     passwordOptionWordForms, chainShapedForms, dollarPasswordForms, commandLineForms,
-    placeholderNamePasswordForms, lookalikeForms,
+    placeholderNamePasswordForms, nearMessageForms, lookalikeForms,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorFormTests {

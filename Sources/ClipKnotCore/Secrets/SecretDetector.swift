@@ -251,7 +251,7 @@ public struct SecretDetector: Sendable {
             && !isConcatenation(value) && looksLikeSecretValue(argument)
     }
 
-    private static func matches(_ regex: NSRegularExpression, _ value: Substring) -> Bool {
+    static func matches(_ regex: NSRegularExpression, _ value: Substring) -> Bool {
         let text = String(value)
         return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }

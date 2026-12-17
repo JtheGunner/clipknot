@@ -174,7 +174,7 @@ tests compared with the release step:
 | `actionFailsAtOnceWhenTheDatabaseCannotBeOpened` | 291–301 s | 0.001 s |
 | `hostileHTMLOfTheSizeLimitIsVettedQuickly` | 285–301 s | 6 s |
 | `adversarialLargeInputsTerminate` | 590–640 s | 39–46 s |
-| `repeatedOpenersStayLinear` | 658–660 s | not recorded |
+| `repeatedOpenersStayLinear` | 658–660 s | 2 s |
 
 **Cause.** swift-testing starts nearly all tests of a bundle at once, and they share the few threads
 of Swift's cooperative pool. A synchronous test keeps its thread until it returns, so every other

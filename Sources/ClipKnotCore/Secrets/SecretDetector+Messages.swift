@@ -32,11 +32,12 @@ extension SecretDetector {
     /// closing parenthesis. The arguments are judged as words of their own.
     private static let substitutionStart = try! NSRegularExpression(
         pattern: #"\$\([a-z][a-z0-9_.\-]{0,64}+(?=[ \t][^()\n]{0,128}+\))"#)
-    /// Names of standards that hold a digit, also in a compound such as `OAuth2-Token`.
+    /// Names of standards that hold a digit.
+    static let technicalTermName =
+        #"(?:OAuth[12](?:\.0)?|2FA|Base64|SHA-?(?:1|256|512)|IPv[46]|S3)"#
+    /// Such a name as a word, also in a compound such as `OAuth2-Token`.
     private static let technicalTerm = try! NSRegularExpression(
-        pattern: wordStart
-            + #"(?:OAuth[12](?:\.0)?|2FA|Base64|SHA-?(?:1|256|512)|IPv[46]|S3)(?:-\p{L}++)?+"#
-            + wordEnd)
+        pattern: wordStart + technicalTermName + #"(?:-\p{L}++)?+"# + wordEnd)
     /// The label of a required field: `Password*`.
     private static let fieldLabel = try! NSRegularExpression(
         pattern: #"^(?:Password|Passwort|Kennwort|Passphrase)\*:?+$"#)
@@ -54,10 +55,11 @@ extension SecretDetector {
     /// An environment variable in JavaScript, also with TypeScript's `!`.
     private static let environmentAccess = try! NSRegularExpression(
         pattern: #"^(?:process|import\.meta)\.env\.[A-Za-z_][A-Za-z0-9_]*+!?+[,;)\]}]*+$"#)
-    /// The name of a configuration variable, `$DATABASE_USER`. A password of this shape is not
-    /// expected; `$SUMMER` or `$Database_User` could be one.
+    /// The name of a configuration variable, `$DATABASE_USER`, also with single digits as in
+    /// `$OAUTH2_SECRET`. A password of this shape is not expected; `$SUMMER`, `$SUMMER2024_PW` or
+    /// `$Database_User` could be one.
     private static let constantName = try! NSRegularExpression(
-        pattern: #"^\$\$?+[A-Z]++(?:_[A-Z]++)++[.,;:)\]}]*+$"#)
+        pattern: #"^\$\$?+[A-Z]++[0-9]?+(?:_[A-Z]++[0-9]?+)++[.,;:)\]}]*+$"#)
     /// Words of a sentence about a setting, which a passphrase of random words rarely holds.
     private static let sentenceWords: Set<String> = [
         "is", "are", "was", "not", "must", "cannot", "missing", "required", "invalid", "empty",

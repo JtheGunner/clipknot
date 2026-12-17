@@ -6,10 +6,13 @@ import Foundation
 /// bracket placeholder with spaces in it, the user of a URL and the quote in front of a value.
 extension SecretDetector {
     /// `your_…` stands for a value, unless one unseparated word behind it mixes upper case, lower
-    /// case and digits: `your_Abc123X`.
+    /// case and digits: `your_Abc123X`. The digit of a technical term in front of plain words does
+    /// not count: `your_S3SecretKey`.
     private static let wordPlaceholder = try! NSRegularExpression(
         pattern: #"^(?i:password|changeme|example|null|none"#
-            + #"|your_(?!(?-i:(?=[a-z0-9]*[A-Z])(?=[A-Z0-9]*[a-z])(?=[A-Za-z]*[0-9]))"#
+            + #"|your_(?!(?-i:(?!"# + technicalTermName
+            + #"(?:[A-Z][a-z]{1,32}+){0,8}+(?![A-Za-z0-9_\-]))"#
+            + #"(?=[a-z0-9]*[A-Z])(?=[A-Z0-9]*[a-z])(?=[A-Za-z]*[0-9]))"#
             + #"[a-z0-9]++(?![a-z0-9_\-]))[a-z0-9_\-]*)"#)
     /// `$NAME` in a single letter case (a mixed one reads like a password) or `$1`. Docker
     /// Compose and Makefiles write `$$NAME` for a variable the shell reads later.
@@ -63,18 +66,31 @@ extension SecretDetector {
         pattern: #"^(?i:passwords?|changeme|example|nullable|null|none)"#
             + #"(?=[A-Z]|[_.][A-Za-z])[A-Za-z0-9_.]*+[?!]*+[,;:)\]}]*+$"#)
     /// A capitalised word, a year and `!`, which a name in code hardly ends with:
-    /// `passwordSommer2024!`.
+    /// `passwordSommer2024!`, also in front of the bracket of `{password: passwordSommer2024!}`.
     private static let yearAndExclamation = try! NSRegularExpression(
-        pattern: #"[A-Z][a-z]{2,}+(?:19|20)[0-9]{2}!$"#)
+        pattern: #"[A-Z][a-z]{2,}+(?:19|20)[0-9]{2}![,;:\]}]*+$"#)
+    /// The name of a filter behind a placeholder: `${PW}|base64Decode`.
+    private static let encodingFilter = try! NSRegularExpression(
+        pattern: #"^\|(?:base(?:32|64)|sha(?:1|256|512)|md5)(?:[A-Z][a-z]{1,16}+){0,3}+$"#)
+    /// A parameter of a query in front of its value: `?password=`, `&token=`.
+    private static let queryParameter = try! NSRegularExpression(
+        pattern: #"[?&][A-Za-z0-9_.\-]{1,96}+=$"#)
     /// A capitalised word and a year in braces, which a template field is hardly named like:
     /// `{Summer2024}`.
     private static let bracedPassword = try! NSRegularExpression(
         pattern: #"^\{[A-Z][a-z]{2,}+(?:19|20)[0-9]{2}\}"#)
+    /// `;name=` as in a connection string, or a character reference such as `&nbsp;`.
+    private static let parameterOrEntity = try! NSRegularExpression(
+        pattern: #";[A-Za-z_][A-Za-z0-9_.\-]{0,64}="#
+            + #"|&(?:amp|lt|gt|quot|apos|nbsp|szlig|[AOUaou]uml|#[0-9A-Fa-fx]{1,8});"#)
     /// A variable, substitution or placeholder inside a value.
     private static let reference = try! NSRegularExpression(
         pattern:
             #"\$\$?+\{[^{}]{0,128}+\}|\$\$?+\([^()]{0,128}+\)|\{\{[^{}]{0,128}+\}\}|<[^<>]{0,128}+>"#
             + #"|\$\$?+(?:[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)(?![A-Za-z0-9_])"#)
+    /// Two names without a separator: `$ecure$ystem`.
+    private static let adjacentNames = try! NSRegularExpression(
+        pattern: #"\$[A-Za-z0-9_]+\$\$?[A-Za-z_]"#)
     /// A call on something: `.name(`.
     private static let memberCall = try! NSRegularExpression(
         pattern: #"\.[A-Za-z_][A-Za-z0-9_]{0,128}+\("#)
@@ -146,7 +162,7 @@ extension SecretDetector {
             rest(of: String(value), behind: bracedPassword) == nil,
             let rest = rest(of: String(value), behind: templateMarker),
             rest.allSatisfy(trailingPunctuation.contains)
-                || "&<".contains(rest.prefix(1)) && !isGluedPassword(rest)
+                || "&<".contains(rest.prefix(1)) && !isGluedPassword(rest, of: value)
                 || isURLHost(rest, behind: value)
         {
             return true
@@ -199,17 +215,25 @@ extension SecretDetector {
             trailingPunctuation.contains($0) && !restStarts.contains($0)
         }
         guard let next = remainder.first else { return true }
-        return restStarts.contains(next) && !isGluedPassword(remainder)
+        return restStarts.contains(next) && !isGluedPassword(remainder, of: value)
     }
 
     /// `&Rest9abc` or `|Rest9abc` behind a placeholder: one word that mixes upper case, lower
-    /// case and digits is the rest of a password, not the next parameter or command.
-    private static func isGluedPassword(_ rest: Substring) -> Bool {
+    /// case and digits is the rest of a password, not the next parameter or command. In a query,
+    /// `&` always starts the next parameter: `?password=<pw>&useTLSv1`.
+    private static func isGluedPassword(_ rest: Substring, of value: Substring) -> Bool {
         guard let first = rest.first, "&|".contains(first) else { return false }
         let word = rest.dropFirst()
         return word.allSatisfy { $0.isLetter || $0.isNumber || "!?#*+-_@%^~".contains($0) }
             && word.contains(where: \.isUppercase) && word.contains(where: \.isLowercase)
-            && word.contains(where: \.isNumber)
+            && word.contains(where: \.isNumber) && !matches(encodingFilter, rest)
+            && !(first == "&" && isQueryParameter(value))
+    }
+
+    /// Whether `value` stands right behind the name of a query parameter.
+    private static func isQueryParameter(_ value: Substring) -> Bool {
+        let before = value.base[..<value.startIndex].unicodeScalars.suffix(100)
+        return matches(queryParameter, Substring(String(String.UnicodeScalarView(before))))
     }
 
     /// Whether a string holds a `)` but no `(`, as in `"Sommer2024)"`: between quotes that is
@@ -363,9 +387,7 @@ extension SecretDetector {
         else { return false }
         let text = String(value)
         // `$ecure$ystem` and `$$ecure$$ystem` are words, not two variables.
-        if text.range(of: #"\$[A-Za-z0-9_]+\$\$?[A-Za-z_]"#, options: .regularExpression) != nil {
-            return false
-        }
+        if matches(adjacentNames, value) { return false }
         let between = reference.stringByReplacingMatches(
             in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
         return between != text && between.allSatisfy { "-_.:/@,;+=|&\"'\\)]}".contains($0) }
@@ -389,6 +411,15 @@ extension SecretDetector {
         return words.contains(where: isPasswordLikeWord)
     }
 
+    /// Whether a quoted value holds `;` and looks like a secret as a whole: `"abc;defgh1234"`,
+    /// which the key/value rule reads up to the `;` only. Lists of parameters and markup hold `;`
+    /// as well.
+    static func looksLikeValueWithSemicolon(_ value: Substring) -> Bool {
+        value.utf8.contains(UInt8(ascii: ";")) && !value.contains(where: \.isWhitespace)
+            && !matches(parameterOrEntity, value) && !isPlaceholder(value.prefix { $0 != ";" })
+            && !isConcatenation(value) && looksLikeSecretValue(value)
+    }
+
     /// `$name` or `$$name`, as opposed to `${…}`, `$(…)` and `$1`.
     private static func startsWithName(_ value: Substring) -> Bool {
         guard value.first == "$" else { return false }
@@ -410,11 +441,19 @@ extension SecretDetector {
     /// say nothing.
     private static func isSingleQuotedLiteral(_ value: Substring) -> Bool {
         guard startsWithName(value), value.endIndex < value.base.endIndex,
-            !isInExpandingString(value)
+            let last = value.base[..<value.startIndex].unicodeScalars.last
         else { return false }
         let following = value.base[value.endIndex]
+        // Every `$` value comes here several times, so the two characters around it decide first:
+        // the rest copies and searches what stands in front. `$` in `quotedUser` also matches in
+        // front of a final line break.
+        let isPossible =
+            last == "'"
+            ? "',;\"".contains(following)
+            : (last == ":" || last.properties.isWhitespace) && "'@".contains(following)
+        guard isPossible, !isInExpandingString(value) else { return false }
         var before = value.base[..<value.startIndex].unicodeScalars.suffix(256)[...]
-        guard before.last == "'" else {
+        guard last == "'" else {
             let opening = String(String.UnicodeScalarView(before))
             guard let user = opening.range(of: quotedUser, options: .regularExpression) else {
                 return false
@@ -422,7 +461,6 @@ extension SecretDetector {
             // In a URL, the host follows the password.
             return following == "'" || (following == "@" && opening[user].contains("://"))
         }
-        guard "',;\"".contains(following) else { return false }
         before.removeLast()
         let statement = String(String.UnicodeScalarView(before)).lowercased()
         return statement.range(

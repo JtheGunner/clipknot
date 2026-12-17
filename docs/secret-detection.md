@@ -18,8 +18,14 @@ Known token formats are still recognised in it.
 | Parentheses that look like a call: no `)` runs straight into a letter or digit, or the value starts with `(` or holds `()`, `((`, `func(` or `.name(` | `"Sommer(2024)"`, `"(Sommer2024)"` | `Ab3(x)Yz9kq` |
 | A `)` without a `(`, unless the value is in quotes: it reads as the end of a call | `Sommer2024)` | `"Sommer2024)"` |
 | The same in quotes, when the value starts about 1,000 bytes or more into its line | `"Sommer2024)"` at the end of a long line | nearer to the start of the line |
-| A template marker such as `{name}` or `%s`, also with `&` and a plain word behind it | `{summer2024}`, `%s&geheim` | `{Summer2024}`, `%s&Rest9abc` |
-| Without quotes, a name starting with `password`, `passwords`, `changeme`, `example`, `nullable`, `null` or `none` that goes on with a capital letter, or with `_` or `.` and a letter | `passwordSommer2024`, `passwordHash2!` | `"passwordSommer2024"`, `passwordSommer2024!` |
+| A template marker such as `{name}` or `%s`, also with `&` and more text behind it | `{summer2024}`, `%s&geheim123` | `{Summer2024}`, `%s&Rest9abc`, `%s\|geheim123` |
+| A placeholder in brackets such as `<x>`, `${VAR}`, `$(cmd)` or `{{x}}`, also with `&` or `\|` and more text behind it | `<x>&geheim123`, `${VAR}\|geheim` | `<x>\|Rest9abc` |
+| Any text behind such a placeholder and `&` in a query, and the name of an encoding behind `\|` | `?password=<pw>&Rest9abc`, `${PW}\|base64Decode` | `password: <pw>&Rest9abc` |
+| `your_` and more, also a technical term such as `S3` or `OAuth2` with capitalised words behind it | `your_api_key`, `your_S3SecretKey` | one other word that mixes upper case, lower case and digits: `your_Abc123X` |
+| Without quotes, a name starting with `password`, `passwords`, `changeme`, `example`, `nullable`, `null` or `none` that goes on with a capital letter, or with `_` or `.` and a letter | `passwordSommer2024`, `passwordHash2!` | `"passwordSommer2024"`, `passwordSommer2024!`, `{password: passwordSommer2024!}` |
+
+Behind a placeholder and `&` or `|`, "more text" is anything but one word that mixes upper case,
+lower case and digits. Such a word is the rest of a password, except in a query.
 
 ## Command lines
 
@@ -36,7 +42,9 @@ Known token formats are still recognised in it.
 
 | Not reported | Example | Recognised instead |
 | --- | --- | --- |
-| `;` in a value, unless the assignment stands alone on its line without spaces around `=` | `export TOKEN=abc;defgh1234 && ./run`, `TOKEN="abc;defgh1234"` | unquoted and alone on its line |
+| `;` in a value without quotes whose start has fewer than 8 characters, unless the assignment stands alone on its line without spaces around `=` | `export TOKEN=abc;defgh1234 && ./run` | in quotes, or alone on its line |
+| The same in quotes, with `;name=` or a character reference such as `&amp;` in the value | `TOKEN="abc;defgh=1234"`, `TOKEN="abc&amp;defgh1234"` | `TOKEN="abc;defgh1234"` |
+| `,` in a value without spaces whose start has fewer than 8 characters | `TOKEN="abc,defgh1234"` | with 8 or more characters in front of the `,` |
 | `!`, `#`, `%`, `^`, `*`, `?`, `~` or `-` and what follows, glued behind the closing quote of a value behind a key | `PASSWORD="Ab3xyz9q"-old` | only the part in quotes; behind a command (`mysql -p"…"-old`) the whole word |
 | `.`, `/`, `=` or `:` glued behind the closing quote of a value behind a key, and a full stop, `/`, `=` or `:` that no letter or digit follows | `PASSWORD="Ab3xyz9q".old`, `mysql -p'Ab3xyz9q'.` | only the part in quotes; behind a command, with a letter or digit after it (`mysql -p'…'.old`, `-p"…"/old`), the whole word |
 | The first `=` of a password that starts with one, behind `=` or `:`, when the rest alone does not count | `PASSWORD==secretpassword` | `==`, `===` and `:=` are read as operators |
@@ -65,13 +73,14 @@ A quoted password is recognised behind `IDENTIFIED BY`, `IDENTIFIED WITH <plugin
 `IDENTIFIED BY PASSWORD`. One without quotes is recognised behind `CREATE` or `ALTER USER` or
 `ROLE`, `GRANT … TO` and `CONNECT TO` with the name right in front of `IDENTIFIED BY`, when the
 statement or line ends behind the password or a clause such as `REPLACE` follows. A password that
-looks like a word (`secret`, `Secret`, `SECRET`) only counts with `;` behind it or before a clause
-such as `DEFAULT TABLESPACE`, `ACCOUNT UNLOCK` or `USING '…'`.
+looks like a word (`secret`, `Secret`, `SECRET`) or ends like the name of a column (`user_id`,
+`userName`) only counts with `;` behind it or before a clause such as `DEFAULT TABLESPACE`,
+`ACCOUNT UNLOCK` or `USING '…'`.
 
 | Not reported | Example | Why |
 | --- | --- | --- |
 | A password without quotes and without such a statement | `IDENTIFIED BY Ab3xyz9q` | prose says "identified by" too |
-| A password that looks like a word, without quotes, `;` or such a clause | `ALTER USER u IDENTIFIED BY secret` | a sentence such as "create user accounts identified by email" ends the same way |
+| A password that looks like a word or a column name, without quotes, `;` or such a clause | `ALTER USER u IDENTIFIED BY secret`, `… IDENTIFIED BY user_id` | a sentence such as "create user accounts identified by email" ends the same way |
 | A password without quotes that holds other characters than letters, digits, `_`, `$` and `#` | `ALTER USER u IDENTIFIED BY Ab3!xyz9` | SQL needs quotes there |
 | The hash behind `IDENTIFIED WITH <plugin> AS` or `IDENTIFIED BY VALUES` | `IDENTIFIED BY VALUES 'S:3F2A…'` | not covered |
 | The old password behind `REPLACE` | `IDENTIFIED BY 'new' REPLACE 'old'` | not covered |
@@ -116,13 +125,13 @@ of the value, so `DB_PASSWORD=Password* docker compose up` is reported.
 
 | Not reported | Example | Why |
 | --- | --- | --- |
-| A first word that is a variable in capitals with `_`, outside single quotes, in a phrase with a word such as `is`, `not`, `missing`, `nicht` or `fehlt` | `"$DATABASE_USER is missing"` | reads as a sentence about a configuration variable, also if a passphrase starts like it |
+| A first word that is a variable in capitals with `_`, also with a single digit behind its parts (`$OAUTH2_CLIENT_SECRET`), outside single quotes, in a phrase with a word such as `is`, `not`, `missing`, `nicht` or `fehlt` | `"$DATABASE_USER is missing"` | reads as a sentence about a configuration variable, also if a passphrase starts like it |
 | The terms `OAuth1`, `OAuth2`, `2FA`, `Base64`, `SHA-1`/`256`/`512`, `IPv4`, `IPv6` and `S3` in a phrase | `"Paste your OAuth2 token"` | names of standards, not parts of a password |
-| `Password*`, `Passwort*`, `Kennwort*`, `Passphrase*` when words follow | `"Password* required"`, also a passphrase such as `password: Password* horse battery` | the label of a required field |
+| `Password*`, `Passwort*`, `Kennwort*`, `Passphrase*` when words follow, and anywhere in a quoted phrase | `"Password* required"`, `"My Password*"`, also a passphrase such as `password: Password* horse battery` | the label of a required field |
 | A number format with a word when words follow | `"%d-stelliger Code"` | a message with a slot |
-| `{name}@{name}` when words follow | `"{user}@{host}'s password"` | a prompt |
+| `{name}@{name}`, also joined with `:` or `/`, when words follow | `"{user}@{host}'s password"`, also a passphrase such as `"{summer}:{winter} horse battery"` | a prompt |
 | `process.env.NAME!` and `import.meta.env.NAME!` without quotes, when no word with a digit or symbol follows on the line | `token: process.env.API_TOKEN!` | TypeScript code |
-| The name behind `$(` in a phrase, when arguments and `)` follow; the arguments are still judged | `"$(sha256sum file)"`, also a passphrase such as `"horse $(tr0ub4dor x) battery"` | reads as a command substitution |
+| The name behind `$(` in a phrase, also with digits, when arguments and `)` follow; the arguments are still judged | `"$(sha256sum file)"`, also a passphrase such as `"horse $(tr0ub4dor x) battery"` | reads as a command substitution |
 
 | Still reported | Example | Why |
 | --- | --- | --- |
@@ -134,6 +143,16 @@ Snippets are stricter: the anonymiser replaces a quoted value behind a key with 
 it is a message (`"token": "Paste your OAuth2 token"`), because a passphrase of plain words looks
 the same. Not every message is replaced: a value with parentheses reads as code, so
 `"Passwort* (Pflichtfeld)"` stays unchanged.
+
+## Anonymised snippets
+
+- What is glued to the closing quote of a value goes with it, because it may be the rest of a
+  password. This also takes code: `password="Ab3xyz9q"?b:c` becomes `password="<VALUE>"`. When the
+  quote was opened in front of the key, as in `x='?token=Ab3xyz9q'?b:c`, it goes too.
+- Replacing a value can make what is left read as a secret, so a text is read up to eight times.
+  The time grows in line with the length of the text, but contrived text takes all eight rounds:
+  `password="` followed by `$(token: "` again and again up to 128 KiB, the largest size of a
+  snippet, takes about 3 to 4 seconds. In such text, a value may be left after the last round.
 
 ## Variables in single quotes
 

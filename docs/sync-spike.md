@@ -7,7 +7,7 @@ breaking the privacy statements of the README?
 Answer: through an encrypted file per Mac in a folder the user chooses, off by default. The app
 needs no account, no new entitlement and no network connection for it. This is a conditional yes:
 the import merge that exists today must not run repeatedly as a sync, because it brings deleted
-data back. Stable identities and deletion records have to come first. Mac-to-Mac over Bonjour is
+data back and resets changed pasteboard shortcuts. Stable identities and deletion records have to come first. Mac-to-Mac over Bonjour is
 deferred, CloudKit is rejected as long as there is no Developer ID. App Attest is not available on
 a Mac with any of them.
 
@@ -69,7 +69,7 @@ They are not part of this evaluation.
 - **Parked secrets are excluded from every option.** They stay in the keychain of the Mac that
   parked them. `DataExporter` leaves out parked entries, entries of the kind `secret`, and
   clipboard entries whose text, window title or address the detector flags. `BackupImporter` runs
-  the detector again on the text of each entry.
+  the detector again on the text of each entry that is not an image.
 - **Notes and templates are exported without a secret check.** The comment on `DataExporter` says
   so. The parameters of filters are not checked either.
 - **Images are not checked.** The exporter skips the text check for image entries, so a screenshot
@@ -78,7 +78,8 @@ They are not part of this evaluation.
   [the known limits](secret-detection.md).
 - **"Not a secret" exceptions stay local.** They are stored as a fingerprint made with a key from
   the keychain of that Mac ([`SecretParker`](../Sources/ClipKnotCore/Secrets/SecretParker.swift)).
-  A text allowed on one Mac is skipped by the import on the other, which errs on the safe side.
+  A text allowed on one Mac is skipped by the import on the other unless it is allowed there too,
+  which errs on the safe side.
 
 ### Option 1: encrypted file in a folder of the user's choice
 
@@ -207,11 +208,15 @@ ClipKnot. The sync key proves only that the other side knows the key.
 
 ### Conflict resolution: what the existing merge does
 
-[`BackupImporter`](../Sources/ClipKnotCore/Export/BackupImporter.swift) only adds. It matches
-clipboard copies by content hash and time, notes by creation time and text, and pasteboards by
-name. Together with "each Mac writes only its own file" this gives a merge without write conflicts,
-where reading the same file twice adds nothing. That is right for a backup. As a sync that runs
-again and again it has these gaps, confirmed by the local check unless marked "from the code":
+[`BackupImporter`](../Sources/ClipKnotCore/Export/BackupImporter.swift) mostly adds what is missing. It
+changes stored data in two cases: it overwrites the shortcut of a pasteboard entry, and a copy that
+is new to this Mac shows a deleted entry again and can set its pin and star. It matches clipboard
+copies by content hash and time, notes by creation time and text, and pasteboards by name.
+
+Together with "each Mac writes only its own file" this avoids write conflicts on the files, and
+reading the same file twice in a row adds no data the second time. After a local change in between,
+however, the second reading can undo that change. That is acceptable for a backup. As a sync that
+runs again and again it has these gaps, confirmed by the local check unless marked "from the code":
 
 | Data | Action on one Mac | Result after the files are exchanged |
 |---|---|---|
@@ -224,7 +229,9 @@ again and again it has these gaps, confirmed by the local check unless marked "f
 | Notes | Change only the colour | Not transferred. The same holds for position and formatting (from the code) |
 | Notes | Delete a note | It comes back |
 | Pasteboards | Rename, or take an entry out | The old pasteboard comes back with its entry |
-| Pasteboards | Give the same shortcut to different entries on both Macs | Each Mac keeps its own (from the code) |
+| Pasteboards | Change the shortcut of an entry that both Macs have in the same pasteboard | The import **overwrites** the local shortcut with the one in the file. The old shortcut returns on the Mac that changed it, and two Macs can swap their values (from the code) |
+| Pasteboards | Remove the shortcut of such an entry | Not transferred, and the shortcut comes back from the other Mac's file (from the code) |
+| Pasteboards | Give the same shortcut to different entries on both Macs | Each Mac keeps its own: a shortcut that another entry holds is refused (from the code) |
 | Filters | Import the same file again | They are missing from `ExportDocument`. Their own import gives them new IDs and adds " (imported)" to the name. If a filter has a shortcut, the second import is refused as a whole |
 
 Two more points that matter less for a manual import:
@@ -244,8 +251,10 @@ A sync therefore needs, independent of the transport:
    one Mac today. Deletions by a retention period are not recorded: they are a choice of that Mac.
    The record of an entry keeps a hash of the deleted text. A short text can be guessed from a plain
    hash, so it should be a hash keyed with the sync key.
-3. **A time of change** for pin, star, pasteboard names, shortcuts and filters. Notes have
-   `updated_at`. The later change wins.
+3. **A time of change** for pin, star, pasteboard names, shortcuts and filters, so that the later
+   change wins. Notes have `updated_at`, and the file carries it, but today's import drops it: an
+   imported note gets its creation time as `updated_at`. The new merge has to write the value from
+   the file as well, or an edited note looks older than it is on the other Mac.
 4. **A rule for a note edited on both Macs** since the last exchange: keep both and say so, rather
    than lose text.
 

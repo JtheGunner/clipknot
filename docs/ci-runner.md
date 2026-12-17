@@ -164,9 +164,17 @@ runner, pushes to `main`:
 | [50089706351](https://github.com/JtheGunner/clipknot/actions/runs/50089706351) | 665 s, 2348 tests | 293 s |
 | [50068087574](https://github.com/JtheGunner/clipknot/actions/runs/50068087574) | 667 s, 2344 tests | 260 s |
 
-In the debug step, many unrelated tests report 535–550 s each, `adversarialLargeInputsTerminate`
-590–640 s and `repeatedOpenersStayLinear` 658–660 s. In the release step,
-`adversarialLargeInputsTerminate` takes 39–46 s.
+In the debug step, most tests report nearly the same duration, whatever they do: the median is 285 s
+in the first run and 301 s in the second. A second, smaller group reports about 400–500 s, and a
+small one, with tests such as `PasteCoordinatorTests` and `BitwardenCLITests`, 535–550 s. Single
+tests compared with the release step:
+
+| Test | Debug step, parallel | Release step, `--no-parallel` |
+| --- | --- | --- |
+| `actionFailsAtOnceWhenTheDatabaseCannotBeOpened` | 291–301 s | 0.001 s |
+| `hostileHTMLOfTheSizeLimitIsVettedQuickly` | 285–301 s | 6 s |
+| `adversarialLargeInputsTerminate` | 590–640 s | 39–46 s |
+| `repeatedOpenersStayLinear` | 658–660 s | not recorded |
 
 **Cause.** swift-testing starts nearly all tests of a bundle at once, and they share the few threads
 of Swift's cooperative pool. A synchronous test keeps its thread until it returns, so every other
@@ -190,7 +198,9 @@ the four test bundles; "median" is the median of the durations that the tests re
 | Parallel, at most 3 tests at a time | 1 | 143 s | 335 s + 8 s | 14 s | 18 s | 49 s |
 
 - With one pool thread, the run needs as much CPU time as with `--no-parallel`, but the median rises
-  from milliseconds to more than two minutes. That is the picture from CI.
+  from milliseconds to more than two minutes. The pattern is the one from CI: most tests report
+  nearly the same duration, and the median is a bit less than half of the total (41–43 % here,
+  43–45 % on CI).
 - The wait is outside the measured code. For each of the 8 inputs of
   `hostileHTMLOfTheSizeLimitIsVettedQuickly`, the measured block took 0.2–1.7 s, and the CPU time of
   its thread differed by less than 5 ms, while the test reported 23 s. The measured block of
@@ -200,18 +210,22 @@ the four test bundles; "median" is the median of the durations that the tests re
   pool threads waiting for the mutex of SQLite's allocator (`sqlite3Malloc`), because many tests open
   a database at the same time. With at most 3 tests at a time it disappears.
 
-Not confirmed: the local runs do not reproduce the 665 s. The hosted runner has fewer and slower
-cores than this Mac, and one pool thread is only a stand-in for that. The measurements also do not
-explain why the measured block of `hostileHTMLOfTheSizeLimitIsVettedQuickly` once exceeded its limit
-on CI: it has no `await`, so only a thread that gets no CPU time would slow it down. Two failed runs
-need a separate look:
+Not confirmed: the local runs do not reproduce the absolute times from CI. The hosted runner has
+fewer and slower cores than this Mac, and one pool thread is only a stand-in for that. The
+measurements also do not explain why the measured block of
+`hostileHTMLOfTheSizeLimitIsVettedQuickly` once exceeded its limit on CI: it has no `await`, so only
+a thread that gets no CPU time would slow it down.
+
+Two failed runs had causes of their own, which have been addressed since:
 
 - [49998467846](https://github.com/JtheGunner/clipknot/actions/runs/49998467846), debug step: the
   test process ended with signal 13 (`SIGPIPE`), and `stalledReaderIsDroppedWhileTheReplyIsSent`
-  failed.
+  failed. The script server now skips a client that left before its turn, and the test waits longer
+  in debug builds (676f59c).
 - [49994830158](https://github.com/JtheGunner/clipknot/actions/runs/49994830158), release step:
-  `SecretDetectorFormTests.staysFastOnLargeInput` exceeded its limit. That run is serial, so this
-  stall is not the reason.
+  `SecretDetectorFormTests.staysFastOnLargeInput` exceeded its limit. The release run is serial, so
+  the stall is not the reason. Values that start with a dollar sign are now judged without a search
+  (380be5a).
 
 **Consequence for tests.** Only the release run enforces time limits. Compare a measured duration
 with `PerformanceBudget.limit(_:)`, or with `enforcedLimit(_:)` in `ClipKnotCommandLineTests`; in a

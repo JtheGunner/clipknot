@@ -157,9 +157,14 @@ public final class ScriptSocketServer: @unchecked Sendable {
         defer { Darwin.close(connection) }
         // Every wait is bounded by `poll` against one deadline, so the connection never blocks.
         _ = fcntl(connection, F_SETFL, fcntl(connection, F_GETFL) | O_NONBLOCK)
+        // Fails when the client has already closed its end. Without the option a reply would end
+        // the whole app with SIGPIPE, and nobody is left to read it, so the request is not served.
         var noSignal: Int32 = 1
-        setsockopt(
-            connection, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
+        guard
+            setsockopt(
+                connection, SOL_SOCKET, SO_NOSIGPIPE, &noSignal,
+                socklen_t(MemoryLayout<Int32>.size)) == 0
+        else { return }
         let deadline = Deadline(seconds: requestTimeoutSeconds)
 
         guard case .line(let line) = readRequestLine(from: connection, until: deadline) else {

@@ -462,15 +462,20 @@ enum NewLanguageExamples {
         #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.1))
     }
 
-    @Test(arguments: [
-        "<", "<a ", "<a b=\"", "<!--", "<a>", "<?php ", "{ ", "(", "[", "[](", "```\n", "\"", "\\(",
-        "**", "a::", "a, ", "$a = ", "$a->", "import ", "from a import b, ", "function (", "fn a<",
-        "def a(", "class A ", "std::", "public ", "const a ", "| --- ", "a.b.", ":= ", "/*",
-        "[[a\n", "a = [\n", "a {", "a {\n", "template <", "func a(b ", "func a(b c, ", "Get-A -",
-        "- [ ] ", "int *", "\t", " ", "\n", "é", "let a: [", "std::map ", "a(b: string ",
-        "if a := ", "@State(", "FROM a:b ",
-        "a:", "case ", "if $", "def a()->", "color: ", "a = new ", "resource \"a\" ",
-    ])
+    @Test(
+        .serialized,
+        arguments: [
+            "<", "<a ", "<a b=\"", "<!--", "<a>", "<?php ", "{ ", "(", "[", "[](", "```\n", "\"",
+            "\\(",
+            "**", "a::", "a, ", "$a = ", "$a->", "import ", "from a import b, ", "function (",
+            "fn a<",
+            "def a(", "class A ", "std::", "public ", "const a ", "| --- ", "a.b.", ":= ", "/*",
+            "[[a\n", "a = [\n", "a {", "a {\n", "template <", "func a(b ", "func a(b c, ",
+            "Get-A -",
+            "- [ ] ", "int *", "\t", " ", "\n", "é", "let a: [", "std::map ", "a(b: string ",
+            "if a := ", "@State(", "FROM a:b ",
+            "a:", "case ", "if $", "def a()->", "color: ", "a = new ", "resource \"a\" ",
+        ])
     func hostileInputsBelowTheSizeLimitStayFast(unit: String) {
         let count = SnippetFilter.Threshold.maximumBytes / unit.utf8.count
         let long = String(repeating: unit, count: count)

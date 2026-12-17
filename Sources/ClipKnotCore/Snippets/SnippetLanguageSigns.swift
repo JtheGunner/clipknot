@@ -10,8 +10,12 @@ import Foundation
 enum SnippetLanguageSigns {
     /// The languages with a sign in `code`, none when it is written in an unknown language.
     static func languages(in code: String) -> Set<SnippetLanguage> {
-        guard !SnippetFilter.matches(unknownLanguage, code) else { return [] }
+        guard !hasUnknownLanguage(code) else { return [] }
         return Set(signs.filter { SnippetFilter.matches($0.regex, code) }.map(\.language))
+    }
+
+    static func hasUnknownLanguage(_ code: String) -> Bool {
+        SnippetFilter.matches(unknownLanguage, code)
     }
 
     private static let signs: [(language: SnippetLanguage, regex: NSRegularExpression)] =
@@ -227,11 +231,12 @@ enum SnippetLanguageSigns {
 
     private static let php = [
         #"\$this->\w"#,
-        #"\$[A-Za-z_]\w*(?:->|::)[A-Za-z_]"#,
-        // `$x = 5$;` is a formula.
-        #"\$[A-Za-z_]\w*(?:\[[^\n\]]{0,100}\])?\h*\.?=\h*[^\n]{1,400}(?<!\$);$"#,
+        // `$name = "demo";` and `function add($a, $b) {` are valid PowerShell as well.
+        #"\$[A-Za-z_]\w*->[A-Za-z_]"#,
+        #"\$[A-Za-z_]\w*\h*=\h*array\("#,
         #"(?:(?:abstract|final)\h+)?(?:public|private|protected)\h+(?:static\h+)?function\h+\w+\("#,
-        #"function\h+\w*\h*\(\h*(?:[?\w\\|]+\h+)?&?(?:\.{3})?\$[A-Za-z_]"#,
+        #"function\h+\w*\h*\(\h*(?:[?\w\\|]+\h+&?|&|\.{3})\$[A-Za-z_]"#,
+        #"function\h+\w*\h*\(\h*\$[^\n)]{0,300}\)\h*:\h*\??[\w\\]+\h*(?:\{|$)"#,
         #"(?:use|namespace)\h+\\?\w++(?:\\\w++)++(?:\h+as\h+\w+)?\h*[;{]"#,
         #"foreach\h*\(\h*\$[^\n]{1,200}\has\h+\$"#,
     ]

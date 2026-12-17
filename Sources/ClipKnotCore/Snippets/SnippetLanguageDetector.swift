@@ -6,7 +6,7 @@ import Foundation
 /// Strict, pure and deterministic, with the size limits of the filter.
 public enum SnippetLanguageDetector {
     /// Each line is cut to this length, which bounds every per-line rule.
-    private static let maximumLineLength = 500
+    static let maximumLineLength = 500
     /// A line of at least this many words without any code punctuation reads as prose.
     private static let minimumProseWords = 5
     /// Texts where at least this share of lines reads as prose are no code.
@@ -38,23 +38,81 @@ public enum SnippetLanguageDetector {
 
         let source = inspectedLines(of: text)
         guard !source.lines.isEmpty else { return nil }
-        // Markup and PHP pages carry other languages inside, so they are decided first.
-        if let language = MarkupRule.language(of: source.lines, isTruncated: source.isTruncated) {
-            return language
+        // Markup and PHP pages carry other languages inside, so only the text around them counts.
+        if let markup = MarkupRule.match(source.lines, isTruncated: source.isTruncated) {
+            return language(of: markup, isTruncated: source.isTruncated)
         }
+        let found = findings(in: source.lines, isTruncated: source.isTruncated)
+        return found.isMixed ? nil : onlyLanguage(of: found.languages)
+    }
 
-        let shortened = source.lines.map { String($0.prefix(maximumLineLength)) }
-        let document = MarkdownRule.evaluate(shortened, isTruncated: source.isTruncated)
+    /// The language of a text with markup. Another language outside the markup contradicts it,
+    /// except Markdown, which may contain elements.
+    private static func language(
+        of markup: MarkupRule.Match, isTruncated: Bool
+    ) -> SnippetLanguage? {
+        let lines = inspectedLines(of: markup.outsideText).lines
+        guard !lines.isEmpty else { return markup.language }
+        var outside = findings(in: lines, isTruncated: isTruncated)
+        let text = lines.joined(separator: "\n")
+        if let language = SnippetFilter.evaluate(text) { outside.languages.insert(language) }
+        if ContentClassifier.classify(text) == .json { outside.languages.insert(.json) }
+        if markup.language == .php {
+            // A PHP page may print scripts and styles without a tag around them.
+            outside.languages.subtract([.css, .scss, .javascript, .typescript])
+        } else if outside.languages == [.markdown], !outside.isMixed {
+            return .markdown
+        }
+        guard outside.languages.isEmpty, !outside.isMixed, !outside.hasUnknownLanguage else {
+            return nil
+        }
+        switch markup.language {
+        case .html: return MarkdownRule.hasAnyFeature(lines) ? nil : .html
+        // Nothing may stand outside the elements of an XML document.
+        case .xml: return nil
+        default: return markup.language
+        }
+    }
+
+    private struct Findings {
+        var languages: Set<SnippetLanguage>
+        /// A Dockerfile or a configuration file is followed by something else.
+        let isMixed: Bool
+        let hasUnknownLanguage: Bool
+    }
+
+    /// Every language with a feature in the lines.
+    private static func findings(in lines: [String], isTruncated: Bool) -> Findings {
+        let shortened = lines.map { String($0.prefix(maximumLineLength)) }
+        let document = MarkdownRule.evaluate(shortened, isTruncated: isTruncated)
         let code = removingComments(from: document.linesOutsideFences)
-        var candidates: Set<SnippetLanguage> = document.isMarkdown ? [.markdown] : []
-        if let language = ConfigurationRule.language(of: code, isTruncated: source.isTruncated) {
-            candidates.insert(language)
+        let text = code.joined(separator: "\n")
+        var languages: Set<SnippetLanguage> = []
+        var isMixed = false
+        for result in [
+            ConfigurationRule.evaluate(code, isTruncated: isTruncated),
+            DockerfileRule.evaluate(code, isTruncated: isTruncated),
+        ] {
+            switch result {
+            case .none: break
+            case .whole(let language): languages.insert(language)
+            case .part: isMixed = true
+            }
         }
-        if DockerfileRule.matches(code) { candidates.insert(.dockerfile) }
-        if !isMostlyProse(code) {
-            candidates.formUnion(SnippetLanguageSigns.languages(in: code.joined(separator: "\n")))
+        if !isMostlyProse(code) { languages.formUnion(SnippetLanguageSigns.languages(in: text)) }
+        if document.isMarkdown {
+            // The filter saw the whole text, not what stands between the fenced blocks.
+            if let language = SnippetFilter.evaluate(text) { languages.insert(language) }
+            languages.insert(.markdown)
+        } else if !languages.isEmpty, languages.isDisjoint(with: [.javascript, .typescript]),
+            MarkupRule.hasElementLine(text)
+        {
+            // Scripts write elements as expressions; elsewhere they are a second language.
+            languages.insert(.xml)
         }
-        return onlyLanguage(of: candidates)
+        return Findings(
+            languages: languages, isMixed: isMixed,
+            hasUnknownLanguage: SnippetLanguageSigns.hasUnknownLanguage(text))
     }
 
     /// The one language the candidates agree on. Features of unrelated languages contradict
@@ -117,6 +175,15 @@ public enum SnippetLanguageDetector {
     }
 }
 
+/// What a rule that judges every line of a text found.
+enum LineRuleResult {
+    case none
+    /// Every line belongs to the language.
+    case whole(SnippetLanguage)
+    /// The text starts like the language, but other lines follow.
+    case part
+}
+
 /// Documents with a fenced block, a table or a task list, or with several lighter features.
 enum MarkdownRule {
     struct Result {
@@ -167,6 +234,11 @@ enum MarkdownRule {
             isMarkdown: hasFencedBlock || isDocument(outside), linesOutsideFences: outside)
     }
 
+    /// Whether a line has a feature that alone proves no document.
+    static func hasAnyFeature(_ lines: [String]) -> Bool {
+        [mainHeading, subheading, listItem, bold, link].contains { contains($0, lines) }
+    }
+
     private static func isDocument(_ lines: [String]) -> Bool {
         let hasTable = zip(lines, lines.dropFirst()).contains { header, separator in
             header.contains("|") && SnippetFilter.matches(tableSeparator, separator)
@@ -203,10 +275,11 @@ enum ConfigurationRule {
         #"^\[\h*(?:$|["'\[{\]#]|-?\d|true\b|false\b)"#)
     private static let tomlInlineTable = SnippetFilter.regex(#"^\{\h*(?:\}|["'\w.-]+\h*=)"#)
 
-    static func language(of lines: [String], isTruncated: Bool) -> SnippetLanguage? {
+    static func evaluate(_ lines: [String], isTruncated: Bool) -> LineRuleResult {
         var hasSection = false
         var hasAssignment = false
         var hasTOMLFeature = false
+        var startsWithSection = false
         /// What has to start or end a later line to close a value that spans several lines.
         var openValueEnd: String?
         for line in lines {
@@ -222,6 +295,7 @@ enum ConfigurationRule {
                 hasSection = true
                 hasTOMLFeature = true
             } else if SnippetFilter.matches(section, line) {
+                if !hasAssignment { startsWithSection = true }
                 hasSection = true
             } else if let value = assignedValue(in: line) {
                 hasAssignment = true
@@ -236,11 +310,11 @@ enum ConfigurationRule {
                 }
             } else if !(hasAssignment && line.first?.isWhitespace == true) {
                 // Only an indented line, which continues the value above it, may be free text.
-                return nil
+                return startsWithSection && hasAssignment ? .part : .none
             }
         }
-        guard hasSection, hasAssignment, openValueEnd == nil || isTruncated else { return nil }
-        return hasTOMLFeature ? .toml : .ini
+        guard hasSection, hasAssignment, openValueEnd == nil || isTruncated else { return .none }
+        return .whole(hasTOMLFeature ? .toml : .ini)
     }
 
     private static func assignedValue(in line: String) -> String? {
@@ -252,19 +326,49 @@ enum ConfigurationRule {
     }
 }
 
-/// A `FROM` that names an image, as the first instruction.
+/// A `FROM` that names an image, as the first instruction, and nothing but instructions below.
 enum DockerfileRule {
     private static let from = SnippetFilter.regex(
         #"^FROM\h+(?:--platform=\S+\h+)?[a-z$][\w./:@${}-]*+(?:\h+(?:AS|as)\h+[\w.-]+)?$"#)
     /// A tag, a digest, a variable or a stage name; a bare word could be a table in SQL.
     private static let explicitImage = SnippetFilter.regex(#"[:@$]|\h(?:AS|as)\h|\hscratch$"#)
     private static let instruction = SnippetFilter.regex(
-        #"^(?:RUN|CMD|COPY|ADD|ENTRYPOINT|WORKDIR|ENV|EXPOSE|LABEL|VOLUME|HEALTHCHECK)\h+\S"#)
+        #"^\h*+(?:RUN|CMD|COPY|ADD|ENTRYPOINT|WORKDIR|ENV|EXPOSE|LABEL|VOLUME|HEALTHCHECK|USER|SHELL|STOPSIGNAL|ONBUILD|MAINTAINER|ARG|FROM)\h+\S"#
+    )
+    private static let heredoc = SnippetFilter.regex(#"(?<!<)<<-?["']?(\w+)"#)
 
-    static func matches(_ lines: [String]) -> Bool {
-        let content = lines.filter { !$0.isEmpty }.drop { $0.hasPrefix("ARG ") }
-        guard let first = content.first, SnippetFilter.matches(from, first) else { return false }
-        return SnippetFilter.matches(explicitImage, first)
-            || content.dropFirst().contains { SnippetFilter.matches(instruction, $0) }
+    static func evaluate(_ lines: [String], isTruncated: Bool) -> LineRuleResult {
+        let content = lines.filter { !$0.isEmpty && !$0.hasPrefix("#") }
+            .drop { $0.hasPrefix("ARG ") }
+        guard let first = content.first, SnippetFilter.matches(from, first) else { return .none }
+        let others = content.dropFirst()
+        let namesImage = SnippetFilter.matches(explicitImage, first)
+        guard hasOnlyInstructions(others, isTruncated: isTruncated) else {
+            return namesImage ? .part : .none
+        }
+        return namesImage || !others.isEmpty ? .whole(.dockerfile) : .none
+    }
+
+    private static func hasOnlyInstructions(
+        _ lines: ArraySlice<String>, isTruncated: Bool
+    ) -> Bool {
+        var isContinued = false
+        var heredocEnd: String?
+        for line in lines {
+            if let end = heredocEnd {
+                if line.trimmingCharacters(in: .whitespaces) == end { heredocEnd = nil }
+                continue
+            }
+            guard isContinued || SnippetFilter.matches(instruction, line) else { return false }
+            isContinued =
+                line.hasSuffix("\\") || line.count >= SnippetLanguageDetector.maximumLineLength
+            let range = NSRange(line.startIndex..., in: line)
+            if let match = heredoc.firstMatch(in: line, range: range),
+                let name = Range(match.range(at: 1), in: line)
+            {
+                heredocEnd = String(line[name])
+            }
+        }
+        return heredocEnd == nil || isTruncated
     }
 }

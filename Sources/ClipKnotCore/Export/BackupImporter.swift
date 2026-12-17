@@ -260,8 +260,8 @@ public struct BackupImporter: Sendable {
                 report.skipped += 1
                 continue
             }
-            var storedID: Int64?
-            var added = false
+            // The variants can end up in more than one snippet, new and stored ones.
+            var createdIDs: Set<Int64> = []
             for variant in snippet.variants {
                 let text = anonymizer.removingRemainders(from: variant.text)
                 guard !isSecret(text) else { continue }
@@ -271,16 +271,7 @@ public struct BackupImporter: Sendable {
                 let outcome = try store.add(
                     text: text, language: language, origin: origin,
                     appName: variant.appName, bumpingExisting: false, at: variant.createdAt)
-                switch outcome {
-                case .inserted(let id):
-                    storedID = id
-                    added = true
-                case .bumped(let id), .unchanged(let id):
-                    storedID = id
-                    added = added || outcome != .unchanged(id)
-                case .rejected:
-                    break
-                }
+                if case .inserted(let id) = outcome { createdIDs.insert(id) }
                 if isCreatedHere, outcome != .rejected {
                     var statistics = created[hash] ?? VariantStatistics()
                     statistics.add(variant)
@@ -290,17 +281,17 @@ public struct BackupImporter: Sendable {
                         lastCopiedAt: statistics.lastCopiedAt)
                 }
             }
-            if let storedID, added, let comment = snippet.comment {
-                _ = try creator.setComment(id: storedID, comment: comment)
+            // Only snippets this import created take the comment and topic; a stored snippet keeps
+            // its own, or stays without them.
+            for id in createdIDs {
+                if let comment = snippet.comment {
+                    _ = try creator.setComment(id: id, comment: comment)
+                }
+                if let topic = snippet.topic {
+                    _ = try creator.setTopic(id: id, topic: topic)
+                }
             }
-            // Like the comment, a topic is only applied to a snippet this import added to, and
-            // never replaces one the user already chose.
-            if let storedID, added, let topic = snippet.topic,
-                try store.snippet(id: storedID)?.topicOverride == nil
-            {
-                _ = try creator.setTopic(id: storedID, topic: topic)
-            }
-            if added { report.snippets += 1 } else { report.skipped += 1 }
+            if createdIDs.isEmpty { report.skipped += 1 } else { report.snippets += 1 }
         }
     }
 

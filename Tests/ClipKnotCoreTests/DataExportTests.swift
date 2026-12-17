@@ -558,6 +558,71 @@ import Testing
         #expect(try boards.entries(in: board.id).map(\.shortcut) == ["two"])
     }
 
+    // MARK: - Snippet comments and topics
+
+    /// A backup with one SQL snippet that carries the comment and topic "file".
+    private func commentedBackup(_ texts: [String]) -> ExportDocument {
+        var backup = document(
+            snippetVariants: texts.map {
+                variant($0, copyCount: 1, createdAt: base, lastCopiedAt: base)
+            })
+        backup.snippets[0].comment = "file"
+        backup.snippets[0].topic = "file"
+        return backup
+    }
+
+    /// Stores a snippet with `mark` as its comment and topic.
+    private func addSnippet(
+        _ text: String, language: SnippetLanguage, mark: String?, to database: Database
+    ) throws {
+        let store = SnippetStore(database: database)
+        _ = try store.add(text: text, language: language, origin: .auto, appName: nil, at: base)
+        let id = try #require(try store.list(limit: 1).first).id
+        _ = try store.setComment(id: id, comment: mark)
+        _ = try store.setTopic(id: id, topic: mark)
+    }
+
+    /// "text: comment, topic" of every snippet, sorted.
+    private func marks(of database: Database) throws -> [String] {
+        try SnippetStore(database: database).list(limit: 100).map {
+            "\($0.text): \($0.comment ?? "-"), \($0.topicOverride ?? "-")"
+        }.sorted()
+    }
+
+    /// The language of the stored snippet differs, so the other variant becomes its own snippet.
+    @Test(arguments: [["SELECT 1", "SELECT 2"], ["SELECT 2", "SELECT 1"]], ["local", nil])
+    func commentAndTopicGoToTheSnippetTheImportCreates(texts: [String], mark: String?) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try addSnippet("SELECT 2", language: .shell, mark: mark, to: fixture.database)
+        _ = try BackupImporter(database: fixture.database).run(commentedBackup(texts))
+        let kept = mark ?? "-"
+        #expect(
+            try marks(of: fixture.database)
+                == ["SELECT 1: file, file", "SELECT 2: \(kept), \(kept)"])
+    }
+
+    @Test func everySnippetTheImportCreatesGetsCommentAndTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try BackupImporter(database: fixture.database)
+            .run(commentedBackup(["SELECT 1", "DELETE FROM t"]))
+        let expected = ["DELETE FROM t: file, file", "SELECT 1: file, file"]
+        #expect(try marks(of: fixture.database) == expected)
+    }
+
+    @Test func aStoredSnippetKeepsItsCommentWhenItGetsANewVariant() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try addSnippet("SELECT 2", language: .sql, mark: "local", to: fixture.database)
+        _ = try BackupImporter(database: fixture.database)
+            .run(commentedBackup(["SELECT 1", "SELECT 2"]))
+        let snippets = try SnippetStore(database: fixture.database).list(limit: 100)
+        #expect(snippets.map(\.variantCount) == [2])
+        #expect(snippets.map(\.comment) == ["local"])
+        #expect(snippets.map(\.topicOverride) == ["local"])
+    }
+
     // MARK: - Backups from before canonical hashes
 
     /// A backup as written before schema 22: hashes are those of the exact bytes.

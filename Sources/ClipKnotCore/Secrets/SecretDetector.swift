@@ -157,7 +157,7 @@ public struct SecretDetector: Sendable {
     /// that only holds the letters is none: `Passport`, `import`.
     private static let portName =
         #"(?:[A-Za-z0-9_]*?(?:_|(?<=[a-z0-9])(?=P)))?"#
-        + #"(?i:(?:db|host|mysql|sql|server|local|container)?port)(?![a-z])"#
+        + #"(?i:(?:db|host|my|mysql|sql|server|local|container)?port)(?![a-z])"#
     /// `$name:1234` is a password made of a variable and a number, unless the name says port.
     private static let variableAndNumber = try! NSRegularExpression(
         pattern: #"^\$(?!"# + portName + #")[A-Za-z_][A-Za-z0-9_]*+:\d{1,5}$"#)
@@ -368,7 +368,7 @@ public struct SecretDetector: Sendable {
             && !isConcatenation(value) && looksLikeSecretValue(argument)
     }
 
-    private static func matches(_ regex: NSRegularExpression, _ value: Substring) -> Bool {
+    static func matches(_ regex: NSRegularExpression, _ value: Substring) -> Bool {
         let text = String(value)
         return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }

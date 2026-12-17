@@ -7,9 +7,9 @@ breaking the privacy statements of the README?
 Answer: through an encrypted file per Mac in a folder the user chooses, off by default. The app
 needs no account, no new entitlement and no network connection for it. This is a conditional yes:
 the import merge that exists today must not run repeatedly as a sync, because it brings deleted
-data back and resets changed pasteboard shortcuts. Stable identities and deletion records have to come first. Mac-to-Mac over Bonjour is
-deferred, CloudKit is rejected as long as there is no Developer ID. App Attest is not available on
-a Mac with any of them.
+data back and resets changed pasteboard shortcuts. Stable identities and deletion records have to
+come first. Mac-to-Mac over Bonjour is deferred, CloudKit is rejected as long as there is no
+Developer ID. App Attest is not available on a Mac with any of them.
 
 ## Setup
 
@@ -208,10 +208,11 @@ ClipKnot. The sync key proves only that the other side knows the key.
 
 ### Conflict resolution: what the existing merge does
 
-[`BackupImporter`](../Sources/ClipKnotCore/Export/BackupImporter.swift) mostly adds what is missing. It
-changes stored data in two cases: it overwrites the shortcut of a pasteboard entry, and a copy that
-is new to this Mac shows a deleted entry again and can set its pin and star. It matches clipboard
-copies by content hash and time, notes by creation time and text, and pasteboards by name.
+[`BackupImporter`](../Sources/ClipKnotCore/Export/BackupImporter.swift) mostly adds what is missing.
+It changes stored data in two cases: it overwrites the shortcut of a pasteboard entry, and a copy
+that is new to this Mac can set the pin and star of its entry and shows the entry again if it was
+deleted. It matches clipboard copies by content hash and time, notes by creation time and text, and
+pasteboards by name.
 
 Together with "each Mac writes only its own file" this avoids write conflicts on the files, and
 reading the same file twice in a row adds no data the second time. After a local change in between,

@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Importing a backup no longer resets the shortcut of an entry that is already in the pasteboard: a shortcut changed or removed since the backup stays that way.
+- Importing a backup no longer replaces the comment of a stored snippet. This could happen when the variants of a snippet in the file belong to several snippets on this Mac. Comment and topic now go to the snippets the import creates.
 - ClipKnot no longer quits when a `clipknot` command is cancelled or times out while the app is still busy with another request. The request of such a command is skipped.
 - On a busy Mac, an ignore rule is no longer rejected as too slow and a copy is no longer dropped because the rule had to wait for the processor.
 - More passwords on a command line are recognised as secrets: behind `curl -U` and `--proxy-user`, behind `mysql --password=`, behind `--password` when a value with a digit, or a capitalised word with `!`, ends in punctuation, a `$name` in single quotes behind `user:`, a password like `-p$name:1234`, and more special characters in a URL that stands in quotes.

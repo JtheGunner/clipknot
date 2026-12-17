@@ -27,6 +27,24 @@ prose. The rules live in [`Sources/ClipKnotCore/Secrets`](../Sources/ClipKnotCor
 
 Percent-encoded characters (`%2F`, `%20`) are recognised.
 
+## SQL statements
+
+A quoted password is recognised behind `IDENTIFIED BY`, `IDENTIFIED WITH <plugin> BY` and
+`IDENTIFIED BY PASSWORD`. One without quotes is recognised behind `CREATE` or `ALTER USER` or
+`ROLE`, `GRANT … TO` and `CONNECT TO` with the name right in front of `IDENTIFIED BY`, when the
+statement or line ends behind the password or a clause such as `REPLACE` follows. A password that
+looks like a word (`secret`, `Secret`, `SECRET`) only counts with `;` behind it or before a clause
+such as `DEFAULT TABLESPACE`, `ACCOUNT UNLOCK` or `USING '…'`.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| A password without quotes and without such a statement | `IDENTIFIED BY Ab3xyz9q` | prose says "identified by" too |
+| A password that looks like a word, without quotes, `;` or such a clause | `ALTER USER u IDENTIFIED BY secret` | a sentence such as "create user accounts identified by email" ends the same way |
+| A password without quotes that holds other characters than letters, digits, `_`, `$` and `#` | `ALTER USER u IDENTIFIED BY Ab3!xyz9` | SQL needs quotes there |
+| The hash behind `IDENTIFIED WITH <plugin> AS` or `IDENTIFIED BY VALUES` | `IDENTIFIED BY VALUES 'S:3F2A…'` | not covered |
+| The old password behind `REPLACE` | `IDENTIFIED BY 'new' REPLACE 'old'` | not covered |
+| `'$name'` | `IDENTIFIED BY '$password'` | the quotes belong to SQL, a script may insert a variable there |
+
 ## Variables
 
 | Not reported | Example | Why |

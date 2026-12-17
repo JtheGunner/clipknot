@@ -99,6 +99,43 @@ private let sqlForms: [Form] = [
     Form("CREATE USER app IDENTIFIED\n  BY '", Fake.short, "'"),
 ]
 
+/// `IDENTIFIED WITH <plugin> BY`, with the plugin name bare or in any of the three quotes.
+private let sqlPluginForms: [Form] = [
+    Form("CREATE USER app IDENTIFIED WITH mysql_native_password BY '", Fake.short, "';"),
+    Form("ALTER USER app IDENTIFIED WITH 'caching_sha2_password' BY '", Fake.mixed, "';"),
+    Form("alter user app identified with `sha256_password` by \"", Fake.phrase, "\""),
+    Form("CREATE USER app IDENTIFIED WITH\n  \"auth_plugin\"\n  BY '", Fake.short, "'"),
+]
+
+/// `IDENTIFIED BY PASSWORD`, which takes the hash of the password.
+private let sqlHashForms: [Form] = [
+    Form("CREATE USER app IDENTIFIED BY PASSWORD '", "*" + Fake.mixed, "';"),
+    Form("grant all on *.* to app identified by password \"", Fake.mixed, "\""),
+]
+
+/// Oracle takes the password without quotes.
+private let sqlUnquotedForms: [Form] = [
+    Form("CREATE USER app IDENTIFIED BY ", Fake.short, ";"),
+    Form("alter user app identified by ", Fake.mixed),
+    Form("ALTER USER app IDENTIFIED BY ", Fake.mixed, " REPLACE old;"),
+    Form("CREATE USER c##app IDENTIFIED BY ", Fake.short + "_#$1", "\nDEFAULT TABLESPACE users;"),
+    Form("CREATE USER IF NOT EXISTS \"App\" IDENTIFIED BY ", Fake.short, " ACCOUNT UNLOCK;"),
+    Form("CREATE ROLE clerk IDENTIFIED BY ", Fake.short, ";"),
+    Form("GRANT CONNECT, RESOURCE TO app IDENTIFIED BY ", Fake.short, ";"),
+    Form("GRANT ALL ON db.* TO 'app'@'%' IDENTIFIED BY ", Fake.short, " WITH GRANT OPTION;"),
+    Form("CREATE DATABASE LINK l CONNECT TO app IDENTIFIED BY ", Fake.short, " USING 'db';"),
+    Form("sql = \"ALTER USER app IDENTIFIED BY ", Fake.mixed, "\""),
+    // A password that looks like a word needs ";" or a clause no sentence holds.
+    Form("CREATE USER app IDENTIFIED BY ", "zebrafish", ";"),
+    Form("alter user app identified by ", "Zebrafish", " ;"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebrafish", " WITH GRANT OPTION"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebrafish", "\nDEFAULT TABLESPACE users"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebrafish", " QUOTA UNLIMITED ON users"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebrafish", " PASSWORD EXPIRE"),
+    Form("CREATE DATABASE LINK l CONNECT TO app IDENTIFIED BY ", "zebrafish", " USING 'db'"),
+    Form("CREATE USER app IDENTIFIED BY ", "zebraFish"),
+]
+
 private let keyForms: [Form] = [
     Form("password: ", "Ab3(x)" + "Yz9kq"),
     Form("DB_PASSWORD=", "Xk9)" + "mP2vLq"),
@@ -193,6 +230,42 @@ private let sqlNegatives = [
     "IDENTIFIED BY '<password>'",
     "identified by \"changeme\"",
     "IDENTIFIED BY ''",
+    "CREATE USER app IDENTIFIED WITH caching_sha2_password BY '<password>';",
+    "CREATE USER app IDENTIFIED WITH caching_sha2_password BY '$DB_PASSWORD';",
+    "CREATE USER app IDENTIFIED WITH mysql_native_password BY RANDOM PASSWORD;",
+    "CREATE USER app IDENTIFIED WITH auth_socket;",
+    "IDENTIFIED BY PASSWORD '<hash>'",
+    "IDENTIFIED BY PASSWORD '$PW_HASH'",
+    // The quotes of SQL do not tell a shell to take `$name` literally.
+    "ALTER USER app IDENTIFIED WITH caching_sha2_password BY '$geheim';",
+    "SET x IDENTIFIED BY PASSWORD '$geheim';",
+    "CREATE USER app IDENTIFIED BY PASSWORD",
+    "CREATE USER app IDENTIFIED BY password;",
+    "ALTER USER app IDENTIFIED BY changeme;",
+    "CREATE USER app IDENTIFIED BY RANDOM PASSWORD;",
+    "CREATE USER app IDENTIFIED BY VALUES 'x';",
+    "CREATE USER app IDENTIFIED BY X'';",
+    "CREATE USER app IDENTIFIED BY &password;",
+    "CREATE USER app IDENTIFIED BY :new_password;",
+    "CREATE USER app IDENTIFIED BY $DB_PASSWORD;",
+    "CREATE USER app IDENTIFIED BY <password>;",
+    "CREATE USER app IDENTIFIED BY {password};",
+    "Each user is identified by email",
+    "Grant access to users identified by email.",
+    "Create user accounts identified by email address.",
+    "Connect to the server identified by hostname",
+    "Grant access to users identified by email",
+    "Create user accounts identified by email",
+    "Connect to device identified by name\nThen press OK",
+    "Grant access to users identified by UID",
+    "Create user accounts identified by Email",
+    "Grant access to users identified by badge using the portal",
+    "Connect to devices identified by name require a PIN",
+    "Grant access to users identified by role enable it",
+    "Create user accounts identified by email replace old ones",
+    "Create user accounts identified by email profile settings",
+    "Grant access to users identified by email -- see below",
+    "Create user accounts identified by email\"",
 ]
 
 private let keyNegatives = [
@@ -470,7 +543,8 @@ private let placeholderNamePasswordForms: [Form] = [
 ]
 
 private let positiveForms: [Form] = [
-    urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
+    urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, sqlPluginForms,
+    sqlHashForms, sqlUnquotedForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
     passwordOptionWordForms, chainShapedForms, dollarPasswordForms, commandLineForms,
     placeholderNamePasswordForms,
@@ -603,6 +677,9 @@ private let positiveForms: [Form] = [
         String(repeating: "'a://b:'$c ", count: 15_000),
         String(repeating: "--password ", count: 15_000),
         String(repeating: "identified by '", count: 12_000),
+        String(repeating: "identified with a by '", count: 8_000),
+        String(repeating: "create user a identified by ", count: 6_000),
+        String(repeating: "grant to ", count: 20_000) + "identified",
         String(repeating: "password: \"a b ", count: 12_000),
         String(repeating: "password=a(", count: 15_000),
         "password=a" + String(repeating: "(", count: 100_000),
@@ -643,6 +720,7 @@ private let positiveForms: [Form] = [
         ("tool --password \(Fake.mixed) run", "tool --password <VALUE> run"),
         ("IDENTIFIED BY '\(Fake.short)''s';", "IDENTIFIED BY '<VALUE>';"),
         ("password: \"\(Fake.phrase)\"", "password: \"<VALUE>\""),
+        ("ALTER USER a IDENTIFIED BY \(Fake.short);", "ALTER USER a IDENTIFIED BY <VALUE>;"),
     ])
     func anonymisingKeepsTheSurroundingCommand(input: String, expected: String) {
         #expect(SnippetAnonymizer().anonymize(input) == expected)

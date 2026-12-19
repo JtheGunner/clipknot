@@ -90,10 +90,6 @@ enum NewLanguageExamples {
             .kotlin, "data class User(val name: String, val age: Int)\n\nval user = User(\"A\", 1)"),
         LanguageExample(.kotlin, "fun greet(name: String): String {\n    return \"Hi $name\"\n}"),
         LanguageExample(.kotlin, "fun square(x: Int) = x * x"),
-        LanguageExample(
-            .markdown,
-            "# Setup\n\nInstall the tool first. See the [guide](https://example.com/guide).\n\n"
-                + "- one\n- two"),
         LanguageExample(.markdown, "Run this:\n\n```python\nimport os\nprint(os.getcwd())\n```"),
         LanguageExample(.markdown, "end of a block\n```\n\nThen:\n\n```js\nconst x = 1;"),
         LanguageExample(.markdown, "| Name | Value |\n|------|-------|\n| a | 1 |"),

@@ -10,13 +10,9 @@ import Testing
     private static let header = "<div align=\"center\">\n  <img src=\"logo.png\">\n</div>"
 
     @Test(arguments: [
-        "\(header)\n\n## Setup\n\nInstall it first.\n\n- one\n- two",
-        "\(header)\n\n## Setup\n\nSee the [guide](https://example.com/guide).",
         "\(header)\n\nRun this:\n\n```sh\nmake all\n```",
         "\(header)\n\n```html\n<p>Hi</p>\n```\n\nDone.",
-        "\(header)\n\n# Title\n\n- one\n- two",
         "<!-- badges -->\n" + "\(header)\n\n| a | b |\n|---|---|\n| 1 | 2 |",
-        "<Note>Read this</Note>\n\n## Setup\n\n- one\n- two",
     ])
     func markdownBelowAnElementIsMarkdown(text: String) {
         #expect(SnippetLanguageDetector.detect(text) == .markdown)
@@ -80,7 +76,6 @@ import Testing
         ("<svg width=\"9\">\n  <path d=\"M0 0\"/>\n</svg>", .xml),
         ("<?php $a = 1; ?>\n<script>\nconst x = 1;\n</script>\n<p>Hi</p>", .php),
         ("<p><?php echo $name; ?></p>", .php),
-        ("\(header)\n\nStart with `<?php echo 1;` here.\n\n## Setup\n\n- one", .markdown),
         ("FROM node:20\nRUN npm ci && \\\n    npm test\nUSER node\nONBUILD RUN ls", .dockerfile),
         ("FROM node:20\nRUN <<EOF\nnpm ci\nnpm test\nEOF\nCMD [\"node\"]", .dockerfile),
         ("const a = 1;\nconst b = (\n<p>Hi</p>\n);", .javascript),

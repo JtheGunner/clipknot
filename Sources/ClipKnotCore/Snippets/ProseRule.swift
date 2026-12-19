@@ -30,7 +30,7 @@ enum ProseRule {
         var phrases = 0
         var fragments = 0
         var code = 0
-        for line in removingTextBlocks(from: lines) {
+        for line in CommentRule.removingStrings(from: lines) {
             switch kind(of: line) {
             case .sentence: sentences += 1
             case .phrase: phrases += 1
@@ -199,33 +199,6 @@ enum ProseRule {
         "dank", "merci", "gruss", "gruß", "grüsse", "grüße", "tschüss", "lg", "vg", "mfg",
         "please", "bitte",
     ]
-
-    // MARK: - Text blocks
-
-    /// Drops the text of documentation and multi-line strings, which are prose inside code.
-    private static func removingTextBlocks(from lines: [String]) -> [String] {
-        var result: [String] = []
-        var blockEnd: String?
-        for line in lines {
-            let content = line.drop(while: \.isWhitespace)
-            if let end = blockEnd {
-                if content.contains(end) { blockEnd = nil }
-                continue
-            }
-            if content.hasPrefix("<#") {
-                if !content.contains("#>") { blockEnd = "#>" }
-                continue
-            }
-            if let quotes = ["\"\"\"", "'''"].first(where: content.contains) {
-                if content.components(separatedBy: quotes).count.isMultiple(of: 2) {
-                    blockEnd = quotes
-                }
-                if content.hasPrefix(quotes) { continue }
-            }
-            result.append(line)
-        }
-        return result
-    }
 
     private static func replacing(
         _ regex: NSRegularExpression, in text: String, with replacement: String = ""

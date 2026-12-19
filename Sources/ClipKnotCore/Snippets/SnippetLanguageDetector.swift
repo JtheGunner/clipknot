@@ -74,7 +74,7 @@ public enum SnippetLanguageDetector {
             return nil
         }
         switch markup.language {
-        case .html: return MarkdownRule.hasAnyFeature(lines) ? nil : .html
+        case .html: return MarkdownRule.hasDocumentLine(lines) ? nil : .html
         // Nothing may stand outside the elements of an XML document.
         case .xml: return nil
         default: return markup.language
@@ -110,17 +110,13 @@ public enum SnippetLanguageDetector {
         if !ProseRule.isMostlyProse(code) {
             languages.formUnion(SnippetLanguageSigns.languages(in: text))
         }
-        let document = CommentRule.removingDocumentationStrings(
-            from: visible, isTruncated: isTruncated)
-        // In code a `#` starts a comment, so its words prove no Markdown there.
-        let isMarkdown = MarkdownRule.evaluate(
-            languages.isEmpty ? document : CommentRule.emptyingHashLines(document),
-            isTruncated: isTruncated
-        ).isMarkdown
-        if isMarkdown {
+        let document = CommentRule.removingStrings(from: visible)
+        if MarkdownRule.evaluate(document, isTruncated: isTruncated).isMarkdown {
             // The filter saw the whole text, not what stands between the fenced blocks.
             if let language = SnippetFilter.evaluate(text) { languages.insert(language) }
             languages.insert(.markdown)
+        } else if MarkdownRule.hasSections(document) {
+            isMixed = true
         } else if !languages.isEmpty, languages.isDisjoint(with: [.javascript, .typescript]),
             MarkupRule.hasElementLine(text)
         {
@@ -191,7 +187,8 @@ enum LineRuleResult {
     case part
 }
 
-/// Documents with a fenced block, a table or a task list, or with several lighter features.
+/// Documents with a fenced block, a table or a task list. Headings, lists and links prove nothing,
+/// because notes, comments and code have them as well.
 enum MarkdownRule {
     struct Result {
         let isMarkdown: Bool
@@ -200,17 +197,17 @@ enum MarkdownRule {
     }
 
     private static let labelledFence = SnippetFilter.regex(#"^(?:`{3}|~{3})\{?[A-Za-z][^`]*$"#)
-    private static let keyLine = SnippetFilter.regex(#"^[A-Za-z_][\w-]*+:(?:\h|$)"#)
     private static let tableSeparator = SnippetFilter.regex(
         #"^\h*\|?\h*:?-{3,}+:?\h*(?:\|\h*:?-{3,}+:?\h*)++\|?$"#)
-    private static let taskItem = SnippetFilter.regex(#"^\h*+[-*+]\h+\[[ xX]\]\h+\S"#)
-    private static let mainHeading = SnippetFilter.regex(#"^#\h+\S"#)
-    private static let subheading = SnippetFilter.regex(#"^#{2,6}\h+\S"#)
-    private static let listItem = SnippetFilter.regex(#"^\h*+(?:[-*+]|\d{1,3}\.)\h+\S"#)
-    private static let bold = SnippetFilter.regex(
-        #"(?:^|[\h(])\*\*[^\s*][^*\n]{0,200}+\*\*(?:$|[\h.,:;!?)])"#)
-    private static let link = SnippetFilter.regex(
-        #"\[[^\[\]\n]{1,200}+\]\((?:https?://|mailto:|[./#]|[\w-]+[./])[^\s()]{0,300}+\)"#)
+    /// `+ [x] + rest` is an expression.
+    private static let taskItem = SnippetFilter.regex(
+        #"^\h*+[-*+]\h+\[[ xX]\]\h+(?!\+\h)\S"#)
+    private static let sectionHeading = SnippetFilter.regex(#"^#{2,6}\h+\S"#)
+    private static let sectionContent = SnippetFilter.regex(
+        #"^(?:(?:[-*+]|\d{1,3}\.)\h+\S|[^#\n][^\n]{0,400}?\]\((?:https?://|\.{0,2}/|#))"#)
+    /// A heading, a list item, bold words or a link.
+    private static let documentLine = SnippetFilter.regex(
+        #"^(?:#{1,6}|\h*+(?:[-*+]|\d{1,3}\.))\h+\S|\*\*\w|\]\("#)
 
     static func evaluate(_ lines: [String], isTruncated: Bool) -> Result {
         var outside: [String] = []
@@ -238,32 +235,24 @@ enum MarkdownRule {
             hasFencedBlock = true
         }
         return Result(
-            isMarkdown: hasFencedBlock || isDocument(outside), linesOutsideFences: outside)
+            isMarkdown: hasFencedBlock || hasTable(outside) || contains(taskItem, outside),
+            linesOutsideFences: outside)
     }
 
-    /// Whether a line has a feature that alone proves no document.
-    static func hasAnyFeature(_ lines: [String]) -> Bool {
-        [mainHeading, subheading, listItem, bold, link].contains { contains($0, lines) }
+    /// Whether a line is written like a document. That proves no Markdown, but text like this
+    /// below an element is no part of an HTML page.
+    static func hasDocumentLine(_ lines: [String]) -> Bool { contains(documentLine, lines) }
+
+    /// Whether the text has `##` sections with a list or a link at the margin. That proves no
+    /// Markdown either, but the code in such a text is only an example.
+    static func hasSections(_ lines: [String]) -> Bool {
+        contains(sectionHeading, lines) && contains(sectionContent, lines)
     }
 
-    private static func isDocument(_ lines: [String]) -> Bool {
-        let hasTable = zip(lines, lines.dropFirst()).contains { header, separator in
+    private static func hasTable(_ lines: [String]) -> Bool {
+        zip(lines, lines.dropFirst()).contains { header, separator in
             header.contains("|") && SnippetFilter.matches(tableSeparator, separator)
         }
-        if hasTable || contains(taskItem, lines) { return true }
-        let hasHeading = contains(subheading, lines) || startsWithTitle(lines)
-        let hasLink = contains(link, lines)
-        // A list or bold words alone are common in plain notes and chat messages.
-        guard hasHeading || hasLink else { return false }
-        let features = [hasHeading, hasLink, contains(listItem, lines), contains(bold, lines)]
-        return features.filter { $0 }.count >= 2
-    }
-
-    /// `# Title` is also a comment in many languages. A title stands alone above a blank line, and
-    /// no `key:` follows, which would make the list items below those of a YAML file.
-    private static func startsWithTitle(_ lines: [String]) -> Bool {
-        guard lines.count >= 2, !contains(keyLine, lines) else { return false }
-        return SnippetFilter.matches(mainHeading, lines[0]) && lines[1].isEmpty
     }
 
     private static func contains(_ regex: NSRegularExpression, _ lines: [String]) -> Bool {

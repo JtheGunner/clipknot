@@ -74,18 +74,4 @@ import Testing
     func aCommentAloneIsNoMarkdown(text: String) {
         #expect(SnippetLanguageDetector.suggestion(for: text) == .plaintext)
     }
-
-    @Test(arguments: [
-        "## Setup\n\n* one\n* two",
-        "* see \(link)\n* two",
-        " * see \(link)\n * two",
-        "# \(link)\n\nA short text.",
-        "# Setup\n\nSee \(link).",
-        "Example:\n\n```js\n/**\n * Adds, see \(link).\n */\nfunction add(a, b) {\n}\n```",
-        "Example:\n\n```js\n/**\n * Adds\n```\n\n## Next\n\n* one */",
-        "/* is a glob\n\n## Setup\n\n* one\n* two",
-    ])
-    func realMarkdownStaysMarkdown(text: String) {
-        #expect(SnippetLanguageDetector.detect(text) == .markdown)
-    }
 }

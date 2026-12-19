@@ -80,18 +80,33 @@ enum SnippetLanguageSigns {
         #"(?:fprintf\h*\(\h*std(?:err|out)\b|(?:scanf|memset|memcpy)\h*\([^\n]{0,300}\);)"#,
     ]
 
+    /// A closed parameter list. A call whose last argument is a closure is still open at the end of
+    /// its line: `Route::get('/a', function () {`.
+    private static let cppParameters =
+        #"\((?:[^\n;()$'"|]|\((?:[^\n;()$'"|]|\([^\n;()$'"|]*+\))*+\))*+\)\h*+"#
+
+    private static let cppQualifiers =
+        #"(?:const\b\h*+)?(?:noexcept\b(?:\([^\n;()]*+\))?\h*+)?(?:->\h*+[\w:<>&*, ]++)?"#
+
     private static let cpp = [
         #"#\h*include\h*<[a-z_]+>"#,
         #"#\h*include\h*"[\w./+-]+\.hpp""#,
         #"using\h+namespace\h+[\w:]+;"#,
         #"template\h*<\h*(?:typename|class)\h"#,
         // Rust imports from `std::` too.
-        #"(?!(?:pub\h+)?use\h)[^\n"]{0,300}?\bstd::(?:cout|cin|cerr|endl|string|string_view|vector|map|set|unordered_map|array|pair|optional|function|move|sort|thread|mutex|(?:unique|shared)_ptr|make_(?:unique|shared|pair))\b(?!::)[^\n]{0,400}[;{]$"#,
+        #"(?!(?:pub(?:\([^\n)]{1,60}\))?\h+)?use\h)[^\n"]{0,300}?(?<!\buse )\bstd::(?:cout|cin|cerr|endl|string|string_view|vector|map|set|unordered_map|array|pair|optional|function|move|sort|thread|mutex|(?:unique|shared)_ptr|make_(?:unique|shared|pair))\b(?!::)[^\n]{0,400}[;{]$"#,
         #"(?:cout\h*<<|cin\h*>>)"#,
         #"(?:const\h+)?auto\h*[&*]{0,2}\h*\w+\h*=[^\n]{1,400}[;{(]$"#,
         #"(?:class|struct)\h+\w++\h*(?:final\h*)?:\h*(?:public|private|protected)\h+\w[^\n]{0,200}\n?\h*\{"#,
         #"(?:public|private|protected):\n+\h*(?:~?\w+\(|(?:explicit|virtual|static|const|void|bool|int|char|float|double|auto|unsigned|size_t)\h|std::)[^\n]{0,300}[;{]$"#,
-        #"(?!(?:match|if|while|for|return|else)\b)(?:[\w:<>&*]+\h+)?\w+::~?\w+\([^\n;]{0,300}\)\h*(?:const\h*)?\{$"#,
+        #"(?!(?:match|if|while|for|return|else)\b)\w[\w:<>&*]*+\h++\w++::~?\w++"# + cppParameters
+            + cppQualifiers + #"\{$"#,
+        #"(?:void|bool|char|int|long|float|double|auto|size_t)\n\w++::\w++"# + cppParameters
+            + cppQualifiers + #"\{$"#,
+        // Without a return type only a constructor or destructor is a definition. Anything else
+        // is a call with a block or closure in PHP, Ruby or Rust.
+        #"(?<class>\w++)::~?\k<class>"# + cppParameters + cppQualifiers
+            + #"(?::\h*\w[^\n;]{0,300}[)}]\h*)?\{$"#,
     ]
 
     private static let csharp = [
@@ -302,7 +317,7 @@ enum SnippetLanguageSigns {
         #"let\h+mut\h+\w+\h*[=:;]"#,
         #"(?:pub(?:\(\w+\))?\h+)?(?:(?:async|const|unsafe)\h+){0,2}fn\h+\w++(?:<[^\n]{1,200}>)?\((?:$|[^\n]{0,400}\)\h*(?:->[^\n]{1,200}|where\b[^\n]{0,200})?\{)"#,
         #"(?:unsafe\h+)?impl(?:<[^\n>]{1,100}>)?\h+[A-Z][\w:<>&', ]{0,200}\{"#,
-        #"(?:pub\h+)?use\h+(?:std|core|crate|super|self|serde|tokio|anyhow)::"#,
+        #"(?:pub(?:\([^\n)]{1,60}\))?\h+)?use\h+(?:std|core|crate|super|self|serde|tokio|anyhow)::"#,
         #"(?:let|(?:pub\h+)?(?:const|static))\h+\w+\h*:\h*(?:&|[iu](?:8|16|32|64|128|size)\b|f(?:32|64)\b|Vec<|Option<)"#,
         #"#!?\[(?:derive|cfg|test|tokio|allow)\b"#,
         #"(?:println|eprintln|panic|assert|assert_eq|todo|vec|write|writeln)![(\[]"#,

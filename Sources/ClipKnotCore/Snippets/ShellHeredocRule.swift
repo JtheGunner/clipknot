@@ -18,6 +18,11 @@ enum ShellHeredocRule {
     private static let outputBehind = SnippetFilter.regex(
         #"^\h*+(?:\d?>{1,2}\h*+[\w./~$"'&-]|\|\h*+[a-z])"#)
 
+    /// Nothing but plain words, as in `mycli load`. An operator of another language looks the same
+    /// (`cout << name`), so here the line that ends the body has to exist.
+    private static let plainCommand = SnippetFilter.regex(
+        #"^\h*+[a-z][\w./-]*+(?:\h++[\w./-]++)*+\h*+$"#)
+
     /// The lines without the bodies of shell heredocs; the commands themselves stay.
     static func removingBodies(from lines: [String], isTruncated: Bool) -> [String] {
         var result: [String] = []
@@ -39,11 +44,11 @@ enum ShellHeredocRule {
             }
             guard let delimiter = delimiter(in: line) else { continue }
             let end = lines[index...].firstIndex {
-                $0.trimmingCharacters(in: .whitespaces) == delimiter
+                $0.trimmingCharacters(in: .whitespaces) == delimiter.name
             }
             if let end {
                 index = end + 1
-            } else if isTruncated || result.count == 1 {
+            } else if delimiter.isCertain, isTruncated || result.count == 1 {
                 // The copy or the inspected part ends inside the body.
                 return result
             }
@@ -51,8 +56,20 @@ enum ShellHeredocRule {
         return result
     }
 
+    /// Whether the text is a script with a heredoc at its margin. An indented one may belong to a
+    /// block of a YAML file.
+    static func hasCommandAtMargin(_ lines: [String]) -> Bool {
+        let ends = Set(lines.map { $0.trimmingCharacters(in: .whitespaces) })
+        return lines.contains { line in
+            guard line.first?.isWhitespace == false, let end = delimiter(in: line) else {
+                return false
+            }
+            return end.isCertain || ends.contains(end.name)
+        }
+    }
+
     /// The word that ends the body when the line is a shell command with a heredoc.
-    private static func delimiter(in line: String) -> String? {
+    private static func delimiter(in line: String) -> (name: String, isCertain: Bool)? {
         let shortened = String(line.prefix(SnippetLanguageDetector.maximumLineLength))
         let range = NSRange(shortened.startIndex..., in: shortened)
         guard shortened.contains("<<"),
@@ -65,6 +82,9 @@ enum ShellHeredocRule {
         let isShell =
             [knownCommand, commandLine, blockOrPath].contains { SnippetFilter.matches($0, head) }
             || SnippetFilter.matches(outputBehind, tail)
-        return isShell ? String(shortened[name]) : nil
+        guard isShell || (tail.isEmpty && SnippetFilter.matches(plainCommand, head)) else {
+            return nil
+        }
+        return (String(shortened[name]), isShell)
     }
 }

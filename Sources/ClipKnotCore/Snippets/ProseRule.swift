@@ -43,6 +43,26 @@ enum ProseRule {
             && sentences + phrases + fragments >= code
     }
 
+    /// Whether a one-word heading stands above a single line: `SECOND` over `import os`.
+    static func isHeadingOverOneLine(_ lines: [String]) -> Bool {
+        let content = lines.filter { !$0.isEmpty }
+        return content.count == 2 && SnippetFilter.matches(heading, content[0])
+            && content[1].first.map { $0.isLetter || $0 == "$" || $0 == "@" } == true
+    }
+
+    /// Whether a line is a sentence with a Markdown link. Strings and comments of code have links
+    /// too, but there the line is no sentence.
+    static func hasSentenceWithLink(_ lines: [String]) -> Bool {
+        lines.contains { line in
+            guard SnippetFilter.matches(link, line) else { return false }
+            return kind(of: replacing(link, in: line, with: "$1")) == .sentence
+        }
+    }
+
+    private static let heading = SnippetFilter.regex(#"^\p{Lu}\p{L}++:?$"#)
+    private static let link = SnippetFilter.regex(
+        #"\[([^\[\]\n]{1,200}+)\]\((?:https?://|\.{0,2}/|#)[^\s()]*+\)"#)
+
     // MARK: - Lines
 
     private static let quotation = SnippetFilter.regex(

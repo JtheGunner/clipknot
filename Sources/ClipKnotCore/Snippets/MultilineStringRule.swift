@@ -31,7 +31,7 @@ enum MultilineStringRule {
                 position = opener.end
                 guard searched.insert(opener.quotes).inserted else { continue }
                 guard let end = end(of: opener, in: source[index...]) else {
-                    guard isTruncated, opener.quotes.count == 3 else { continue }
+                    guard isTruncated, opener.style == .documentation else { continue }
                     // The inspected part ends inside the string.
                     result.append(string(line[..<opener.end]))
                     return result
@@ -60,8 +60,19 @@ enum MultilineStringRule {
 
     // MARK: - Quotes
 
+    private enum Style {
+        case plain
+        /// Three quotes in a row.
+        case documentation
+        /// `@"…"` in C#: a backslash is text and a doubled quote stands for one.
+        case verbatim
+        /// `r#"…"#` in Rust: nothing is escaped.
+        case raw
+    }
+
     private struct Opener {
         let quotes: [UInt8]
+        let style: Style
         /// The position behind the quotes.
         let end: Int
         /// The braces of a `${…}` that are still open at the end of the line.
@@ -76,9 +87,18 @@ enum MultilineStringRule {
     private static let tab = UInt8(ascii: "\t")
     private static let apostrophe = UInt8(ascii: "'")
     private static let backtick = UInt8(ascii: "`")
-    private static let quotes: Set<UInt8> = [UInt8(ascii: "\""), apostrophe, backtick]
+    private static let at = UInt8(ascii: "@")
+    private static let dollar = UInt8(ascii: "$")
+    private static let quotationMark = UInt8(ascii: "\"")
+    private static let quotes: Set<UInt8> = [quotationMark, apostrophe, backtick]
     private static let valueStarts = Set("=(,+.[{:?>".utf8)
     private static let expressionEnds = Set(";,)].}+:? \t".utf8)
+    /// Commands and keywords that take a string without brackets. Behind a word of a sentence they
+    /// are only words, so they have to start a statement.
+    private static let valueKeyword = SnippetFilter.regex(
+        #"(?:^|[;{}()>&|])\h*+(?:return|yield|throw|echo|print|puts)(?:\h++-\w++)*+\h*+$"#)
+    /// The program of `jq` stands in single quotes behind its options.
+    private static let jqCommand = SnippetFilter.regex(#"(?:^|[|;&(])\h*+jq\h[^'"|;]*+$"#)
 
     /// The next string that does not end on its line. Strings that do are skipped, and so is a
     /// comment at the end of the line.
@@ -98,11 +118,19 @@ enum MultilineStringRule {
                 index += 1
                 continue
             }
+            if byte == quotationMark, let opener = prefixedOpener(in: line, at: index) {
+                var depth = 0
+                guard let end = position(of: opener, in: line, from: opener.end, &depth)
+                else { return opener }
+                index = end + opener.quotes.count
+                continue
+            }
             let run = line[index...].prefix { $0 == byte }.count
             if byte != backtick, run >= 3 {
-                let opener = Opener(quotes: [byte, byte, byte], end: index + 3)
+                let opener = Opener(
+                    quotes: [byte, byte, byte], style: .documentation, end: index + 3)
                 var depth = 0
-                guard let end = position(of: opener.quotes, in: line, from: opener.end, &depth)
+                guard let end = position(of: opener, in: line, from: opener.end, &depth)
                 else { return opener }
                 index = end + 3
                 continue
@@ -117,10 +145,12 @@ enum MultilineStringRule {
                 continue
             }
             var depth = 0
-            if let end = position(of: [byte], in: line, from: index + 1, &depth) {
+            var opener = Opener(quotes: [byte], style: .plain, end: index + 1)
+            if let end = position(of: opener, in: line, from: opener.end, &depth) {
                 index = end + 1
             } else if startsValue(line, at: index) {
-                return Opener(quotes: [byte], end: index + 1, depth: depth)
+                opener.depth = depth
+                return opener
             } else {
                 index += 1
             }
@@ -128,8 +158,27 @@ enum MultilineStringRule {
         return nil
     }
 
-    /// Whether a value can start here: behind an operator or a bracket, or behind the tag of a
-    /// template.
+    /// The string of C# or Rust whose quotation mark stands at `index` behind its prefix.
+    private static func prefixedOpener(in line: [UInt8], at index: Int) -> Opener? {
+        let before = line[..<index]
+        let signs = before.reversed().prefix { $0 == at || $0 == dollar }
+        if signs.count <= 2, signs.filter({ $0 == at }).count == 1 {
+            guard startsValue(line, at: index - signs.count) else { return nil }
+            return Opener(quotes: [quotationMark], style: .verbatim, end: index + 1)
+        }
+        let hashes = before.reversed().prefix { $0 == hash }.count
+        guard hashes > 0 else { return nil }
+        var prefix = before.dropLast(hashes)
+        guard prefix.popLast() == UInt8(ascii: "r") else { return nil }
+        if prefix.last == UInt8(ascii: "b") { prefix.removeLast() }
+        guard prefix.last.map({ !isWord($0) }) ?? true else { return nil }
+        return Opener(
+            quotes: [quotationMark] + Array(repeating: hash, count: hashes), style: .raw,
+            end: index + 1)
+    }
+
+    /// Whether a value can start here: behind an operator, a bracket or a keyword, or behind the
+    /// tag of a template.
     private static func startsValue(_ line: [UInt8], at index: Int) -> Bool {
         let before = line[..<index]
         if line[index] == backtick, let last = before.last,
@@ -138,7 +187,10 @@ enum MultilineStringRule {
             return true
         }
         guard let last = before.last(where: { $0 != space && $0 != tab }) else { return false }
-        return valueStarts.contains(last)
+        if valueStarts.contains(last) { return true }
+        let text = string(before)
+        return SnippetFilter.matches(valueKeyword, text)
+            || (line[index] == apostrophe && SnippetFilter.matches(jqCommand, text))
     }
 
     private static func isWord(_ byte: UInt8) -> Bool {
@@ -152,13 +204,15 @@ enum MultilineStringRule {
     ) -> (line: Int, position: Int)? {
         var depth = opener.depth
         for (line, bytes) in zip(rest.indices, rest) {
-            guard let position = position(of: opener.quotes, in: bytes, from: 0, &depth) else {
+            guard let position = position(of: opener, in: bytes, from: 0, &depth) else {
                 continue
             }
             let behind = position + opener.quotes.count
             let closes =
-                opener.quotes.count == 3 || behind == bytes.count
+                opener.style == .documentation || opener.style == .raw || behind == bytes.count
                 || expressionEnds.contains(bytes[behind])
+                // `"@` ends a here-string of PowerShell.
+                || (opener.style == .verbatim && bytes[behind] == at)
             return closes ? (line, position) : nil
         }
         return nil
@@ -167,13 +221,19 @@ enum MultilineStringRule {
     /// The first unescaped quotes. `depth` counts the open braces of a `${…}` in a template, whose
     /// own strings do not end it.
     private static func position(
-        of quotes: [UInt8], in line: [UInt8], from start: Int, _ depth: inout Int
+        of opener: Opener, in line: [UInt8], from start: Int, _ depth: inout Int
     ) -> Int? {
+        let quotes = opener.quotes
+        let isEscaping = opener.style == .plain || opener.style == .documentation
         let isTemplate = quotes == [backtick]
         var index = start
         while index < line.count {
             let byte = line[index]
-            if byte == backslash {
+            if isEscaping, byte == backslash {
+                index += 2
+                continue
+            }
+            if opener.style == .verbatim, line[index...].starts(with: [quotes[0], quotes[0]]) {
                 index += 2
                 continue
             }

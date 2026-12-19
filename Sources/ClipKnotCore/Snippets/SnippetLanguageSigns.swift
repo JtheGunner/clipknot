@@ -183,7 +183,8 @@ enum SnippetLanguageSigns {
         #"\w+(?:,\h*\w+){1,4}\h*:=\h"#,
         #"(?:if|for|switch)\h[^\n]{1,200}?:=\h[^\n]{0,300}\{$"#,
         #"[a-z]\w*\h*:=\h*(?:[\w.]{1,100}\(|\[\]|&\w|map\[|\w+\{)"#,
-        #"if\h+err\h*!=\h*nil\h*\{"#,
+        // Swift compares with `nil` as well, so the error has to be passed on.
+        #"if\h+err\h*!=\h*nil\h*\{\n+\h*(?:return\h[^\n]{0,300}\berr\b|log\.\w+\(|panic\(err\b)"#,
         #"(?:defer|go)\h+(?:func\h*\(|\w+\.[\w.]{1,100}\([^\n]{0,200}\)$)"#,
     ]
 
@@ -213,7 +214,8 @@ enum SnippetLanguageSigns {
         #"const\h+[\w$]+\h*=\h*(?:await|async)\h"#,
         #"(?:const|let|var)\h+[\w$]+\h*=\h*(?:(?:async\h+)?function\b|require\()"#,
         // Two words in a row are a typed parameter of C#.
-        #"(?:const|let|var)\h+[\w$]+\h*=\h*(?:\((?![^()\n]{0,200}\w\h+\w)[^()\n]{0,200}\)|[\w$]+)\h*=>"#,
+        // `var run = () => …` is C# as well.
+        #"(?!var\h+\w+\h*=\h*\(\h*\))(?:const|let|var)\h+[\w$]+\h*=\h*(?:\((?![^()\n]{0,200}\w\h+\w)[^()\n]{0,200}\)|[\w$]+)\h*=>"#,
         #"(?:const|let|var)\h*\{[^\n}]{1,200}\}\h*=\h*\S"#,
         #"const\h*\[[^\n\]]{1,200}\]\h*=\h*\S"#,
         #"console\.(?:log|error|warn|info|debug)\("#,
@@ -363,7 +365,7 @@ enum SnippetLanguageSigns {
         swiftModifiers + #"func\h+\w++[^\n]{1,300}?\)\h*(?:async\h*)?(?:throws\h*)?->\h*\S"#,
         swiftModifiers + #"func\h+\w+\([^\n)]{0,300}\)\h*(?:async|throws)\b"#,
         swiftModifiers
-            + #"var\h+\w+\h*:\h*(?:some\h+[A-Z]|\[[A-Z]|[A-Z(][\w.<>?\[\](),: ]{0,100}\{)"#,
+            + #"var\h+\w+\h*:\h*(?![^\n{]{1,200}\hby\h)(?:some\h+[A-Z]|\[[A-Z]|[A-Z(][\w.<>?\[\](),: ]{0,100}\{)"#,
         swiftModifiers
             + #"let\h+\w+\h*:\h*(?:(?:Int|Double|Bool|CGFloat)\b|String$|\[[A-Z]\w*[\]:]|[A-Z]\w*\?)"#,
         #"guard\h+(?:let|var)\h+\w+\h*(?:=|,|:|else\b|$)"#,

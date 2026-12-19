@@ -78,6 +78,27 @@ import Testing
             // Base classes in C++ and Swift
             ("#include <vector>\nstruct Window : View {\n};", [.cpp]),
             ("struct Card: View {\n}", [.swift]),
+            // Delegates in Kotlin and computed properties in Swift
+            (
+                "var selected: String? by remember { mutableStateOf(null) }",
+                [.kotlin, .plaintext]
+            ),
+            ("var names: List<String> by lazy { load() }", [.kotlin, .plaintext]),
+            ("var title: String { name }", [.swift]),
+            // Error checks in Go and Swift
+            (
+                "URLSession.shared.dataTask(with: url) { data, response, err in\n    if err != nil {\n"
+                    + "        print(err!)\n        return\n    }\n}",
+                [.swift, .plaintext]
+            ),
+            ("if err != nil {\n\treturn err\n}", [.go]),
+            ("if err != nil {\n\treturn nil, fmt.Errorf(\"load: %w\", err)\n}", [.go]),
+            ("if err != nil {\n\tlog.Fatal(err)\n}", [.go]),
+            ("data, err := load()\nif err != nil {\n\tretry()\n}", [.go]),
+            // Lambdas in C# and JavaScript
+            ("var greet = () => Console.WriteLine(\"Hi\");", [.csharp, .plaintext]),
+            ("const greet = () => run();", [.javascript]),
+            ("var add = (a, b) => a + b;", [.javascript]),
             // Pairs that were fine already
             ("public sealed class Cache\n{\n    public int Size { get; set; }\n}", [.csharp]),
             ("if let Some(x) = find(1) {\n    println!(\"{}\", x);\n}", [.rust]),

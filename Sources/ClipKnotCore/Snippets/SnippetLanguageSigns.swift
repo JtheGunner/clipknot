@@ -96,6 +96,12 @@ enum SnippetLanguageSigns {
         // Rust imports from `std::` too.
         #"(?!(?:pub(?:\([^\n)]{1,60}\))?\h+)?use\h)[^\n"]{0,300}?(?<!\buse )\bstd::(?:cout|cin|cerr|endl|string|string_view|vector|map|set|unordered_map|array|pair|optional|function|move|sort|thread|mutex|(?:unique|shared)_ptr|make_(?:unique|shared|pair))\b(?!::)[^\n]{0,400}[;{]$"#,
         #"(?:cout\h*<<|cin\h*>>)"#,
+        // Many languages have `new` and `delete`, but only C++ uses them for pointers and arrays.
+        #"(?:const\h+)?\w[\w:<>]*+\h*+\*{1,2}\h*+(?:const\h+)?\w+\h*=\h*new\h+[\w:]"#,
+        #"delete\h*\[\]\h*[\w(*][^\n;]{0,200};"#,
+        #"[^\n"']{0,300}?(?:[=(,:?]\h?|\breturn\h)nullptr(?:;|\h*[;,):?&|][^\n]{0,300}[;{])$"#,
+        #"[^\n"']{0,300}?\b(?:static|dynamic|reinterpret|const)_cast<\w[^\n]{0,300}[;{]$"#,
+        #"(?:static\h+)?constexpr\h+\w[^\n]{0,300}?[=({][^\n]{0,300}[;{]$"#,
         #"(?:const\h+)?auto\h*[&*]{0,2}\h*\w+\h*=[^\n]{1,400}[;{(]$"#,
         #"(?:class|struct)\h+\w++\h*(?:final\h*)?:\h*(?:public|private|protected)\h+\w[^\n]{0,200}\n?\h*\{"#,
         #"(?:public|private|protected):\n+\h*(?:~?\w+\(|(?:explicit|virtual|static|const|void|bool|int|char|float|double|auto|unsigned|size_t)\h|std::)[^\n]{0,300}[;{]$"#,

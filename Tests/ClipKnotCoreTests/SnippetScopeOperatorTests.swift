@@ -90,9 +90,41 @@ import Testing
         #expect(SnippetLanguageDetector.detect(text) == expected)
     }
 
+    @Test(arguments: [
+        ("int *p = new int[5];\ndelete[] p;", SnippetLanguage.cpp),
+        ("int *p = new int[5];", .cpp),
+        ("int* p = new int;\ndelete p;", .cpp),
+        ("Foo *foo = new ns::Foo(1);", .cpp),
+        ("delete[] p;", .cpp),
+        ("int *p = nullptr;", .cpp),
+        ("char *s = nullptr, *t = nullptr;", .cpp),
+        ("if (p == nullptr) {", .cpp),
+        ("return nullptr;", .cpp),
+        ("int *p = 0;\nrun(p, nullptr);", .cpp),
+        ("int x = static_cast<int>(y);", .cpp),
+        ("int *p = reinterpret_cast<int*>(q);", .cpp),
+        ("constexpr int size = 5;", .cpp),
+        // Languages with `new` and `delete`, and C without them
+        ("int *p = NULL;", .c),
+        ("int *p = malloc(4);\nfree(p);", .c),
+        ("int[] a = new int[5];", .plaintext),
+        ("import java.util.List;\nList<String> a = new ArrayList<>();", .java),
+        ("using System;\nvar a = new int[5];", .csharp),
+        ("const a = new Map();\ndelete a.b;", .javascript),
+        ("delete a[0];", .plaintext),
+        ("const a: string[] = new Array(5);\ndelete a[0];", .typescript),
+        ("$a = new Foo();\n$a->delete();", .php),
+        ("nullptr is a word", .plaintext),
+        ("Use nullptr (not NULL) here;", .plaintext),
+    ])
+    func memoryWordsOfCppAreCpp(text: String, expected: SnippetLanguage) {
+        #expect(SnippetLanguageDetector.suggestion(for: text) == expected)
+    }
+
     @Test(
         .serialized,
         arguments: [
+            "= nullptr", "(nullptr, ", "a *b = new ", "a::b<", "delete[] ", "constexpr a ",
             "A::", "A::A(", "A::A(()", "A::A() : ", "A::A() : a(b) ", "void A::b(", "A::A(a, ",
             "void A::b((", "void A::b() const ", "void A::b() -> ", "use std::", "A::A()\n",
             "A::A(((a)))", "void A::b((()))\n",

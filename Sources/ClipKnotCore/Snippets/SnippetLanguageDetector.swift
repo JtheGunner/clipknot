@@ -91,8 +91,9 @@ public enum SnippetLanguageDetector {
     /// Every language with a feature in the lines.
     private static func findings(in lines: [String], isTruncated: Bool) -> Findings {
         let shortened = lines.map { String($0.prefix(maximumLineLength)) }
-        let document = MarkdownRule.evaluate(shortened, isTruncated: isTruncated)
-        let code = removingComments(from: document.linesOutsideFences)
+        let visible = CommentRule.removingComments(from: shortened, isTruncated: isTruncated)
+        let code = removingComments(
+            from: MarkdownRule.evaluate(visible, isTruncated: isTruncated).linesOutsideFences)
         let text = code.joined(separator: "\n")
         var languages: Set<SnippetLanguage> = []
         var isMixed = false
@@ -109,7 +110,14 @@ public enum SnippetLanguageDetector {
         if !ProseRule.isMostlyProse(code) {
             languages.formUnion(SnippetLanguageSigns.languages(in: text))
         }
-        if document.isMarkdown {
+        let document = CommentRule.removingDocumentationStrings(
+            from: visible, isTruncated: isTruncated)
+        // In code a `#` starts a comment, so its words prove no Markdown there.
+        let isMarkdown = MarkdownRule.evaluate(
+            languages.isEmpty ? document : CommentRule.emptyingHashLines(document),
+            isTruncated: isTruncated
+        ).isMarkdown
+        if isMarkdown {
             // The filter saw the whole text, not what stands between the fenced blocks.
             if let language = SnippetFilter.evaluate(text) { languages.insert(language) }
             languages.insert(.markdown)

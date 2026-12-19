@@ -265,8 +265,9 @@ enum SnippetLanguageSigns {
         #"(?:Get-(?:ChildItem|Item|Content|Process|Service|Command|Module|Location|Date|Variable|Random|History|Job|Alias|PSDrive|HotFix|ComputerInfo|Disk|Volume|NetAdapter|NetIPAddress|LocalUser|ExecutionPolicy|InstalledModule)|Clear-Host)\h*;?$"#,
         powershellCmdlet
             + #"(?:\h+["'$@]|\h+\((?:\$|[A-Z][a-z]+-[A-Z])|\h+(?:[A-Za-z]:|\.{1,2})\\|[^\n]{0,300}?\h-[A-Z][A-Za-z]+\b)"#,
+        // A cast needs its value behind the type: `$ids = [1];` and `$x = [FOO];` are PHP arrays.
         #"\$[\w:]+\h*=\h*(?:"# + powershellCmdlet
-            + #"|@[({]|\$(?:env:|true|false|null)|\[\w+\]\h*\S)"#,
+            + #"|@[({]|\$(?:env:|true|false|null)|(?:\[[A-Za-z]\w*+\]\h*+){1,5}+(?:::|[$"'(@{\d]))"#,
         #"\$env:\w+\h*="#,
         #"[^\n|]{1,300}+\|\h*(?:(?:Where|ForEach|Select|Sort|Measure|Group)-Object|Select-String|Format-(?:Table|List)|Out-(?:File|Null|String)|ConvertTo-[A-Z]\w+|Export-Csv)\b"#,
         #"\[CmdletBinding\("#,

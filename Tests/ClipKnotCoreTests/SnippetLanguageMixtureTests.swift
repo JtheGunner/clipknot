@@ -102,12 +102,50 @@ import Testing
         #expect(SnippetLanguageDetector.suggestion(for: text) == expected)
     }
 
+    @Test(arguments: [
+        "$ids = [1];",
+        "$x = [FOO];",
+        "$a = [1, 2];",
+        "$a = [FOO, BAR];",
+        "$a = [1] + $b;",
+        "$a = [FOO] + $b;",
+        "$a = [FOO] ?: $b;",
+        "$a = [FOO] == $b;",
+        "$a = [FOO][0];",
+        "$a = [FOO][BAR];",
+        "$a = [[FOO], [BAR]];",
+        "$a = [1]",
+        "$a = [FOO]",
+    ])
+    func arraysOfPHPAreNoPowerShell(text: String) {
+        let language = SnippetLanguageDetector.suggestion(for: text)
+        #expect([.php, .plaintext].contains(language), "\(language)")
+    }
+
+    @Test(arguments: [
+        "$x = [int]5",
+        "$x = [int] $y",
+        "$x = [string]$y;",
+        "$d = [datetime]\"2026-01-01\"",
+        "$d = [datetime]'2026-01-01'",
+        "$r = [math]::Round($y)",
+        "$r = [int][math]::Floor($y)",
+        "$m = [int]::MaxValue",
+        "$o = [PSCustomObject]@{\n    Name = 'a'\n}",
+        "$f = [xml](Get-Content a.xml)",
+        "$s = [scriptblock]{ 1 }",
+    ])
+    func castsAndStaticMembersArePowerShell(text: String) {
+        #expect(SnippetLanguageDetector.detect(text) == .powershell)
+    }
+
     @Test(
         .serialized,
         arguments: [
             "<p>", "</p>", "<p></b>", "<script>", "<p>x</p>\n", "x <p>\n", "<?php ?>",
             "<?php echo; ",
             "<note></note>", "<note>\n", "</a>\n", "FROM a:b\n", "RUN <<A\n", "```js\n",
+            "$a = [b]", "$a = [b][b]\n",
         ])
     func hostileMixturesStayFast(unit: String) {
         let count = (SnippetFilter.Threshold.maximumBytes - 10) / unit.utf8.count

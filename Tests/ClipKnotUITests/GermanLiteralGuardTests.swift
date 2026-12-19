@@ -31,6 +31,9 @@ struct GermanLiteralScanner {
             fileSuffix: "ClipKnotCore/Topics/TermTokenizer.swift", fragment: nil,
             reason: "German stop words for the topic analysis of copied text."),
         Exception(
+            fileSuffix: "ClipKnotCore/Snippets/ProseRule.swift", fragment: nil,
+            reason: "German function words that tell copied prose from code."),
+        Exception(
             fileSuffix: "ClipKnotCore/Import/DateHeading.swift", fragment: nil,
             reason: "Parses German date headings in imported text files."),
         Exception(

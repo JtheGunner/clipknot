@@ -137,6 +137,15 @@ import Testing
         #expect(stored.map(\.origin) == [.clipboard])
     }
 
+    @Test func promoteAsksEvenWhenTheDetectorHasASuggestion() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.record("{\"name\": \"demo\"}", at: base)
+
+        #expect(try fixture.promoter.promote(contentID: id, language: nil) == .needsLanguage)
+        #expect(try fixture.snippets.count() == 0)
+    }
+
     @Test func promoteIgnoresDeletedAndSecretPlaceholderEntries() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
@@ -249,6 +258,20 @@ import Testing
         #expect(stored.map(\.language) == [.sql])
         #expect(stored.first?.appName == nil)
         #expect(stored.first?.lastCopiedAt == base)
+    }
+
+    @Test func backfillSkipsLanguagesOnlyTheDetectorKnows() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        for (index, example) in NewLanguageExamples.positive.enumerated() {
+            _ = try fixture.record(example.text, at: base.addingTimeInterval(Double(index)))
+        }
+
+        let report = try fixture.promoter.backfill()
+
+        #expect(
+            report == BackfillReport(examined: NewLanguageExamples.positive.count, added: 0))
+        #expect(try fixture.snippets.count() == 0)
     }
 
     @Test func backfillSkipsSecretRows() throws {

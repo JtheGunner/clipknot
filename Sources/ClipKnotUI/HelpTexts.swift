@@ -36,7 +36,7 @@ extension HelpTexts {
     static let snippets =
         String(
             localized:
-                "Snippets are collected code and configuration texts. Shell, SQL and YAML are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies."
+                "Snippets are collected code and configuration texts. Shell, SQL and YAML are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand; its language is suggested from the text, or plain text when ClipKnot is not sure. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies."
         )
 
     static let notes =

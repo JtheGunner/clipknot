@@ -11,8 +11,23 @@ enum SnippetLanguageSigns {
     /// The languages with a sign in `code`, none when it is written in an unknown language.
     static func languages(in code: String) -> Set<SnippetLanguage> {
         guard !hasUnknownLanguage(code) else { return [] }
+        let code = removingSharedImports(from: code)
         return Set(signs.filter { SnippetFilter.matches($0.regex, code) }.map(\.language))
     }
+
+    /// Python and Swift both have `import os`, so it says nothing next to Swift code.
+    private static func removingSharedImports(from code: String) -> String {
+        guard SnippetFilter.matches(swiftLine, code) else { return code }
+        return sharedImport.stringByReplacingMatches(
+            in: code, range: NSRange(code.startIndex..., in: code), withTemplate: "")
+    }
+
+    private static let sharedImport = SnippetFilter.regex(
+        #"(?m)^\h*+import\h++os(?:\.\w++)?$"#)
+    private static let swiftLine = lineStart(anyOf: [
+        swiftImport,
+        swiftModifiers + #"(?:let\h+(?!mut\b)|(?:func|struct|extension|protocol)\h)"#,
+    ])
 
     static func hasUnknownLanguage(_ code: String) -> Bool {
         SnippetFilter.matches(unknownLanguage, code)
@@ -42,7 +57,8 @@ enum SnippetLanguageSigns {
         #"use\h+(?:strict|warnings)\b"#,
         #"sub\h+\w+\h*\{$"#,
         #"package\h+[A-Z]\w*+(?:::\w+)*+;"#,
-        #"[@%][A-Za-z_]\w*\h*=\h*\("#,
+        // Ruby also writes `@sum = (a + b) * 2`, but without a semicolon.
+        #"[@%][A-Za-z_]\w*\h*=\h*\((?:$|[^\n]{0,400}[;,]$)"#,
         #"\}?\h*elsif\h*\([^\n]{1,300}\{$"#,
         // Lua and Julia
         #"local\h+(?:function\h|\w+(?:,\h*\w+)*+\h+=\h)"#,
@@ -158,7 +174,7 @@ enum SnippetLanguageSigns {
 
     private static let go = [
         #"package\h+main$"#,
-        #"package\h+\w+\n+(?:import\h+[("]|func\h+(?:\(|\w+\()|type\h+\w+\h+(?:struct|interface|func)\b|(?:var|const)\h+(?:\(|\w+[^\n]{0,100}=))"#,
+        #"package\h+\w+\n+(?:import\h+[("]|func\h+(?:\(|\w+\()|type\h+\w+\h+(?:struct|interface|func)\b|(?:var|const)\h+\(|const\h+(?!val\h)\w+[^\n:]{0,100}=|var\h+\w+\h+[\w*\[][^\n:]{0,100}$)"#,
         #"import\h+\(\n+\h*(?:[\w.]+\h+)?""#,
         #"func\h+\(\h*\w+\h+\*?\w+(?:\[\w+\])?\h*\)\h*\w+\("#,
         #"func\h+\w++\((?=[\w, ]{0,60}\w\h+[\w*\[.])[^:\n()]{1,300}+\)[^\n>:]{0,80}\{"#,
@@ -180,7 +196,8 @@ enum SnippetLanguageSigns {
     private static let java = [
         #"import\h+(?:static\h+)?[a-z]\w*+(?:\.\w++)++(?:\.\*)?;$"#,
         #"public\h+static\h+void\h+main\h*\(\h*(?:final\h+)?String\b"#,
-        #"System\.(?:out|err)\.print"#,
+        // Without the semicolon it is Kotlin.
+        #"System\.(?:out|err)\.print\w*\((?:$|[^\n]{0,400}(?:;|[,+(]$))"#,
         #"@Override$"#,
         #"(?:public|private|protected)\h+(?:static\h+)?final\h+(?:[A-Z][\w.]*(?:<[^\n=;]{1,100}>)?|int|long|double|float|boolean|char|byte|short)(?:\[\])*\h+\w+\h*[=;]"#,
         #"public\h+(?:(?:final|abstract)\h+)?(?:class|interface|enum|record)\h+[A-Z]\w*(?:<[^\n{]{1,100}>)?\h+(?:extends\h+[\w.<>, ]{1,100}\h+)?implements\h+[A-Z]"#,
@@ -205,12 +222,14 @@ enum SnippetLanguageSigns {
         #"module\.exports(?:\.\w+)?\h*="#,
         #"export\h+default\h+(?:(?:async\h+)?function\h*\*?\h*\w*\(|class\h+\w+[^\n]{0,100}\{|\{|(?:[A-Z]\w*|[a-z]+[A-Z]\w*);)"#,
         #"export\h+(?:(?:const|let)\h+[\w${\[]+\h*[=:,]|(?:async\h+)?function\h*\*?\h*\w+[(<])"#,
-        #"async\h+function\h*\*?\h*\w*\h*\([^\n]{0,300}[{(,}]$"#,
-        #"function\h*\w*\h*\(\h*[A-Za-z_{][\w,={} ]{0,200}\)\h*\{"#,
+        #"async\h+function\b\h*\*?\h*\w*\h*\([^\n]{0,300}[{(,}]$"#,
+        #"function\b\h*\w*\h*\(\h*[A-Za-z_{][\w,={} ]{0,200}\)\h*\{"#,
         #"constructor\([^\n:]{0,200}\)\h*\{"#,
     ]
 
-    private static let typescriptType = #"(?:string|number|boolean|unknown|any|null|undefined)\b"#
+    /// Swift writes `any Store`, so nothing may follow that keyword.
+    private static let typescriptType =
+        #"(?:(?:string|number|boolean|unknown|null|undefined)\b|any\b(?!\h+[\w(]))"#
 
     private static let typescript = [
         // A lone `Status: unknown;` is a note, so a property needs its interface or a modifier.
@@ -227,7 +246,7 @@ enum SnippetLanguageSigns {
         #"(?:import|export)\h+type\h+\{"#,
         #"type\h+\w+(?:<[^\n>]{1,100}>)?\h*=\h*(?:\{(?:$|[^\n]{0,300}\};?$)|\|?\h*['"][^'"\n]{0,100}['"]\h*[;|])"#,
         // `(Status: unknown)` is a remark, so a typed parameter needs the body behind it.
-        #"(?:[^\n(]{0,200}+(?<=[\w>=]|= |async ))?\((?:[^\n)]{0,200}[, ])??\w+\??:\h*(?:string|number|boolean|unknown)\b[^\n]{0,300}(?:=>|\{)"#,
+        #"(?:[^\n(]{0,200}+(?<=[\w>=]|= |async ))?\((?:[^\n)]{0,200}[, ])??\w+\??:\h*(?:(?:string|number|boolean|unknown)\b|any\b(?!\h+[\w(]))[^\n]{0,300}(?:=>|\{)"#,
         #"[^\n:]{0,200}\):\h*(?:number|boolean|Promise<[^\n{]{1,100}>)\h*(?:\{|=>)"#,
         #"constructor\(\h*(?:private|public|protected|readonly)\h+(?!val\b|var\b)"#,
         #"declare\h+(?:module\h+["'\w][^\n{]{0,100}\{|global\h*\{|(?:const|let|var)\h+\w+\h*:|function\h+\w+[(<]|(?:class|interface|namespace|enum)\h+\w+[^\n{:]{0,200}\{$|type\h+\w+[^\n=]{0,100}=)"#,
@@ -240,7 +259,9 @@ enum SnippetLanguageSigns {
         kotlinModifiers
             + #"fun\h+(?:\w+\.)?\w++\(\h*\w+:\h*[A-Z][^\n]{0,300}(?:,$|\)\h*:\h*[A-Z])"#,
         #"suspend\h+fun\h+(?:<[^\n>]{1,100}>\h*)?[\w.]+\("#,
-        #"(?:data|sealed)\h+class\h+[A-Z]\w*(?:<[^\n>]{1,100}>)?(?:\(|\h*\{)"#,
+        #"data\h+class\h+[A-Z]\w*(?:<[^\n>]{1,100}>)?(?:\(|\h*\{)"#,
+        // C# has sealed classes as well, but no `val` in their header.
+        #"sealed\h+class\h+[A-Z]\w*(?:<[^\n>]{1,100}>)?\h*\(\h*(?:(?:private|protected|internal|open|override)\h+){0,2}va[lr]\h"#,
         kotlinModifiers + #"val\h+\w+\h*(?::\h*[\w<>?., ]{1,100})?=\h*\S"#,
         #"val\h+\w+\h*(?::\h*[\w<>?., ]{1,100})?\bby\h+lazy\h*[({]"#,
         #"companion\h+object\b[^\n]{0,60}\{"#,
@@ -273,7 +294,7 @@ enum SnippetLanguageSigns {
             + #"(?:\h+["'$@]|\h+\((?:\$|[A-Z][a-z]+-[A-Z])|\h+(?:[A-Za-z]:|\.{1,2})\\|[^\n]{0,300}?\h-[A-Z][A-Za-z]+\b)"#,
         // A cast needs its value behind the type: `$ids = [1];` and `$x = [FOO];` are PHP arrays.
         #"\$[\w:]+\h*=\h*(?:"# + powershellCmdlet
-            + #"|@[({]|\$(?:env:|true|false|null)|(?:\[[A-Za-z]\w*+\]\h*+){1,5}+(?:::|[$"'(@{\d]))"#,
+            + #"|@[({]|\$(?:env:|(?:true|false|null)\b)|(?:\[[A-Za-z]\w*+\]\h*+){1,5}+(?:::|[$"'(@{\d]))"#,
         #"\$env:\w+\h*="#,
         #"[^\n|]{1,300}+\|\h*(?:(?:Where|ForEach|Select|Sort|Measure|Group)-Object|Select-String|Format-(?:Table|List)|Out-(?:File|Null|String)|ConvertTo-[A-Z]\w+|Export-Csv)\b"#,
         #"\[CmdletBinding\("#,
@@ -315,7 +336,7 @@ enum SnippetLanguageSigns {
         #"def\h+[\w.]+[?!=]?(?:\h*\([^\n:]{0,200}\))?$(?=[\s\S]*^\h*+end$)"#,
         #"[^\n|]{0,300}+(?<=\bdo )\|[\w, *&()]{1,100}\|$"#,
         // A block follows a call; `= { |x| < 1 }` is a set.
-        #"[^\n{]{1,300}+(?<=[\w)?!]|[\w)?!] )\{\h*\|\w+(?:,\h*\w+)*\|(?!\h*[<>=])"#,
+        #"(?!(?:pub\h+)?fn\h)[^\n{]{1,300}+(?<=[\w)?!]|[\w)?!] )\{\h*\|\w+(?:,\h*\w+)*\|(?!\h*[<>=])"#,
         #"attr_(?:accessor|reader|writer)\h+:\w"#,
         #"puts\h+(?:"[^"\n]*+"|'[^'\n]*+')$"#,
     ]
@@ -325,16 +346,19 @@ enum SnippetLanguageSigns {
         #"(?:pub(?:\(\w+\))?\h+)?(?:(?:async|const|unsafe)\h+){0,2}fn\h+\w++(?:<[^\n]{1,200}>)?\((?:$|[^\n]{0,400}\)\h*(?:->[^\n]{1,200}|where\b[^\n]{0,200})?\{)"#,
         #"(?:unsafe\h+)?impl(?:<[^\n>]{1,100}>)?\h+[A-Z][\w:<>&', ]{0,200}\{"#,
         #"(?:pub(?:\([^\n)]{1,60}\))?\h+)?use\h+(?:std|core|crate|super|self|serde|tokio|anyhow)::"#,
-        #"(?:let|(?:pub\h+)?(?:const|static))\h+\w+\h*:\h*(?:&|[iu](?:8|16|32|64|128|size)\b|f(?:32|64)\b|Vec<|Option<)"#,
+        #"(?:let|(?:pub\h+)?(?:const|static)(?=\h+[A-Z0-9_]+\h*:))\h+\w+\h*:\h*(?:&|[iu](?:8|16|32|64|128|size)\b|f(?:32|64)\b|(?:Vec|Option)<(?!(?:string|number|boolean)\b))"#,
         #"#!?\[(?:derive|cfg|test|tokio|allow)\b"#,
         #"(?:println|eprintln|panic|assert|assert_eq|todo|vec|write|writeln)![(\[]"#,
     ]
+
+    private static let swiftImport =
+        #"import\h+(?:Foundation|SwiftUI|SwiftData|UIKit|AppKit|XCTest|CoreData|CoreGraphics|OSLog|CryptoKit)$"#
 
     private static let swiftModifiers =
         #"(?:(?:public|private|internal|fileprivate|open|static|final|override|mutating|nonisolated|@\w+)\h+){0,5}"#
 
     private static let swift = [
-        #"import\h+(?:Foundation|SwiftUI|SwiftData|UIKit|AppKit|XCTest|CoreData|CoreGraphics|OSLog|CryptoKit)$"#,
+        swiftImport,
         swiftModifiers + #"func\h+\w++(?:<[^\n>]{1,100}>)?\((?:\w++\h+)?\w++:\h*\S"#,
         swiftModifiers + #"func\h+\w++[^\n]{1,300}?\)\h*(?:async\h*)?(?:throws\h*)?->\h*\S"#,
         swiftModifiers + #"func\h+\w+\([^\n)]{0,300}\)\h*(?:async|throws)\b"#,
@@ -346,9 +370,10 @@ enum SnippetLanguageSigns {
         #"guard\h[^\n]{1,300}\helse\h*\{"#,
         #"if\h+let\h+[a-z]\w*\h*(?:=|,|\{)"#,
         #"@(?:State|Binding|Published|ObservedObject|StateObject|Environment)\b[^\n=]{0,100}\hvar\h"#,
-        #"struct\h+\w+\h*:\h*(?:View|App|Codable|Decodable|Encodable|Hashable|Equatable|Identifiable|Sendable)\b[^\n{]{0,100}\{"#,
+        #"struct\h+\w+:\h*(?:View|App|Codable|Decodable|Encodable|Hashable|Equatable|Identifiable|Sendable)\b[^\n{]{0,100}\{"#,
         #"extension\h+[A-Z][\w.]*\h*(?::\h*[A-Z][\w, ]{0,100})?\{"#,
         #"case\h+\.[a-z]\w*(?:\([^\n]{0,200}\))?\h*[:,]"#,
-        #"[^\n"]{0,300}+"[^"\n\\]{0,300}+\\\([\w.]+\)"#,
+        // jq writes `\(.name)`, and the rest of its interpolation within the quotes of a shell.
+        #"(?![^\n]{0,400}\bjq\h)[^\n"']{0,300}+"[^"\n\\]{0,300}+\\\(\w[\w.]*+\)"#,
     ]
 }

@@ -10,10 +10,10 @@ enum MarkupRule {
     }
 
     private static let phpTagLine = SnippetFilter.regex(
-        #"(?m)^\h*+<\?php(?:$|\h[^\n]{0,300}[;$({:])"#)
+        #"(?m)^\h*+<\?php(?:$|\h[^\n;$({:]{0,300}+[;$({:])"#)
     /// A tag behind other markup; one in backticks is only mentioned.
     private static let phpTagInLine = SnippetFilter.regex(
-        #"(?m)[^\n`]<\?php(?:$|\h[^\n]{0,300}[;$({:])"#)
+        #"(?m)[^\n`]<\?php(?:$|\h[^\n;$({:]{0,300}+[;$({:])"#)
     private static let elementLine = SnippetFilter.regex(
         #"(?m)^(?:<([A-Za-z][\w:.-]{0,60})(?:\h[^<>\n]{0,300})?>[^\n]{0,400}</\1>$|</[A-Za-z][\w:.-]{0,60}>$|<\?xml\h|<!(?i:doctype)\h)"#
     )

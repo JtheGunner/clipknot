@@ -27,7 +27,13 @@ public enum SnippetLanguageDetector {
     /// The language the text proves, or `nil` when no language or several unrelated ones match.
     public static func detect(_ text: String) -> SnippetLanguage? {
         guard text.utf8.count <= SnippetFilter.Threshold.maximumBytes else { return nil }
-        if let language = SnippetFilter.evaluate(text) { return language }
+        if let language = SnippetFilter.evaluate(text) {
+            // The filter also sees the YAML files a script writes.
+            let isScript =
+                language == .yaml
+                && ShellHeredocRule.hasCommandAtMargin(inspectedLines(of: text).lines)
+            return isScript ? nil : language
+        }
         let kind = ContentClassifier.classify(text)
         if kind == .json { return .json }
         guard !rejectedKinds.contains(kind) else { return nil }
@@ -45,10 +51,28 @@ public enum SnippetLanguageDetector {
         if let markup = MarkupRule.match(
             startsWithMarkup ? source.lines : program, isTruncated: source.isTruncated)
         {
-            return language(of: markup, isTruncated: source.isTruncated)
+            let language = language(of: markup, isTruncated: source.isTruncated)
+            return language == .html && isReadme(source.lines, outside: markup.outsideText)
+                ? nil : language
         }
+        // An element nobody closes is followed by something else.
+        if MarkupRule.startsWithHTMLElement(source.lines[0]) { return nil }
+        if isReadme(source.lines, program: program) { return nil }
         let found = findings(in: program, isTruncated: source.isTruncated)
         return found.isMixed ? nil : onlyLanguage(of: found.languages)
+    }
+
+    /// Whether text follows the centred HTML head of a README.
+    private static func isReadme(_ lines: [String], outside: String) -> Bool {
+        MarkupRule.startsWithCentredElement(lines[0])
+            && ProseRule.isMostlyProse(outside.components(separatedBy: "\n"))
+    }
+
+    /// Whether a title and a sentence with a link stand above code without a fenced block. That
+    /// proves no Markdown, but the code is only an example.
+    private static func isReadme(_ lines: [String], program: [String]) -> Bool {
+        lines[0].hasPrefix("# ") && !MarkdownRule.evaluate(program, isTruncated: false).isMarkdown
+            && ProseRule.hasSentenceWithLink(program.filter { !$0.hasPrefix("#") })
     }
 
     /// The lines cut to the inspected length, without block comments and without the text of
@@ -120,7 +144,7 @@ public enum SnippetLanguageDetector {
             case .part: isMixed = true
             }
         }
-        if !ProseRule.isMostlyProse(code) {
+        if !ProseRule.isMostlyProse(code), !ProseRule.isHeadingOverOneLine(code) {
             languages.formUnion(SnippetLanguageSigns.languages(in: text))
         }
         if document.isMarkdown {

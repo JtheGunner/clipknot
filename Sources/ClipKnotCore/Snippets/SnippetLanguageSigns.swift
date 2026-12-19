@@ -233,6 +233,9 @@ enum SnippetLanguageSigns {
     private static let typescriptType =
         #"(?:(?:string|number|boolean|unknown|null|undefined)\b|any\b(?!\h+[\w(]))"#
 
+    private static let typescriptTarget =
+        #"(?:[\w$]++|\[[^\n\]=]{1,200}\]|\{[^\n}=]{1,200}\})"#
+
     private static let typescript = [
         // A lone `Status: unknown;` is a note, so a property needs its interface or a modifier.
         #"(?:(?:export|declare)\h+){0,2}interface\h+\w+[^\n{;]{0,200}\{\s*+(?:readonly\h+)?[\w$]+\??:\h*(?:"#
@@ -242,6 +245,15 @@ enum SnippetLanguageSigns {
         #"[\w$]+\?:\h*"# + typescriptType + #"[^\n;]{0,200};$"#,
         #"(?:const|let)\h+[\w$]+\h*:\h*(?:"# + typescriptType
             + #"(?:\[\])*\h*(?:[=;|]|$)|[A-Z]\w*\[\]|(?:Record|Promise|Partial|Readonly)<)"#,
+        // A type argument of a call, or a type behind `as` at the end. `let` and `var` are Swift
+        // and C# as well, where the names of these types start with a capital or differ.
+        #"const\h+"# + typescriptTarget
+            + #"\h*=\h*(?:await\h+)?[\w$.]++<[A-Za-z{\[][^\n()]{0,200}>\("#,
+        #"(?:let|var)\h+"# + typescriptTarget
+            + #"\h*=\h*(?:await\h+)?[\w$.]++<(?:number|boolean|unknown|any)\b[^\n()]{0,200}>\("#,
+        #"const\h+"# + typescriptTarget
+            + #"\h*=\h*(?!["'`][^\n"'`]*+$)[^\n;]{1,300}?\has\h+(?:const|"#
+            + typescriptType + #"|[A-Z][\w.]*+(?:<[^\n;]{1,100}>)?)(?:\[\])*+\h*;?$"#,
         // Without a value this is Pascal.
         #"var\h+[\w$]+\h*:\h*"# + typescriptType + #"[^\n=]{0,100}="#,
         #"export\h+(?:interface\h+\w+[^\n{]{0,200}\{|type\h+\w+(?:<[^\n>]{1,100}>)?\h*=|(?:const\h+)?enum\h+\w+\h*\{|abstract\h+class\h+\w+[^\n{]{0,200}\{|declare\h+(?:const|let|function|class|type|interface|namespace)\h+\w+\h*[:(<={])"#,

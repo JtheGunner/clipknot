@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The suggested language of a snippet added by hand is right in more cases: TypeScript with a type argument (`useState<string>('')`) or a cast (`data as User`) is no longer JavaScript, and a page with the short tag `<?=` is PHP. The text of C# and Rust strings over several lines, of strings behind `return`, `echo` or `print`, and of files written by a shell script no longer decides. A README or an unclosed HTML tag above code starts as Plain text.
 - Importing a backup no longer resets the shortcut of an entry that is already in the pasteboard: a shortcut changed or removed since the backup stays that way.
 - Importing a backup no longer replaces the comment of a stored snippet. This could happen when the variants of a snippet in the file belong to several snippets on this Mac. Comment and topic now go to the snippets the import creates.
 - ClipKnot no longer quits when a `clipknot` command is cancelled or times out while the app is still busy with another request. The request of such a command is skipped.

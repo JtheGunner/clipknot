@@ -10,13 +10,34 @@ enum MarkupRule {
     }
 
     private static let phpTagLine = SnippetFilter.regex(
-        #"(?m)^\h*+<\?php(?:$|\h[^\n;$({:]{0,300}+[;$({:])"#)
+        #"(?m)^\h*+<\?(?:php(?:$|\h[^\n;$({:]{0,300}+[;$({:])|=\h*+[\w$"'(\\])"#)
     /// A tag behind other markup; one in backticks is only mentioned.
     private static let phpTagInLine = SnippetFilter.regex(
-        #"(?m)[^\n`]<\?php(?:$|\h[^\n;$({:]{0,300}+[;$({:])"#)
+        #"(?m)[^\n`]<\?(?:php(?:$|\h[^\n;$({:]{0,300}+[;$({:])|=\h*+[\w$"'(\\])"#)
     private static let elementLine = SnippetFilter.regex(
         #"(?m)^(?:<([A-Za-z][\w:.-]{0,60})(?:\h[^<>\n]{0,300})?>[^\n]{0,400}</\1>$|</[A-Za-z][\w:.-]{0,60}>$|<\?xml\h|<!(?i:doctype)\h)"#
     )
+
+    /// A first line that opens an element, and the centred head many README files start with.
+    private static let openingLine = SnippetFilter.regex(
+        #"^\h*+<([a-z][a-z0-9]*+)(?:\h[^<>]*+)?>"#)
+    private static let centredElement = SnippetFilter.regex(
+        #"^\h*+<(?:div|p|h[1-6])\h[^<>]*?\balign=["']?center\b"#)
+
+    /// Whether the text starts with the tag of an HTML element.
+    static func startsWithHTMLElement(_ line: String) -> Bool {
+        let range = NSRange(line.startIndex..., in: line)
+        guard let match = openingLine.firstMatch(in: line, range: range),
+            let name = Range(match.range(at: 1), in: line)
+        else { return false }
+        // Scripts and styles are read as what they contain.
+        return HTMLTags.known.contains(String(line[name]))
+            && !HTMLTags.raw.contains(String(line[name]))
+    }
+
+    static func startsWithCentredElement(_ line: String) -> Bool {
+        SnippetFilter.matches(centredElement, line)
+    }
 
     static func match(_ lines: [String], isTruncated: Bool) -> Match? {
         let text = lines.joined(separator: "\n")
@@ -60,7 +81,7 @@ enum MarkupRule {
 
     /// Whether the PHP tag belongs to a code block of a Markdown document.
     private static func isInsideFence(_ lines: [String]) -> Bool {
-        lines.prefix { !$0.contains("<?php") }.contains { line in
+        lines.prefix { !$0.contains("<?php") && !$0.contains("<?=") }.contains { line in
             let content = line.drop(while: \.isWhitespace)
             return content.hasPrefix("```") || content.hasPrefix("~~~")
         }
@@ -74,7 +95,7 @@ private enum HTMLTags {
     ]
     /// Elements whose content is code of another language, not markup.
     static let raw: Set<String> = ["script", "style"]
-    private static let known: Set<String> = void.union(ambiguous).union([
+    static let known: Set<String> = void.union(ambiguous).union([
         "a", "abbr", "article", "aside", "audio", "b", "bdi", "bdo", "blockquote", "body", "button",
         "canvas", "caption", "cite", "colgroup", "datalist", "dd", "del", "details", "dfn",
         "dialog", "div", "dl", "dt", "em", "fieldset", "figcaption", "figure", "footer", "h1",

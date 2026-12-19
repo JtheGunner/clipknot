@@ -59,7 +59,13 @@ enum ShellHeredocRule {
     /// Whether the text is a script with a heredoc at its margin. An indented one may belong to a
     /// block of a YAML file.
     static func hasCommandAtMargin(_ lines: [String]) -> Bool {
-        lines.contains { $0.first?.isWhitespace == false && delimiter(in: $0)?.isCertain == true }
+        let ends = Set(lines.map { $0.trimmingCharacters(in: .whitespaces) })
+        return lines.contains { line in
+            guard line.first?.isWhitespace == false, let end = delimiter(in: line) else {
+                return false
+            }
+            return end.isCertain || ends.contains(end.name)
+        }
     }
 
     /// The word that ends the body when the line is a shell command with a heredoc.

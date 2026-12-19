@@ -85,6 +85,7 @@ import Testing
     @Test(arguments: [
         "cat > app.yaml <<EOF\n" + nestedYAML + "\nEOF",
         "set -e\ncat > app.yaml <<EOF\n" + nestedYAML + "\nEOF",
+        "mycli <<EOF\n" + nestedYAML + "\nEOF",
         "mycli <<eof\nimport os\neof",
         "mycli load <<'my-end'\nimport os\nmy-end",
     ])
@@ -125,6 +126,7 @@ import Testing
         ("SECOND\nimport os\nimport sys", SnippetLanguage.python),
         ("# Title\n\ntext = \"[docs](https://example.com)\"\nimport os", .python),
         ("# Title\n\nSee [docs](https://example.com).\n\n```py\nimport os\n```", .markdown),
+        ("<p>\nRun this:\n\n```py\nimport os\n```", .markdown),
         ("<div align=\"center\">\n  <p>Fast</p>\n</div>", .html),
         ("<p>Fast</p>\nA small tool for teams.", .html),
         ("<script>\nconst a = 1;", .javascript),

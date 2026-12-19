@@ -55,8 +55,12 @@ public enum SnippetLanguageDetector {
             return language == .html && isReadme(source.lines, outside: markup.outsideText)
                 ? nil : language
         }
-        // An element nobody closes is followed by something else.
-        if MarkupRule.startsWithHTMLElement(source.lines[0]) { return nil }
+        // An element nobody closes is followed by something else, unless that is a document.
+        if MarkupRule.startsWithHTMLElement(source.lines[0]),
+            !MarkdownRule.evaluate(program, isTruncated: source.isTruncated).isMarkdown
+        {
+            return nil
+        }
         if isReadme(source.lines, program: program) { return nil }
         let found = findings(in: program, isTruncated: source.isTruncated)
         return found.isMixed ? nil : onlyLanguage(of: found.languages)

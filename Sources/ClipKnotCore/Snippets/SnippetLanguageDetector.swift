@@ -7,10 +7,6 @@ import Foundation
 public enum SnippetLanguageDetector {
     /// Each line is cut to this length, which bounds every per-line rule.
     static let maximumLineLength = 500
-    /// A line of at least this many words without any code punctuation reads as prose.
-    private static let minimumProseWords = 5
-    /// Texts where at least this share of lines reads as prose are no code.
-    private static let maximumProseLineShare = 0.5
 
     /// Kinds that are something else than code. Their parts must not be read as a language.
     private static let rejectedKinds: Set<ContentKind> = [
@@ -36,14 +32,25 @@ public enum SnippetLanguageDetector {
         if kind == .json { return .json }
         guard !rejectedKinds.contains(kind) else { return nil }
 
-        let source = inspectedLines(of: text)
+        var source = inspectedLines(of: text)
         guard !source.lines.isEmpty else { return nil }
+        // Its heredocs hold files of other languages, so it is judged before any of them.
+        if isDockerfile(source.lines, isTruncated: source.isTruncated) { return .dockerfile }
+        source.lines = ShellHeredocRule.removingBodies(
+            from: source.lines, isTruncated: source.isTruncated)
         // Markup and PHP pages carry other languages inside, so only the text around them counts.
         if let markup = MarkupRule.match(source.lines, isTruncated: source.isTruncated) {
             return language(of: markup, isTruncated: source.isTruncated)
         }
         let found = findings(in: source.lines, isTruncated: source.isTruncated)
         return found.isMixed ? nil : onlyLanguage(of: found.languages)
+    }
+
+    private static func isDockerfile(_ lines: [String], isTruncated: Bool) -> Bool {
+        let shortened = lines.map { String($0.prefix(maximumLineLength)) }
+        let code = removingComments(from: shortened)
+        if case .whole = DockerfileRule.evaluate(code, isTruncated: isTruncated) { return true }
+        return false
     }
 
     /// The language of a text with markup. Another language outside the markup contradicts it,
@@ -99,7 +106,9 @@ public enum SnippetLanguageDetector {
             case .part: isMixed = true
             }
         }
-        if !isMostlyProse(code) { languages.formUnion(SnippetLanguageSigns.languages(in: text)) }
+        if !ProseRule.isMostlyProse(code) {
+            languages.formUnion(SnippetLanguageSigns.languages(in: text))
+        }
         if document.isMarkdown {
             // The filter saw the whole text, not what stands between the fenced blocks.
             if let language = SnippetFilter.evaluate(text) { languages.insert(language) }
@@ -162,16 +171,6 @@ public enum SnippetLanguageDetector {
             result.append(line)
         }
         return result
-    }
-
-    private static func isMostlyProse(_ lines: [String]) -> Bool {
-        let content = lines.filter { !$0.isEmpty }
-        let prose = content.filter { line in
-            !line.contains { #"{}[]()=<>;$#@\/|*_"&%+`"#.contains($0) }
-                && line.split(whereSeparator: \.isWhitespace).count >= minimumProseWords
-        }
-        return !prose.isEmpty
-            && Double(prose.count) >= Double(content.count) * maximumProseLineShare
     }
 }
 

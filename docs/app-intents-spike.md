@@ -41,8 +41,7 @@ Command Line Tools keep working, without actions.
 |---|---|
 | `scripts/bundle-app.sh` | Prints a notice and builds a bundle without actions |
 | `scripts/release.sh` | Fails |
-| CI on a GitHub-hosted runner | Fails |
-| CI on a self-hosted runner | Prints a notice and passes |
+| CI | Fails |
 
 `scripts/sandbox.sh` leaves the metadata out unless `SANDBOX_APP_INTENTS=1` is set.
 

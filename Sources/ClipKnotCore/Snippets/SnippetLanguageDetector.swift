@@ -38,12 +38,26 @@ public enum SnippetLanguageDetector {
         if isDockerfile(source.lines, isTruncated: source.isTruncated) { return .dockerfile }
         source.lines = ShellHeredocRule.removingBodies(
             from: source.lines, isTruncated: source.isTruncated)
+        let program = withoutEmbeddedText(source.lines, isTruncated: source.isTruncated)
         // Markup and PHP pages carry other languages inside, so only the text around them counts.
-        if let markup = MarkupRule.match(source.lines, isTruncated: source.isTruncated) {
+        // The quotes of a page are no strings, so it is read as it is.
+        let startsWithMarkup = source.lines[0].first { !$0.isWhitespace } == "<"
+        if let markup = MarkupRule.match(
+            startsWithMarkup ? source.lines : program, isTruncated: source.isTruncated)
+        {
             return language(of: markup, isTruncated: source.isTruncated)
         }
-        let found = findings(in: source.lines, isTruncated: source.isTruncated)
+        let found = findings(in: program, isTruncated: source.isTruncated)
         return found.isMixed ? nil : onlyLanguage(of: found.languages)
+    }
+
+    /// The lines cut to the inspected length, without block comments and without the text of
+    /// strings that span several lines.
+    private static func withoutEmbeddedText(_ lines: [String], isTruncated: Bool) -> [String] {
+        let shortened = lines.map { String($0.prefix(maximumLineLength)) }
+        return MultilineStringRule.emptyingStrings(
+            in: CommentRule.removingComments(from: shortened, isTruncated: isTruncated),
+            isTruncated: isTruncated)
     }
 
     private static func isDockerfile(_ lines: [String], isTruncated: Bool) -> Bool {
@@ -60,7 +74,8 @@ public enum SnippetLanguageDetector {
     ) -> SnippetLanguage? {
         let lines = inspectedLines(of: markup.outsideText).lines
         guard !lines.isEmpty else { return markup.language }
-        var outside = findings(in: lines, isTruncated: isTruncated)
+        var outside = findings(
+            in: withoutEmbeddedText(lines, isTruncated: isTruncated), isTruncated: isTruncated)
         let text = lines.joined(separator: "\n")
         if let language = SnippetFilter.evaluate(text) { outside.languages.insert(language) }
         if ContentClassifier.classify(text) == .json { outside.languages.insert(.json) }
@@ -90,10 +105,8 @@ public enum SnippetLanguageDetector {
 
     /// Every language with a feature in the lines.
     private static func findings(in lines: [String], isTruncated: Bool) -> Findings {
-        let shortened = lines.map { String($0.prefix(maximumLineLength)) }
-        let visible = CommentRule.removingComments(from: shortened, isTruncated: isTruncated)
-        let code = removingComments(
-            from: MarkdownRule.evaluate(visible, isTruncated: isTruncated).linesOutsideFences)
+        let document = MarkdownRule.evaluate(lines, isTruncated: isTruncated)
+        let code = removingComments(from: document.linesOutsideFences)
         let text = code.joined(separator: "\n")
         var languages: Set<SnippetLanguage> = []
         var isMixed = false
@@ -110,12 +123,11 @@ public enum SnippetLanguageDetector {
         if !ProseRule.isMostlyProse(code) {
             languages.formUnion(SnippetLanguageSigns.languages(in: text))
         }
-        let document = CommentRule.removingStrings(from: visible)
-        if MarkdownRule.evaluate(document, isTruncated: isTruncated).isMarkdown {
+        if document.isMarkdown {
             // The filter saw the whole text, not what stands between the fenced blocks.
             if let language = SnippetFilter.evaluate(text) { languages.insert(language) }
             languages.insert(.markdown)
-        } else if MarkdownRule.hasSections(document) {
+        } else if MarkdownRule.hasSections(lines) {
             isMixed = true
         } else if !languages.isEmpty, languages.isDisjoint(with: [.javascript, .typescript]),
             MarkupRule.hasElementLine(text)

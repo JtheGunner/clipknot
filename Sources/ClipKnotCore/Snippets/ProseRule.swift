@@ -30,7 +30,7 @@ enum ProseRule {
         var phrases = 0
         var fragments = 0
         var code = 0
-        for line in CommentRule.removingStrings(from: lines) {
+        for line in lines {
             switch kind(of: line) {
             case .sentence: sentences += 1
             case .phrase: phrases += 1

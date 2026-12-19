@@ -134,6 +134,90 @@ import Testing
         #expect(SnippetLanguageDetector.detect(text) == .powershell)
     }
 
+    /// The text of a string that spans several lines belongs to the program around it.
+    @Test(
+        arguments: [
+            (
+                "const Card = styled.div`\n  padding: 4px;\n  @media (max-width: 600px) {\n"
+                    + "    padding: 0;\n  }\n`;",
+                [SnippetLanguage.javascript, .plaintext]
+            ),
+            (
+                "const Card = styled.div`\n  .title {\n    color: red;\n  }\n`;",
+                [.javascript, .plaintext]
+            ),
+            ("const card = css`\n  .title {\n    color: red;\n  }\n`;", [.javascript]),
+            ("$html = <<<HTML\n<script>\nconst a = 1;\n</script>\nHTML;", [.php, .plaintext]),
+            (
+                "$html = <<<HTML\n<script>\nconst a = 1;\n</script>\nHTML;\n$this->show($html);",
+                [.php]
+            ),
+            ("const body = `## Todo\n- [ ] Tests\n`;", [.javascript]),
+            ("$body = \"## Todo\n- [ ] Tests\n\";", [.php, .plaintext]),
+            ("$body = '## Todo\n- [ ] Tests\n';", [.php, .plaintext]),
+            ("$body = \"## Todo\n- [ ] Tests\n\";\n$this->send($body);", [.php]),
+            ("show(\"| a | b |\n|---|---|\n| 1 | 2 |\", 1);", [.plaintext]),
+            ("const a = `${x ? `\n- [ ] y` : \"\"}\n- [ ] z\n`;", [.javascript]),
+            ("const page = `\n<?php echo 1; ?>\n`;", [.javascript]),
+            ("const page = `\n<p>Hi</p>\n`;", [.javascript]),
+            ("const a = `import os\nimport sys\n`;", [.javascript]),
+            ("code = \"\"\"\nconst a = 1;\n\"\"\"\nimport os", [.python]),
+            ("code = \"\"\"const a = 1;\nconst b = 2;\"\"\"\nimport os", [.python]),
+            ("class Job:\n    \"\"\"Runs\n    const a = 1;\n    \"\"\"", [.python]),
+            ("[a]\nb = \"\"\"\nconst a = 1;\n\"\"\"", [.toml]),
+            ("require 'set'\ntext = <<~JS\n  const a = 1;\nJS", [.ruby]),
+            ("const a = `x ${b} y`;\nconst c = `z`;", [.javascript]),
+            ("console.log(`a\nb`); const d = `c\n- [ ] d`;", [.javascript]),
+        ] as [(String, [SnippetLanguage])])
+    func theTextOfAStringIsNoEvidence(text: String, allowed: [SnippetLanguage]) {
+        let language = SnippetLanguageDetector.suggestion(for: text)
+        #expect(allowed.contains(language), "\(language)")
+    }
+
+    /// A quote without a partner must not hide what follows.
+    @Test(arguments: [
+        ("// don't use `this\nconst a = 1;", SnippetLanguage.javascript),
+        ("const a = `${open\nconst b = 1;", .javascript),
+        ("x = \"\"\"open\nimport os", .python),
+        ("const a = 1; // it's \"open\nconst b = 2;", .javascript),
+        ("const q = /\"/;\nconst a = 1;", .javascript),
+        ("# it's = \"open\nimport os", .python),
+        ("x = \"open\nimport os\ny = \"z\"", .python),
+        ("x = '''open\nimport os", .python),
+        ("$a = \"C:\\\"\nGet-ChildItem -Path \"C:\\Temp\"", .powershell),
+        ("fn first<'a>(x: &'a str) -> &'a str {\n    x\n}\nlet mut y = 'a';", .rust),
+        ("impl<'a> Reader<'a> {\n    fn run(&'a self) {\n    }\n}", .rust),
+        ("char q = '\"';\nint main(void) {\n}", .c),
+        ("Use the `foo command, it's = `good\n\n- [ ] one\n- [ ] two", .markdown),
+        ("Don't: \"open\n\n```js\nconst a = 1;\n```", .markdown),
+        ("Example: `a`\n\n```js\nconst a = `\n```\n\n- [ ] `b`", .markdown),
+        ("A 5\" pipe and a \"\"\" mark\n\n- [ ] one", .markdown),
+        ("| `a` | \"b |\n|---|---|\n| 'c | d |", .markdown),
+    ])
+    func anUnbalancedQuoteHidesNothing(text: String, expected: SnippetLanguage) {
+        #expect(SnippetLanguageDetector.detect(text) == expected)
+    }
+
+    @Test(
+        .serialized,
+        arguments: [
+            "a = `${ ", "a = `\n", "a = \"", "a = \"\n", "= '", "\"\"\" x ", "'''\n", "a`b\n",
+            "a = \"\\", "= <<~A\n", "a = `b`;\n", "(`", "{`${{\n", "a = \"b\n\"; ",
+        ])
+    func hostileStringsStayFast(unit: String) {
+        let long = String(
+            repeating: unit, count: SnippetFilter.Threshold.maximumBytes / unit.utf8.count)
+        let line = String(
+            repeating: unit.filter { $0 != "\n" },
+            count: SnippetLanguageDetector.maximumLineLength / unit.utf8.count)
+        let wide = String(repeating: line + "\n", count: 60)
+        let started = Date()
+
+        for text in [long, wide, "<p>a</p>\n" + wide] { _ = SnippetLanguageDetector.detect(text) }
+
+        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+    }
+
     @Test(
         .serialized,
         arguments: [

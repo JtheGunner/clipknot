@@ -84,6 +84,21 @@ private final class ErrorCounter: @unchecked Sendable {
         #expect(try fixture.snippets.count() == 0)
     }
 
+    @Test(arguments: NewLanguageExamples.positive)
+    func languagesOnlyTheDetectorKnowsAreNotCaptured(example: LanguageExample) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let capture = SnippetCapture(
+            store: fixture.snippets, control: SnippetCaptureControl(),
+            onError: { _ in fixture.counter.add() })
+
+        capture.capture(
+            text: example.text, context: CopyContext(), at: Date(), shouldStore: { true })
+
+        #expect(try fixture.snippets.count() == 0)
+        #expect(fixture.counter.errors == 0)
+    }
+
     @Test func secretBearingCodeIsStoredAnonymisedAndSkippedInTheClipboard() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }

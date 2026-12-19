@@ -92,9 +92,9 @@ public struct SnippetCreator: Sendable {
         self.residualDetector = residualDetector
     }
 
-    /// The language the filter recognises in `text`, shell when it recognises none.
+    /// The language to preselect for `text`, plain text when none is certain.
     public func guessLanguage(_ text: String) -> SnippetLanguage {
-        SnippetFilter.evaluate(text) ?? .shell
+        SnippetLanguageDetector.suggestion(for: text)
     }
 
     /// Stores `text`. A matching deleted snippet is brought back. The comment is set on a new

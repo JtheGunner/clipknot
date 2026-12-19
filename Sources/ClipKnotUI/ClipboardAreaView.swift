@@ -16,7 +16,7 @@ struct ClipboardAreaView: View {
         case renameTopic(TopicSummary)
         case mergeTopic(TopicSummary, [TopicSummary])
         case moveSession(sessionID: Int64, [TopicSummary])
-        case snippetLanguage
+        case snippetLanguage(suggestion: SnippetLanguage)
 
         var id: String {
             switch self {
@@ -68,7 +68,9 @@ struct ClipboardAreaView: View {
             newPasteboard: { sheet = .newPasteboard },
             export: { choosesExportFolder = true },
             saveImage: saveImage,
-            chooseSnippetLanguage: { sheet = .snippetLanguage },
+            chooseSnippetLanguage: {
+                sheet = .snippetLanguage(suggestion: model.suggestedSnippetLanguage)
+            },
             confirmNotSecret: { asksAboutNotSecret = true },
             renameTopic: {
                 if let topic = model.shownTopic() { sheet = .renameTopic(topic) }
@@ -275,8 +277,8 @@ struct ClipboardAreaView: View {
                 detail: String(localized: "The session stays in this topic afterwards."),
                 confirmTitle: String(localized: "Move"), choices: choices
             ) { model.moveSession(sessionID, toTopic: $0) }
-        case .snippetLanguage:
-            SnippetLanguageSheet { model.saveAsSnippet(language: $0) }
+        case .snippetLanguage(let suggestion):
+            SnippetLanguageSheet(suggestion: suggestion) { model.saveAsSnippet(language: $0) }
         }
     }
 }

@@ -2905,22 +2905,6 @@
         }
       }
     },
-    "ClipKnot does not recognise the language of this entry. Please choose one." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ClipKnot erkennt die Sprache dieses Eintrags nicht. Bitte wählen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ClipKnot does not recognise the language of this entry. Please choose one."
-          }
-        }
-      }
-    },
     "ClipKnot is not ready. Open ClipKnot and try again." : {
       "localizations" : {
         "de" : {
@@ -7985,6 +7969,22 @@
         }
       }
     },
+    "Please check or choose the language of this entry." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte prüfe oder wähle die Sprache dieses Eintrags."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please check or choose the language of this entry."
+          }
+        }
+      }
+    },
     "Prefix" : {
       "localizations" : {
         "de" : {
@@ -9937,18 +9937,18 @@
         }
       }
     },
-    "Snippets are collected code and configuration texts. Shell, SQL and YAML are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies." : {
+    "Snippets are collected code and configuration texts. Shell, SQL and YAML are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand; its language is suggested from the text, or plain text when ClipKnot is not sure. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Snippets sind gesammelte Code- und Konfigurationstexte. Automatisch erfasst werden Shell, SQL und YAML; von Hand wählst du auch andere Sprachen oder Klartext. Secrets sind darin durch Platzhalter ersetzt; Texte, die sich nur in Werten wie Pfaden oder Zahlen unterscheiden, bilden ein Snippet mit mehreren Varianten. Mit ⌃⌥S öffnest du die Palette auf den Snippets. Über das Plus legst du ein Snippet von Hand an. Sprache und Thema änderst du im Detail oder per Rechtsklick auf eine Zeile; ohne eigenes Thema gilt das aus dem Text gelesene."
+            "value" : "Snippets sind gesammelte Code- und Konfigurationstexte. Automatisch erfasst werden Shell, SQL und YAML; von Hand wählst du auch andere Sprachen oder Klartext. Secrets sind darin durch Platzhalter ersetzt; Texte, die sich nur in Werten wie Pfaden oder Zahlen unterscheiden, bilden ein Snippet mit mehreren Varianten. Mit ⌃⌥S öffnest du die Palette auf den Snippets. Über das Plus legst du ein Snippet von Hand an; die Sprache wird aus dem Text vorgeschlagen, ohne sichere Erkennung ist es Klartext. Sprache und Thema änderst du im Detail oder per Rechtsklick auf eine Zeile; ohne eigenes Thema gilt das aus dem Text gelesene."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Snippets are collected code and configuration texts. Shell, SQL and YAML are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies."
+            "value" : "Snippets are collected code and configuration texts. Shell, SQL and YAML are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand; its language is suggested from the text, or plain text when ClipKnot is not sure. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies."
           }
         }
       }

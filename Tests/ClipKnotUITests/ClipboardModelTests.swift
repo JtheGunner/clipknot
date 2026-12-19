@@ -35,6 +35,8 @@ import Testing
             model = ClipboardModel(
                 database: database,
                 services: ClipboardServices(
+                    promoter: SnippetPromoter(
+                        database: database, store: SnippetStore(database: database)),
                     notes: notes, loadImage: loadImage, loadFlavours: loadFlavours,
                     copyWriter: OwnCopyWriter(pasteboard: pasteboard)),
                 thumbnails: ThumbnailCache())
@@ -862,6 +864,25 @@ import Testing
         #expect(ClipboardModel.snippetNoteText(.stored(1)) == "Saved as a snippet.")
         #expect(ClipboardModel.snippetNoteText(.tooLarge).contains("too large"))
         #expect(ClipboardModel.snippetNoteText(.needsLanguage).isEmpty)
+    }
+
+    @Test(arguments: [
+        ("{\"name\": \"demo\"}", SnippetLanguage.json),
+        ("def add(a, b):\n    return a + b", .python),
+        ("ls", .plaintext),
+        ("Let us meet tomorrow at noon.", .plaintext),
+    ])
+    func savingAsASnippetAsksWithTheSuggestionForTheShownEntry(
+        text: String, expected: SnippetLanguage
+    ) throws {
+        let fixture = try Fixture()
+        try fixture.copy([text])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+
+        #expect(fixture.model.saveAsSnippet())
+        #expect(fixture.model.suggestedSnippetLanguage == expected)
+        #expect(try SnippetStore(database: fixture.database).count() == 0)
     }
 
     @Test func secretFailuresGetAReadableMessage() {

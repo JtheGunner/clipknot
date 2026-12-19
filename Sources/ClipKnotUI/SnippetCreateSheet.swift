@@ -2,12 +2,12 @@ import ClipKnotCore
 import SwiftUI
 
 /// The sheet for adding a snippet by hand: text, language and comment. The language follows the
-/// filter's guess while the user types, until they pick one.
+/// detector while the user types, until they pick one; plain text when nothing is detected.
 struct SnippetCreateSheet: View {
     let model: SnippetsModel
 
     @State private var text = ""
-    @State private var language = SnippetLanguage.shell
+    @State private var language = SnippetLanguage.plaintext
     @State private var languageChosenByUser = false
     @State private var comment = ""
     @State private var problem: String?

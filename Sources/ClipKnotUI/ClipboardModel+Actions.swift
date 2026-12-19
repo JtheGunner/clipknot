@@ -303,6 +303,11 @@ extension ClipboardModel {
         return false
     }
 
+    /// The language to preselect when `saveAsSnippet` asks for one.
+    var suggestedSnippetLanguage: SnippetLanguage {
+        SnippetLanguageDetector.suggestion(for: detail?.text ?? "")
+    }
+
     static func snippetNoteText(_ outcome: PromotionOutcome) -> String {
         switch outcome {
         case .stored: String(localized: "Saved as a snippet.")

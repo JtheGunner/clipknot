@@ -4,7 +4,7 @@ import ClipKnotUI
 import SwiftUI
 
 /// The form that asks for the fields of a template before it is pasted. Return confirms, Escape
-/// and "Abbrechen" cancel, Tab moves between the fields.
+/// and "Cancel" cancel, Tab moves between the fields.
 @MainActor
 enum TemplateFormController {
     /// The text on the clipboard, unless it is marked concealed or transient or looks like a
@@ -17,9 +17,9 @@ enum TemplateFormController {
     static func ask(templateName: String, fields: [TemplateField]) -> [String: String]? {
         let alert = NSAlert()
         alert.messageText = templateName
-        alert.informativeText = "Felder ausfüllen"
-        alert.addButton(withTitle: "Einfügen")
-        alert.addButton(withTitle: "Abbrechen")
+        alert.informativeText = String(localized: "Fill in fields")
+        alert.addButton(withTitle: String(localized: "Insert"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
 
         let model = TemplateFillModel(fields: fields, clipboard: clipboardText())
         let form = NSHostingView(rootView: TemplateFillView(model: model))

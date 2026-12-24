@@ -54,7 +54,7 @@ private struct HostedRoot: View {
         // The pasteboard table is on top, the entry table below it.
         entries = try #require(
             Self.tables(in: host).first { table in
-                table.tableColumns.contains { $0.title == "Inhalt" }
+                table.tableColumns.contains { $0.title == "Content" }
             })
     }
 

@@ -71,12 +71,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// Quits this instance and starts the app anew, so a changed language applies.
+    ///
+    /// Unsaved work is asked about first; cancelling the question, or a helper that cannot be
+    /// started, leaves the app running as it was. The new instance starts only after this
+    /// process has exited, so two instances never hold the database and the parked secrets at
+    /// once. A sandbox build passes its data directory on, or the new instance would open the
+    /// real database.
+    private func relaunch() {
+        guard !isRelaunching else { return }
+        let unsaved = mainWindowCoordinator.services.saveBeforeQuit(
+            noteWindows: notes?.editors ?? [])
+        if let summary = unsaved.summary, !confirmsDiscarding(summary) { return }
+        var openArguments = ["-n"]
+        if let directory = ProcessInfo.processInfo.environment[Sandbox.environmentKey] {
+            openArguments += ["--env", "\(Sandbox.environmentKey)=\(directory)"]
+        }
+        openArguments.append(Bundle.main.bundleURL.path)
+        let helper = Process()
+        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+        helper.arguments =
+            [
+                "-c",
+                #"pid=$1; shift; while kill -0 "$pid" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open "$@""#,
+                "sh", String(ProcessInfo.processInfo.processIdentifier),
+            ] + openArguments
+        do {
+            try helper.run()
+        } catch {
+            Self.logger.error(
+                "Relaunching failed: \(String(describing: error), privacy: .public)")
+            return
+        }
+        isRelaunching = true
+        NSApp.terminate(nil)
+    }
+
+    /// Set once the question about unsaved work is answered, so quitting does not ask again.
+    private var isRelaunching = false
+
+    /// Saves what can be saved and asks once before anything else would be lost.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if isRelaunching { return .terminateNow }
+        let unsaved = mainWindowCoordinator.services.saveBeforeQuit(
+            noteWindows: notes?.editors ?? [])
+        guard let summary = unsaved.summary else { return .terminateNow }
+        return confirmsDiscarding(summary) ? .terminateNow : .terminateCancel
+    }
+
+    /// The first button, "Cancel", is the default one.
+    private func confirmsDiscarding(_ summary: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Discard unsaved changes?")
+        alert.informativeText =
+            String(localized: "Not saved: \(summary). These changes are lost when you quit.")
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Discard and quit")).hasDestructiveAction =
+            true
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         watcher?.stop()
         notes?.flush()
         scriptInterface?.shutdown()
         MaintenanceScheduler.stop()
         lockBitwardenBeforeExit()
+        OwnCopyWriter().clearSecret()
     }
 
     /// Opens the database off the main thread (the Keychain may prompt). Without a database the
@@ -370,25 +432,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.bitwarden = bitwarden
         statusItemController?.attach(control: control)
+        // One for everything that pastes, so that overlapping pastes restore the original.
+        let pasteCoordinator = PasteCoordinator(writer: OwnCopyWriter(), system: SystemPaste())
         let palette = PaletteController(
             clipboard: search, snippets: SnippetPaletteSearch(store: snippets),
             templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
             deleteSnippet: { id in _ = try snippets.delete(id: id) },
             pasteControl: pasteControl,
             suggestions: suggestions, lastFilter: lastFilter,
-            loadImage: loadImage, loadFlavours: loadFlavours)
+            loadImage: loadImage, loadFlavours: loadFlavours, pasteCoordinator: pasteCoordinator)
         self.palette = palette
         statusItemController?.attach(palette: palette, hotKeys: hotKeys)
         hotKeys.load(store: shortcuts)
         hotKeys.bind(.openPalette) { [weak palette] in palette?.toggle(mode: .clipboard) }
         hotKeys.bind(.openSnippetPalette) { [weak palette] in palette?.toggle(mode: .snippets) }
-        let queueController = PasteQueueController(queue: pasteQueue, pasteControl: pasteControl)
+        let queueController = PasteQueueController(
+            queue: pasteQueue, pasteControl: pasteControl, coordinator: pasteCoordinator)
         self.queueController = queueController
         hotKeys.bind(.pasteNextQueued) { [weak queueController] in queueController?.pasteNext() }
         let quickPaste = QuickPasteController(
             source: quickPasteSource, lastFilter: lastFilter,
             customFilters: { [weak self] in self?.customFilters() ?? [] },
-            pasteControl: pasteControl, loadImage: loadImage, loadFlavours: loadFlavours)
+            pasteControl: pasteControl, loadImage: loadImage, loadFlavours: loadFlavours,
+            coordinator: pasteCoordinator)
         self.quickPaste = quickPaste
         hotKeys.bind(.pastePreviousItem) { [weak quickPaste] in quickPaste?.pastePrevious() }
         hotKeys.bind(.pasteWithLastFilter) { [weak quickPaste] in quickPaste?.pasteWithLastFilter()
@@ -411,10 +477,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 request: { await SystemNotificationDelivery.requestPermission() }),
             appearance: SettingsServices.AppearanceAccess(
                 current: { Theme.settings }, update: { try Theme.update($0) }),
-            launchAtLogin: launchAtLogin, promoter: snippetPromoter, secrets: secrets,
+            launchAtLogin: launchAtLogin, promoter: snippetPromoter, snippets: snippets,
+            secrets: secrets,
             bitwarden: bitwarden, systemContext: systemContext,
             readsSafariKey: SafariContextSetting.key,
             onPauseChanged: { [weak self] in self?.statusItemController?.updateIcon() },
+            onRelaunch: { [weak self] in self?.relaunch() },
             onShowQueue: { [weak palette] in palette?.show(mode: .queue) },
             onShowPalette: { [weak palette] in palette?.show() },
             onShowShortcuts: { shortcutsWindow.show() },

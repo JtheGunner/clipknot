@@ -20,7 +20,7 @@ struct TopicChoiceSheet: View {
                 .font(AreaFont.note)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Picker("Thema", selection: $selection) {
+            Picker("Topic", selection: $selection) {
                 ForEach(choices, id: \.id) {
                     Text("\($0.label) – \(format.topicSubtitle($0))").tag(Int64?.some($0.id))
                 }
@@ -28,7 +28,7 @@ struct TopicChoiceSheet: View {
             .labelsHidden()
             HStack {
                 Spacer()
-                Button("Abbrechen", role: .cancel) { dismiss() }
+                Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button(confirmTitle) {
                     if let selection { confirm(selection) }

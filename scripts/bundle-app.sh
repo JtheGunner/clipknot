@@ -70,7 +70,7 @@ cp "$bin_dir/ClipKnot" "$app/Contents/MacOS/ClipKnot"
 # SwiftPM stamps the binary as linked against the deployment target's SDK (14.0). macOS then runs
 # the app in compatibility mode with the old control look. Stamp the SDK that built it instead,
 # keeping the minimum OS version.
-sdk_version="$(xcrun --show-sdk-version)"
+sdk_version="$(xcrun --sdk macosx --show-sdk-version)"
 vtool -set-build-version macos 14.0 "$sdk_version" -replace \
   -output "$app/Contents/MacOS/ClipKnot" "$app/Contents/MacOS/ClipKnot"
 
@@ -94,6 +94,13 @@ resources="$app/Contents/Resources"
 mkdir -p "$resources"
 cp assets/logo/clipknot.icns "$resources/ClipKnot.icns"
 cp assets/logo/png/clipknot-menubar.png assets/logo/png/clipknot-menubar@2x.png "$resources/"
+
+# The texts of the app, one table per language (en.lproj, de.lproj). They go in before the
+# metadata of the Shortcuts actions below, which reads the titles from them.
+for table in Localizable InfoPlist; do
+  xcrun xcstringstool compile --output-directory "$resources" \
+    "Resources/Localization/$table.xcstrings"
+done
 
 # The metadata of the Shortcuts actions. It is a resource of the bundle, so it goes in before
 # signing.
@@ -131,6 +138,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
   <key>CFBundleIdentifier</key><string>$bundle_id</string>
   <key>CFBundleName</key><string>ClipKnot</string>
   <key>CFBundleExecutable</key><string>ClipKnot</string>
@@ -139,19 +148,48 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$build_number</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>NSAppleEventsUsageDescription</key><string>ClipKnot liest die Adresse des aktiven Browser-Tabs, um Kopien dem Kontext zuzuordnen.</string>
+  <key>NSAppleEventsUsageDescription</key><string>ClipKnot reads the address of the active browser tab to attribute copies to their context.</string>
 </dict>
 </plist>
 PLIST
 if [[ "$identity" == Developer\ ID\ Application:* ]]; then
   # Hardened runtime and a secure timestamp are required for notarization.
+  allowed_entitlements="com.apple.security.automation.apple-events"
   codesign --force --deep --options runtime --timestamp \
     --entitlements Resources/ClipKnot.entitlements --sign "$identity" "$app"
 else
-  # Ad hoc or a self-signed identity. No hardened runtime: its library validation would refuse
-  # the embedded SQLCipher framework, which has no team identifier to match.
-  codesign --force --deep --sign "$identity" "$app"
+  # Ad hoc or a self-signed identity. The hardened runtime makes dyld ignore DYLD_INSERT_LIBRARIES,
+  # so another process cannot have its code loaded that way. These identities have no team
+  # identifier, so the library validation that comes with the runtime would refuse the embedded
+  # SQLCipher framework; the entitlements of this branch switch it off. What that leaves open: a
+  # library put in the place of one inside the bundle still loads. That needs no write access to the
+  # installed app, because a changed copy of the bundle loads it as well. Check both with
+  # ./scripts/check-injection.sh.
+  # --deep gives the helper the same entitlements, although it needs none of them.
+  allowed_entitlements="com.apple.security.automation.apple-events
+com.apple.security.cs.disable-library-validation"
+  codesign --force --deep --options runtime \
+    --entitlements Resources/ClipKnot-SelfSigned.entitlements --sign "$identity" "$app"
 fi
+
+# Neither protection shows when it is missing, so check the signatures instead of trusting the
+# options above: the hardened runtime on both executables, and no entitlement beyond the ones named
+# here, whatever the entitlements files say.
+for signed in "$app" "$helper"; do
+  details="$(codesign --display --verbose=2 "$signed" 2>&1)"
+  if ! grep -qE 'flags=0x[0-9a-f]+\([^)]*runtime' <<< "$details"; then
+    echo "The hardened runtime is missing on $signed." >&2
+    exit 1
+  fi
+  granted="$(codesign --display --entitlements - --xml "$signed" 2>/dev/null |
+    plutil -convert xml1 -o - -)"
+  unwanted="$(sed -n 's/.*<key>\(.*\)<\/key>.*/\1/p' <<< "$granted" |
+    grep -vxF "$allowed_entitlements" || true)"
+  if [[ -n "$unwanted" ]]; then
+    echo "Unwanted entitlements on $signed: $unwanted" >&2
+    exit 1
+  fi
+done
 
 # A bundle without its icons would still run, so check for them here instead of finding out in the
 # menu bar. The signature seals them: this runs after signing and fails if a file is missing.
@@ -160,6 +198,15 @@ for resource in ClipKnot.icns clipknot-menubar.png clipknot-menubar@2x.png; do
     echo "The bundle is missing Contents/Resources/$resource." >&2
     exit 1
   fi
+done
+# Every language the app offers needs both tables, or its texts silently fall back to English.
+for language in en de; do
+  for table in Localizable InfoPlist; do
+    if [[ ! -s "$resources/$language.lproj/$table.strings" ]]; then
+      echo "The bundle is missing Contents/Resources/$language.lproj/$table.strings." >&2
+      exit 1
+    fi
+  done
 done
 if [[ ! -x "$helper" ]]; then
   echo "The bundle is missing an executable Contents/Helpers/clipknot." >&2

@@ -23,7 +23,7 @@ import Testing
         #expect(!menu.unlockEnabled)
         #expect(!menu.transferEnabled)
         #expect(!menu.lockEnabled)
-        #expect(menu.progressText?.contains("Entsperre") == true)
+        #expect(menu.progressText?.contains("Unlocking") == true)
     }
 
     @Test func transferringDisablesEverythingAndSaysSo() {
@@ -31,6 +31,6 @@ import Testing
         #expect(!menu.unlockEnabled)
         #expect(!menu.transferEnabled)
         #expect(!menu.lockEnabled)
-        #expect(menu.progressText?.contains("Übertrage") == true)
+        #expect(menu.progressText?.contains("Transferring") == true)
     }
 }

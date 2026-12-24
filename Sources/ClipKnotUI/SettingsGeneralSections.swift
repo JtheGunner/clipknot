@@ -8,13 +8,13 @@ struct SettingsStartSection: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
-        Section("Start") {
+        Section("Launch") {
             Toggle(
-                "Aufzeichnung pausieren",
+                "Pause recording",
                 isOn: Binding(get: { model.isPaused }, set: { model.setPaused($0) }))
             if model.services.launchAtLogin != nil {
                 Toggle(
-                    "Beim Anmelden starten",
+                    "Launch at login",
                     isOn: Binding(
                         get: { model.launchesAtLogin }, set: { _ in model.toggleLaunchAtLogin() }))
                 if let launchMessage = model.launchMessage {
@@ -30,13 +30,13 @@ struct SettingsNotificationsSection: View {
     let model: SettingsModel
 
     var body: some View {
-        Section("Mitteilungen") {
+        Section("Notifications") {
             Toggle(
-                "Beim Kopieren benachrichtigen",
+                "Notify when copying",
                 isOn: Binding(
                     get: { model.notifiesOnCopy }, set: { model.setNotifiesOnCopy($0) }))
             if let permission = model.notificationPermission {
-                LabeledContent("Mitteilungsberechtigung") {
+                LabeledContent("Notification permission") {
                     if permission == .allowed {
                         Text(SettingsModel.notificationTitle(permission))
                     } else {
@@ -55,11 +55,11 @@ struct SettingsToolsSection: View {
     let model: SettingsModel
 
     var body: some View {
-        Section("Palette, Kurzbefehle und Filter") {
-            Button("Suchpalette öffnen") { model.showPalette() }
-                .help("Für den Fall, dass eine andere App den Kurzbefehl der Palette belegt.")
-            Button("Kurzbefehle …") { model.showShortcuts() }
-            Button("Filter verwalten …") { model.showFilterEditor() }
+        Section("Palette, shortcuts and filters") {
+            Button("Open search palette") { model.showPalette() }
+                .help("In case another app occupies the palette shortcut.")
+            Button("Shortcuts …") { model.showShortcuts() }
+            Button("Manage filters …") { model.showFilterEditor() }
         }
     }
 }
@@ -69,21 +69,21 @@ struct SettingsAppearanceSection: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
-        Section("Darstellung") {
-            Picker("Erscheinungsbild", selection: binding(\.mode)) {
+        Section("Display") {
+            Picker("Appearance", selection: binding(\.mode)) {
                 ForEach(AppearanceMode.allCases, id: \.self) { Text($0.title) }
             }
-            Picker("Akzentfarbe (Typ-Symbole)", selection: binding(\.accent)) {
+            Picker("Accent colour (type symbols)", selection: binding(\.accent)) {
                 ForEach(AccentColor.allCases, id: \.self) { Text($0.title) }
             }
-            .help("Die Akzentfarbe färbt die Typ-Symbole in der Palette.")
-            Picker("Schriftgrösse", selection: binding(\.textSize)) {
+            .help("The accent colour tints the type symbols in the palette.")
+            Picker("Text size", selection: binding(\.textSize)) {
                 ForEach(TextSize.allCases, id: \.self) { Text($0.title) }
             }
-            Picker("Zeilendichte", selection: binding(\.density)) {
+            Picker("Row density", selection: binding(\.density)) {
                 ForEach(RowDensity.allCases, id: \.self) { Text($0.title) }
             }
-            Button("Zurücksetzen") { model.resetAppearance() }
+            Button("Reset") { model.resetAppearance() }
                 .disabled(model.appearance == .standard)
         }
     }
@@ -106,27 +106,27 @@ struct SettingsPermissionsSection: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
-        Section("Systemberechtigungen") {
+        Section("System permissions") {
             if let hint = model.pasteboardHint {
                 Button(hint) { model.openPasteboardSettings() }
                     .buttonStyle(.link)
             }
-            LabeledContent("Fenstertitel (Bedienungshilfen)") {
+            LabeledContent("Window titles (Accessibility)") {
                 if model.accessibilityGranted {
-                    Text("Erlaubt")
+                    Text("Allowed")
                 } else {
-                    Button("Erlauben …") { model.askForAccessibility() }
+                    Button("Allow …") { model.askForAccessibility() }
                 }
             }
-            LabeledContent("Browser-Adressen (Automation)") {
-                if model.automationTitle == "Erlaubt" {
-                    Text("Erlaubt")
+            LabeledContent("Browser addresses (Automation)") {
+                if model.automationTitle == String(localized: "Allowed") {
+                    Text("Allowed")
                 } else {
                     Button(model.automationTitle) { model.askForAutomation() }
                 }
             }
             Toggle(
-                "Safari-Kontext lesen (private Fenster nicht erkennbar)",
+                "Read Safari context (private windows cannot be detected)",
                 isOn: Binding(get: { model.readsSafari }, set: { model.setReadsSafari($0) }))
         }
     }
@@ -139,7 +139,7 @@ struct SettingsScriptInterfaceSection: View {
     var body: some View {
         Section {
             Toggle(
-                "Skript-Schnittstelle aktivieren",
+                "Enable the scripting interface",
                 isOn: Binding(
                     get: { model.isScriptInterfaceOn }, set: { model.setScriptInterface($0) })
             )
@@ -148,10 +148,10 @@ struct SettingsScriptInterfaceSection: View {
                 ToneLabel(tone: .failure, text: problem, font: AreaFont.note)
             }
         } header: {
-            Text("Skript-Schnittstelle")
+            Text("Scripting interface")
         } footer: {
             Text(
-                "Die Schnittstelle ist standardmäßig ausgeschaltet. Solange sie an ist, kann jedes Programm, das unter deinem macOS-Benutzer läuft, deinen Verlauf ohne Secrets über den Befehl „clipknot“ lesen. Secrets werden nie herausgegeben. ClipKnot muss dafür laufen."
+                "The interface is switched off by default. While it is on, any program running under your macOS user can read your history without secrets through the “clipknot” command. Secrets are never handed out. ClipKnot has to be running for this."
             )
         }
     }

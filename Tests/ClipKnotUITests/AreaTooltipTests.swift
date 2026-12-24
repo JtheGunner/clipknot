@@ -51,8 +51,8 @@ struct AreaTooltipTests {
     @Test func withoutAFullTextTheFirstColumnShowsTheTitle() {
         #expect(AreaTooltip.primary(title: "Name", fullText: nil, subline: nil) == "Name")
         #expect(
-            AreaTooltip.primary(title: "Leere Notiz", fullText: " \n", subline: nil)
-                == "Leere Notiz")
+            AreaTooltip.primary(title: "Empty note", fullText: " \n", subline: nil)
+                == "Empty note")
     }
 
     @Test func aSublineFollowsTheTextAndSurvivesTheCut() {

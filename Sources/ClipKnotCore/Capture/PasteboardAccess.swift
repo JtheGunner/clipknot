@@ -16,9 +16,9 @@ public enum PasteboardAccess: Equatable, Sendable {
     public var hint: String? {
         switch self {
         case .askEachTime:
-            "Zwischenablage: macOS fragt bei jedem Lesen – ClipKnot sieht Kopien evtl. nicht …"
+            String(localized: "Clipboard: macOS asks on every read – ClipKnot may miss copies …")
         case .denied:
-            "Zwischenablage: Lesen verboten – ClipKnot sieht keine Kopien …"
+            String(localized: "Clipboard: reading is denied – ClipKnot sees no copies …")
         case .allowed, .unknown: nil
         }
     }

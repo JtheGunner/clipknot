@@ -15,7 +15,8 @@ public final class PasteboardsModel {
         subsystem: "li.wuermli.clipknot", category: "pasteboards")
     private static let titleLength = 48
     /// The title of every way to remove an entry. It says that the entry itself is not deleted.
-    static let removeEntryTitle = "Aus Pasteboard entfernen (bleibt in der Zwischenablage)"
+    static let removeEntryTitle = String(
+        localized: "Remove from pasteboard (stays in the clipboard)")
 
     public private(set) var boards: [NamedPasteboard] = []
     /// What the list is filtered by; not stored. Survives `reload()`.
@@ -78,7 +79,7 @@ public final class PasteboardsModel {
         } catch {
             Self.logger.error("Listing failed: \(String(describing: error), privacy: .public)")
             boards = []
-            problem = "Die Pasteboards konnten nicht geladen werden."
+            problem = String(localized: "The pasteboards could not be loaded.")
         }
         if let selectedID, !boards.contains(where: { $0.id == selectedID }) {
             self.selectedID = nil
@@ -176,7 +177,7 @@ public final class PasteboardsModel {
             problem = Self.message(for: error)
         } catch {
             Self.logger.error("Change failed: \(String(describing: error), privacy: .public)")
-            problem = "Die Änderung konnte nicht gespeichert werden."
+            problem = String(localized: "The change could not be stored.")
         }
         return false
     }
@@ -194,7 +195,7 @@ public final class PasteboardsModel {
             Self.logger.error(
                 "Loading entries failed: \(String(describing: error), privacy: .public)")
             entries = []
-            problem = "Die Einträge konnten nicht geladen werden."
+            problem = String(localized: "The entries could not be loaded.")
         }
         if !entries.contains(where: { $0.contentID == selectedEntryID }) { selectedEntryID = nil }
         entities = entityLoader(entries.map(\.contentID))
@@ -224,14 +225,20 @@ public final class PasteboardsModel {
 
     private static func message(for error: PasteboardError) -> String {
         switch error {
-        case .emptyName: "Der Name darf nicht leer sein."
-        case .nameTaken(let name): "Ein Pasteboard „\(name)“ gibt es schon."
-        case .notFound: "Das Pasteboard oder der Eintrag existiert nicht mehr."
+        case .emptyName: String(localized: "The name must not be empty.")
+        case .nameTaken(let name): String(localized: "A pasteboard “\(name)” already exists.")
+        case .notFound: String(localized: "The pasteboard or the entry no longer exists.")
         case .invalidShortcut:
-            "Ein Kürzel besteht aus einem Wort mit Buchstaben, Ziffern, - oder _ (höchstens \(PasteboardStore.maximumShortcutLength) Zeichen)."
+            String(
+                localized:
+                    "An abbreviation is a single word of letters, digits, - or _ (at most \(PasteboardStore.maximumShortcutLength) characters)."
+            )
         case .shortcutTaken(let shortcut, let name):
-            "Das Kürzel „\(shortcut)“ gehört schon zu einem Eintrag im Pasteboard „\(name)“."
-        case .entryNotInPasteboard: "Der Eintrag ist nicht mehr in diesem Pasteboard."
+            String(
+                localized:
+                    "The abbreviation “\(shortcut)” already belongs to an entry in the pasteboard “\(name)”."
+            )
+        case .entryNotInPasteboard: String(localized: "The entry is no longer in this pasteboard.")
         }
     }
 }

@@ -97,6 +97,36 @@ import Testing
         #expect(again.templates.map(\.body) == ["Hallo {{name}}"])
     }
 
+    @Test func aBackupOverTheImportLimitIsWrittenAndFlagged() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try fixture.fill()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func export(_ variant: ExportVariant, limit: Int) throws -> ExportResult {
+            try DataExporter(database: fixture.database, maximumBackupBytes: limit)
+                .export(variant, to: fixture.output, now: now)
+        }
+        let unlimited = try DataExporter(database: fixture.database)
+            .export(.backup, to: fixture.output, now: now)
+        #expect(!unlimited.exceedsImportLimit)
+        let size = try Data(contentsOf: unlimited.url).count
+
+        #expect(try !export(.backup, limit: size).exceedsImportLimit)
+        let over = try export(.backup, limit: size - 1)
+        #expect(over.exceedsImportLimit)
+        #expect(try Data(contentsOf: over.url).count == size)
+        #expect(try !export(.json, limit: 1).exceedsImportLimit)
+        #expect(try !export(.csv, limit: 1).exceedsImportLimit)
+    }
+
+    @Test func theBackupDescriptionNamesWhatItLeavesOut() {
+        #expect(
+            ExportVariant.backup.detail
+                == "Clipboard, snippets, notes, pasteboards and templates in one file, with images "
+                + "and formatted notes. The formatting (RTF, HTML) of copied text is not "
+                + "included.")
+    }
+
     @Test func aNoteWithACustomColourIsExportedAsYellow() throws {
         let fixture = try Fixture()
         let store = NoteStore(database: fixture.database)
@@ -231,6 +261,20 @@ import Testing
         #expect(CSVWriter.escape("@cmd") == "'@cmd")
     }
 
+    @Test func csvCellsWithACarriageReturnLineFeedAreQuoted() {
+        #expect(CSVWriter.escape("a\r\nb") == "\"a\r\nb\"")
+        #expect(CSVWriter.escape("a\r\n=1") == "\"a\r\n=1\"")
+        #expect(CSVWriter.escape("\r\n=1") == "\"'\r\n=1\"")
+        #expect(CSVWriter.escape("\r\n") == "\"'\r\n\"")
+    }
+
+    @Test func csvQuotingLooksInsideGraphemeClusters() {
+        #expect(CSVWriter.escape("\u{0600},=1") == "\"\u{0600},=1\"")
+        #expect(CSVWriter.escape("a,\u{0301}b") == "\"a,\u{0301}b\"")
+        #expect(CSVWriter.escape("a\"\u{0301}b") == "\"a\"\"\u{0301}b\"")
+        #expect(CSVWriter.escape("\u{0600}\"") == "\"\u{0600}\"\"\"")
+    }
+
     @Test func theCSVExportWritesOneFilePerModule() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
@@ -310,5 +354,330 @@ import Testing
         let again = try DataExporter(database: target, isException: isException)
             .document(includesBinary: false)
         #expect(again.pasteboards.first?.entries.count == 1)
+    }
+
+    // MARK: - Snippet statistics
+
+    private let base = Date(timeIntervalSince1970: 1_700_000_000)
+
+    private func variant(
+        _ text: String, copyCount: Int, createdAt: Date, lastCopiedAt: Date
+    ) -> ExportDocument.Variant {
+        ExportDocument.Variant(
+            text: text, origin: "auto", createdAt: createdAt, lastCopiedAt: lastCopiedAt,
+            copyCount: copyCount)
+    }
+
+    private func document(snippetVariants: [ExportDocument.Variant]) -> ExportDocument {
+        ExportDocument(
+            exportedAt: base, withheldSecrets: 0, clipboard: [],
+            snippets: [
+                ExportDocument.Snippet(
+                    language: "sql", origin: "auto", createdAt: base, variants: snippetVariants)
+            ], notes: [], pasteboards: [], templates: [])
+    }
+
+    private func statistics(of database: Database) throws -> [String] {
+        let store = SnippetStore(database: database)
+        return try store.list(limit: 100).flatMap { snippet in
+            ["snippet \(snippet.copyCount) \(snippet.lastCopiedAt.timeIntervalSince1970)"]
+                + (try store.variants(of: snippet.id).map {
+                    "\($0.text) \($0.copyCount) \($0.lastCopiedAt.timeIntervalSince1970)"
+                })
+        }
+    }
+
+    @Test func snippetStatisticsSurviveABackupRoundTrip() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let store = SnippetStore(database: fixture.database)
+        let first = "SELECT * FROM users WHERE id = 1"
+        let second = "SELECT * FROM users WHERE id = 2"
+        for offset in [0.0, 10, 20] {
+            _ = try store.add(
+                text: first, language: .sql, origin: .auto, appName: nil, at: base + offset)
+        }
+        for offset in [5.0, 30] {
+            _ = try store.add(
+                text: second, language: .sql, origin: .auto, appName: nil, at: base + offset)
+        }
+        let expected = [
+            "snippet 5 \((base + 30).timeIntervalSince1970)",
+            "\(second) 2 \((base + 30).timeIntervalSince1970)",
+            "\(first) 3 \((base + 20).timeIntervalSince1970)",
+        ]
+        #expect(try statistics(of: fixture.database) == expected)
+        let result = try DataExporter(database: fixture.database)
+            .export(.backup, to: fixture.output)
+
+        let target = try fixture.emptyTarget()
+        let importer = BackupImporter(database: target)
+        _ = try importer.run(BackupImporter.read(result.url))
+        #expect(try statistics(of: target) == expected)
+
+        let again = try importer.run(BackupImporter.read(result.url))
+        #expect(again.total == 0)
+        #expect(try statistics(of: target) == expected)
+    }
+
+    @Test func onlyVariantsTheImportCreatesTakeTheStatisticsOfTheFile() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let existing = "SELECT * FROM users WHERE id = 1"
+        let added = "SELECT * FROM users WHERE id = 2"
+        _ = try SnippetStore(database: fixture.database).add(
+            text: existing, language: .sql, origin: .auto, appName: nil, at: base)
+
+        let backup = document(snippetVariants: [
+            variant(existing, copyCount: 9, createdAt: base, lastCopiedAt: base + 90),
+            variant(added, copyCount: 4, createdAt: base, lastCopiedAt: base + 40),
+        ])
+        let importer = BackupImporter(database: fixture.database)
+        _ = try importer.run(backup)
+        let expected = [
+            "snippet 5 \((base + 40).timeIntervalSince1970)",
+            "\(added) 4 \((base + 40).timeIntervalSince1970)",
+            "\(existing) 1 \(base.timeIntervalSince1970)",
+        ]
+        #expect(try statistics(of: fixture.database) == expected)
+        _ = try importer.run(backup)
+        #expect(try statistics(of: fixture.database) == expected)
+    }
+
+    @Test func fileVariantsWithTheSameCanonicalTextAddUpTheirStatistics() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let backup = document(snippetVariants: [
+            variant("SELECT 1\r\nFROM t", copyCount: 2, createdAt: base, lastCopiedAt: base + 50),
+            variant("SELECT 1\nFROM t", copyCount: 3, createdAt: base, lastCopiedAt: base + 20),
+        ])
+        let importer = BackupImporter(database: fixture.database)
+        _ = try importer.run(backup)
+        let expected = [
+            "snippet 5 \((base + 50).timeIntervalSince1970)",
+            "SELECT 1\r\nFROM t 5 \((base + 50).timeIntervalSince1970)",
+        ]
+        #expect(try statistics(of: fixture.database) == expected)
+        _ = try importer.run(backup)
+        #expect(try statistics(of: fixture.database) == expected)
+    }
+
+    @Test func impossibleStatisticsOfAnEditedBackupAreClamped() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let backup = document(snippetVariants: [
+            variant("SELECT 1", copyCount: Int.max, createdAt: base, lastCopiedAt: base),
+            variant("SELECT 1", copyCount: Int.max, createdAt: base, lastCopiedAt: base),
+            variant("SELECT 2", copyCount: Int.max, createdAt: base, lastCopiedAt: base),
+            variant("SELECT 3", copyCount: -7, createdAt: base, lastCopiedAt: base - 100),
+        ])
+        _ = try BackupImporter(database: fixture.database).run(backup)
+        let store = SnippetStore(database: fixture.database)
+        let snippets = try store.list(limit: 100)
+        let variants = try snippets.flatMap { try store.variants(of: $0.id) }
+        let counts = Dictionary(uniqueKeysWithValues: variants.map { ($0.text, $0.copyCount) })
+        #expect(counts == ["SELECT 1": 1_000_000_000, "SELECT 2": 1_000_000_000, "SELECT 3": 0])
+        #expect(snippets.map(\.copyCount).reduce(0, +) == 2_000_000_000)
+        #expect(variants.allSatisfy { $0.lastCopiedAt >= $0.createdAt })
+    }
+
+    // MARK: - Pasteboard shortcuts
+
+    /// A backup with one pasteboard "Arbeit"; every text is a clipboard entry in it.
+    private func pasteboardBackup(
+        _ entries: [(text: String, shortcut: String?)]
+    ) -> ExportDocument {
+        ExportDocument(
+            exportedAt: base, withheldSecrets: 0,
+            clipboard: entries.map {
+                ExportDocument.Entry(
+                    hash: ContentHashing.exactHash($0.text), text: $0.text, kind: "text",
+                    pinned: false, starred: false, copies: [ExportDocument.Copy(copiedAt: base)])
+            },
+            snippets: [], notes: [],
+            pasteboards: [
+                ExportDocument.Pasteboard(
+                    name: "Arbeit", createdAt: base,
+                    entries: entries.map {
+                        ExportDocument.PasteboardEntry(
+                            hash: ContentHashing.exactHash($0.text), shortcut: $0.shortcut,
+                            addedAt: base)
+                    })
+            ], templates: [])
+    }
+
+    @Test(arguments: ["new", nil])
+    func anImportKeepsAShortcutChangedOrRemovedSinceTheBackup(local: String?) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let importer = BackupImporter(database: fixture.database)
+        let backup = pasteboardBackup([("uptime", "old")])
+        _ = try importer.run(backup)
+        let boards = PasteboardStore(database: fixture.database)
+        let entry = try #require(try boards.entry(forShortcut: "old"))
+        try boards.setShortcut(local, contentID: entry.contentID, in: entry.pasteboardID)
+
+        #expect(try importer.run(backup).total == 0)
+        #expect(try boards.entries(in: entry.pasteboardID).map(\.shortcut) == [local])
+    }
+
+    @Test func anEntryTheImportAddsToAnExistingPasteboardGetsItsShortcut() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let boards = PasteboardStore(database: fixture.database)
+        let board = try boards.create(name: "Arbeit")
+        _ = try BackupImporter(database: fixture.database)
+            .run(pasteboardBackup([("uptime", "up")]))
+        #expect(try boards.entry(forShortcut: "up")?.pasteboardID == board.id)
+    }
+
+    @Test func aShortcutAnotherEntryHoldsStaysWithThatEntry() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let boards = PasteboardStore(database: fixture.database)
+        let board = try boards.create(name: "Arbeit")
+        let holder = try ContentStore(database: fixture.database, sessions: nil)
+            .record(text: "whoami", copiedAt: base).contentID
+        try boards.add(contentID: holder, to: board.id)
+        try boards.setShortcut("up", contentID: holder, in: board.id)
+
+        _ = try BackupImporter(database: fixture.database)
+            .run(pasteboardBackup([("uptime", "up")]))
+        #expect(try boards.entry(forShortcut: "up")?.contentID == holder)
+        #expect(try boards.entries(in: board.id).filter { $0.shortcut == nil }.count == 1)
+    }
+
+    /// Both texts have the same canonical hash, so they become one entry.
+    @Test func aShortcutOnTheSecondCopyOfAnEntryInTheFileIsKept() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try BackupImporter(database: fixture.database)
+            .run(pasteboardBackup([("a\r\nb", nil), ("a\nb", "two")]))
+        let boards = PasteboardStore(database: fixture.database)
+        let board = try #require(try boards.list().first)
+        #expect(try boards.entries(in: board.id).map(\.shortcut) == ["two"])
+    }
+
+    // MARK: - Snippet comments and topics
+
+    /// A backup with one SQL snippet that carries the comment and topic "file".
+    private func commentedBackup(_ texts: [String]) -> ExportDocument {
+        var backup = document(
+            snippetVariants: texts.map {
+                variant($0, copyCount: 1, createdAt: base, lastCopiedAt: base)
+            })
+        backup.snippets[0].comment = "file"
+        backup.snippets[0].topic = "file"
+        return backup
+    }
+
+    /// Stores a snippet with `mark` as its comment and topic.
+    private func addSnippet(
+        _ text: String, language: SnippetLanguage, mark: String?, to database: Database
+    ) throws {
+        let store = SnippetStore(database: database)
+        _ = try store.add(text: text, language: language, origin: .auto, appName: nil, at: base)
+        let id = try #require(try store.list(limit: 1).first).id
+        _ = try store.setComment(id: id, comment: mark)
+        _ = try store.setTopic(id: id, topic: mark)
+    }
+
+    /// "text: comment, topic" of every snippet, sorted.
+    private func marks(of database: Database) throws -> [String] {
+        try SnippetStore(database: database).list(limit: 100).map {
+            "\($0.text): \($0.comment ?? "-"), \($0.topicOverride ?? "-")"
+        }.sorted()
+    }
+
+    /// The language of the stored snippet differs, so the other variant becomes its own snippet.
+    @Test(arguments: [["SELECT 1", "SELECT 2"], ["SELECT 2", "SELECT 1"]], ["local", nil])
+    func commentAndTopicGoToTheSnippetTheImportCreates(texts: [String], mark: String?) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try addSnippet("SELECT 2", language: .shell, mark: mark, to: fixture.database)
+        _ = try BackupImporter(database: fixture.database).run(commentedBackup(texts))
+        let kept = mark ?? "-"
+        #expect(
+            try marks(of: fixture.database)
+                == ["SELECT 1: file, file", "SELECT 2: \(kept), \(kept)"])
+    }
+
+    @Test func everySnippetTheImportCreatesGetsCommentAndTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try BackupImporter(database: fixture.database)
+            .run(commentedBackup(["SELECT 1", "DELETE FROM t"]))
+        let expected = ["DELETE FROM t: file, file", "SELECT 1: file, file"]
+        #expect(try marks(of: fixture.database) == expected)
+    }
+
+    @Test func aStoredSnippetKeepsItsCommentWhenItGetsANewVariant() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try addSnippet("SELECT 2", language: .sql, mark: "local", to: fixture.database)
+        _ = try BackupImporter(database: fixture.database)
+            .run(commentedBackup(["SELECT 1", "SELECT 2"]))
+        let snippets = try SnippetStore(database: fixture.database).list(limit: 100)
+        #expect(snippets.map(\.variantCount) == [2])
+        #expect(snippets.map(\.comment) == ["local"])
+        #expect(snippets.map(\.topicOverride) == ["local"])
+    }
+
+    // MARK: - Backups from before canonical hashes
+
+    /// A backup as written before schema 22: hashes are those of the exact bytes.
+    private func oldBackup(of text: String, copiedAt: Date) -> ExportDocument {
+        let hash = ContentHashing.exactHash(text)
+        return ExportDocument(
+            exportedAt: copiedAt, withheldSecrets: 0,
+            clipboard: [
+                ExportDocument.Entry(
+                    hash: hash, text: text, kind: "text", pinned: false, starred: false,
+                    copies: [ExportDocument.Copy(copiedAt: copiedAt)])
+            ],
+            snippets: [], notes: [],
+            pasteboards: [
+                ExportDocument.Pasteboard(
+                    name: "Arbeit", createdAt: copiedAt,
+                    entries: [
+                        ExportDocument.PasteboardEntry(
+                            hash: hash, shortcut: "alt", addedAt: copiedAt)
+                    ])
+            ], templates: [])
+    }
+
+    /// CRLF line endings and a decomposed "é": both differ from the canonical form.
+    static let oldTexts = ["line one\r\nline two", "Caf\u{0065}\u{0301} au lait"]
+
+    @Test(arguments: oldTexts)
+    func anOldBackupRoundTripsIntoAnEmptyDatabase(text: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        #expect(ContentHashing.exactHash(text) != ContentHashing.canonicalHash(text))
+        let importer = BackupImporter(database: fixture.database)
+        let report = try importer.run(oldBackup(of: text, copiedAt: base))
+        #expect(report.clipboardEntries == 1)
+        let boards = PasteboardStore(database: fixture.database)
+        let board = try #require(try boards.list().first)
+        #expect(board.entryCount == 1)
+        #expect(try boards.entry(forShortcut: "alt")?.pasteboardID == board.id)
+
+        let again = try importer.run(oldBackup(of: text, copiedAt: base))
+        #expect(again.total == 0)
+    }
+
+    @Test(arguments: oldTexts)
+    func anOldBackupOfAStoredTextAddsNoCopies(text: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let store = ContentStore(database: fixture.database, sessions: nil)
+        let stored = try store.record(text: text, copiedAt: base)
+        let report = try BackupImporter(database: fixture.database)
+            .run(oldBackup(of: text, copiedAt: base))
+        #expect(report.clipboardEntries == 0)
+        #expect(report.skipped == 1)
+        #expect(try store.occurrenceCount(contentID: stored.contentID) == 1)
+        let boards = PasteboardStore(database: fixture.database)
+        #expect(try boards.entry(forShortcut: "alt")?.contentID == stored.contentID)
     }
 }

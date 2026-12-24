@@ -45,7 +45,7 @@ import Testing
 
         #expect(fixture.model.topic(of: try #require(fixture.model.selected)) == "deployment")
         #expect(fixture.model.selectedID == id)
-        #expect(fixture.model.detailLine.contains("Thema: deployment"))
+        #expect(fixture.model.detailLine.contains("Topic: deployment"))
         #expect(fixture.model.topics.map(\.name) == ["deployment"])
         #expect(fixture.model.topicSuggestions == ["deployment"])
     }
@@ -117,7 +117,7 @@ import Testing
 
         let message = fixture.model.setTopic("late", ofSnippet: id)
 
-        #expect(message == "Das Snippet existiert nicht mehr.")
+        #expect(message == "The snippet no longer exists.")
         #expect(fixture.model.notice == message)
     }
 
@@ -170,7 +170,7 @@ import Testing
 
         let message = try #require(fixture.model.changeLanguage(of: moving, to: .sql))
 
-        #expect(message.contains("schon diesen Aufbau"))
+        #expect(message.contains("already has this structure"))
         #expect(fixture.model.notice == message)
         #expect(fixture.model.collidingSnippetID == existing)
         #expect(try fixture.store.snippet(id: moving)?.language == .shell)
@@ -206,7 +206,7 @@ import Testing
 
         let message = try #require(fixture.model.changeLanguage(of: id, to: .sql))
 
-        #expect(message.contains("nicht mehr denselben Aufbau"))
+        #expect(message.contains("no longer have the same structure"))
         #expect(fixture.model.collidingSnippetID == nil)
         #expect(try fixture.store.snippet(id: id)?.language == .shell)
     }
@@ -218,7 +218,7 @@ import Testing
         _ = try fixture.store.delete(id: id)
 
         #expect(
-            fixture.model.changeLanguage(of: id, to: .sql) == "Das Snippet existiert nicht mehr.")
+            fixture.model.changeLanguage(of: id, to: .sql) == "The snippet no longer exists.")
     }
 
     @Test func aPendingCommentIsSavedBeforeTheChange() throws {

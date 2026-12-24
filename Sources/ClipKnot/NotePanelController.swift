@@ -93,7 +93,7 @@ final class NotePanelController: NSObject, NSWindowDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.appearance = NSAppearance(named: .aqua)
         panel.minSize = NSSize(width: NoteFrame.minimumWidth, height: NoteFrame.minimumHeight)
-        panel.setAccessibilityLabel("Notiz")
+        panel.setAccessibilityLabel(String(localized: "Note"))
     }
 
     private func applyColor() {
@@ -134,6 +134,24 @@ final class NotePanelController: NSObject, NSWindowDelegate {
         editor.frameChanged(
             NoteFrame(
                 x: frame.origin.x, y: frame.origin.y, width: frame.width, height: frame.height))
+    }
+
+    /// Closing a note whose text cannot be saved would lose that text, so it asks first.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard editor.flushAndCheckForLoss() else { return true }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Discard unsaved text?")
+        alert.informativeText =
+            String(
+                localized:
+                    "The text of this note cannot be saved. Closing it loses the changes since the last save."
+            )
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Discard")).hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertSecondButtonReturn else { return false }
+        editor.discardUnsavedText()
+        return true
     }
 
     /// The close button hides the note; it stays stored and is listed in the notes area.

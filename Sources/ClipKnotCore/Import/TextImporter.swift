@@ -55,6 +55,10 @@ public struct ImportReport: Sendable, Equatable {
 /// exact duplicate detection and the classifier. Entries get the source "Import" and no live
 /// context. Running the same import again adds nothing.
 ///
+/// An entry that was deleted (by removing an import or on its own) and is not yet purged is shown
+/// again when a file holds its text. It counts as imported but gets no new copy, so it keeps its
+/// earlier sources and times. After the purge it is imported like a new entry.
+///
 /// A text file has no timestamps, so the entries are dated by its structure: entries under a date
 /// heading get that day (see `DateHeading`). A file without such headings gets one session per
 /// block, `blockSpacing` apart, ending at the file date.
@@ -150,7 +154,7 @@ public struct TextImporter: Sendable {
                     secretBytes += entry.utf8.count
                 }
             } else if try !seen.insert(ContentHashing.canonicalHash(entry)).inserted
-                || isStored(entry)
+                || storedState(of: entry) == .visible
             {
                 stored += 1
             }
@@ -158,7 +162,7 @@ public struct TextImporter: Sendable {
         // Samples never show text that looks like a secret, whatever happened to the entry.
         let samples = entries.prefix(ImportPreview.sampleSize).map { entry in
             detector.containsSecret(in: entry)
-                ? "(Secret – wird nicht angezeigt)" : Self.sample(entry)
+                ? String(localized: "(Secret – not shown)") : Self.sample(entry)
         }
         return ImportPreview(
             mode: TextSplitter.resolve(mode, text: text), entryCount: entries.count,
@@ -178,12 +182,85 @@ public struct TextImporter: Sendable {
         progress: @Sendable (Int, Int) -> Void = { _, _ in },
         isCancelled: @Sendable () -> Bool = { false }
     ) throws -> ImportReport {
-        let dated = TextSplitter.splitDated(text, mode: mode)
-        let entries = dated.entries.map(\.text)
+        let plan = try plan(text: text, mode: mode, endingAt: endingAt)
+        let entries = plan.entries
         let context = CopyContext(
             appBundleID: Self.importBundleID, appName: "Import", windowTitle: source)
         var report = ImportReport()
-        report.headingCount = dated.headingCount
+        report.headingCount = plan.headingCount
+        defer { _ = try? sessions.rebuild() }
+        for (index, entry) in entries.enumerated() {
+            if isCancelled() {
+                report.wasCancelled = true
+                break
+            }
+            if index % 200 == 0 { progress(index, entries.count) }
+            let time = plan.times[index]
+            switch try verdict(on: entry) {
+            case .wrongLength:
+                report.skipped += 1
+            case .secret:
+                if secretSink?.isParked(entry) == true {
+                    report.duplicates += 1
+                } else {
+                    let stored = secretSink?.park(secret: entry, context: context, copiedAt: time)
+                    if stored == false { report.secretsFailed += 1 } else { report.secrets += 1 }
+                }
+            case .text(.visible):
+                report.duplicates += 1
+            case .text(.hidden):
+                try unhide(entry)
+                report.imported += 1
+            case .text(.missing):
+                _ = try store.record(text: entry, copiedAt: time, context: context)
+                report.imported += 1
+            }
+        }
+        progress(entries.count, entries.count)
+        return report
+    }
+
+    /// How many entries `run` with the same arguments would add to what age-based cleanup with
+    /// `olderThanDays` deletes at `now`. Only reads: nothing is stored and no secret is parked.
+    /// Secrets never count: a parked one is protected, and one without a vault is dropped.
+    public func expiringCount(
+        text: String, mode: SplitMode = .automatic, endingAt: Date, olderThanDays days: Double,
+        now: Date = Date(), isCancelled: @Sendable () -> Bool = { false }
+    ) throws -> Int {
+        let plan = try plan(text: text, mode: mode, endingAt: endingAt)
+        let cutoff = RankingService.cutoff(olderThanDays: days, now: now)
+        let ranking = RankingService(database: database)
+        var seen = Set<String>()
+        var count = 0
+        for (entry, time) in zip(plan.entries, plan.times) {
+            if isCancelled() { throw CancellationError() }
+            guard case .text(let state) = try verdict(on: entry), state != .visible else {
+                continue
+            }
+            let hash = ContentHashing.canonicalHash(entry)
+            // `run` finds a repeated entry visible and writes it only once.
+            guard seen.insert(hash).inserted else { continue }
+            if state == .missing {
+                if time.timeIntervalSince1970 < cutoff { count += 1 }
+            } else if let standing = try ranking.expiryStanding(ofHash: hash),
+                !standing.isProtected, standing.lastCopiedAt < cutoff
+            {
+                // A restored entry gets no new copy, so its stored time decides.
+                count += 1
+            }
+        }
+        return count
+    }
+
+    /// The entries of a file and the time each one would get.
+    private struct Plan {
+        let entries: [String]
+        let times: [Date]
+        let headingCount: Int
+    }
+
+    private func plan(text: String, mode: SplitMode, endingAt: Date) throws -> Plan {
+        let dated = TextSplitter.splitDated(text, mode: mode)
         // The old entries go before everything captured live, with a pause to the first of those,
         // so they never merge into a real session.
         let oldest = try database.read { connection in
@@ -195,33 +272,26 @@ public struct TextImporter: Sendable {
         if let oldest, oldest - Self.pauseBeforeLive < end.timeIntervalSince1970 {
             end = Date(timeIntervalSince1970: oldest - Self.pauseBeforeLive)
         }
-        let times = Self.times(for: dated.entries, endingAt: end)
-        defer { _ = try? sessions.rebuild() }
-        for (index, entry) in entries.enumerated() {
-            if isCancelled() {
-                report.wasCancelled = true
-                break
-            }
-            if index % 200 == 0 { progress(index, entries.count) }
-            let time = times[index]
-            if CaptureStages.lengthSkip(of: entry, configuration: configuration) != nil {
-                report.skipped += 1
-            } else if isSecret(entry) {
-                if secretSink?.isParked(entry) == true {
-                    report.duplicates += 1
-                } else {
-                    let stored = secretSink?.park(secret: entry, context: context, copiedAt: time)
-                    if stored == false { report.secretsFailed += 1 } else { report.secrets += 1 }
-                }
-            } else if try isStored(entry) {
-                report.duplicates += 1
-            } else {
-                _ = try store.record(text: entry, copiedAt: time, context: context)
-                report.imported += 1
-            }
+        return Plan(
+            entries: dated.entries.map(\.text),
+            times: Self.times(for: dated.entries, endingAt: end),
+            headingCount: dated.headingCount)
+    }
+
+    /// What `run` does with an entry.
+    private enum Verdict {
+        case wrongLength
+        case secret
+        /// A normal text; it is written unless it is visible already.
+        case text(StoredState)
+    }
+
+    private func verdict(on entry: String) throws -> Verdict {
+        if CaptureStages.lengthSkip(of: entry, configuration: configuration) != nil {
+            return .wrongLength
         }
-        progress(entries.count, entries.count)
-        return report
+        if isSecret(entry) { return .secret }
+        return .text(try storedState(of: entry))
     }
 
     /// One time per entry, in file order. Under a heading the entries follow one second apart from
@@ -252,11 +322,27 @@ public struct TextImporter: Sendable {
         secretSink?.isException(text) ?? false
     }
 
-    private func isStored(_ text: String) throws -> Bool {
+    private enum StoredState {
+        case missing, visible, hidden
+    }
+
+    private func storedState(of text: String) throws -> StoredState {
         let hash = ContentHashing.canonicalHash(text)
-        return try database.read { connection in
-            try !connection.query("SELECT 1 FROM contents WHERE hash = ?", [.text(hash)]) { _ in 1 }
-                .isEmpty
+        let isHidden = try database.read { connection in
+            try connection.query(
+                "SELECT deleted_at IS NOT NULL FROM contents WHERE hash = ?", [.text(hash)]
+            ) { $0.int(0) != 0 }.first
+        }
+        guard let isHidden else { return .missing }
+        return isHidden ? .hidden : .visible
+    }
+
+    /// Shows a deleted entry again. This is neither a copy nor feedback, so none is recorded.
+    private func unhide(_ text: String) throws {
+        let hash = ContentHashing.canonicalHash(text)
+        try database.write { connection in
+            try connection.execute(
+                "UPDATE contents SET deleted_at = NULL WHERE hash = ?", [.text(hash)])
         }
     }
 

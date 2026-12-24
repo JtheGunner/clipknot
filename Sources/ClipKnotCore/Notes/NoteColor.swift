@@ -37,11 +37,11 @@ public struct NoteColor: Hashable, Sendable {
     /// whose name the user chose.
     public var builtInName: String {
         switch rawValue {
-        case Self.yellow.rawValue: "Gelb"
-        case Self.green.rawValue: "Grün"
-        case Self.blue.rawValue: "Blau"
-        case Self.pink.rawValue: "Rosa"
-        case Self.purple.rawValue: "Violett"
+        case Self.yellow.rawValue: String(localized: "Yellow")
+        case Self.green.rawValue: String(localized: "Green")
+        case Self.blue.rawValue: String(localized: "Blue")
+        case Self.pink.rawValue: String(localized: "Pink")
+        case Self.purple.rawValue: String(localized: "Purple")
         default: ""
         }
     }

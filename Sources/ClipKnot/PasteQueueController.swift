@@ -10,11 +10,7 @@ final class PasteQueueController {
     private let pasteControl: PasteControl
     private let notice = NoticeHUD()
 
-    init(
-        queue: PasteQueue, pasteControl: PasteControl,
-        coordinator: PasteCoordinator = PasteCoordinator(
-            writer: OwnCopyWriter(), system: SystemPaste())
-    ) {
+    init(queue: PasteQueue, pasteControl: PasteControl, coordinator: PasteCoordinator) {
         self.queue = queue
         self.pasteControl = pasteControl
         paster = QueuePaster(queue: queue, coordinator: coordinator)
@@ -38,12 +34,12 @@ final class PasteQueueController {
     static func notice(for result: QueuePasteResult) -> String? {
         switch result {
         case .busy: nil
-        case .queueEmpty: "Die Warteschlange ist leer."
+        case .queueEmpty: String(localized: "The queue is empty.")
         case .handled(let outcome, let remaining):
             PaletteController.notice(for: outcome)
                 ?? (remaining == 0
-                    ? "Eingefügt – die Warteschlange ist leer."
-                    : "Eingefügt – noch \(remaining) in der Warteschlange.")
+                    ? String(localized: "Pasted – the queue is empty.")
+                    : String(localized: "Pasted – \(remaining) left in the queue."))
         }
     }
 }

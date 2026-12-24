@@ -80,12 +80,15 @@ public final class ClipboardModel {
         thumbnails: ThumbnailCache = .shared, calendar: Calendar = .current
     ) {
         self.thumbnails = thumbnails
-        browser = ClipboardBrowser(database: database)
-        search = SearchService(database: database)
+        // The list, its filters and the polling for changes read on the search connection, so they
+        // do not wait for a long write such as maintenance. The detail of a selected entry, also
+        // when a reload selects it again, and every action still wait on the writer.
+        browser = ClipboardBrowser(database: database, reads: .search)
+        search = SearchService(database: database, reads: .search)
         actions = ItemActions(database: database)
         exporter = MarkdownExporter(database: database)
         topics = TopicService(database: database)
-        pasteboards = PasteboardStore(database: database)
+        pasteboards = PasteboardStore(database: database, reads: .search)
         self.services = services
         self.calendar = calendar
     }
@@ -112,8 +115,8 @@ public final class ClipboardModel {
     /// its pixel size is known, so the row keeps its height.
     public static func detailLine(of row: ClipboardRow, imageSize: PixelSize?) -> String {
         var parts = [sizeLabel(of: row, imageSize: imageSize) ?? row.typeName]
-        if row.isPinned { parts.append("angeheftet") }
-        if row.isStarred { parts.append("markiert") }
+        if row.isPinned { parts.append(String(localized: "pinned")) }
+        if row.isStarred { parts.append(String(localized: "marked")) }
         if row.isSecret { parts.append("Secret") }
         return parts.joined(separator: " · ")
     }
@@ -170,10 +173,11 @@ public final class ClipboardModel {
     public func open() {
         query = ""
         lastDeletedID = nil
+        // Taken before the lists: a commit while they load then shows up as a change.
+        shownChangeToken = try? browser.changeToken()
         reloadChoices()
         updateBaseHeader()
         reloadRows()
-        shownChangeToken = try? browser.changeToken()
     }
 
     /// Coming back to the area: the search, the filters, the loaded pages and the selection stay,
@@ -204,14 +208,32 @@ public final class ClipboardModel {
         return true
     }
 
-    /// Reloads the lists, as far as they were loaded, and puts the selection back.
+    /// Reloads the lists, with as many pages of entries as before, and puts the selection back.
     func refreshKeepingView() {
         let keptContentID = selectedRow?.row.contentID
         // A merged topic is gone from the choices, and the filter on it is dropped there.
         reloadChoices()
         updateBaseHeader()
-        reloadRows(keepingLoadedPages: true)
-        if let keptContentID { reselect(contentID: keptContentID) }
+        reloadRows(keepingPages: true)
+        guard let keptContentID else { return }
+        // New copies may have pushed the entry past the loaded pages. A deleted entry is not
+        // looked for.
+        if !rows.contains(where: { $0.row.contentID == keptContentID }),
+            isStored(contentID: keptContentID)
+        {
+            loadMoreEntries()
+        }
+        reselect(contentID: keptContentID)
+    }
+
+    /// Whether the entry exists and is not deleted.
+    private func isStored(contentID: Int64) -> Bool {
+        do {
+            return try !search.hits(ids: [contentID]).isEmpty
+        } catch {
+            Self.logger.error("Entry lookup failed: \(String(describing: error), privacy: .public)")
+            return false
+        }
     }
 
     /// Highlights the row of the entry again and shows its detail, when the list still has it.
@@ -289,6 +311,9 @@ public final class ClipboardModel {
         filtersChanged()
     }
 
+    /// Narrows the entries to those with this entity, together with the day, the topic, the
+    /// pasteboard filter and the search. It also narrows the offered days and topics; a chosen one
+    /// that is no longer offered is dropped. Nil shows every entry.
     public func setEntityFilter(_ filter: EntityFilter?) {
         guard filter != entityFilter else { return }
         entityFilter = filter
@@ -303,14 +328,15 @@ public final class ClipboardModel {
     }
 
     /// Narrows the entries to those copied in a session of this topic, together with the day,
-    /// the pasteboard filter and the search. The entity filter narrows the offered topics.
+    /// the entity and pasteboard filters and the search. The entity filter also narrows the
+    /// offered topics.
     public func setTopicFilter(id: Int64?) {
         guard id != topicFilterID else { return }
         topicFilterID = id
         filtersChanged()
     }
 
-    /// A day or topic filter changed: the note of the earlier scope no longer applies.
+    /// A day, topic or entity filter changed: the note of the earlier scope no longer applies.
     private func filtersChanged() {
         exportNote = ""
         updateBaseHeader()
@@ -326,13 +352,13 @@ public final class ClipboardModel {
         if let day = dayFilter {
             let count = dayChoices.first { $0.day == day }?.sessionCount ?? 0
             lines.append(
-                "\(format.dayTitle(day)) · " + (count == 1 ? "1 Session" : "\(count) Sessions"))
+                "\(format.dayTitle(day)) · " + String(localized: "\(count) sessions"))
         }
         if let topic = topicFilterChoices.first(where: { $0.id == topicFilterID }) {
             let words = topic.keywords.joined(separator: ", ")
             lines.append(
                 "\(topic.label) · \(format.topicSubtitle(topic))"
-                    + (words.isEmpty ? "" : "\nBegriffe: \(words)"))
+                    + (words.isEmpty ? "" : String(localized: "\nTerms: \(words)")))
         }
         baseHeader = lines.joined(separator: "\n")
     }
@@ -347,9 +373,11 @@ public final class ClipboardModel {
 
     var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    func reloadRows(keepingLoadedPages: Bool = false) {
+    /// Loads the entries anew and clears the selection. It starts at the first page unless
+    /// `keepingPages` asks for as many as are loaded.
+    func reloadRows(keepingPages: Bool = false) {
         entriesExhausted = true
-        if !keepingLoadedPages { searchRowLimit = Self.searchLimit }
+        if !keepingPages { searchRowLimit = Self.searchLimit }
         do {
             let hits = try searchHits(limit: searchRowLimit)
             setRows(rows(from: hits))
@@ -364,9 +392,15 @@ public final class ClipboardModel {
 
     /// The rows of these hits, each with the entity its content mentions.
     private func rows(from hits: [SearchHit]) -> [ClipboardRow] {
-        let entities: [Int64: RowEntity]
+        var entities: [Int64: RowEntity] = [:]
+        let contentIDs = hits.map(\.contentID)
         do {
-            entities = try browser.entities(contentIDs: hits.map(\.contentID))
+            // In blocks: a refresh asks for every loaded page, and a statement takes only so
+            // many parameters.
+            for start in stride(from: 0, to: contentIDs.count, by: Self.searchLimit) {
+                let block = contentIDs[start...].prefix(Self.searchLimit)
+                entities.merge(try browser.entities(contentIDs: Array(block))) { first, _ in first }
+            }
         } catch {
             Self.logger.error("Entities failed: \(String(describing: error), privacy: .public)")
             entities = [:]
@@ -392,6 +426,7 @@ public final class ClipboardModel {
             ?? SearchFilter(limit: limit)
         filter.pasteboardID = pasteboardFilterID
         filter.topicID = topicFilterID
+        filter.entity = entityFilter
         return try search.search(trimmedQuery, filter: filter)
     }
 
@@ -498,16 +533,21 @@ public final class ClipboardModel {
     }
 
     /// What the text area shows when no entry is selected.
-    public var emptyDetailText: String { rows.isEmpty ? "Keine Einträge." : "Eintrag auswählen." }
+    public var emptyDetailText: String {
+        rows.isEmpty ? String(localized: "No entries.") : String(localized: "Select an entry.")
+    }
 
     /// The entry text; an image also shows the text recognised in it, or says that it was kept out.
     public static func displayedText(of entry: EntryDetail) -> String {
         if let imageText = entry.imageText {
-            return entry.text + "\n\nText aus Bild:\n" + imageText
+            return entry.text + "\n\n" + String(localized: "Text from image:") + "\n" + imageText
         }
         if entry.imageTextWithheld {
-            return entry.text
-                + "\n\nText aus Bild: nicht gespeichert (enthält vermutlich ein Secret oder passt zu einer Ignorier-Regel)."
+            return entry.text + "\n\n"
+                + String(
+                    localized:
+                        "Text from image: not stored (probably contains a secret or matches an ignore rule)."
+                )
         }
         return entry.text
     }

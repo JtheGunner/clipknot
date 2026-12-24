@@ -24,11 +24,17 @@ public struct BackupImportReport: Sendable, Equatable {
     public var total: Int { clipboardEntries + snippets + notes + pasteboards + templates }
 }
 
-/// Reads a backup written by `DataExporter` and merges it into the database. Nothing is
-/// overwritten and importing the same file twice adds nothing: clipboard copies are matched by
-/// text and time, snippets by their variant texts, notes by creation time and text, pasteboards
-/// by name and templates by name and text. A text the detector flags is skipped, whatever the
-/// file says, so an edited file cannot bring a secret in as plain text.
+/// Reads a backup written by `DataExporter` and merges it into the database. Importing the same
+/// file twice adds nothing: clipboard copies are matched by text and time, snippets by their
+/// variant texts, notes by creation time and text, pasteboards by name and templates by name and
+/// text. An entry that is already in a pasteboard keeps its shortcut, or stays without one. Other
+/// stored data can change: for example, a copy that is new here can set the pin and star of its
+/// entry and shows the entry again if it was deleted, and a manual variant in the file makes the
+/// stored snippet a manual one. A text the detector flags is skipped, whatever the file says, so
+/// an edited file cannot bring a secret in as plain text. Clipboard entries are identified by the
+/// hash computed from their content, not by the one in the file, which older backups made from the
+/// exact bytes. Snippet variants the import creates take their copy count and last copy from the
+/// file.
 public struct BackupImporter: Sendable {
     public static let maximumFileBytes = 1_000_000_000
 
@@ -70,39 +76,121 @@ public struct BackupImporter: Sendable {
 
     public func run(_ document: ExportDocument) throws -> BackupImportReport {
         var report = BackupImportReport()
-        try importClipboard(document.clipboard, into: &report)
+        let storedHashes = try importClipboard(document.clipboard, into: &report)
         try importSnippets(document.snippets, into: &report)
         try importNotes(document.notes, into: &report)
         try importTemplates(document.templates, into: &report)
-        try importPasteboards(document.pasteboards, into: &report)
+        try importPasteboards(document.pasteboards, storedHashes: storedHashes, into: &report)
         return report
+    }
+
+    // MARK: - Retention
+
+    /// How many entries `run` with this document would add to what age-based cleanup with
+    /// `olderThanDays` deletes at `now`. Only reads.
+    public func expiringCount(
+        of document: ExportDocument, olderThanDays days: Double, now: Date = Date()
+    ) throws -> Int {
+        var additions: [String: (newestCopy: Date, isMarked: Bool)] = [:]
+        var storedHashes: [String: String] = [:]
+        for entry in document.clipboard {
+            guard let content = writableContent(of: entry) else { continue }
+            let hash = content.hash(of: entry)
+            storedHashes[entry.hash] = hash
+            let newCopies = try entry.copies.filter {
+                !(try isStored(hash: hash, at: $0.copiedAt))
+            }
+            guard let newest = newCopies.map(\.copiedAt).max() else { continue }
+            let known = additions[hash]
+            additions[hash] = (
+                max(newest, known?.newestCopy ?? newest),
+                entry.pinned || entry.starred || known?.isMarked == true
+            )
+        }
+        let cutoff = RankingService.cutoff(olderThanDays: days, now: now)
+        let ranking = RankingService(database: database)
+        let boarded = try hashesJoiningPasteboards(
+            document.pasteboards, storedHashes: storedHashes)
+        return try additions.filter { hash, addition in
+            guard !addition.isMarked, !boarded.contains(hash),
+                addition.newestCopy.timeIntervalSince1970 < cutoff
+            else { return false }
+            guard let standing = try ranking.expiryStanding(ofHash: hash) else { return true }
+            // A new copy shows a deleted entry again. A visible one stays recent or protected,
+            // or was expired before the import already.
+            return standing.isHidden && !standing.isProtected && standing.lastCopiedAt < cutoff
+        }.count
+    }
+
+    /// The hashes of the entries in the pasteboards that `importPasteboards` can find or create.
+    private func hashesJoiningPasteboards(
+        _ boards: [ExportDocument.Pasteboard], storedHashes: [String: String]
+    ) throws -> Set<String> {
+        var names = Set(
+            try PasteboardStore(database: database).list().map { SearchText.fold($0.name) })
+        var hashes = Set<String>()
+        for board in boards {
+            if !names.contains(SearchText.fold(board.name)) {
+                // An empty name, or one that is taken once trimmed, is rejected.
+                guard let name = try? PasteboardStore.cleaned(board.name),
+                    names.insert(SearchText.fold(name)).inserted
+                else { continue }
+            }
+            hashes.formUnion(board.entries.map { storedHashes[$0.hash] ?? $0.hash })
+        }
+        return hashes
     }
 
     // MARK: - Clipboard
 
+    /// What a backup entry is stored as.
+    private enum WritableContent {
+        case image(PasteboardImage)
+        case text
+
+        func hash(of entry: ExportDocument.Entry) -> String {
+            switch self {
+            case .image(let image): ContentHashing.imageHash(image.data)
+            case .text: ContentHashing.canonicalHash(entry.text)
+            }
+        }
+    }
+
+    /// Nil for an entry that is never written: a secret, or an image entry without its bytes. A
+    /// text entry whose image is missing (an export without images) is stored as the label text
+    /// it carries.
+    private func writableContent(of entry: ExportDocument.Entry) -> WritableContent? {
+        if let image = entry.imageData.flatMap({ PasteboardImage(detecting: $0) }) {
+            return .image(image)
+        }
+        guard !isSecret(entry.text), entry.kind != ContentKind.image.rawValue else { return nil }
+        return .text
+    }
+
+    /// Returns the stored hash of every writable entry by its hash in the file.
     private func importClipboard(
         _ entries: [ExportDocument.Entry], into report: inout BackupImportReport
-    ) throws {
+    ) throws -> [String: String] {
+        var storedHashes: [String: String] = [:]
         let store = ContentStore(database: database, sessions: nil)
         var changed = false
         defer { if changed { _ = try? SessionService(database: database).rebuild() } }
         for entry in entries {
-            let image = entry.imageData.flatMap { PasteboardImage(detecting: $0) }
-            if image == nil, isSecret(entry.text) {
+            guard let content = writableContent(of: entry) else {
                 report.skipped += 1
                 continue
             }
+            let hash = content.hash(of: entry)
+            storedHashes[entry.hash] = hash
             var added = false
-            for copy in entry.copies where !(try isStored(hash: entry.hash, at: copy.copiedAt)) {
+            for copy in entry.copies where !(try isStored(hash: hash, at: copy.copiedAt)) {
                 let context = CopyContext(
                     appBundleID: copy.appBundleID, appName: copy.appName,
                     windowTitle: copy.windowTitle, url: copy.url)
-                if let image {
+                switch content {
+                case .image(let image):
                     try store.recordImage(image, copiedAt: copy.copiedAt, context: context)
-                } else {
-                    // A text entry whose image is missing (an export without images) is stored
-                    // as the label text it carries; an image entry without bytes is skipped.
-                    guard entry.kind != ContentKind.image.rawValue else { break }
+                case .text:
                     try store.record(
                         text: entry.text, copiedAt: copy.copiedAt, context: context,
                         kind: ContentKind(rawValue: entry.kind))
@@ -112,11 +200,12 @@ public struct BackupImporter: Sendable {
             if added {
                 changed = true
                 report.clipboardEntries += 1
-                try restoreMarks(of: entry, image: image)
+                try restoreMarks(of: entry, hash: hash)
             } else {
                 report.skipped += 1
             }
         }
+        return storedHashes
     }
 
     private func isStored(hash: String, at date: Date) throws -> Bool {
@@ -131,11 +220,8 @@ public struct BackupImporter: Sendable {
     }
 
     /// Pin and star of an entry that was newly stored; marks already set stay set.
-    private func restoreMarks(of entry: ExportDocument.Entry, image: PasteboardImage?) throws {
+    private func restoreMarks(of entry: ExportDocument.Entry, hash: String) throws {
         guard entry.pinned || entry.starred else { return }
-        let hash =
-            image.map { ContentHashing.imageHash($0.data) }
-            ?? ContentHashing.canonicalHash(entry.text)
         try database.write { connection in
             try connection.execute(
                 """
@@ -147,45 +233,65 @@ public struct BackupImporter: Sendable {
 
     // MARK: - Snippets
 
+    /// The statistics a variant created by this import gets: those of every variant in the file
+    /// that is stored as it, with the counts added and the later copy kept.
+    private struct VariantStatistics {
+        var copyCount = 0
+        var lastCopiedAt = Date.distantPast
+
+        mutating func add(_ variant: ExportDocument.Variant) {
+            copyCount = SnippetStore.boundedCopyCount(
+                copyCount + SnippetStore.boundedCopyCount(variant.copyCount))
+            lastCopiedAt = max(lastCopiedAt, variant.lastCopiedAt)
+        }
+    }
+
     private func importSnippets(
         _ snippets: [ExportDocument.Snippet], into report: inout BackupImportReport
     ) throws {
         let store = SnippetStore(database: database)
         let creator = SnippetCreator(store: store, residualDetector: detector)
+        // A backup made by an earlier version can carry the rest of a value behind its
+        // placeholder.
+        let anonymizer = SnippetAnonymizer(detector: detector)
+        var created: [String: VariantStatistics] = [:]
         for snippet in snippets {
             guard let language = SnippetLanguage(rawValue: snippet.language) else {
                 report.skipped += 1
                 continue
             }
-            var storedID: Int64?
-            var added = false
-            for variant in snippet.variants where !isSecret(variant.text) {
+            // The variants can end up in more than one snippet, new and stored ones.
+            var createdIDs: Set<Int64> = []
+            for variant in snippet.variants {
+                let text = anonymizer.removingRemainders(from: variant.text)
+                guard !isSecret(text) else { continue }
                 let origin = SnippetOrigin(rawValue: variant.origin) ?? .manual
+                let hash = ContentHashing.canonicalHash(text)
+                let isCreatedHere = try created[hash] != nil || !store.containsVariant(of: text)
                 let outcome = try store.add(
-                    text: variant.text, language: language, origin: origin,
+                    text: text, language: language, origin: origin,
                     appName: variant.appName, bumpingExisting: false, at: variant.createdAt)
-                switch outcome {
-                case .inserted(let id):
-                    storedID = id
-                    added = true
-                case .bumped(let id), .unchanged(let id):
-                    storedID = id
-                    added = added || outcome != .unchanged(id)
-                case .rejected:
-                    break
+                if case .inserted(let id) = outcome { createdIDs.insert(id) }
+                if isCreatedHere, outcome != .rejected {
+                    var statistics = created[hash] ?? VariantStatistics()
+                    statistics.add(variant)
+                    created[hash] = statistics
+                    try store.restoreStatistics(
+                        ofVariant: text, copyCount: statistics.copyCount,
+                        lastCopiedAt: statistics.lastCopiedAt)
                 }
             }
-            if let storedID, added, let comment = snippet.comment {
-                _ = try creator.setComment(id: storedID, comment: comment)
+            // Only snippets this import created take the comment and topic; a stored snippet keeps
+            // its own, or stays without them.
+            for id in createdIDs {
+                if let comment = snippet.comment {
+                    _ = try creator.setComment(id: id, comment: comment)
+                }
+                if let topic = snippet.topic {
+                    _ = try creator.setTopic(id: id, topic: topic)
+                }
             }
-            // Like the comment, a topic is only applied to a snippet this import added to, and
-            // never replaces one the user already chose.
-            if let storedID, added, let topic = snippet.topic,
-                try store.snippet(id: storedID)?.topicOverride == nil
-            {
-                _ = try creator.setTopic(id: storedID, topic: topic)
-            }
-            if added { report.snippets += 1 } else { report.skipped += 1 }
+            if createdIDs.isEmpty { report.skipped += 1 } else { report.snippets += 1 }
         }
     }
 
@@ -256,9 +362,13 @@ public struct BackupImporter: Sendable {
     // MARK: - Pasteboards
 
     private func importPasteboards(
-        _ boards: [ExportDocument.Pasteboard], into report: inout BackupImportReport
+        _ boards: [ExportDocument.Pasteboard], storedHashes: [String: String],
+        into report: inout BackupImportReport
     ) throws {
         let store = PasteboardStore(database: database)
+        // Entries this import added, by pasteboard. Two entries of an older file can be one
+        // stored entry, and only the second may carry the shortcut.
+        var added: [Int64: Set<Int64>] = [:]
         for board in boards {
             let existing = try store.list().first {
                 SearchText.fold($0.name) == SearchText.fold(board.name)
@@ -276,9 +386,13 @@ public struct BackupImporter: Sendable {
                 report.pasteboards += 1
             }
             for entry in board.entries {
-                guard let contentID = try contentID(forHash: entry.hash) else { continue }
-                try store.add(contentID: contentID, to: target.id, now: entry.addedAt)
-                if let shortcut = entry.shortcut {
+                let hash = storedHashes[entry.hash] ?? entry.hash
+                guard let contentID = try contentID(forHash: hash) else { continue }
+                if try store.add(contentID: contentID, to: target.id, now: entry.addedAt) {
+                    added[target.id, default: []].insert(contentID)
+                }
+                // An entry that was in the pasteboard before keeps the shortcut it has here.
+                if let shortcut = entry.shortcut, added[target.id]?.contains(contentID) == true {
                     // A shortcut another entry holds stays with that entry.
                     try? store.setShortcut(shortcut, contentID: contentID, in: target.id)
                 }

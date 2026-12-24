@@ -22,19 +22,19 @@ struct NotesAreaView: View {
             if showsAreaToolbar {
                 AreaToolbar(
                     search: AreaToolbarSearch(
-                        text: $model.searchText, prompt: "Notizen durchsuchen"),
+                        text: $model.searchText, prompt: String(localized: "Search notes")),
                     help: HelpTexts.notes,
                     actions: {
-                        Button("Neue Notiz", systemImage: "plus") { model.createNote() }
+                        Button("New note", systemImage: "plus") { model.createNote() }
                     }
                 )
             }
         }
-        .confirmationDialog("Notiz löschen?", isPresented: $confirmsDeletion) {
-            Button("Löschen", role: .destructive) { model.editor?.delete() }
-            Button("Abbrechen", role: .cancel) {}
+        .confirmationDialog("Delete note?", isPresented: $confirmsDeletion) {
+            Button("Delete", role: .destructive) { model.editor?.delete() }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Die Notiz wird endgültig gelöscht.")
+            Text("The note will be deleted for good.")
         }
         .onAreaVisit(
             arrive: { model.reload() },
@@ -65,6 +65,11 @@ struct NotesAreaView: View {
                 total: model.notes.count, visible: model.visibleNotes.count,
                 usual: .notes(loadFailed: model.loadFailed)),
             onSort: { model.setSort($0.key, ascending: $0.order == .forward) },
+            onDelete: {
+                if model.requestDeletionOfSelected() == .needsConfirmation {
+                    confirmsDeletion = true
+                }
+            },
             onOpen: { model.copyNote($0) },
             menu: { id in
                 if let note = model.visibleNotes.first(where: { $0.id == id }) {
@@ -72,7 +77,7 @@ struct NotesAreaView: View {
                 }
             },
             columns: {
-                TableColumn("Notiz", sortUsing: NoteSort(key: .title)) { note in
+                TableColumn("Note", sortUsing: NoteSort(key: .title)) { note in
                     AreaPrimaryCell(
                         leading: .dot(Color(nsColor: note.color.paperColor)),
                         title: NotesAreaModel.title(of: note),
@@ -82,21 +87,21 @@ struct NotesAreaView: View {
                 .width(min: 160, ideal: 260)
                 .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
-                TableColumn("Fenster", sortUsing: NoteSort(key: .window, order: .reverse)) { note in
+                TableColumn("Window", sortUsing: NoteSort(key: .window, order: .reverse)) { note in
                     if model.isWindow(note.id) {
-                        Label("Offen", systemImage: "macwindow")
+                        Label("Open", systemImage: "macwindow")
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                 }
                 .width(.state)
                 .customizationID("window")
-                TableColumn("Geändert", sortUsing: NoteSort(key: .updated, order: .reverse)) {
+                TableColumn("Modified", sortUsing: NoteSort(key: .updated, order: .reverse)) {
                     AreaDateCell(date: $0.updatedAt)
                 }
                 .width(.relativeDate)
                 .customizationID("updated")
-                TableColumn("Angelegt", sortUsing: NoteSort(key: .created, order: .reverse)) {
+                TableColumn("Created", sortUsing: NoteSort(key: .created, order: .reverse)) {
                     AreaDateCell(date: $0.createdAt, style: .absolute)
                 }
                 .width(.absoluteDate)
@@ -114,12 +119,15 @@ struct NotesAreaView: View {
     @ViewBuilder private func rowAction(for note: Note) -> some View {
         switch model.rowAction(for: note.id) {
         case .bringForward:
-            EntryRowButton(title: "Fenster nach vorn holen", systemImage: "macwindow") {
+            EntryRowButton(
+                title: String(localized: "Bring window to front"), systemImage: "macwindow"
+            ) {
                 model.performRowAction(for: note.id)
             }
         case .detach:
             EntryRowButton(
-                title: "Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus"
+                title: String(localized: "Detach as floating note"),
+                systemImage: "macwindow.badge.plus"
             ) {
                 model.performRowAction(for: note.id)
             }
@@ -134,18 +142,19 @@ struct NotesAreaView: View {
         switch model.rowAction(for: note.id) {
         case .bringForward:
             EntryMenuButton(
-                title: "Fenster nach vorn holen", systemImage: "macwindow"
+                title: String(localized: "Bring window to front"), systemImage: "macwindow"
             ) {
                 model.performRowAction(for: note.id)
             }
         case .detach, .unavailable:
             EntryMenuButton(
-                title: "Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus"
+                title: String(localized: "Detach as floating note"),
+                systemImage: "macwindow.badge.plus"
             ) {
                 model.performRowAction(for: note.id)
             }
             .disabled(model.rowAction(for: note.id) == .unavailable)
-            EntryDeleteMenuButton("Notiz löschen …") {
+            EntryDeleteMenuButton(String(localized: "Delete note …")) {
                 model.select(note.id)
                 if model.editor != nil { confirmsDeletion = true }
             }
@@ -158,16 +167,16 @@ struct NotesAreaView: View {
                 .id(editor.note.id)
         } else if model.selectedIsOpenInPanel {
             ContentUnavailableView {
-                Label("Als Fenster geöffnet", systemImage: "macwindow")
+                Label("Opened as a window", systemImage: "macwindow")
             } description: {
-                Text("Diese Notiz wird in ihrem eigenen Fenster bearbeitet.")
+                Text("This note is being edited in its own window.")
             } actions: {
-                Button("Fenster nach vorn holen") { model.showSelectedPanel() }
+                Button("Bring window to front") { model.showSelectedPanel() }
             }
         } else {
             ContentUnavailableView(
-                "Keine Notiz gewählt", systemImage: "note.text",
-                description: Text("Wähle oben eine Notiz."))
+                String(localized: "No note selected"), systemImage: "note.text",
+                description: Text("Choose a note above."))
         }
     }
 }

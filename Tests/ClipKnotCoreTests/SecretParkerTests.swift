@@ -108,8 +108,8 @@ private final class ErrorBox: @unchecked Sendable {
         let parked = try #require(pending.first)
         #expect(parked.kind == .anthropicKey)
         #expect(parked.state == .parked)
-        #expect(parked.label.hasPrefix("Anthropic API-Key · console.example.com · "))
-        #expect(parked.label.hasSuffix(" → gesichert"))
+        #expect(parked.label.hasPrefix("Anthropic API key · console.example.com · "))
+        #expect(parked.label.hasSuffix(" → secured"))
 
         let kind = try fixture.database.read {
             try $0.query("SELECT text, kind FROM contents") { [$0.text(0), $0.text(1)] }
@@ -244,7 +244,7 @@ private final class ErrorBox: @unchecked Sendable {
         #expect(fixture.vault.values.count == 2)
         let pending = try fixture.parker.pending()
         #expect(pending.count == 2)
-        let adopted = try #require(pending.first { $0.label.hasPrefix("Wiederhergestelltes") })
+        let adopted = try #require(pending.first { $0.label.hasPrefix("Recovered") })
         #expect(try fixture.parker.reveal(id: adopted.id) == "left behind by a crash")
         #expect(try fixture.parker.reconcile() == (adopted: 0, lost: 0))
     }
@@ -380,7 +380,7 @@ private final class ErrorBox: @unchecked Sendable {
     @Test func placeholderNamesFallBackToTheAppAndHideNothingElse() {
         let label = SecretParker.label(
             kind: .githubToken, context: CopyContext(appName: "Terminal"), copiedAt: base)
-        #expect(label.hasPrefix("GitHub-Token · Terminal · "))
+        #expect(label.hasPrefix("GitHub token · Terminal · "))
         let bare = SecretParker.label(kind: .jwt, context: CopyContext(), copiedAt: base)
         #expect(bare.hasPrefix("JWT · "))
     }

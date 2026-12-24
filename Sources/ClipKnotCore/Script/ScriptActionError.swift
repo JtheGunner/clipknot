@@ -14,30 +14,35 @@ public enum ScriptActionError: Error, Equatable, Sendable {
         switch self {
         case .refused(let code): Self.message(for: code)
         case .notStored(let reason): Self.message(forSkipped: SkipReason(rawValue: reason))
-        case .unavailable: "ClipKnot ist nicht bereit. Öffne ClipKnot und versuche es erneut."
+        case .unavailable: String(localized: "ClipKnot is not ready. Open ClipKnot and try again.")
         }
     }
 
     private static func message(for code: ScriptErrorCode) -> String {
         switch code {
         case .interfaceOff:
-            "Die Skript-Schnittstelle ist in ClipKnot ausgeschaltet. Schalte sie in den Einstellungen unter „Skript-Schnittstelle“ ein."
-        case .notFound: "Es wurde kein passender Eintrag gefunden."
-        case .secret: "Der Eintrag ist ein Secret und wird nicht an Kurzbefehle ausgegeben."
-        case .invalidArgument: "Die Aktion enthält einen ungültigen Wert."
-        case .tooLarge: "Der Text ist grösser als erlaubt."
+            String(
+                localized:
+                    "The scripting interface is switched off in ClipKnot. Switch it on in the settings under “Scripting interface”."
+            )
+        case .notFound: String(localized: "No matching entry was found.")
+        case .secret: String(localized: "The entry is a secret and is not handed to Shortcuts.")
+        case .invalidArgument: String(localized: "The action contains an invalid value.")
+        case .tooLarge: String(localized: "The text is larger than allowed.")
         }
     }
 
     private static func message(forSkipped reason: SkipReason?) -> String {
         switch reason {
         case .secret:
-            "Der Text wurde als Secret erkannt und nicht in die Zwischenablage-Historie aufgenommen."
-        case .paused: "Nicht gespeichert: Die Erfassung ist pausiert."
-        case .tooShort, .empty: "Nicht gespeichert: Der Text ist zu kurz."
-        case .tooLong: "Nicht gespeichert: Der Text ist zu lang."
-        case .ignoredByRule: "Nicht gespeichert: Eine Erfassungsregel schliesst den Text aus."
-        default: "ClipKnot hat den Text nicht gespeichert."
+            String(
+                localized:
+                    "The text was recognised as a secret and not added to the clipboard history.")
+        case .paused: String(localized: "Not saved: recording is paused.")
+        case .tooShort, .empty: String(localized: "Not saved: the text is too short.")
+        case .tooLong: String(localized: "Not saved: the text is too long.")
+        case .ignoredByRule: String(localized: "Not saved: a capture rule excludes the text.")
+        default: String(localized: "ClipKnot did not save the text.")
         }
     }
 }

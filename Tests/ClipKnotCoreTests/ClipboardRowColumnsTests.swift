@@ -16,11 +16,11 @@ import Testing
     // MARK: - Size
 
     @Test func aTextRowSizeIsItsCharacterCount() {
-        #expect(row(text: "hello", kind: "text").sizeLabel == "5 Zeichen")
-        #expect(row(text: "x", kind: "text").sizeLabel == "1 Zeichen")
+        #expect(row(text: "hello", kind: "text").sizeLabel == "5 characters")
+        #expect(row(text: "x", kind: "text").sizeLabel == "1 characters")
         #expect(
             row(text: String(repeating: "a", count: 12_345), kind: "text").sizeLabel
-                == "12345 Zeichen")
+                == "\(12_345.formatted()) characters")
     }
 
     @Test func aColourRowSizeIsItsHexValue() {

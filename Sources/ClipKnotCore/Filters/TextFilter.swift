@@ -17,15 +17,15 @@ public enum TextFilter: String, CaseIterable, Sendable {
     /// The name shown in the palette.
     public var title: String {
         switch self {
-        case .lowercase: "Kleinbuchstaben"
-        case .uppercase: "Grossbuchstaben"
-        case .titleCase: "Titelschreibweise"
+        case .lowercase: String(localized: "Lowercase")
+        case .uppercase: String(localized: "Uppercase")
+        case .titleCase: String(localized: "Title case")
         case .plainText: "Plain Text"
-        case .urlEncode: "URL kodieren"
-        case .urlDecode: "URL dekodieren"
-        case .listAsHTML: "Liste als HTML"
-        case .paragraphTag: "Absatz-Tag"
-        case .trimWhitespace: "Leerzeichen trimmen"
+        case .urlEncode: String(localized: "URL-encode")
+        case .urlDecode: String(localized: "URL-decode")
+        case .listAsHTML: String(localized: "List as HTML")
+        case .paragraphTag: String(localized: "Paragraph tag")
+        case .trimWhitespace: String(localized: "Trim whitespace")
         }
     }
 

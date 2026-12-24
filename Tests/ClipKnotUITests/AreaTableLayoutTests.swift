@@ -13,13 +13,13 @@ private struct LayoutTable: View {
 
     var body: some View {
         Table([LayoutRow(id: 1)], columnCustomization: $customization) {
-            TableColumn("Inhalt") { _ in Text("content") }
+            TableColumn("Content") { _ in Text("content") }
                 .width(min: 200, ideal: 340)
                 .customizationID("content")
-            TableColumn("Entität") { _ in Text("entity") }
+            TableColumn("Entity") { _ in Text("entity") }
                 .width(.name)
                 .customizationID("name")
-            TableColumn("Kopiert") { _ in Text("date") }
+            TableColumn("Copied") { _ in Text("date") }
                 .width(.absoluteDate)
                 .customizationID("date")
         }

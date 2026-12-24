@@ -8,10 +8,10 @@ public enum PaletteMenuEntry: CaseIterable, Sendable {
     /// The menu title; the "Suchpalette:" prefix tells it apart from the main window entries.
     public var title: String {
         switch self {
-        case .clipboard: "Suchpalette: Zwischenablage"
-        case .snippets: "Suchpalette: Snippets"
-        case .templates: "Suchpalette: Templates"
-        case .queue: "Suchpalette: Warteschlange"
+        case .clipboard: String(localized: "Search palette: Clipboard")
+        case .snippets: String(localized: "Search palette: Snippets")
+        case .templates: String(localized: "Search palette: Templates")
+        case .queue: String(localized: "Search palette: Queue")
         }
     }
 

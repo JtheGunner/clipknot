@@ -1,31 +1,33 @@
 import Foundation
 
-/// German texts of the clipboard history window. Dates use the Swiss format, like the palette.
+/// The texts of the clipboard history window. Dates follow the language the app runs in.
 public struct ClipboardFormat: Sendable {
     private let calendar: Calendar
+    private let locale: Locale
     private let now: Date
 
-    public init(now: Date = Date(), calendar: Calendar = .current) {
+    public init(now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current) {
         self.now = now
         self.calendar = calendar
+        self.locale = locale
     }
 
     private func formatter(_ pattern: String) -> DateFormatter {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_CH")
+        formatter.locale = locale
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.dateFormat = pattern
         return formatter
     }
 
-    /// "Heute", "Gestern" or "Mo 26.10.2026".
+    /// "Today", "Yesterday" or "Mon 26.10.2026".
     public func dayTitle(_ day: Date, relativeTo: Bool = true) -> String {
-        if relativeTo, calendar.isDate(day, inSameDayAs: now) { return "Heute" }
+        if relativeTo, calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today") }
         if relativeTo, let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
             calendar.isDate(day, inSameDayAs: yesterday)
         {
-            return "Gestern"
+            return String(localized: "Yesterday")
         }
         return formatter("EE dd.MM.yyyy").string(from: day)
     }
@@ -41,7 +43,7 @@ public struct ClipboardFormat: Sendable {
 
     /// "09:15–10:02 · 12 Einträge", the title of a session row.
     public func sessionTitle(_ session: SessionSummary) -> String {
-        let entries = session.eventCount == 1 ? "1 Eintrag" : "\(session.eventCount) Einträge"
+        let entries = String(localized: "\(session.eventCount) entries")
         return "\(time(session.startedAt))–\(time(session.endedAt)) · \(entries)"
     }
 
@@ -52,13 +54,13 @@ public struct ClipboardFormat: Sendable {
         return parts.joined(separator: " · ")
     }
 
-    /// "Mehrere Tage · 3 Sessions" style summary of a topic.
+    /// "3 sessions · Today" style summary of a topic.
     public func topicSubtitle(_ topic: TopicSummary) -> String {
-        let sessions = topic.sessionCount == 1 ? "1 Session" : "\(topic.sessionCount) Sessions"
+        let sessions = String(localized: "\(topic.sessionCount) sessions")
         let span =
             calendar.isDate(topic.startedAt, inSameDayAs: topic.endedAt)
             ? dayTitle(topic.endedAt)
-            : "\(dayTitle(topic.startedAt)) bis \(dayTitle(topic.endedAt))"
+            : String(localized: "\(dayTitle(topic.startedAt)) to \(dayTitle(topic.endedAt))")
         return "\(sessions) · \(span)"
     }
 
@@ -83,17 +85,22 @@ public struct ClipboardFormat: Sendable {
     /// Lines for the score explanation: one per component that contributes, then the total.
     public func scoreLines(_ score: ScoreExplanation) -> [String] {
         let names = [
-            "frecency": "Aktualität und Häufigkeit", "repetition": "Wiederholung",
-            "kind": "Art", "length": "Länge", "app": "Quell-App", "star": "Stern",
-            "feedback": "Rückmeldung", "pin": "Angeheftet",
+            "frecency": String(localized: "Recency and frequency"),
+            "repetition": String(localized: "Repetition"),
+            "kind": String(localized: "Kind"), "length": String(localized: "Length"),
+            "app": String(localized: "Source app"), "star": String(localized: "Star"),
+            "feedback": String(localized: "Feedback"), "pin": String(localized: "Pinned"),
         ]
         var lines = score.components.filter { $0.value != 0 }.map { component in
             "\(names[component.name] ?? component.name): \(Self.signed(component.value))"
         }
         lines.append(
-            "Summe: \(Self.signed(score.total)) → Wichtigkeit \(Int((score.importance * 100).rounded())) %"
+            String(
+                localized:
+                    "Total: \(Self.signed(score.total)) → importance \(Int((score.importance * 100).rounded())) %"
+            )
         )
-        lines.append("Ablage: \(Self.tierName(score.tier))")
+        lines.append(String(localized: "Tier: \(Self.tierName(score.tier))"))
         return lines
     }
 
@@ -103,9 +110,9 @@ public struct ClipboardFormat: Sendable {
 
     static func tierName(_ tier: Tier) -> String {
         switch tier {
-        case .hot: "aktuell"
-        case .warm: "älter"
-        case .archive: "Archiv"
+        case .hot: String(localized: "current")
+        case .warm: String(localized: "older")
+        case .archive: String(localized: "Archive")
         }
     }
 }

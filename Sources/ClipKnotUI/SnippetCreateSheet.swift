@@ -2,12 +2,12 @@ import ClipKnotCore
 import SwiftUI
 
 /// The sheet for adding a snippet by hand: text, language and comment. The language follows the
-/// filter's guess while the user types, until they pick one.
+/// detector while the user types, until they pick one; plain text when nothing is detected.
 struct SnippetCreateSheet: View {
     let model: SnippetsModel
 
     @State private var text = ""
-    @State private var language = SnippetLanguage.shell
+    @State private var language = SnippetLanguage.plaintext
     @State private var languageChosenByUser = false
     @State private var comment = ""
     @State private var problem: String?
@@ -15,7 +15,7 @@ struct SnippetCreateSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Snippet hinzufügen").font(AreaFont.heading)
+            Text("Add snippet").font(AreaFont.heading)
             Text("Text").font(AreaFont.detail).foregroundStyle(.secondary)
             InputTextArea(text: $text, accessibilityTitle: "Text", minHeight: 180)
             SyntaxStatusView(check: SnippetValidator.check(text, language: language))
@@ -26,17 +26,17 @@ struct SnippetCreateSheet: View {
                         language = $0
                         languageChosenByUser = true
                     }))
-            Text("Kommentar").font(AreaFont.detail).foregroundStyle(.secondary)
-            InputField(text: $comment, prompt: "Kommentar hinzufügen")
+            Text("Comment").font(AreaFont.detail).foregroundStyle(.secondary)
+            InputField(text: $comment, prompt: String(localized: "Add comment"))
             if let problem {
                 ToneLabel(tone: .failure, text: problem)
             }
             HStack {
                 Spacer()
-                Button("Abbrechen", role: .cancel) { dismiss() }
+                Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 // Plain Return belongs to the multiline text; the shortcut is Command-Return.
-                Button("Speichern", action: save)
+                Button("Save", action: save)
                     .keyboardShortcut(.return, modifiers: .command)
                     .buttonStyle(.borderedProminent)
             }

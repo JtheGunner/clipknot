@@ -247,14 +247,23 @@ import Testing
         #expect(try fixture.snippets.count() == 0)
     }
 
-    @Test func guessLanguageUsesTheFilterAndDefaultsToShell() throws {
+    @Test(arguments: [
+        ("SELECT id, name FROM customers WHERE active = 1;", SnippetLanguage.sql),
+        ("docker compose up -d --build", .shell),
+        ("{\"name\": \"demo\"}", .json),
+        ("def add(a, b):\n    return a + b", .python),
+        ("hello there", .plaintext),
+        ("git status", .plaintext),
+        ("https://example.com/a/b", .plaintext),
+        ("", .plaintext),
+    ])
+    func guessLanguageUsesTheDetectorAndDefaultsToPlainText(
+        text: String, expected: SnippetLanguage
+    ) throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
 
-        #expect(
-            fixture.creator.guessLanguage("SELECT id, name FROM customers WHERE active = 1;")
-                == .sql)
-        #expect(fixture.creator.guessLanguage("hello there") == .shell)
+        #expect(fixture.creator.guessLanguage(text) == expected)
     }
 
     // MARK: - Editing the text

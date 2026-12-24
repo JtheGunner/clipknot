@@ -62,10 +62,13 @@ struct YAMLSyntaxChecker {
         }
         if let quote {
             throw .invalid(
-                "Anführungszeichen \(Character(Unicode.Scalar(quote))) nicht geschlossen")
+                String(
+                    localized:
+                        "Quotation mark \(String(Character(Unicode.Scalar(quote)))) not closed"))
         }
         if let open = flow.last {
-            throw .invalid("Klammer \(Character(Unicode.Scalar(open))) nicht geschlossen")
+            throw .invalid(
+                String(localized: "Bracket \(String(Character(Unicode.Scalar(open)))) not closed"))
         }
         return sawContent ? .valid : .notChecked
     }
@@ -81,7 +84,7 @@ struct YAMLSyntaxChecker {
     }
 
     private func onLine(_ message: String) -> SyntaxProblem {
-        .invalid("\(message) (Zeile \(lineNumber))")
+        .invalid(String(localized: "\(message) (line \(lineNumber))"))
     }
 
     // MARK: - Lines
@@ -108,7 +111,9 @@ struct YAMLSyntaxChecker {
             blockScalarParent = nil
         }
         if isBlankOrComment { return }
-        if bytes[contentStart] == ASCII.tab { throw onLine("Tabulator in der Einrückung") }
+        if bytes[contentStart] == ASCII.tab {
+            throw onLine(String(localized: "Tab in the indentation"))
+        }
         sawContent = true
         if indent == 0
             && (startsMarker("---", at: start, end: end)
@@ -180,13 +185,13 @@ struct YAMLSyntaxChecker {
         if let top = levels.last, top.indent == indent {
             let isScalar = shape.value == .scalar || shape.value == .plainScalar
             if top.kind == .mapping && !isSequenceEntry && !shape.isKey && isScalar {
-                throw onLine("Zeile ohne „:“ in einer Zuordnung")
+                throw onLine(String(localized: "Line without “:” in a mapping"))
             }
         } else {
             if didDedent {
                 // Dedenting below every open level happens in fragments cut out of a larger file.
                 guard !levels.isEmpty else { throw .notChecked }
-                throw onLine("Einrückung uneinheitlich")
+                throw onLine(String(localized: "Inconsistent indentation"))
             }
             if !levels.isEmpty && !expectsChild {
                 // A deeper plain line continues a multi-line plain scalar, which is not modelled.
@@ -194,7 +199,7 @@ struct YAMLSyntaxChecker {
                 // plain text); only a key, whose `: ` no plain scalar may contain, is wrong there.
                 guard shape.isKey || isSequenceEntry else { throw .notChecked }
                 if isSequenceEntry && !shape.isKey && endsInPlainScalar { throw .notChecked }
-                throw onLine("Einrückung uneinheitlich")
+                throw onLine(String(localized: "Inconsistent indentation"))
             }
             let kind: LevelKind = isSequenceEntry ? .sequence : shape.isKey ? .mapping : .scalar
             levels.append(Level(indent: indent, kind: kind))
@@ -343,7 +348,10 @@ struct YAMLSyntaxChecker {
                     || (open == ASCII.openBrace && byte == ASCII.closeBrace)
                 guard matches else {
                     throw onLine(
-                        "Klammer \(Character(Unicode.Scalar(byte))) passt nicht zu \(Character(Unicode.Scalar(open)))"
+                        String(
+                            localized:
+                                "Bracket \(String(Character(Unicode.Scalar(byte)))) does not match \(String(Character(Unicode.Scalar(open))))"
+                        )
                     )
                 }
                 if flow.isEmpty { return position + 1 }

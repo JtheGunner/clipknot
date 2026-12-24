@@ -181,7 +181,7 @@ private final class StubRecognizer: TextRecognizing, @unchecked Sendable {
         #expect(hits.map(\.contentID) == [id])
         #expect(hits.first?.hasImageText == true)
         #expect(try fixture.detail(id)?.imageText == "Invoice 4711\nTotal due 129.50 CHF")
-        #expect(PaletteRow(hit: try #require(hits.first)).subtitle.contains("Text aus Bild"))
+        #expect(PaletteRow(hit: try #require(hits.first)).subtitle.contains("Text from image"))
     }
 
     @Test func theLabelStaysSearchableAfterRecognition() throws {
@@ -512,12 +512,19 @@ private final class StubRecognizer: TextRecognizing, @unchecked Sendable {
         return PasteboardImage(data: data, format: .png)
     }
 
-    @Test func aLargeCleanWordIsRead() throws {
+    @Test func aLargeCleanWordIsRead() async throws {
         let image = try renderedPNG("Invoice 4711")
+        let lock = try await VisionTestLock.acquire()
+        defer { lock?.release() }
 
-        let lines = try VisionTextRecognizer().recognizeLines(in: image)
-
-        #expect(lines.joined(separator: " ").contains("4711"))
+        switch try VisionReading(of: image, with: VisionTextRecognizer()) {
+        case .lines(let lines):
+            #expect(lines.joined(separator: " ").contains("4711"))
+        case .neuralEngineUnavailable(let error):
+            withKnownIssue("The Neural Engine of this Mac failed, so no text was checked") {
+                throw error
+            }
+        }
     }
 
     @Test func anImageOverThePixelBudgetIsRefusedWithoutBeingRead() throws {

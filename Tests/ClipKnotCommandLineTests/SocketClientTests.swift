@@ -61,7 +61,7 @@ import Testing
             try SocketClient(socketURL: server.socketURL, timeoutSeconds: 0.4).send(.filters)
         }
 
-        #expect(Date().timeIntervalSince(started) < 3)
+        #expect(Date().timeIntervalSince(started) < enforcedLimit(3))
     }
 
     @Test func serverClosingWithoutReplyMapsToExitThree() throws {
@@ -211,6 +211,6 @@ import Testing
         let server = try FakeScriptServer(.hang)
         let started = Date()
         server.stop()
-        #expect(Date().timeIntervalSince(started) < 1)
+        #expect(Date().timeIntervalSince(started) < enforcedLimit(1))
     }
 }

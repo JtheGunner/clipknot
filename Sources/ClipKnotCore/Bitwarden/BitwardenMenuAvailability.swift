@@ -19,8 +19,8 @@ public struct BitwardenMenuAvailability: Sendable, Equatable {
         lockEnabled = work == nil && unlocked
         progressText =
             switch work {
-            case .unlocking: "Entsperre und übertrage Secrets …"
-            case .transferring: "Übertrage Secrets …"
+            case .unlocking: String(localized: "Unlocking and transferring secrets …")
+            case .transferring: String(localized: "Transferring secrets …")
             case nil: nil
             }
     }

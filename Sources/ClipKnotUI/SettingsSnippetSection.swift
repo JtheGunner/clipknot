@@ -1,38 +1,71 @@
 import SwiftUI
 
-/// Whether copies are collected as snippets, and the backfill from the clipboard history.
+/// Whether copies are collected as snippets, the backfill from the clipboard history and the
+/// cleaning of stored value remainders.
 struct SettingsSnippetCaptureSection: View {
     @Bindable var model: SettingsModel
     @State private var confirmsBackfill = false
 
     var body: some View {
-        Section("Erfassung") {
+        Section("Capture") {
             Toggle(
-                "Snippets automatisch erfassen",
+                "Capture snippets automatically",
                 isOn: Binding(
                     get: { model.capturesSnippets }, set: { model.setCapturesSnippets($0) }))
             if model.services.promoter != nil { backfillRow }
+            if model.services.snippets != nil { remainderRow }
         }
-        .onAreaVisit(leave: { confirmsBackfill = false })
+        .onAreaVisit(leave: {
+            confirmsBackfill = false
+            model.cancelRemainderCleanup()
+        })
+    }
+
+    @ViewBuilder private var remainderRow: some View {
+        HStack {
+            Button("Clean up password remnants …") { model.startRemainderCheck() }
+                .disabled(!model.canCleanRemainders)
+            if model.remainderCleanup == .running {
+                ProgressView().controlSize(.small)
+                Text("Checking snippets …").foregroundStyle(.secondary)
+            }
+        }
+        .confirmationDialog(
+            "Clean up password remnants?",
+            isPresented: Binding(
+                get: { model.remainderPrompt != nil },
+                set: { if !$0 { model.cancelRemainderCleanup() } }),
+            presenting: model.remainderPrompt
+        ) { _ in
+            Button("Clean up", role: .destructive) { model.confirmRemainderCleanup() }
+            Button("Cancel", role: .cancel) { model.cancelRemainderCleanup() }
+        } message: { affected in
+            Text(
+                "Affected snippets: \(affected). Behind a placeholder such as <VALUE> there is still a remnant of the replaced value. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone."
+            )
+        }
+        if case .finished(let text) = model.remainderCleanup {
+            Text(text).font(AreaFont.note).foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder private var backfillRow: some View {
         HStack {
-            Button("Snippets aus der Zwischenablage übernehmen …") { confirmsBackfill = true }
+            Button("Adopt snippets from the clipboard …") { confirmsBackfill = true }
                 .disabled(!model.canBackfillSnippets)
             if model.backfill == .running {
                 ProgressView().controlSize(.small)
-                Text("Snippets werden übernommen …").foregroundStyle(.secondary)
+                Text("Adopting snippets …").foregroundStyle(.secondary)
             }
         }
         .confirmationDialog(
-            "Snippets aus der Zwischenablage übernehmen?", isPresented: $confirmsBackfill
+            "Adopt snippets from the clipboard?", isPresented: $confirmsBackfill
         ) {
-            Button("Übernehmen") { model.startBackfill() }
-            Button("Abbrechen", role: .cancel) {}
+            Button("Adopt") { model.startBackfill() }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "ClipKnot durchsucht die Zwischenablage nach Shell-, SQL- und YAML-Befehlen und übernimmt sie anonymisiert als Snippets. Gelöschte Snippets kommen nicht zurück, die Zwischenablage bleibt unverändert."
+                "ClipKnot searches the clipboard for shell, SQL and YAML commands and adopts them anonymised as snippets. Deleted snippets do not come back; the clipboard stays unchanged."
             )
         }
         if case .finished(let text) = model.backfill {

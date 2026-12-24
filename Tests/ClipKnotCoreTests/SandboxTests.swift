@@ -26,6 +26,28 @@ import Testing
         }
     }
 
+    @Test func theSandboxAppWithoutADirectoryFailsClosed() {
+        #expect(throws: Sandbox.SandboxError.missingDirectory) {
+            try Sandbox(environment: [:], bundleIdentifier: Sandbox.bundleIdentifier)
+        }
+    }
+
+    @Test func theSandboxAppWithADirectoryIsASandbox() throws {
+        let sandbox = try Sandbox(
+            environment: [Sandbox.environmentKey: "/tmp/clipknot-sandbox"],
+            bundleIdentifier: Sandbox.bundleIdentifier)
+        #expect(sandbox?.directory.path == "/tmp/clipknot-sandbox")
+    }
+
+    @Test(arguments: [AppInfo.bundleIdentifier, "com.example.other", String?.none])
+    func anotherAppWithoutADirectoryIsANormalLaunch(bundleIdentifier: String?) throws {
+        #expect(try Sandbox(environment: [:], bundleIdentifier: bundleIdentifier) == nil)
+    }
+
+    @Test func theSandboxBundleIsNotTheRealApp() {
+        #expect(Sandbox.bundleIdentifier != AppInfo.bundleIdentifier)
+    }
+
     @Test func theFirstOpenFillsTheDemoDataAndTheSecondKeepsIt() throws {
         let directory = makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

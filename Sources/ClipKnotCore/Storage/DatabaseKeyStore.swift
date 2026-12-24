@@ -13,7 +13,11 @@ public protocol DatabaseKeyStore: Sendable {
     func loadOrCreateKey() throws -> Data
 }
 
-/// Stores the key as a generic password item in the macOS Keychain.
+/// Stores the key as a generic password item in the macOS Keychain, which here is the file-based
+/// login keychain. The item is protected by the password of that keychain and by its access list,
+/// but it is not bound to this Mac: it moves with a copy of the keychain file. An accessibility
+/// class such as "this device only" needs the data protection keychain, which an app without a
+/// provisioning profile cannot use; in the login keychain macOS ignores it without an error.
 public struct KeychainDatabaseKeyStore: DatabaseKeyStore {
     private let service: String
     private let account: String
@@ -86,7 +90,6 @@ public struct KeychainDatabaseKeyStore: DatabaseKeyStore {
     private func addAttributes(for key: Data) -> [String: Any] {
         var attributes = baseQuery
         attributes[kSecValueData as String] = key
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         return attributes
     }
 

@@ -69,6 +69,13 @@ final class FakeScriptServer: @unchecked Sendable {
         }
         defer { Darwin.close(connection) }
         _ = fcntl(connection, F_SETFL, fcntl(connection, F_GETFL) & ~O_NONBLOCK)
+        // Fails when the client has already left; sending without it could end the test process.
+        var noSignal: Int32 = 1
+        guard
+            setsockopt(
+                connection, SOL_SOCKET, SO_NOSIGPIPE, &noSignal,
+                socklen_t(MemoryLayout<Int32>.size)) == 0
+        else { return }
         if case .closeWithoutReply = behaviour { return }
         readRequestLine(from: connection)
         switch behaviour {

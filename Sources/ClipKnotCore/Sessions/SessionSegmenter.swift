@@ -67,11 +67,12 @@ public enum SessionStart: Sendable, Equatable {
     /// Sentence shown to the user.
     public var explanation: String {
         switch self {
-        case .first: "Erster Eintrag"
-        case .gap(let minutes): "Neue Session nach \(minutes) Minuten Pause"
+        case .first: String(localized: "First entry")
+        case .gap(let minutes): String(localized: "New session after a \(minutes)-minute break")
         case .appSwitch(let from, let to, let minutes):
-            "Wechsel von \(from) zu \(to) nach \(minutes) Minuten"
-        case .contextSwitch(let from, let to): "Kontextwechsel von \(from) zu \(to)"
+            String(localized: "Switch from \(from) to \(to) after \(minutes) minutes")
+        case .contextSwitch(let from, let to):
+            String(localized: "Context switch from \(from) to \(to)")
         }
     }
 

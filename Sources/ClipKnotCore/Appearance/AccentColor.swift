@@ -38,11 +38,11 @@ public enum AccentColor: String, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .system: "System"
-        case .blue: "Blau"
-        case .purple: "Violett"
-        case .green: "Grün"
+        case .blue: String(localized: "Blue")
+        case .purple: String(localized: "Purple")
+        case .green: String(localized: "Green")
         case .orange: "Orange"
-        case .red: "Rot"
+        case .red: String(localized: "Red")
         }
     }
 

@@ -2,9 +2,10 @@ import AppKit
 import ClipKnotCore
 
 /// The settings window for the global shortcuts. A click on a combination waits for the next key
-/// press; a conflict or a combination another app holds is reported and nothing changes.
+/// press; a conflict or a combination another app holds is reported and nothing changes. The
+/// recording ends when the window loses focus.
 @MainActor
-final class ShortcutsWindowController: NSObject, NSWindowDelegate {
+final class ShortcutsWindowController: NSObject, NSWindowDelegate, ShortcutRecorder {
     private static let escapeKeyCode = 53
 
     private let registry: HotKeyRegistry
@@ -43,8 +44,23 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
         stopRecording()
     }
 
+    func windowDidResignKey(_ notification: Notification) {
+        stopRecording()
+    }
+
+    /// A press of one of ClipKnot's own shortcuts while recording; the key monitor does not get it.
+    func record(_ shortcut: KeyShortcut) {
+        guard let action = recordingAction else { return }
+        // The action's own combination changes nothing. Applying it would also replace the hot
+        // key whose press is being handled right now.
+        guard shortcut != registry.configuration.shortcut(for: action) else {
+            return stopRecording()
+        }
+        _ = record(keyCode: shortcut.keyCode, modifiers: shortcut.modifiers)
+    }
+
     private func build() {
-        window.title = "Kurzbefehle"
+        window.title = String(localized: "Shortcuts")
         window.isReleasedWhenClosed = false
         window.delegate = self
 
@@ -65,13 +81,14 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
 
         let hint = NSTextField(
             wrappingLabelWithString:
-                "Auf einen Kurzbefehl klicken und die neue Tastenkombination drücken. Esc bricht ab."
+                String(
+                    localized: "Click a shortcut and press the new key combination. Esc cancels.")
         )
         hint.font = Typography.caption
         messageLabel.textColor = .systemRed
         messageLabel.font = Typography.caption
         let reset = NSButton(
-            title: "Zurücksetzen", target: self, action: #selector(resetToStandard))
+            title: String(localized: "Reset"), target: self, action: #selector(resetToStandard))
 
         let stack = NSStackView(views: [grid, hint, messageLabel, reset])
         self.stack = stack
@@ -92,8 +109,10 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
         for action in ShortcutAction.allCases {
             let display = registry.configuration.shortcut(for: action).display
             let taken = !registry.isRegistered(action)
-            buttons[action]?.title = action == recordingAction ? "Taste drücken …" : display
-            buttons[action]?.toolTip = taken ? "Eine andere App nutzt diesen Kurzbefehl." : nil
+            buttons[action]?.title =
+                action == recordingAction ? String(localized: "Press a key …") : display
+            buttons[action]?.toolTip =
+                taken ? String(localized: "Another app uses this shortcut.") : nil
             buttons[action]?.contentTintColor = taken ? .systemOrange : nil
         }
     }
@@ -113,6 +132,7 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
             }
             return swallowed ? nil : event
         }
+        registry.beginRecording(by: self)
         refresh()
     }
 
@@ -132,6 +152,7 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
     }
 
     private func stopRecording() {
+        registry.endRecording()
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
         recordingAction = nil

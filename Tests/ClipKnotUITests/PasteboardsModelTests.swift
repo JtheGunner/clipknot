@@ -72,9 +72,9 @@ import Testing
         _ = try fixture.board("Alpha")
         fixture.model.reload()
         #expect(!fixture.model.create(name: "  "))
-        #expect(fixture.model.problem == "Der Name darf nicht leer sein.")
+        #expect(fixture.model.problem == "The name must not be empty.")
         #expect(!fixture.model.create(name: "alpha"))
-        #expect(fixture.model.problem == "Ein Pasteboard „alpha“ gibt es schon.")
+        #expect(fixture.model.problem == "A pasteboard “alpha” already exists.")
         #expect(fixture.model.boards.count == 1)
     }
 
@@ -125,7 +125,7 @@ import Testing
         _ = try fixture.board("Beta")
         fixture.model.reload()
         #expect(!fixture.model.rename(id: first, to: "Beta"))
-        #expect(fixture.model.problem == "Ein Pasteboard „Beta“ gibt es schon.")
+        #expect(fixture.model.problem == "A pasteboard “Beta” already exists.")
     }
 
     @Test func deletingAnotherRowKeepsTheSelectionAndItsEntries() throws {
@@ -160,9 +160,9 @@ import Testing
         #expect(!fixture.model.setShortcut("mail", for: try #require(second)))
         #expect(
             fixture.model.problem
-                == "Das Kürzel „mail“ gehört schon zu einem Eintrag im Pasteboard „Alpha“.")
+                == "The abbreviation “mail” already belongs to an entry in the pasteboard “Alpha”.")
         #expect(!fixture.model.setShortcut("zwei wörter", for: try #require(second)))
-        #expect(fixture.model.problem?.hasPrefix("Ein Kürzel besteht aus einem Wort") == true)
+        #expect(fixture.model.problem?.hasPrefix("An abbreviation is a single word") == true)
     }
 
     @Test func removingAnEntryLeavesThePasteboard() throws {
@@ -229,7 +229,7 @@ import Testing
     @Test func theRemovalLabelSaysThatTheEntryStaysInTheClipboard() {
         #expect(
             PasteboardsModel.removeEntryTitle
-                == "Aus Pasteboard entfernen (bleibt in der Zwischenablage)")
+                == "Remove from pasteboard (stays in the clipboard)")
     }
 
     @Test func entryTitlesUseTheFirstLineAndAreShortened() {
@@ -419,7 +419,7 @@ extension PasteboardsModelTests {
         _ = try fixture.board("Alpha", entry: "eins")
         fixture.model.reload()
         let entry = try #require(fixture.model.entries.first)
-        #expect(PasteboardsModel.detailLine(of: entry, imageSize: nil) == "4 Zeichen")
+        #expect(PasteboardsModel.detailLine(of: entry, imageSize: nil) == "4 characters")
     }
 
     @Test func aThumbnailSizeIsKeptForTheLineUnderTheTitle() throws {

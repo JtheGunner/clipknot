@@ -129,7 +129,7 @@ import Testing
 
         #expect(throughProtocol == (try clipboard.rows(for: "entry", now: now)))
         #expect(throughProtocol.map(\.text) == ["newer entry", "older entry"])
-        #expect(throughProtocol.first?.subtitle == "gerade eben · Text")
+        #expect(throughProtocol.first?.subtitle == "just now · Text")
     }
 
     // MARK: - Rows
@@ -144,20 +144,20 @@ import Testing
         #expect(row.title == "SELECT 1")
         #expect(row.subtitle.contains("SQL"))
         #expect(row.subtitle.contains("2×"))
-        #expect(row.subtitle == "gerade eben · SQL · 2×")
+        #expect(row.subtitle == "just now · SQL · 2×")
     }
 
     @Test func snippetRowShowsVariantCount() {
         let merged = PaletteRow(
             snippet: snippet(count: 4, variants: 3), now: now, calendar: calendar)
-        #expect(merged.subtitle == "gerade eben · SQL · 4× · 3 Varianten")
+        #expect(merged.subtitle == "just now · SQL · 4× · 3 variants")
         let single = PaletteRow(snippet: snippet(count: 4), now: now, calendar: calendar)
-        #expect(!single.subtitle.contains("Varianten"))
+        #expect(!single.subtitle.contains("Variants"))
     }
 
     @Test func aSingleCopyShowsNoCount() {
         let row = PaletteRow(snippet: snippet(ago: 300), now: now, calendar: calendar)
-        #expect(row.subtitle == "vor 5 Min. · SQL")
+        #expect(row.subtitle == "5 min ago · SQL")
     }
 
     @Test(arguments: [
@@ -166,7 +166,7 @@ import Testing
         (SnippetLanguage.yaml, "YAML", "chevron.left.forwardslash.chevron.right"),
         (SnippetLanguage.hcl, "HCL (Terraform)", "chevron.left.forwardslash.chevron.right"),
         (SnippetLanguage.powershell, "PowerShell", "terminal"),
-        (SnippetLanguage.plaintext, "Klartext", "text.alignleft"),
+        (SnippetLanguage.plaintext, "Plain text", "text.alignleft"),
     ])
     func theLanguageNamesTheRowAndPicksTheIcon(
         language: SnippetLanguage, name: String, symbol: String
@@ -174,7 +174,7 @@ import Testing
         let row = PaletteRow(snippet: snippet(language: language), now: now, calendar: calendar)
         #expect(row.typeName == name)
         #expect(row.symbolName == symbol)
-        #expect(row.subtitle == "gerade eben · \(name)")
+        #expect(row.subtitle == "just now · \(name)")
     }
 
     @Test func olderSnippetsShowTheDate() {

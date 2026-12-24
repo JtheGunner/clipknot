@@ -35,12 +35,31 @@ import Testing
         enum Failure: Error { case notCreated }
     }
 
+    @Test func asksBeforeDeletingOnlyWithASelection() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la")
+        fixture.model.reload()
+        #expect(!fixture.model.asksBeforeDeletingSelected)
+        fixture.model.select(id)
+        #expect(fixture.model.asksBeforeDeletingSelected)
+        #expect(fixture.model.shown.count == 1)
+    }
+
+    @Test func asksNothingForASnippetTheFiltersHide() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la")
+        fixture.model.reload()
+        fixture.model.select(id)
+        fixture.model.query.language = .sql
+        #expect(!fixture.model.asksBeforeDeletingSelected)
+    }
+
     @Test func startsEmptyAndExplainsIt() throws {
         let fixture = try Fixture()
         fixture.model.reload()
         #expect(fixture.model.shown.isEmpty)
-        #expect(fixture.model.countText == "0 Snippets")
-        #expect(fixture.model.emptySelectionMessage.hasPrefix("Noch keine Snippets."))
+        #expect(fixture.model.countText == "0 snippets")
+        #expect(fixture.model.emptySelectionMessage.hasPrefix("No snippets yet."))
     }
 
     @Test func listsEverySnippetAndCountsThem() throws {
@@ -49,7 +68,7 @@ import Testing
         try fixture.add("SELECT 1;", .sql)
         fixture.model.reload()
         #expect(fixture.model.shown.count == 2)
-        #expect(fixture.model.countText == "2 Snippets")
+        #expect(fixture.model.countText == "2 snippets")
     }
 
     @Test func filtersByLanguageAndText() throws {
@@ -59,13 +78,13 @@ import Testing
         fixture.model.reload()
         fixture.model.query.language = .sql
         #expect(fixture.model.shown.map(\.language) == [.sql])
-        #expect(fixture.model.countText == "1 von 2 Snippets")
+        #expect(fixture.model.countText == "1 of 2 snippets")
         fixture.model.query.language = nil
         fixture.model.query.text = "users"
         #expect(fixture.model.shown.count == 1)
         fixture.model.query.text = "gibtesnicht"
         #expect(fixture.model.shown.isEmpty)
-        #expect(fixture.model.emptySelectionMessage == "Kein Snippet passt zu den Filtern.")
+        #expect(fixture.model.emptySelectionMessage == "No snippet matches the filters.")
     }
 
     @Test func aTopicThatVanishesWithTheLanguageIsDropped() throws {
@@ -132,9 +151,9 @@ import Testing
         let second = try fixture.add("echo zwei")
         fixture.model.reload()
         fixture.model.select(first)
-        fixture.model.commentDraft = "Notiz"
+        fixture.model.commentDraft = "Note"
         fixture.model.commitComment()
-        #expect(try fixture.store.snippet(id: first)?.comment == "Notiz")
+        #expect(try fixture.store.snippet(id: first)?.comment == "Note")
         fixture.model.commentDraft = "Noch eine"
         fixture.model.select(second)
         #expect(try fixture.store.snippet(id: first)?.comment == "Noch eine")
@@ -170,7 +189,7 @@ import Testing
         let fixture = try Fixture()
         fixture.model.reload()
         #expect(
-            fixture.model.create(text: "  ", language: .shell, comment: "") == "Der Text ist leer.")
+            fixture.model.create(text: "  ", language: .shell, comment: "") == "The text is empty.")
         #expect(fixture.model.all.isEmpty)
     }
 
@@ -180,7 +199,7 @@ import Testing
         fixture.model.reload()
         #expect(fixture.model.create(text: "ls -la", language: .shell, comment: "") == nil)
         #expect(fixture.model.selectedID == id)
-        #expect(fixture.model.notice == "Zu einem bestehenden Snippet hinzugefügt.")
+        #expect(fixture.model.notice == "Added to an existing snippet.")
         #expect(fixture.model.all.count == 1)
     }
 
@@ -193,7 +212,7 @@ import Testing
                 text: "cd /Users/ben/projekt && make", language: .shell, comment: "") == nil)
         fixture.model.select(id)
         #expect(fixture.model.variants.count == 2)
-        fixture.model.variantIndex = 1
+        fixture.model.selectedVariantID = fixture.model.variants[1].id
         #expect(fixture.model.displayedText == fixture.model.variants[1].text)
         #expect(!fixture.model.variantTitle(at: 1).isEmpty)
     }
@@ -204,12 +223,13 @@ import Testing
         _ = fixture.model.create(
             text: "cd /Users/ben/projekt && make", language: .shell, comment: "")
         fixture.model.select(id)
-        fixture.model.variantIndex = 1
-        fixture.model.commentDraft = "Notiz"
+        let chosen = try #require(fixture.model.variants.last?.id)
+        fixture.model.selectedVariantID = chosen
+        fixture.model.commentDraft = "Note"
         fixture.model.commitComment()
-        #expect(fixture.model.variantIndex == 1)
-        #expect(fixture.model.commentDraft == "Notiz")
-        #expect(try fixture.store.snippet(id: id)?.comment == "Notiz")
+        #expect(fixture.model.selectedVariantID == chosen)
+        #expect(fixture.model.commentDraft == "Note")
+        #expect(try fixture.store.snippet(id: id)?.comment == "Note")
     }
 
     @Test func aPendingCommentGoesToItsSnippetWhenAFilterHidesIt() throws {
@@ -241,9 +261,9 @@ import Testing
         try fixture.add("zebra --help")
         fixture.model.reload()
         fixture.model.select(first)
-        fixture.model.commentDraft = "Notiz"
+        fixture.model.commentDraft = "Note"
         fixture.model.setSort(.title, ascending: false)
-        #expect(try fixture.store.snippet(id: first)?.comment == "Notiz")
+        #expect(try fixture.store.snippet(id: first)?.comment == "Note")
         #expect(fixture.model.selectedID == first)
     }
 
@@ -264,9 +284,9 @@ import Testing
         let broken = try fixture.add("echo \"abc")
         fixture.model.reload()
         fixture.model.select(valid)
-        #expect(fixture.model.infoLine.hasPrefix("✓ Syntax gültig"))
+        #expect(fixture.model.infoLine.hasPrefix("✓ Syntax valid"))
         fixture.model.select(broken)
-        #expect(fixture.model.infoLine.hasPrefix("✗ Syntax ungültig"))
+        #expect(fixture.model.infoLine.hasPrefix("✗ Syntax invalid"))
     }
 
     @Test func syntaxCheckIsSeparateFromTheDetailLine() throws {
@@ -346,7 +366,7 @@ import Testing
         fixture.model.reload()
         fixture.model.select(id)
         #expect(fixture.model.infoLine.contains("Shell"))
-        #expect(fixture.model.infoLine.contains("von Hand hinzugefügt"))
+        #expect(fixture.model.infoLine.contains("added by hand"))
     }
 
     // MARK: - Editing
@@ -357,7 +377,9 @@ import Testing
         fixture.model.reload()
         fixture.model.select(id)
 
-        #expect(fixture.model.saveEditedText("ls -la /tmp/b") == nil)
+        #expect(
+            fixture.model.saveEditedText(
+                "ls -la /tmp/b", ofVariant: fixture.model.selectedVariantID) == nil)
 
         #expect(fixture.model.selectedID == id)
         #expect(fixture.model.displayedText == "ls -la /tmp/b")
@@ -369,7 +391,9 @@ import Testing
         fixture.model.reload()
         fixture.model.select(id)
 
-        #expect(fixture.model.saveEditedText("   ") == "Der Text ist leer.")
+        #expect(
+            fixture.model.saveEditedText("   ", ofVariant: fixture.model.selectedVariantID)
+                == "The text is empty.")
         #expect(fixture.model.displayedText == "ls -la /tmp/a")
     }
 
@@ -382,10 +406,11 @@ import Testing
         fixture.model.reload()
         fixture.model.select(id)
         try #require(fixture.model.variants.count == 2)
-        fixture.model.variantIndex = 1
+        let chosen = fixture.model.variants[1].id
+        fixture.model.selectedVariantID = chosen
         let kept = fixture.model.variants[0].text
 
-        #expect(fixture.model.saveEditedText("ls -la /tmp/c") == nil)
+        #expect(fixture.model.saveEditedText("ls -la /tmp/c", ofVariant: chosen) == nil)
 
         #expect(fixture.model.variants.map(\.text).contains(kept))
         #expect(fixture.model.variants.map(\.text).contains("ls -la /tmp/c"))
@@ -402,12 +427,137 @@ extension SnippetsModelTests {
 
         let labels = fixture.model.detailFacts.map(\.label)
 
-        #expect(labels.prefix(4) == ["Angelegt", "Zuletzt genutzt", "Häufigkeit", "Herkunft"])
+        #expect(labels.prefix(4) == ["Created", "Last used", "Frequency", "Origin"])
         #expect(fixture.model.detailFacts.allSatisfy { !$0.value.isEmpty })
     }
 
     @Test func withoutASelectionThereAreNoFacts() throws {
         let fixture = try Fixture()
         #expect(fixture.model.detailFacts.isEmpty)
+    }
+}
+
+// MARK: - The chosen variant
+
+extension SnippetsModelTests {
+    /// Texts of one structure, so they are variants of one snippet; the last one is the newest.
+    @MainActor private func selectedSnippet(
+        withTexts texts: [String], in fixture: Fixture
+    ) throws -> Int64 {
+        let id = try fixture.add(try #require(texts.first))
+        for text in texts.dropFirst() { try addVariant(text, to: fixture) }
+        fixture.model.reload()
+        fixture.model.select(id)
+        return id
+    }
+
+    @MainActor private func addVariant(_ text: String, to fixture: Fixture) throws {
+        _ = try fixture.store.add(text: text, language: .shell, origin: .auto, appName: nil)
+    }
+
+    private func texts(of id: Int64, in fixture: Fixture) throws -> [String] {
+        try fixture.store.variants(of: id).map(\.text).sorted()
+    }
+
+    @Test(arguments: [
+        (["ls -la /tmp/a"], true), (["ls -la /tmp/a"], false),
+        (["ls -la /tmp/a", "ls -la /tmp/b"], true), (["ls -la /tmp/a", "ls -la /tmp/b"], false),
+    ])
+    func savingChangesOnlyTheEditedVariantWhenANewOneArrived(
+        initial: [String], reloads: Bool
+    ) throws {
+        let fixture = try Fixture()
+        let id = try selectedSnippet(withTexts: initial, in: fixture)
+        let edited = fixture.model.selectedVariantID
+        let editedText = fixture.model.displayedText
+
+        try addVariant("ls -la /tmp/new", to: fixture)
+        if reloads { fixture.model.reload() }
+        #expect(fixture.model.selectedVariantID == edited)
+        #expect(fixture.model.displayedText == editedText)
+
+        #expect(fixture.model.saveEditedText("ls -la /tmp/edited", ofVariant: edited) == nil)
+
+        let untouched = initial.filter { $0 != editedText }
+        #expect(
+            try texts(of: id, in: fixture)
+                == (untouched + ["ls -la /tmp/edited", "ls -la /tmp/new"]).sorted())
+        #expect(fixture.model.selectedVariantID == edited)
+        #expect(fixture.model.displayedText == "ls -la /tmp/edited")
+    }
+
+    @Test func selectingTheSelectedSnippetAgainKeepsTheChosenVariant() throws {
+        let fixture = try Fixture()
+        let id = try selectedSnippet(
+            withTexts: ["ls -la /tmp/a", "ls -la /tmp/b"], in: fixture)
+        let older = try #require(fixture.model.variants.last)
+        fixture.model.selectedVariantID = older.id
+
+        // What a double click and the context menu do before they act.
+        fixture.model.select(id)
+        fixture.model.copySelected()
+
+        #expect(fixture.model.selectedVariantID == older.id)
+        #expect(fixture.pasteboard.string(forType: .string) == older.text)
+    }
+
+    @Test func selectingTheSelectedSnippetAgainStillSavesTheComment() throws {
+        let fixture = try Fixture()
+        let id = try selectedSnippet(withTexts: ["ls -la /tmp/a"], in: fixture)
+        fixture.model.commentDraft = "Note"
+
+        fixture.model.select(id)
+
+        #expect(try fixture.store.snippet(id: id)?.comment == "Note")
+        #expect(fixture.model.commentDraft == "Note")
+    }
+
+    @Test func anotherSnippetStartsAtItsNewestVariant() throws {
+        let fixture = try Fixture()
+        let first = try selectedSnippet(
+            withTexts: ["ls -la /tmp/a", "ls -la /tmp/b"], in: fixture)
+        fixture.model.selectedVariantID = fixture.model.variants.last?.id
+        let other = try fixture.add("echo hallo")
+        fixture.model.reload()
+
+        fixture.model.select(other)
+        #expect(fixture.model.displayedText == "echo hallo")
+        fixture.model.select(first)
+
+        #expect(fixture.model.selectedVariantID == fixture.model.variants.first?.id)
+        #expect(fixture.model.displayedText == "ls -la /tmp/b")
+    }
+
+    @Test func aSingleTextHasAVariantIDButNoVariantsToChooseFrom() throws {
+        let fixture = try Fixture()
+        let id = try selectedSnippet(withTexts: ["ls -la /tmp/a"], in: fixture)
+
+        #expect(fixture.model.variants.isEmpty)
+        #expect(fixture.model.selectedVariantID == (try fixture.store.variants(of: id).first?.id))
+    }
+
+    @Test func aReloadShowsATextChangedElsewhere() throws {
+        let fixture = try Fixture()
+        _ = try selectedSnippet(withTexts: ["ls -la /tmp/a"], in: fixture)
+        let variantID = try #require(fixture.model.selectedVariantID)
+        _ = try SnippetCreator(store: fixture.store).editText(
+            ofVariant: variantID, to: "ls -la /tmp/z")
+
+        fixture.model.reload()
+
+        #expect(fixture.model.displayedText == "ls -la /tmp/z")
+    }
+
+    @Test(arguments: [Int64?.none, Int64?.some(999_999)])
+    func savingAMissingVariantChangesNoOther(variantID: Int64?) throws {
+        let fixture = try Fixture()
+        let id = try selectedSnippet(
+            withTexts: ["ls -la /tmp/a", "ls -la /tmp/b"], in: fixture)
+
+        #expect(
+            fixture.model.saveEditedText("ls -la /tmp/c", ofVariant: variantID)
+                == "The snippet no longer exists.")
+
+        #expect(try texts(of: id, in: fixture) == ["ls -la /tmp/a", "ls -la /tmp/b"])
     }
 }

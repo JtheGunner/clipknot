@@ -13,12 +13,15 @@ enum LegacyKeychainExplanation {
         UserDefaults.standard.set(true, forKey: shownKey)
         DispatchQueue.main.sync {
             let alert = NSAlert()
-            alert.messageText = "\(AppInfo.name) übernimmt Ihre Daten von Clipkeep"
-            alert.informativeText =
-                "macOS kann gleich mehrmals nach Ihrem Schlüsselbund-Passwort fragen, weil der "
-                + "Datenbankschlüssel und die geparkten Geheimnisse noch für Clipkeep freigegeben "
-                + "sind. Bitte erlauben Sie den Zugriff, am besten mit «Immer erlauben»."
-            alert.addButton(withTitle: "Weiter")
+            alert.messageText = String(
+                localized: "\(AppInfo.name) takes over your data from Clipkeep")
+            alert.informativeText = String(
+                localized: """
+                    macOS may ask for your keychain password several times, because the database \
+                    key and the parked secrets are still shared with Clipkeep. Please allow \
+                    access, preferably with “Always Allow”.
+                    """)
+            alert.addButton(withTitle: String(localized: "Continue"))
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()
         }

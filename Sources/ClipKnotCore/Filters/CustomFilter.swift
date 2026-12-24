@@ -40,9 +40,10 @@ public enum FilterStep: Equatable, Sendable {
     public var title: String {
         switch self {
         case .builtIn(let filter): filter.title
-        case .prefix(let value): "Präfix «\(value)»"
+        case .prefix(let value): String(localized: "Prefix «\(value)»")
         case .suffix(let value): "Suffix «\(value)»"
-        case .replace(let find, let replacement): "Ersetzen «\(find)» durch «\(replacement)»"
+        case .replace(let find, let replacement):
+            String(localized: "Replace «\(find)» with «\(replacement)»")
         }
     }
 
@@ -95,7 +96,7 @@ extension FilterStep: Codable {
 
 /// A filter built by the user: a name, an optional group and shortcut, and the steps it runs.
 public struct CustomFilter: Equatable, Sendable, Codable, Identifiable {
-    public static let defaultGroup = "Eigene"
+    public static var defaultGroup: String { String(localized: "Custom") }
 
     public var id: UUID
     public var name: String

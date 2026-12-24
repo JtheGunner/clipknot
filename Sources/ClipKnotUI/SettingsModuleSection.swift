@@ -17,10 +17,10 @@ struct SettingsModuleSection: View {
                 Text(module.detail)
             }
         } header: {
-            Text("Modul")
+            Text("Module")
         } footer: {
             Text(
-                "Ein ausgeschaltetes Modul verschwindet aus dem Fenster, den Menüs, der Palette und den Kurzbefehlen. Seine Daten bleiben erhalten."
+                "A module that is switched off disappears from the window, the menus, the palette and the shortcuts. Its data is kept."
             )
         }
     }

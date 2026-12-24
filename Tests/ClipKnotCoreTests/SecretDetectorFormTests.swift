@@ -47,12 +47,6 @@ private struct LargeInput: Sendable, CustomTestStringConvertible {
     var testDescription: String { "\(head)\(unit.debugDescription) × \(count)\(tail)" }
 }
 
-/// The fastest of a few runs: a run slowed by other work on the machine says nothing about the code.
-private func fastest(of runs: Int = 3, _ body: () -> Void) -> Duration {
-    let clock = ContinuousClock()
-    return (0..<runs).map { _ in clock.measure(body) }.min() ?? .zero
-}
-
 /// Texts built to make a costly rule show, most by repeating a piece that opens a match and never
 /// closes it.
 private let largeInputs: [LargeInput] = [
@@ -1222,26 +1216,13 @@ private let positiveForms: [Form] = [
         #expect(detector.containsSecret(in: "mysql -p\(Fake.short)", includingEntropyTokens: false))
     }
 
-    /// A rule that works through the rest of the text at every position takes four times as long
-    /// when the text doubles; linear work takes twice as long. Comparing the two runs on the same
-    /// machine keeps the check apart from how fast that machine is.
+    /// Compares the text with one twice its size, so the check does not depend on how fast the
+    /// machine is.
     @Test(arguments: largeInputs)
     fileprivate func timeGrowsLinearlyWithTheInput(input: LargeInput) {
-        let single = input.text(times: 1)
-        guard PerformanceBudget.isEnforced else {
-            _ = detector.detect(in: single)
-            return
+        PerformanceBudget.expectLinearGrowth(from: input.text(times: 1), to: input.text(times: 2)) {
+            _ = detector.detect(in: $0)
         }
-        let double = input.text(times: 2)
-        let singleTime = fastest { _ = detector.detect(in: single) }
-        let doubleTime = fastest { _ = detector.detect(in: double) }
-
-        // A hang still fails, however the times compare.
-        #expect(doubleTime < .seconds(PerformanceBudget.limit(5)))
-        // Below this, timer and scheduling noise outweigh the work being measured.
-        guard doubleTime > .milliseconds(20) else { return }
-        #expect(
-            doubleTime / singleTime < 3, "\(singleTime) for the text, \(doubleTime) for twice it")
     }
 
     @Test(arguments: positiveForms)

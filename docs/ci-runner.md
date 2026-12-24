@@ -191,8 +191,10 @@ result. For the time a test waits for an event, use `PerformanceBudget.waitSecon
 A fixed limit depends on how fast the runner is, and GitHub-hosted runners vary: a limit with little
 room fails now and then without any change to the code. Where a test only has to show that a rule
 stays linear, measure the input and twice the input on the same machine and compare the two, as
-`SecretDetectorFormTests.timeGrowsLinearlyWithTheInput` does: linear work takes about twice as long,
-work over the rest of the text at every position four times as long.
+`PerformanceBudget.expectLinearGrowth` does: linear work takes about twice as long, work over the
+rest of the text at every position four times as long. Where the input is capped, as a snippet is
+at `SnippetFilter.Threshold.maximumBytes`, compare half the cap with all of it
+(`SnippetLanguageMixtureTests.hostileMixturesStayFast`).
 
 To repeat the measurements, build once and run one variant at a time:
 

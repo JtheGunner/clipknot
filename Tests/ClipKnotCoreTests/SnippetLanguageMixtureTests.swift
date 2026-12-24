@@ -205,17 +205,21 @@ import Testing
             "a = \"\\", "= <<~A\n", "a = `b`;\n", "(`", "{`${{\n", "a = \"b\n\"; ",
         ])
     func hostileStringsStayFast(unit: String) {
-        let long = String(
-            repeating: unit, count: SnippetFilter.Threshold.maximumBytes / unit.utf8.count)
         let line = String(
             repeating: unit.filter { $0 != "\n" },
             count: SnippetLanguageDetector.maximumLineLength / unit.utf8.count)
-        let wide = String(repeating: line + "\n", count: 60)
-        let started = Date()
+        // A text longer than a snippet may be is not looked at, so half of it is compared with all.
+        func texts(_ half: Int) -> [String] {
+            let long = String(
+                repeating: unit,
+                count: SnippetFilter.Threshold.maximumBytes / 2 * half / unit.utf8.count)
+            let wide = String(repeating: line + "\n", count: 30 * half)
+            return [long, wide, "<p>a</p>\n" + wide]
+        }
 
-        for text in [long, wide, "<p>a</p>\n" + wide] { _ = SnippetLanguageDetector.detect(text) }
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+        PerformanceBudget.expectLinearGrowth(from: texts(1), to: texts(2)) { texts in
+            for text in texts { _ = SnippetLanguageDetector.detect(text) }
+        }
     }
 
     @Test(
@@ -227,16 +231,18 @@ import Testing
             "$a = [b]", "$a = [b][b]\n",
         ])
     func hostileMixturesStayFast(unit: String) {
-        let count = (SnippetFilter.Threshold.maximumBytes - 10) / unit.utf8.count
-        let long = String(repeating: unit, count: count)
-        let nested =
-            String(repeating: "<p>", count: 5_000) + String(repeating: "</b>", count: 4_000)
-        let started = Date()
-
-        for text in [long, "<p>" + long, "<p/>\n" + long, nested] {
-            _ = SnippetLanguageDetector.detect(text)
+        // A text longer than a snippet may be is not looked at, so half of it is compared with all.
+        func texts(_ half: Int) -> [String] {
+            let count = (SnippetFilter.Threshold.maximumBytes - 10) / 2 * half / unit.utf8.count
+            let long = String(repeating: unit, count: count)
+            let nested =
+                String(repeating: "<p>", count: 2_500 * half)
+                + String(repeating: "</b>", count: 2_000 * half)
+            return [long, "<p>" + long, "<p/>\n" + long, nested]
         }
 
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+        PerformanceBudget.expectLinearGrowth(from: texts(1), to: texts(2)) { texts in
+            for text in texts { _ = SnippetLanguageDetector.detect(text) }
+        }
     }
 }

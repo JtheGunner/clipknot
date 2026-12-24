@@ -316,8 +316,26 @@ public final class SnippetsModel {
     /// every comment that failed to save once more.
     public func saveBeforeQuit() {
         dropDraftsOfDeletedSnippets()
+        dropTextEditOfDeletedSnippet()
         commitComment()
         retryFailedComments()
+    }
+
+    /// A text edit of a snippet or variant deleted past this model has nothing left to save. A
+    /// failed read keeps it.
+    private func dropTextEditOfDeletedSnippet() {
+        guard let id = textEdit?.snippetID else { return }
+        do {
+            guard try store.snippet(id: id) != nil else { return cancelTextEdit() }
+            if let variantID = textEdit?.variantID,
+                try !store.variants(of: id).contains(where: { $0.id == variantID })
+            {
+                cancelTextEdit()
+            }
+        } catch {
+            Self.logger.error(
+                "Snippet lookup failed: \(String(describing: error), privacy: .public)")
+        }
     }
 
     /// A snippet can be deleted past this model, for example from the palette. A failed read
@@ -455,6 +473,59 @@ public final class SnippetsModel {
     /// field.
     public var topicSuggestions: [String] {
         SnippetExplorer.topics(in: all, language: nil).map(\.name)
+    }
+
+    /// The text edit in progress: the snippet and variant it started on, the text it started
+    /// from and what is typed. It lives here rather than in the view so that it survives leaving
+    /// the area and closing the window, and so that quitting can count it.
+    public struct TextEdit: Equatable, Sendable {
+        public let snippetID: Int64?
+        public let variantID: Int64?
+        public let original: String
+        public var draft: String
+    }
+
+    public private(set) var textEdit: TextEdit?
+    /// Why the last save of the text edit was refused; cleared when the edit ends.
+    public private(set) var textEditError: String?
+
+    public var isEditingText: Bool { textEdit != nil }
+
+    /// Whether the edit holds typed text that differs from the text it started from.
+    public var hasUnsavedTextEdit: Bool {
+        guard let textEdit else { return false }
+        return textEdit.draft != textEdit.original
+    }
+
+    /// The text of the edit, for the text field; writing it without an edit does nothing.
+    public var textEditDraft: String {
+        get { textEdit?.draft ?? "" }
+        set { textEdit?.draft = newValue }
+    }
+
+    /// Starts editing the text of the shown snippet and variant.
+    public func startTextEdit() {
+        textEdit = TextEdit(
+            snippetID: selectedID, variantID: selectedVariantID, original: displayedText,
+            draft: displayedText)
+        textEditError = nil
+    }
+
+    /// Ends the edit and drops what was typed.
+    public func cancelTextEdit() {
+        textEdit = nil
+        textEditError = nil
+    }
+
+    /// Stores the typed text in the variant the edit started on and ends the edit; a refused
+    /// text stays in the edit with the reason in `textEditError`.
+    public func saveTextEdit() {
+        guard let textEdit else { return }
+        if let reason = saveEditedText(textEdit.draft, ofVariant: textEdit.variantID) {
+            textEditError = reason
+        } else {
+            cancelTextEdit()
+        }
     }
 
     /// Replaces the text of the variant the edit started on; no other one is ever written.

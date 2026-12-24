@@ -397,6 +397,94 @@ import Testing
         #expect(fixture.model.displayedText == "ls -la /tmp/a")
     }
 
+    @Test func aTextEditStartsFromTheShownTextAndCountsOnlyChanges() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la /tmp/a")
+        fixture.model.reload()
+        fixture.model.select(id)
+
+        fixture.model.startTextEdit()
+
+        #expect(fixture.model.isEditingText)
+        #expect(fixture.model.textEditDraft == "ls -la /tmp/a")
+        #expect(fixture.model.textEdit?.snippetID == id)
+        #expect(fixture.model.textEdit?.variantID == fixture.model.selectedVariantID)
+        #expect(!fixture.model.hasUnsavedTextEdit)
+        fixture.model.textEditDraft = "ls -la /tmp/b"
+        #expect(fixture.model.hasUnsavedTextEdit)
+        fixture.model.textEditDraft = "ls -la /tmp/a"
+        #expect(!fixture.model.hasUnsavedTextEdit)
+    }
+
+    @Test func savingATextEditStoresItAndEndsTheEdit() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la /tmp/a")
+        fixture.model.reload()
+        fixture.model.select(id)
+        fixture.model.startTextEdit()
+        fixture.model.textEditDraft = "ls -la /tmp/b"
+
+        fixture.model.saveTextEdit()
+
+        #expect(!fixture.model.isEditingText)
+        #expect(fixture.model.textEditError == nil)
+        #expect(fixture.model.displayedText == "ls -la /tmp/b")
+    }
+
+    @Test func aRefusedTextEditStaysWithTheReason() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la /tmp/a")
+        fixture.model.reload()
+        fixture.model.select(id)
+        fixture.model.startTextEdit()
+        fixture.model.textEditDraft = "   "
+
+        fixture.model.saveTextEdit()
+
+        #expect(fixture.model.isEditingText)
+        #expect(fixture.model.textEditDraft == "   ")
+        #expect(fixture.model.textEditError == "The text is empty.")
+        #expect(fixture.model.displayedText == "ls -la /tmp/a")
+    }
+
+    @Test func cancellingATextEditDropsTheTypedTextAndTheReason() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la /tmp/a")
+        fixture.model.reload()
+        fixture.model.select(id)
+        fixture.model.startTextEdit()
+        fixture.model.textEditDraft = "   "
+        fixture.model.saveTextEdit()
+
+        fixture.model.cancelTextEdit()
+
+        #expect(!fixture.model.isEditingText)
+        #expect(fixture.model.textEditError == nil)
+        #expect(fixture.model.textEditDraft == "")
+        #expect(fixture.model.displayedText == "ls -la /tmp/a")
+    }
+
+    @Test func writingTheDraftWithoutAnEditDoesNothing() throws {
+        let fixture = try Fixture()
+        fixture.model.textEditDraft = "ls"
+        #expect(!fixture.model.isEditingText)
+        #expect(!fixture.model.hasUnsavedTextEdit)
+    }
+
+    @Test func aTextEditSurvivesAReload() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la /tmp/a")
+        fixture.model.reload()
+        fixture.model.select(id)
+        fixture.model.startTextEdit()
+        fixture.model.textEditDraft = "ls -la /tmp/b"
+
+        fixture.model.reload()
+
+        #expect(fixture.model.textEditDraft == "ls -la /tmp/b")
+        #expect(fixture.model.hasUnsavedTextEdit)
+    }
+
     @Test func editingTheChosenVariantLeavesTheOthersAlone() throws {
         let fixture = try Fixture()
         let id = try fixture.add("ls -la /tmp/a")

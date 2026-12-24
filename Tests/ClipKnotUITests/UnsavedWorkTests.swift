@@ -109,11 +109,45 @@ import Testing
         #expect(fixture.saveBeforeQuit().summary == nil)
     }
 
+    @Test func anEditedSnippetTextIsCountedAndNotSaved() throws {
+        let fixture = try Fixture()
+        fixture.snippets.startTextEdit()
+        fixture.snippets.textEditDraft = "ls -la /tmp"
+
+        let unsaved = fixture.saveBeforeQuit()
+
+        #expect(unsaved == UnsavedWork(comments: 0, snippetTexts: 1, templates: 0, notes: 0))
+        #expect(unsaved.summary == "1 snippet texts")
+        #expect(fixture.snippets.selected?.text == "ls -la")
+        #expect(fixture.snippets.textEditDraft == "ls -la /tmp")
+    }
+
+    @Test func anOpenEditWithoutChangesIsNotCounted() throws {
+        let fixture = try Fixture()
+        fixture.snippets.startTextEdit()
+
+        #expect(fixture.saveBeforeQuit().summary == nil)
+    }
+
+    @Test func theTextEditOfASnippetDeletedElsewhereIsNotCounted() throws {
+        let fixture = try Fixture()
+        fixture.snippets.startTextEdit()
+        fixture.snippets.textEditDraft = "ls -la /tmp"
+        let id = try #require(fixture.snippets.selectedID)
+        _ = try SnippetStore(database: fixture.database).delete(id: id)
+
+        #expect(fixture.saveBeforeQuit().summary == nil)
+        #expect(!fixture.snippets.isEditingText)
+    }
+
     @Test func theSummaryNamesOnlyWhatIsUnsaved() {
         #expect(
             UnsavedWork(comments: 2, templates: 0, notes: 1).summary
                 == "2 snippet comments, 1 notes")
         #expect(UnsavedWork(comments: 0, templates: 3, notes: 0).summary == "3 templates")
+        #expect(
+            UnsavedWork(comments: 1, snippetTexts: 1, templates: 0, notes: 0).summary
+                == "1 snippet texts, 1 snippet comments")
     }
 
     @Test func beforeTheDatabaseIsOpenOnlyTheNoteWindowsCount() throws {

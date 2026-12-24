@@ -172,6 +172,36 @@ struct HiddenAreaTests {
         try await area.wait { (try? store.list().count) == 1 }
     }
 
+    @Test func aSnippetTextEditStaysOpenWhileTheAreaIsHidden() async throws {
+        let database = try Self.makeDatabase()
+        let store = SnippetStore(database: database)
+        guard
+            case .created(let id) = try SnippetCreator(store: store).create(
+                text: "ls -la /tmp/a", language: .shell, comment: nil)
+        else { throw HiddenAreaFailure.notCreated }
+        let model = SnippetsModel(
+            store: store, copyWriter: OwnCopyWriter(pasteboard: Self.makePasteboard()))
+        model.reload()
+        model.select(id)
+        let area = try await HostedArea(SnippetsAreaView(model: model))
+        model.startTextEdit()
+        model.textEditDraft = "ls -la /tmp/b"
+
+        try await area.show(.hidden)
+        try await area.settle()
+        try area.pressCommandS()
+        try await area.settle()
+        #expect(model.isEditingText)
+        #expect(try store.snippet(id: id)?.text == "ls -la /tmp/a")
+
+        try await area.show(.settled)
+        try await area.settle()
+        #expect(model.textEditDraft == "ls -la /tmp/b")
+        try area.pressCommandS()
+        try await area.wait { (try? store.snippet(id: id)?.text) == "ls -la /tmp/b" }
+        #expect(!model.isEditingText)
+    }
+
     @Test func aHiddenClipboardAreaDoesNotPickUpNewEntries() async throws {
         let database = try Self.makeDatabase()
         let contents = ContentStore(database: database)
@@ -267,3 +297,5 @@ struct HiddenAreaTests {
         #expect(model.query == "eins")
     }
 }
+
+private enum HiddenAreaFailure: Error { case notCreated }

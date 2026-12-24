@@ -10,10 +10,6 @@ struct SnippetsAreaView: View {
     @Bindable var model: SnippetsModel
     @State private var showsCreateSheet = false
     @State private var confirmsDeletion = false
-    @State private var isEditing = false
-    @State private var editDraft = ""
-    @State private var editError: String?
-    @State private var editTarget: EditTarget?
     @State private var topicSheetSnippet: Snippet?
     @Environment(\.areaPresence) private var presence
     @Environment(\.showsAreaToolbar) private var showsAreaToolbar
@@ -89,7 +85,11 @@ struct SnippetsAreaView: View {
         // remembers what it started on, so a menu that selects a row and then starts editing it
         // is not dropped by the selection change it caused itself.
         .onChange(of: currentTarget) {
-            if isEditing && editTarget != currentTarget { stopEditing() }
+            if let edit = model.textEdit,
+                EditTarget(snippetID: edit.snippetID, variantID: edit.variantID) != currentTarget
+            {
+                model.cancelTextEdit()
+            }
         }
     }
 
@@ -103,30 +103,10 @@ struct SnippetsAreaView: View {
         EditTarget(snippetID: model.selectedID, variantID: model.selectedVariantID)
     }
 
-    private func startEditing() {
-        editDraft = model.displayedText
-        editError = nil
-        editTarget = currentTarget
-        isEditing = true
-    }
-
-    private func stopEditing() {
-        isEditing = false
-        editError = nil
-    }
-
-    private func saveEdit() {
-        if let reason = model.saveEditedText(editDraft, ofVariant: editTarget?.variantID) {
-            editError = reason
-        } else {
-            stopEditing()
-        }
-    }
-
-    /// Saves what is typed and closes what is open. A text edit in progress is dropped.
+    /// Saves what is typed and closes what is open. A text edit in progress stays, unsaved, for
+    /// the return.
     private func leave() {
         model.commitComment()
-        stopEditing()
         showsCreateSheet = false
         topicSheetSnippet = nil
         confirmsDeletion = false
@@ -207,7 +187,7 @@ struct SnippetsAreaView: View {
         }
         EntryMenuButton(title: String(localized: "Edit"), systemImage: "pencil") {
             model.select(id)
-            startEditing()
+            model.startTextEdit()
         }
         Menu("Change language", systemImage: "chevron.left.forwardslash.chevron.right") {
             SnippetLanguageOptions { language in
@@ -218,12 +198,12 @@ struct SnippetsAreaView: View {
                         set: { _ in model.changeLanguage(of: id, to: language) }))
             }
         }
-        .disabled(isEditing)
+        .disabled(model.isEditingText)
         EntryMenuButton(title: String(localized: "Set topic …"), systemImage: "tag") {
             model.select(id)
             topicSheetSnippet = model.selected
         }
-        .disabled(isEditing)
+        .disabled(model.isEditingText)
         EntryDeleteMenuButton {
             model.select(id)
             confirmsDeletion = true
@@ -233,13 +213,15 @@ struct SnippetsAreaView: View {
     /// The buttons above the text, as in the clipboard area; they wrap when the area is narrow.
     private var actions: some View {
         WrappingLayout {
-            if isEditing {
-                Button("Cancel") { stopEditing() }
-                    .keyboardShortcut(.cancelAction)
-                Button("Save") { saveEdit() }
-                    .keyboardShortcut("s", modifiers: .command)
+            if model.isEditingText {
+                // A hidden area keeps its edit: its keys must not cancel or save it.
+                Button("Cancel") { model.cancelTextEdit() }
+                    .keyboardShortcut(presence == .hidden ? nil : .cancelAction)
+                Button("Save") { model.saveTextEdit() }
+                    .keyboardShortcut(
+                        presence == .hidden ? nil : KeyboardShortcut("s", modifiers: .command))
             } else {
-                Button("Edit", systemImage: "pencil") { startEditing() }
+                Button("Edit", systemImage: "pencil") { model.startTextEdit() }
                     .disabled(model.selected == nil)
                     .help("Edit the text of the shown snippet")
             }
@@ -304,9 +286,10 @@ struct SnippetsAreaView: View {
     }
 
     @ViewBuilder private func code(of snippet: Snippet) -> some View {
-        if isEditing {
+        if model.isEditingText {
             InputTextArea(
-                text: $editDraft, accessibilityTitle: String(localized: "Text of the snippet"),
+                text: $model.textEditDraft,
+                accessibilityTitle: String(localized: "Text of the snippet"),
                 minHeight: 140, maxHeight: .infinity)
         } else {
             ScrollView {
@@ -342,7 +325,7 @@ struct SnippetsAreaView: View {
                     title: String(localized: "Classification"), symbol: "tag", tint: .teal
                 ) {
                     SnippetClassificationRow(
-                        model: model, snippet: snippet, isDisabled: isEditing)
+                        model: model, snippet: snippet, isDisabled: model.isEditingText)
                 }
                 AreaInfoBlock(
                     title: String(localized: "Comment"), symbol: "text.bubble", tint: .orange
@@ -367,10 +350,10 @@ struct SnippetsAreaView: View {
     /// The notice of the last action and the count line.
     private var messages: some View {
         VStack(alignment: .leading, spacing: AreaSpacing.heading) {
-            if let notice = editError ?? model.notice {
+            if let notice = model.textEditError ?? model.notice {
                 HStack {
                     ToneLabel(tone: .failure, text: notice)
-                    if editError == nil, model.collidingSnippetID != nil {
+                    if model.textEditError == nil, model.collidingSnippetID != nil {
                         Button("To the existing snippet") { model.showCollidingSnippet() }
                             .font(AreaFont.detail)
                     }

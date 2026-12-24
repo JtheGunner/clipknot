@@ -321,12 +321,17 @@ public final class SnippetsModel {
         retryFailedComments()
     }
 
-    /// A text edit of a snippet deleted past this model has nothing left to save. A failed read
-    /// keeps it.
+    /// A text edit of a snippet or variant deleted past this model has nothing left to save. A
+    /// failed read keeps it.
     private func dropTextEditOfDeletedSnippet() {
         guard let id = textEdit?.snippetID else { return }
         do {
-            if try store.snippet(id: id) == nil { cancelTextEdit() }
+            guard try store.snippet(id: id) != nil else { return cancelTextEdit() }
+            if let variantID = textEdit?.variantID,
+                try !store.variants(of: id).contains(where: { $0.id == variantID })
+            {
+                cancelTextEdit()
+            }
         } catch {
             Self.logger.error(
                 "Snippet lookup failed: \(String(describing: error), privacy: .public)")

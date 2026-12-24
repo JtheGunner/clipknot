@@ -105,6 +105,15 @@ private struct OneCellTable<Cell: View>: View {
         return window.contentView.flatMap { find(in: $0) }
     }
 
+    func pressEscape() throws {
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+                charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53))
+        _ = window.performKeyEquivalent(with: event)
+    }
+
     func pressCommandS() throws {
         let event = try #require(
             NSEvent.keyEvent(
@@ -124,6 +133,14 @@ struct HiddenAreaTests {
         let database = try Database(path: path, key: Data(repeating: 7, count: 32))
         try Schema.migrator.migrate(database)
         return database
+    }
+
+    private static func addSnippet(_ text: String, to store: SnippetStore) throws -> Int64 {
+        guard
+            case .created(let id) = try SnippetCreator(store: store).create(
+                text: text, language: .shell, comment: nil)
+        else { throw HiddenAreaFailure.notCreated }
+        return id
     }
 
     private static func makePasteboard() -> NSPasteboard {
@@ -175,10 +192,7 @@ struct HiddenAreaTests {
     @Test func aSnippetTextEditStaysOpenWhileTheAreaIsHidden() async throws {
         let database = try Self.makeDatabase()
         let store = SnippetStore(database: database)
-        guard
-            case .created(let id) = try SnippetCreator(store: store).create(
-                text: "ls -la /tmp/a", language: .shell, comment: nil)
-        else { throw HiddenAreaFailure.notCreated }
+        let id = try Self.addSnippet("ls -la /tmp/a", to: store)
         let model = SnippetsModel(
             store: store, copyWriter: OwnCopyWriter(pasteboard: Self.makePasteboard()))
         model.reload()
@@ -190,8 +204,10 @@ struct HiddenAreaTests {
         try await area.show(.hidden)
         try await area.settle()
         try area.pressCommandS()
+        try area.pressEscape()
         try await area.settle()
         #expect(model.isEditingText)
+        #expect(model.textEditDraft == "ls -la /tmp/b")
         #expect(try store.snippet(id: id)?.text == "ls -la /tmp/a")
 
         try await area.show(.settled)
@@ -200,6 +216,89 @@ struct HiddenAreaTests {
         try area.pressCommandS()
         try await area.wait { (try? store.snippet(id: id)?.text) == "ls -la /tmp/b" }
         #expect(!model.isEditingText)
+    }
+
+    @Test func escapeCancelsTheEditOfTheShownArea() async throws {
+        let database = try Self.makeDatabase()
+        let store = SnippetStore(database: database)
+        let id = try Self.addSnippet("ls -la /tmp/a", to: store)
+        let model = SnippetsModel(
+            store: store, copyWriter: OwnCopyWriter(pasteboard: Self.makePasteboard()))
+        model.reload()
+        model.select(id)
+        let area = try await HostedArea(SnippetsAreaView(model: model))
+        model.startTextEdit()
+        model.textEditDraft = "ls -la /tmp/b"
+        try await area.settle()
+
+        try area.pressEscape()
+
+        try await area.wait { !model.isEditingText }
+        #expect(try store.snippet(id: id)?.text == "ls -la /tmp/a")
+    }
+
+    @Test func selectingAnotherSnippetEndsTheEdit() async throws {
+        let database = try Self.makeDatabase()
+        let store = SnippetStore(database: database)
+        let first = try Self.addSnippet("ls -la /tmp/a", to: store)
+        let second = try Self.addSnippet("git status", to: store)
+        let model = SnippetsModel(
+            store: store, copyWriter: OwnCopyWriter(pasteboard: Self.makePasteboard()))
+        model.reload()
+        model.select(first)
+        let area = try await HostedArea(SnippetsAreaView(model: model))
+        model.startTextEdit()
+        model.textEditDraft = "ls -la /tmp/b"
+        try await area.settle()
+
+        model.select(second)
+
+        try await area.wait { !model.isEditingText }
+        #expect(try store.snippet(id: first)?.text == "ls -la /tmp/a")
+    }
+
+    @Test func choosingAnotherVariantEndsTheEdit() async throws {
+        let database = try Self.makeDatabase()
+        let store = SnippetStore(database: database)
+        let id = try Self.addSnippet("ls -la /tmp/a", to: store)
+        // Same structure, so it joins as a second variant.
+        _ = try SnippetCreator(store: store).create(
+            text: "ls -la /tmp/b", language: .shell, comment: nil)
+        let model = SnippetsModel(
+            store: store, copyWriter: OwnCopyWriter(pasteboard: Self.makePasteboard()))
+        model.reload()
+        model.select(id)
+        try #require(model.variants.count == 2)
+        let area = try await HostedArea(SnippetsAreaView(model: model))
+        model.startTextEdit()
+        model.textEditDraft = "ls -la /tmp/c"
+        try await area.settle()
+
+        model.selectedVariantID = try #require(
+            model.variants.first { $0.id != model.textEdit?.variantID }?.id)
+
+        try await area.wait { !model.isEditingText }
+    }
+
+    @Test func editingAnotherRowFromItsMenuKeepsTheNewEdit() async throws {
+        let database = try Self.makeDatabase()
+        let store = SnippetStore(database: database)
+        let first = try Self.addSnippet("ls -la /tmp/a", to: store)
+        let second = try Self.addSnippet("git status", to: store)
+        let model = SnippetsModel(
+            store: store, copyWriter: OwnCopyWriter(pasteboard: Self.makePasteboard()))
+        model.reload()
+        model.select(first)
+        let area = try await HostedArea(SnippetsAreaView(model: model))
+
+        // What the row menu's Edit does: select the row, then start editing it.
+        model.select(second)
+        model.startTextEdit()
+        try await area.settle()
+
+        #expect(model.isEditingText)
+        #expect(model.textEdit?.snippetID == second)
+        #expect(model.textEditDraft == "git status")
     }
 
     @Test func aHiddenClipboardAreaDoesNotPickUpNewEntries() async throws {

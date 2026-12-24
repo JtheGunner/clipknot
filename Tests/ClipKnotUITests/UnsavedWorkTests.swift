@@ -140,6 +140,33 @@ import Testing
         #expect(!fixture.snippets.isEditingText)
     }
 
+    @Test func theTextEditOfAVariantDeletedElsewhereIsNotCounted() throws {
+        let fixture = try Fixture()
+        let store = SnippetStore(database: fixture.database)
+        guard
+            case .created(let id) = try SnippetCreator(store: store).create(
+                text: "ls -la /tmp/a", language: .shell, comment: nil)
+        else { throw FixtureFailure.notCreated }
+        // Same structure, so it joins as a second variant.
+        _ = try SnippetCreator(store: store).create(
+            text: "ls -la /tmp/b", language: .shell, comment: nil)
+        fixture.snippets.reload()
+        fixture.snippets.select(id)
+        let variants = try store.variants(of: id)
+        try #require(variants.count == 2)
+        fixture.snippets.selectedVariantID = variants[1].id
+        fixture.snippets.startTextEdit()
+        fixture.snippets.textEditDraft = "ls -la /tmp/c"
+        // As the remainder cleanup does when it merges two variants.
+        try fixture.database.write { connection in
+            try connection.execute(
+                "DELETE FROM snippet_variants WHERE id = ?", [.int(variants[1].id)])
+        }
+
+        #expect(fixture.saveBeforeQuit().summary == nil)
+        #expect(!fixture.snippets.isEditingText)
+    }
+
     @Test func theSummaryNamesOnlyWhatIsUnsaved() {
         #expect(
             UnsavedWork(comments: 2, templates: 0, notes: 1).summary
@@ -173,3 +200,5 @@ import Testing
         #expect(services.saveBeforeQuit(noteWindows: []).summary == "1 templates")
     }
 }
+
+private enum FixtureFailure: Error { case notCreated }

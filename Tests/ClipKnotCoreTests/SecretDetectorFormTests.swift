@@ -25,6 +25,84 @@ private struct Form: Sendable, CustomTestStringConvertible {
     var testDescription: String { text }
 }
 
+/// A text that repeats `unit` `count` times, between `head` and `tail`.
+private struct LargeInput: Sendable, CustomTestStringConvertible {
+    let unit: String
+    let count: Int
+    let head: String
+    let tail: String
+
+    init(_ unit: String, count: Int, after head: String = "", before tail: String = "") {
+        self.unit = unit
+        self.count = count
+        self.head = head
+        self.tail = tail
+    }
+
+    func text(times factor: Int) -> String {
+        head + String(repeating: unit, count: count * factor) + tail
+    }
+
+    /// Short and on one line, unlike the text itself.
+    var testDescription: String { "\(head)\(unit.debugDescription) × \(count)\(tail)" }
+}
+
+/// The fastest of a few runs: a run slowed by other work on the machine says nothing about the code.
+private func fastest(of runs: Int = 3, _ body: () -> Void) -> Duration {
+    let clock = ContinuousClock()
+    return (0..<runs).map { _ in clock.measure(body) }.min() ?? .zero
+}
+
+/// Texts built to make a costly rule show, most by repeating a piece that opens a match and never
+/// closes it.
+private let largeInputs: [LargeInput] = [
+    LargeInput("curl ", count: 40_000),
+    LargeInput("curl -s url ", count: 15_000),
+    LargeInput("-H x ", count: 40_000, after: "curl "),
+    LargeInput("curl \"", count: 30_000),
+    LargeInput("mysql ", count: 30_000),
+    LargeInput("\\\n", count: 60_000, after: "mysql "),
+    LargeInput("sshpass -v ", count: 15_000),
+    LargeInput("://", count: 60_000),
+    LargeInput("a://b:", count: 30_000),
+    LargeInput("a://b:c@", count: 25_000),
+    LargeInput("\"a://b:", count: 25_000),
+    LargeInput("'a://b:'$c ", count: 15_000),
+    LargeInput("--password ", count: 15_000),
+    LargeInput("identified by '", count: 12_000),
+    LargeInput("identified with a by '", count: 8_000),
+    LargeInput("create user a identified by ", count: 6_000),
+    LargeInput("grant to ", count: 20_000, before: "identified"),
+    LargeInput("password: \"a b ", count: 12_000),
+    LargeInput("password=a(", count: 15_000),
+    LargeInput("(", count: 100_000, after: "password=a"),
+    LargeInput("password=$(abcdefg ", count: 10_000),
+    LargeInput("sshpass -p '+x' ", count: 10_000),
+    LargeInput("password=a[", count: 15_000),
+    LargeInput("password=$a/", count: 15_000),
+    LargeInput("password=abcdefg1'", count: 10_000),
+    LargeInput("password=abcdefg1'('", count: 10_000),
+    LargeInput("password=a'('", count: 12_000),
+    LargeInput("password='password=abcdefg1'", count: 6_000),
+    LargeInput("password=\\\"a ", count: 12_000),
+    LargeInput("\"password=a b ", count: 12_000),
+    LargeInput("abcdefg1", count: 20_000, after: "password="),
+    LargeInput("mysql -p'a'", count: 12_000),
+    LargeInput("password=abcdefg1\\\"x ", count: 12_000),
+    LargeInput("mysql -pabc\\\"x ", count: 12_000),
+    LargeInput("?password=<x>&Ab1cdefg ", count: 8_000),
+    LargeInput("&password=<x>&Ab1cdefg", count: 8_000),
+    LargeInput("token=\"abc;d1;", count: 12_000),
+    LargeInput("token=\"abc;defgh1234\" ", count: 8_000),
+    LargeInput("mysql -p$ENV{'x ", count: 10_000),
+    LargeInput("mysql -p$ENV{'PW'} ", count: 10_000),
+    LargeInput("a://$env:b:", count: 15_000),
+    LargeInput("curl -u a\\$env:b", count: 10_000),
+    LargeInput("create user a identified by a_b_c_d ", count: 5_000),
+    // Long ordinary text: no rule may do costly work at every position.
+    LargeInput("some ordinary words in a line.\n", count: 29_000),
+]
+
 private let urlForms: [Form] = [
     Form("postgres://admin:", Fake.short, "@db.local/app"),
     Form("redis://:", Fake.mixed, "@cache:6379/0"),
@@ -1144,57 +1222,26 @@ private let positiveForms: [Form] = [
         #expect(detector.containsSecret(in: "mysql -p\(Fake.short)", includingEntropyTokens: false))
     }
 
-    @Test(arguments: [
-        String(repeating: "curl ", count: 40_000),
-        String(repeating: "curl -s url ", count: 15_000),
-        "curl " + String(repeating: "-H x ", count: 40_000),
-        String(repeating: "curl \"", count: 30_000),
-        String(repeating: "mysql ", count: 30_000),
-        "mysql " + String(repeating: "\\\n", count: 60_000),
-        String(repeating: "sshpass -v ", count: 15_000),
-        String(repeating: "://", count: 60_000),
-        String(repeating: "a://b:", count: 30_000),
-        String(repeating: "a://b:c@", count: 25_000),
-        String(repeating: "\"a://b:", count: 25_000),
-        String(repeating: "'a://b:'$c ", count: 15_000),
-        String(repeating: "--password ", count: 15_000),
-        String(repeating: "identified by '", count: 12_000),
-        String(repeating: "identified with a by '", count: 8_000),
-        String(repeating: "create user a identified by ", count: 6_000),
-        String(repeating: "grant to ", count: 20_000) + "identified",
-        String(repeating: "password: \"a b ", count: 12_000),
-        String(repeating: "password=a(", count: 15_000),
-        "password=a" + String(repeating: "(", count: 100_000),
-        String(repeating: "password=$(abcdefg ", count: 10_000),
-        String(repeating: "sshpass -p '+x' ", count: 10_000),
-        String(repeating: "password=a[", count: 15_000),
-        String(repeating: "password=$a/", count: 15_000),
-        String(repeating: "password=abcdefg1'", count: 10_000),
-        String(repeating: "password=abcdefg1'('", count: 10_000),
-        String(repeating: "password=a'('", count: 12_000),
-        String(repeating: "password='password=abcdefg1'", count: 6_000),
-        String(repeating: "password=\\\"a ", count: 12_000),
-        String(repeating: "\"password=a b ", count: 12_000),
-        "password=" + String(repeating: "abcdefg1", count: 20_000),
-        String(repeating: "mysql -p'a'", count: 12_000),
-        String(repeating: "password=abcdefg1\\\"x ", count: 12_000),
-        String(repeating: "mysql -pabc\\\"x ", count: 12_000),
-        String(repeating: "?password=<x>&Ab1cdefg ", count: 8_000),
-        String(repeating: "&password=<x>&Ab1cdefg", count: 8_000),
-        String(repeating: "token=\"abc;d1;", count: 12_000),
-        String(repeating: "token=\"abc;defgh1234\" ", count: 8_000),
-        String(repeating: "mysql -p$ENV{'x ", count: 10_000),
-        String(repeating: "mysql -p$ENV{'PW'} ", count: 10_000),
-        String(repeating: "a://$env:b:", count: 15_000),
-        String(repeating: "curl -u a\\$env:b", count: 10_000),
-        String(repeating: "create user a identified by a_b_c_d ", count: 5_000),
-        // Long ordinary text: no rule may do costly work at every position.
-        String(repeating: "some ordinary words in a line.\n", count: 29_000),
-    ])
-    func staysFastOnLargeInput(text: String) {
-        let elapsed = ContinuousClock().measure { _ = detector.detect(in: text) }
+    /// A rule that works through the rest of the text at every position takes four times as long
+    /// when the text doubles; linear work takes twice as long. Comparing the two runs on the same
+    /// machine keeps the check apart from how fast that machine is.
+    @Test(arguments: largeInputs)
+    fileprivate func timeGrowsLinearlyWithTheInput(input: LargeInput) {
+        let single = input.text(times: 1)
+        guard PerformanceBudget.isEnforced else {
+            _ = detector.detect(in: single)
+            return
+        }
+        let double = input.text(times: 2)
+        let singleTime = fastest { _ = detector.detect(in: single) }
+        let doubleTime = fastest { _ = detector.detect(in: double) }
 
-        #expect(elapsed < .seconds(PerformanceBudget.limit(1)))
+        // A hang still fails, however the times compare.
+        #expect(doubleTime < .seconds(PerformanceBudget.limit(5)))
+        // Below this, timer and scheduling noise outweigh the work being measured.
+        guard doubleTime > .milliseconds(20) else { return }
+        #expect(
+            doubleTime / singleTime < 3, "\(singleTime) for the text, \(doubleTime) for twice it")
     }
 
     @Test(arguments: positiveForms)

@@ -188,6 +188,12 @@ with `PerformanceBudget.limit(_:)`, or with `enforcedLimit(_:)` in `ClipKnotComm
 debug build both return a whole day. The debug run still checks that the test ends with the right
 result. For the time a test waits for an event, use `PerformanceBudget.waitSeconds(_:)`.
 
+A fixed limit depends on how fast the runner is, and GitHub-hosted runners vary: a limit with little
+room fails now and then without any change to the code. Where a test only has to show that a rule
+stays linear, measure the input and twice the input on the same machine and compare the two, as
+`SecretDetectorFormTests.timeGrowsLinearlyWithTheInput` does: linear work takes about twice as long,
+work over the rest of the text at every position four times as long.
+
 To repeat the measurements, build once and run one variant at a time:
 
 ```sh

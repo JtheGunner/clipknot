@@ -63,5 +63,9 @@ struct DataTransferSections: View {
                 model.retentionPrompt, confirm: model.confirmExpiringImport,
                 cancel: model.cancelExpiringImport)
         }
+        .onAreaVisit(leave: {
+            choosesFolder = false
+            choosesBackup = false
+        })
     }
 }

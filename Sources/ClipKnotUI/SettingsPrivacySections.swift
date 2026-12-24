@@ -110,5 +110,7 @@ struct SettingsSecretsSection: View {
                 }
             }
         }
+        // A kept area must not hold on to a text that was treated as a secret.
+        .onAreaVisit(leave: { exceptionText = "" })
     }
 }

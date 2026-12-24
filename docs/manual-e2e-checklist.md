@@ -61,6 +61,12 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] "Quit ClipKnot" in the menu bar menu ends the app; no process remains and the Dock icon is gone. A window minimised into the Dock keeps the Dock icon until it is closed.
 
 - [ ] Title on a cold window: close the main window (red button), then open it from the menu bar menu with "Open clipboard" (title "Clipboard"), "Open snippets" ("Snippets"), "Show all notes" ("Notes") and "Settings" ("Settings"). The title is right at once, never "Untitled". For Templates and Pasteboards, select the area in the sidebar, close the window and reopen it from the menu bar menu: it reopens on that area with its title. Import is a section of the Settings area, so it shows "Settings". Switching areas in the sidebar still changes the title.
+- [ ] Switching areas: going back to an area already visited shows it at once, with its scroll position kept; the toolbar follows just after the content and looks as before.
+- [ ] Type into a note and into a snippet comment and switch the area at once (⌘1 to ⌘6): both texts are saved.
+- [ ] Switch by keyboard (⌘1 to ⌘6, ⌘[, ⌘]) while a sheet, dialog or help popover is open: nothing stays open or reappears later, and the Bitwarden password field is empty again.
+- [ ] After switching, Delete, ⌘F, ⌘S and ⌘⇧C act on the shown area only, and hovering shows no tooltip of a hidden area.
+- [ ] Visit every area, then press <kbd>Tab</kbd> and <kbd>⇧</kbd><kbd>Tab</kbd> many times (<kbd>⌃</kbd><kbd>Tab</kbd> out of a text editor), also with keyboard navigation switched on in the system settings: the focus stays in the sidebar, the toolbar and the shown area. Typing, <kbd>Space</kbd> and <kbd>Delete</kbd> never change something in another area.
+- [ ] After visiting every area the window can still be made as small as before and resizes smoothly. A module switched off and on again leaves the sidebar and returns.
 
 ## 1c. Templates area
 

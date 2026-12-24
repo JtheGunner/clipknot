@@ -166,8 +166,12 @@ private final class HoverFillView: NSView {
 enum TableLocator {
     /// The `NSTableView` of the smallest scroll view whose frame, seen from the window, contains the
     /// probe. A probe is a background of its own table, so that one wins over any list around it.
+    ///
+    /// The main window keeps hidden areas, faded out, in the same place as the shown one. Their
+    /// tables are skipped, and a probe that is faded out itself finds nothing until it shows.
     @MainActor
     static func table(near probe: NSView, in root: NSView) -> NSTableView? {
+        guard !isFadedOut(probe) else { return nil }
         let origin = probe.convert(probe.bounds.origin, to: nil)
         var best: (table: NSTableView, area: CGFloat)?
         var stack: [NSView] = [root]
@@ -177,10 +181,16 @@ enum TableLocator {
                 continue
             }
             let frame = scroll.convert(scroll.bounds, to: nil).insetBy(dx: -2, dy: -2)
-            guard frame.contains(origin) else { continue }
+            guard frame.contains(origin), !isFadedOut(table) else { continue }
             let area = frame.width * frame.height
             if best == nil || area < best!.area { best = (table, area) }
         }
         return best?.table
+    }
+
+    /// Whether the view or one around it is hidden or fully transparent.
+    @MainActor
+    private static func isFadedOut(_ view: NSView) -> Bool {
+        sequence(first: view, next: \.superview).contains { $0.isHidden || $0.alphaValue == 0 }
     }
 }

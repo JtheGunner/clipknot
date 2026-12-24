@@ -86,5 +86,8 @@ struct SettingsRetentionSection: View {
                 "\(prompt.affected) entries that are older and neither favourited nor pinned are permanently deleted in the next maintenance run. Snippets are kept. This question is asked only once for this period."
             )
         }
+        .onAreaVisit(leave: {
+            if model.retentionPrompt != nil { model.cancelRetention() }
+        })
     }
 }

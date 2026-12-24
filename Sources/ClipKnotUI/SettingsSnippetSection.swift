@@ -15,6 +15,10 @@ struct SettingsSnippetCaptureSection: View {
             if model.services.promoter != nil { backfillRow }
             if model.services.snippets != nil { remainderRow }
         }
+        .onAreaVisit(leave: {
+            confirmsBackfill = false
+            model.cancelRemainderCleanup()
+        })
     }
 
     @ViewBuilder private var remainderRow: some View {

@@ -1232,6 +1232,49 @@ import Testing
         #expect(fixture.model.detail?.contentID == selected.row.contentID)
     }
 
+    // MARK: - Coming back to the area
+
+    @Test func aRevisitKeepsTheLoadedPagesTheSearchAndTheSelection() throws {
+        let fixture = try Fixture()
+        try fixture.copy((0..<450).map { "needle \($0)" } + ["other"], daysAgo: 1)
+        fixture.model.open()
+        fixture.model.setQuery("needle")
+        fixture.model.loadMoreEntries()
+        let selected = fixture.model.rows[300]
+        fixture.model.selectRow(selected.id)
+
+        fixture.model.revisit()
+
+        #expect(fixture.model.query == "needle")
+        #expect(fixture.model.rows.count == 400)
+        #expect(fixture.model.selectedRowID == selected.id)
+        #expect(fixture.model.detail?.contentID == selected.row.contentID)
+    }
+
+    @Test func aRevisitShowsWhatChangedWhileAway() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["alt"])
+        fixture.model.open()
+        fixture.model.setQuery("a")
+        try fixture.copy(["auch neu"])
+
+        fixture.model.revisit()
+
+        #expect(fixture.model.rows.map(\.row.title).sorted() == ["alt", "auch neu"])
+        #expect(!fixture.model.refreshIfChanged())
+    }
+
+    @Test func aRefreshKeepsTheLoadedPages() throws {
+        let fixture = try Fixture()
+        try fixture.copy((0..<450).map { "entry number \($0)" }, daysAgo: 1)
+        fixture.model.open()
+        fixture.model.loadMoreEntries()
+        try fixture.copy(["neu"])
+
+        #expect(fixture.model.refreshIfChanged())
+        #expect(fixture.model.rows.count == 400)
+    }
+
     @Test func aShortListIsNotAskedForMore() throws {
         let fixture = try Fixture()
         try fixture.copy(["one", "two"], daysAgo: 1)

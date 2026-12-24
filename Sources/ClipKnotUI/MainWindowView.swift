@@ -94,8 +94,15 @@ public struct MainWindowView: View {
         }
     }
 
-    @ViewBuilder private var area: some View {
-        switch (state.selectedArea, services.services) {
+    /// The selected area, with every visited one kept alive behind it.
+    private var area: some View {
+        KeptAreasView(selected: state.selectedArea, available: services.availableAreas) {
+            content(for: $0)
+        }
+    }
+
+    @ViewBuilder private func content(for area: AppArea) -> some View {
+        switch (area, services.services) {
         case (.templates, let services?):
             TemplatesAreaView(model: services.templates)
         case (.snippets, let services?):
@@ -111,7 +118,7 @@ public struct MainWindowView: View {
         case (.pasteboards, let services?):
             PasteboardsAreaView(model: services.pasteboards)
         default:
-            AreaPlaceholderView(area: state.selectedArea)
+            AreaPlaceholderView(area: area)
         }
     }
 }

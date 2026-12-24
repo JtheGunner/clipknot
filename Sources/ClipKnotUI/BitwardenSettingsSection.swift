@@ -43,6 +43,11 @@ struct BitwardenSettingsSection: View {
         } message: {
             Text("ClipKnot runs “brew install bitwarden-cli”. This can take a few minutes.")
         }
+        .onAreaVisit(leave: {
+            asksForPassword = false
+            masterPassword = ""
+            confirmsInstall = false
+        })
     }
 
     private var passwordSheet: some View {

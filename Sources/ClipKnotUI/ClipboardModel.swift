@@ -180,6 +180,17 @@ public final class ClipboardModel {
         reloadRows()
     }
 
+    /// Coming back to the area: the search, the filters, the loaded pages and the selection stay,
+    /// and everything shown is read again. The change fingerprint does not cover every change,
+    /// such as pinning from the palette, so this does not depend on it.
+    public func revisit() {
+        lastDeletedID = nil
+        // Mid-action nothing moves; the next poll looks again.
+        guard !isWorkingOnSecret, !isExporting else { return }
+        shownChangeToken = try? browser.changeToken()
+        refreshKeepingView()
+    }
+
     // MARK: - Keeping up with changes
 
     /// Copies, the "Kein Secret" notification action and other writers change the database while

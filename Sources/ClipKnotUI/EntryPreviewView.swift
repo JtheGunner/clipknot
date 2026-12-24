@@ -112,8 +112,13 @@ struct ClipboardContentCell: View {
 struct ClipboardDayCell: View {
     let day: Date
 
+    @Environment(\.areaClock) private var clock
+    @Environment(\.areaPresence) private var presence
+
     var body: some View {
-        Text(ClipboardFormat().dayTitle(day))
+        // As in `AreaDateCell`: drawn again on every return, so "Heute" is counted from now.
+        _ = presence
+        return Text(ClipboardFormat(now: clock.now()).dayTitle(day))
             .font(AreaFont.detail.weight(.semibold))
             .foregroundStyle(.secondary)
     }

@@ -47,6 +47,7 @@ public struct NoteView: View {
         } message: {
             Text("The note will be deleted for good.")
         }
+        .onAreaVisit(leave: { confirmsDeletion = false })
     }
 
     private var toolbar: some View {

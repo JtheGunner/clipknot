@@ -10,6 +10,9 @@ struct ClipboardAreaView: View {
     @State private var sheet: Sheet?
     @State private var choosesExportFolder = false
     @State private var asksAboutNotSecret = false
+    /// Whether this view has opened the model; later arrivals keep what is shown.
+    @State private var hasOpened = false
+    @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     private enum Sheet: Identifiable {
         case newPasteboard
@@ -35,7 +38,9 @@ struct ClipboardAreaView: View {
         } detail: {
             ClipboardDetailView(model: model, handlers: handlers)
         }
-        .toolbar { toolbar }
+        .toolbar {
+            if showsAreaToolbar { toolbar }
+        }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
         .confirmationDialog("Mark as “Not a secret”?", isPresented: $asksAboutNotSecret) {
             Button("Mark") { model.markNotSecret() }
@@ -51,14 +56,19 @@ struct ClipboardAreaView: View {
         .fileImporter(isPresented: $choosesExportFolder, allowedContentTypes: [.folder]) {
             if case .success(let url) = $0 { model.export(to: url) }
         }
-        .task {
-            model.open()
-            // Copies and other writers change the database while the area is open.
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                if !Task.isCancelled { model.refreshIfChanged() }
+        .onAreaVisit(
+            arrive: {
+                if hasOpened { model.revisit() } else { model.open() }
+                hasOpened = true
+            },
+            leave: {
+                sheet = nil
+                choosesExportFolder = false
+                asksAboutNotSecret = false
             }
-        }
+        )
+        // Copies and other writers change the database while the area is open.
+        .pollWhileAreaSettled(every: .seconds(2)) { model.refreshIfChanged() }
     }
 
     // MARK: - Actions

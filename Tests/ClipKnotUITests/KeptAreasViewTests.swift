@@ -1,0 +1,223 @@
+import AppKit
+import SwiftUI
+import Testing
+
+@testable import ClipKnotUI
+
+/// What the hosted container is told, and what its probes have seen.
+@MainActor @Observable private final class ProbeLog {
+    var selected: AppArea = .clipboard
+    var available: [AppArea] = AppArea.allCases
+    var creations: [AppArea: Int] = [:]
+    var presences: [AppArea: AreaPresence] = [:]
+    var showsToolbar: [AppArea: Bool] = [:]
+}
+
+/// A text view standing in for an area's content, identified by the area.
+private struct ProbeTextView: NSViewRepresentable {
+    let identifier: String
+    let created: () -> Void
+
+    func makeNSView(context: Context) -> NSTextView {
+        created()
+        let view = NSTextView(frame: .zero)
+        view.identifier = NSUserInterfaceItemIdentifier(identifier)
+        return view
+    }
+
+    func updateNSView(_ view: NSTextView, context: Context) {}
+}
+
+private struct AreaProbe: View {
+    let area: AppArea
+    let log: ProbeLog
+
+    @Environment(\.areaPresence) private var presence
+    @Environment(\.showsAreaToolbar) private var showsToolbar
+
+    var body: some View {
+        ProbeTextView(identifier: area.rawValue) { log.creations[area, default: 0] += 1 }
+            .onChange(of: presence, initial: true) { _, presence in
+                log.presences[area] = presence
+            }
+            .onChange(of: showsToolbar, initial: true) { _, showsToolbar in
+                log.showsToolbar[area] = showsToolbar
+            }
+    }
+}
+
+private struct HostedRoot: View {
+    let log: ProbeLog
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ProbeTextView(identifier: "sibling") {}
+                .frame(width: 100)
+            KeptAreasView(selected: log.selected, available: log.available) { area in
+                AreaProbe(area: area, log: log)
+            }
+        }
+    }
+}
+
+/// The container in a window that is never shown, starting on the clipboard.
+@MainActor private struct HostedKeptAreas {
+    let log = ProbeLog()
+    let window: NSWindow
+
+    init() async throws {
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 500, height: 300),
+            styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: HostedRoot(log: log))
+        host.sizingOptions = []
+        window.contentView = host
+        window.setContentSize(NSSize(width: 500, height: 300))
+        try await wait { log.presences[.clipboard] == .settled }
+    }
+
+    /// Selects `area` and waits until it has settled.
+    func select(_ area: AppArea) async throws {
+        log.selected = area
+        try await wait { log.presences[area] == .settled }
+    }
+
+    func textView(_ identifier: String) -> NSTextView? {
+        guard let content = window.contentView else { return nil }
+        return Self.textViews(in: content).first { $0.identifier?.rawValue == identifier }
+    }
+
+    /// Presses Tab as a user would, then moves on from `view` the way AppKit does for that key.
+    /// Returns the identifier of the view that has the focus then.
+    func tab(from view: NSView, backwards: Bool) async throws -> String? {
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: backwards ? .shift : [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "\t",
+                charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48))
+        // A window that is never shown gets no key events; this still passes the app's monitors.
+        NSApplication.shared.sendEvent(event)
+        if backwards {
+            window.selectKeyView(preceding: view)
+        } else {
+            window.selectKeyView(following: view)
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        return (window.firstResponder as? NSView)?.identifier?.rawValue
+    }
+
+    /// Lays the window out until `condition` holds, for at most a minute: other tests can hold the
+    /// main actor for seconds.
+    func wait(until condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(60)
+        repeat {
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        } while !condition() && ContinuousClock.now < deadline
+        try #require(condition())
+    }
+
+    private static func textViews(in view: NSView) -> [NSTextView] {
+        if let textView = view as? NSTextView { return [textView] }
+        return view.subviews.flatMap { textViews(in: $0) }
+    }
+}
+
+@MainActor
+@Suite("Kept areas", .serialized)
+struct KeptAreasViewTests {
+    @Test func theActionRunsAfterTheCurrentUpdateNotInside() async throws {
+        let log = ProbeLog()
+        AfterNextCommit.run { log.selected = .notes }
+        #expect(log.selected == .clipboard)
+
+        let deadline = ContinuousClock.now + .seconds(60)
+        while log.selected == .clipboard && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(log.selected == .notes)
+    }
+
+    @Test func aVisitedAreaIsCreatedOnce() async throws {
+        let hosted = try await HostedKeptAreas()
+        try await hosted.select(.notes)
+        try await hosted.select(.clipboard)
+        #expect(hosted.log.creations == [.clipboard: 1, .notes: 1])
+    }
+
+    @Test func theToolbarFollowsTheContent() async throws {
+        let hosted = try await HostedKeptAreas()
+        try await hosted.select(.notes)
+        try await hosted.wait { hosted.log.showsToolbar[.notes] == true }
+        #expect(hosted.log.showsToolbar == [.clipboard: false, .notes: true])
+        #expect(hosted.log.presences == [.clipboard: .hidden, .notes: .settled])
+    }
+
+    @Test func leavingAnAreaReleasesItsKeyboardFocus() async throws {
+        let hosted = try await HostedKeptAreas()
+        let clipboard = try #require(hosted.textView(AppArea.clipboard.rawValue))
+        try #require(hosted.window.makeFirstResponder(clipboard))
+
+        try await hosted.select(.notes)
+        #expect(hosted.window.firstResponder !== clipboard)
+    }
+
+    @Test func focusOutsideTheAreasStays() async throws {
+        let hosted = try await HostedKeptAreas()
+        let sibling = try #require(hosted.textView("sibling"))
+        try #require(hosted.window.makeFirstResponder(sibling))
+
+        try await hosted.select(.notes)
+        #expect(hosted.window.firstResponder === sibling)
+    }
+
+    @Test func aClickReachesTheShownAreaOnly() async throws {
+        let hosted = try await HostedKeptAreas()
+        try await hosted.select(.notes)
+        try await hosted.select(.clipboard)
+        let clipboard = try #require(hosted.textView(AppArea.clipboard.rawValue))
+        let content = try #require(hosted.window.contentView)
+        let centre = clipboard.convert(
+            NSPoint(x: clipboard.bounds.midX, y: clipboard.bounds.midY), to: nil)
+        let hit = content.hitTest(content.superview?.convert(centre, from: nil) ?? centre)
+        #expect(hit === clipboard)
+    }
+
+    @Test(arguments: [false, true])
+    func theTabKeyNeverReachesAHiddenArea(backwards: Bool) async throws {
+        let hosted = try await HostedKeptAreas()
+        try await hosted.select(.notes)
+        try await hosted.select(.templates)
+        try await hosted.select(.notes)
+        let shown = try #require(hosted.textView(AppArea.notes.rawValue))
+        hosted.window.recalculateKeyViewLoop()
+        try #require(hosted.window.makeFirstResponder(shown))
+
+        var focused: Set<String> = []
+        var current: NSView = shown
+        for _ in 0..<8 {
+            let identifier = try await hosted.tab(from: current, backwards: backwards)
+            focused.insert(identifier ?? "none")
+            current = try #require(hosted.window.firstResponder as? NSView)
+        }
+
+        #expect(focused == ["sibling", AppArea.notes.rawValue])
+        // The views are out of the way for the key press only.
+        for area in [AppArea.clipboard, .templates, .notes] {
+            let view = try #require(hosted.textView(area.rawValue))
+            #expect(!view.isHiddenOrHasHiddenAncestor)
+        }
+    }
+
+    @Test func aSwitchedOffAreaIsRemoved() async throws {
+        let hosted = try await HostedKeptAreas()
+        try await hosted.select(.notes)
+        try await hosted.select(.clipboard)
+        #expect(hosted.textView(AppArea.notes.rawValue) != nil)
+
+        hosted.log.available = AppArea.allCases.filter { $0 != .notes }
+        try await hosted.wait { hosted.textView(AppArea.notes.rawValue) == nil }
+        #expect(hosted.textView(AppArea.clipboard.rawValue) != nil)
+    }
+}

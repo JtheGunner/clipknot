@@ -5,6 +5,8 @@ import SwiftUI
 struct NotesAreaView: View {
     @Bindable var model: NotesAreaModel
     @State private var confirmsDeletion = false
+    @Environment(\.areaPresence) private var presence
+    @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     private typealias NoteSort = AreaTableSort<Note, NoteSortKey>
 
@@ -17,14 +19,16 @@ struct NotesAreaView: View {
             detail
         }
         .toolbar {
-            AreaToolbar(
-                search: AreaToolbarSearch(
-                    text: $model.searchText, prompt: String(localized: "Search notes")),
-                help: HelpTexts.notes,
-                actions: {
-                    Button("New note", systemImage: "plus") { model.createNote() }
-                }
-            )
+            if showsAreaToolbar {
+                AreaToolbar(
+                    search: AreaToolbarSearch(
+                        text: $model.searchText, prompt: String(localized: "Search notes")),
+                    help: HelpTexts.notes,
+                    actions: {
+                        Button("New note", systemImage: "plus") { model.createNote() }
+                    }
+                )
+            }
         }
         .confirmationDialog("Delete note?", isPresented: $confirmsDeletion) {
             Button("Delete", role: .destructive) { model.editor?.delete() }
@@ -32,11 +36,18 @@ struct NotesAreaView: View {
         } message: {
             Text("The note will be deleted for good.")
         }
-        .task { model.reload() }
+        .onAreaVisit(
+            arrive: { model.reload() },
+            leave: {
+                model.flush()
+                confirmsDeletion = false
+            }
+        )
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-        ) { _ in model.reload() }
-        .onDisappear { model.flush() }
+        ) { _ in
+            if presence != .hidden { model.reload() }
+        }
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)
         ) { _ in model.flush() }

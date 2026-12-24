@@ -36,9 +36,14 @@ struct ImportSections: View {
                 "Deletes the entries that come only from this import. Entries that existed before stay. Deleted entries are removed for good after 30 days."
             )
         }
-        .task { model.reloadImports() }
         // The text of a file can hold years of private notes; leaving the area forgets it.
-        .onDisappear { model.reset() }
+        .onAreaVisit(
+            arrive: { model.reloadImports() },
+            leave: {
+                model.reset()
+                choosesFile = false
+                removal = nil
+            })
     }
 
     // MARK: - File

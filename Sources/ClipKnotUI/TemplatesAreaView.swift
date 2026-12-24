@@ -6,6 +6,8 @@ struct TemplatesAreaView: View {
     @Bindable var model: TemplatesModel
     /// The template the open confirmation is about; nil while no deletion is asked.
     @State private var pendingDeletion: Template?
+    @Environment(\.areaPresence) private var presence
+    @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     var body: some View {
         AreaListDetail(area: "templates", isEmpty: false) {
@@ -16,14 +18,16 @@ struct TemplatesAreaView: View {
             editor
         }
         .toolbar {
-            AreaToolbar(
-                search: AreaToolbarSearch(
-                    text: $model.searchText, prompt: String(localized: "Search templates")),
-                help: HelpTexts.templatesHelp,
-                actions: {
-                    Button("New template", systemImage: "plus") { model.startNew() }
-                }
-            )
+            if showsAreaToolbar {
+                AreaToolbar(
+                    search: AreaToolbarSearch(
+                        text: $model.searchText, prompt: String(localized: "Search templates")),
+                    help: HelpTexts.templatesHelp,
+                    actions: {
+                        Button("New template", systemImage: "plus") { model.startNew() }
+                    }
+                )
+            }
         }
         .confirmationDialog(
             "Delete template?",
@@ -36,7 +40,7 @@ struct TemplatesAreaView: View {
         } message: { template in
             Text("“\(template.name)” will be deleted irrevocably.")
         }
-        .task { model.reload() }
+        .onAreaVisit(arrive: { model.reload() }, leave: { pendingDeletion = nil })
     }
 
     private var list: some View {
@@ -113,7 +117,9 @@ struct TemplatesAreaView: View {
                     Button("Discard") { model.discardDraft() }
                 }
                 Button("Save") { model.save() }
-                    .keyboardShortcut("s", modifiers: .command)
+                    .keyboardShortcut(
+                        presence == .hidden ? nil : KeyboardShortcut("s", modifiers: .command)
+                    )
                     .buttonStyle(.borderedProminent)
             }
         }

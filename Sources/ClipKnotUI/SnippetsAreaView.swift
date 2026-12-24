@@ -15,6 +15,8 @@ struct SnippetsAreaView: View {
     @State private var editError: String?
     @State private var editTarget: EditTarget?
     @State private var topicSheetSnippet: Snippet?
+    @Environment(\.areaPresence) private var presence
+    @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     var body: some View {
         AreaListDetail(area: "snippets", listShare: 0.45) {
@@ -23,32 +25,36 @@ struct SnippetsAreaView: View {
             detail
         }
         .toolbar {
-            AreaToolbar(
-                search: AreaToolbarSearch(
-                    text: $model.query.text, prompt: String(localized: "Search snippets")),
-                help: HelpTexts.snippets,
-                actions: {
-                    Button("Add snippet", systemImage: "plus") { showsCreateSheet = true }
-                        .help("Add a snippet by hand")
-                },
-                filters: {
-                    Picker("Language", selection: $model.query.language) {
-                        Text("All languages").tag(SnippetLanguage?.none)
-                        Divider()
-                        SnippetLanguageOptions {
-                            Text($0.displayName).tag(SnippetLanguage?.some($0))
+            if showsAreaToolbar {
+                AreaToolbar(
+                    search: AreaToolbarSearch(
+                        text: $model.query.text, prompt: String(localized: "Search snippets")),
+                    help: HelpTexts.snippets,
+                    actions: {
+                        Button("Add snippet", systemImage: "plus") { showsCreateSheet = true }
+                            .help("Add a snippet by hand")
+                    },
+                    filters: {
+                        Picker("Language", selection: $model.query.language) {
+                            Text("All languages").tag(SnippetLanguage?.none)
+                            Divider()
+                            SnippetLanguageOptions {
+                                Text($0.displayName).tag(SnippetLanguage?.some($0))
+                            }
                         }
-                    }
-                    .areaToolbarPicker()
-                    TopicPicker(
-                        options: model.topics.map { TopicOption(name: $0.name, count: $0.count) },
-                        selection: $model.query.topic
-                    )
-                    .areaToolbarPicker()
-                    .help(
-                        "Without a topic of its own, it is read from the text: program, table or key"
-                    )
-                })
+                        .areaToolbarPicker()
+                        TopicPicker(
+                            options: model.topics.map {
+                                TopicOption(name: $0.name, count: $0.count)
+                            },
+                            selection: $model.query.topic
+                        )
+                        .areaToolbarPicker()
+                        .help(
+                            "Without a topic of its own, it is read from the text: program, table or key"
+                        )
+                    })
+            }
         }
         .sheet(isPresented: $showsCreateSheet) { SnippetCreateSheet(model: model) }
         .sheet(item: $topicSheetSnippet) { SnippetTopicSheet(model: model, snippet: $0) }
@@ -60,16 +66,16 @@ struct SnippetsAreaView: View {
                 "The snippet is removed and not captured again automatically. You can get it back with “Save as snippet” in the clipboard."
             )
         }
-        .task { model.reload() }
+        .onAreaVisit(arrive: { model.reload() }, leave: leave)
         // Captures add snippets while the window is in the background.
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
         ) {
-            _ in model.reload()
+            _ in
+            if presence != .hidden { model.reload() }
         }
         // A comment still being typed is saved when the window closes, the app goes to the
         // background or it quits, not only when the field loses focus.
-        .onDisappear { model.commitComment() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) {
             _ in model.commitComment()
         }
@@ -115,6 +121,15 @@ struct SnippetsAreaView: View {
         } else {
             stopEditing()
         }
+    }
+
+    /// Saves what is typed and closes what is open. A text edit in progress is dropped.
+    private func leave() {
+        model.commitComment()
+        stopEditing()
+        showsCreateSheet = false
+        topicSheetSnippet = nil
+        confirmsDeletion = false
     }
 
     private var table: some View {
@@ -232,7 +247,9 @@ struct SnippetsAreaView: View {
                 .disabled(model.selected == nil)
             Button("Copy", systemImage: "doc.on.doc") { model.copySelected() }
                 .disabled(model.selected == nil)
-                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .keyboardShortcut(
+                    presence == .hidden
+                        ? nil : KeyboardShortcut("c", modifiers: [.command, .shift]))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -88,6 +88,99 @@ private func makeDatabase() throws -> Database {
         #expect(areas.templates.abbreviation == ";gr")
     }
 
+    private struct ReadFailure: Error {}
+
+    @Test func aFailedReadDoesNotLetSavingASnippetRemoveItsAbbreviation() throws {
+        let database = try makeDatabase()
+        let snippetStore = SnippetStore(database: database)
+        let expansions = TextExpansionStore(database: database)
+        guard
+            case .inserted(let id) = try snippetStore.add(
+                text: "docker ps", language: .shell, origin: .manual, appName: nil)
+        else { throw TemplateError.notFound }
+        try expansions.set(";dp", for: .snippet(id))
+        let model = SnippetsModel(store: snippetStore, expansions: expansions)
+        model.listAbbreviations = { throw ReadFailure() }
+        model.reload()
+        #expect(model.abbreviations[id] == nil)
+
+        // The sheet starts empty, and saving it unchanged keeps the stored abbreviation.
+        #expect(model.setAbbreviation("", ofSnippet: id))
+
+        #expect(try expansions.abbreviation(for: .snippet(id)) == ";dp")
+    }
+
+    @Test func aFailedReadKeepsTheSnippetAbbreviationsAsLastRead() throws {
+        let areas = try Areas()
+        #expect(areas.snippets.setAbbreviation(";dp", ofSnippet: areas.snippetID))
+        areas.snippets.listAbbreviations = { throw ReadFailure() }
+
+        areas.snippets.reload()
+
+        #expect(areas.snippets.abbreviations[areas.snippetID] == ";dp")
+        #expect(areas.snippets.setAbbreviation(" ;dp ", ofSnippet: areas.snippetID))
+        #expect(try areas.expansions.abbreviation(for: .snippet(areas.snippetID)) == ";dp")
+    }
+
+    @Test func aFailedReadDoesNotLetSavingATemplateRemoveItsAbbreviation() throws {
+        let database = try makeDatabase()
+        let store = TemplateStore(database: database)
+        let expansions = TextExpansionStore(database: database)
+        let template = try store.add(name: "Gruss", body: "Hallo")
+        try expansions.set(";gr", for: .template(template.id))
+        let model = TemplatesModel(
+            store: store, expansions: expansions, list: { try store.list() },
+            listAbbreviations: { throw ReadFailure() })
+        model.reload()
+        model.select(template.id)
+        #expect(model.abbreviation.isEmpty)
+        model.body = "Hallo Welt"
+
+        model.save()
+
+        #expect(model.message == nil)
+        #expect(try store.list().first?.body == "Hallo Welt")
+        #expect(try expansions.abbreviation(for: .template(template.id)) == ";gr")
+    }
+
+    @Test func aChangedTemplateAbbreviationIsSavedEvenAfterAFailedRead() throws {
+        let database = try makeDatabase()
+        let store = TemplateStore(database: database)
+        let expansions = TextExpansionStore(database: database)
+        let template = try store.add(name: "Gruss", body: "Hallo")
+        try expansions.set(";gr", for: .template(template.id))
+        let model = TemplatesModel(
+            store: store, expansions: expansions, list: { try store.list() },
+            listAbbreviations: { throw ReadFailure() })
+        model.reload()
+        model.select(template.id)
+        model.abbreviation = ";hi"
+
+        model.save()
+
+        #expect(try expansions.abbreviation(for: .template(template.id)) == ";hi")
+        #expect(model.subtitle(of: template.id) == "Abbreviation ;hi")
+    }
+
+    @Test func anAbbreviationAloneMakesATemplateDraftUnsavedAndStaysWithIt() throws {
+        let areas = try Areas()
+        let first = try areas.templateStore.add(name: "A", body: "eins")
+        let second = try areas.templateStore.add(name: "B", body: "zwei")
+        areas.templates.reload()
+        areas.templates.select(first.id)
+
+        areas.templates.abbreviation = ";aa"
+        #expect(areas.templates.hasUnsavedDraft)
+        areas.templates.select(second.id)
+        #expect(areas.templates.abbreviation.isEmpty)
+        #expect(areas.templates.subtitle(of: first.id) == "Not saved")
+        areas.templates.select(first.id)
+
+        #expect(areas.templates.abbreviation == ";aa")
+        areas.templates.save()
+        #expect(areas.templates.subtitle(of: first.id) == "Abbreviation ;aa")
+    }
+
     @Test func aTemplateWithAConflictingAbbreviationIsNotSaved() throws {
         let areas = try Areas()
         #expect(areas.snippets.setAbbreviation(";dp", ofSnippet: areas.snippetID))

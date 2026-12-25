@@ -47,6 +47,8 @@ public final class SnippetsModel {
     private let creator: SnippetCreator
     private let copyWriter: OwnCopyWriter
     private let expansions: TextExpansionStore?
+    /// Reads every abbreviation; replaceable so a failing read can be tested.
+    var listAbbreviations: () throws -> [ExpansionOwner: String]
     private var topicByID: [Int64: String] = [:]
     /// The snippet whose comment the field shows, so an edit is saved to that snippet even if
     /// the selection has moved by the time it is committed.
@@ -87,6 +89,7 @@ public final class SnippetsModel {
     ) {
         self.store = store
         self.expansions = expansions
+        listAbbreviations = { try expansions?.abbreviations() ?? [:] }
         self.creator = creator ?? SnippetCreator(store: store)
         self.copyWriter = copyWriter
     }
@@ -472,9 +475,14 @@ public final class SnippetsModel {
     }
 
     /// Sets the abbreviation of a snippet; blank removes it. Returns whether it was taken,
-    /// otherwise `abbreviationProblem` says why.
+    /// otherwise `abbreviationProblem` says why. An unchanged abbreviation is not written: after a
+    /// failed read the sheet does not know the stored one and would remove it.
     public func setAbbreviation(_ text: String, ofSnippet id: Int64) -> Bool {
         guard let expansions else { return false }
+        guard Abbreviation.normalised(text) != abbreviations[id] ?? "" else {
+            abbreviationProblem = nil
+            return true
+        }
         do {
             abbreviationProblem = ExpansionMessages.problem(
                 of: try expansions.set(text, for: .snippet(id)))
@@ -491,16 +499,16 @@ public final class SnippetsModel {
         abbreviationProblem = nil
     }
 
+    /// A failed read keeps the abbreviations as last read: an empty table would make every stored
+    /// abbreviation look removed.
     private func loadAbbreviations() {
         do {
-            let all = try expansions?.abbreviations() ?? [:]
-            abbreviations = all.reduce(into: [:]) { result, entry in
+            abbreviations = try listAbbreviations().reduce(into: [:]) { result, entry in
                 if case .snippet(let id) = entry.key { result[id] = entry.value }
             }
         } catch {
             Self.logger.error(
                 "Loading abbreviations failed: \(String(describing: error), privacy: .public)")
-            abbreviations = [:]
         }
     }
 

@@ -40,7 +40,7 @@ struct TextInputSheet: View {
             }
             HStack {
                 Spacer()
-                Button("Abbrechen", role: .cancel) { dismiss() }
+                Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button(confirmTitle, action: submit)
                     .keyboardShortcut(.defaultAction)

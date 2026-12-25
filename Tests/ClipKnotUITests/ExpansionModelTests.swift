@@ -47,7 +47,7 @@ private func makeDatabase() throws -> Database {
 
         let snippet = try #require(areas.snippets.shown.first)
         #expect(areas.snippets.abbreviation(of: snippet) == ";dp")
-        #expect(areas.snippets.subtitle(of: snippet)?.hasPrefix("Kürzel ;dp") == true)
+        #expect(areas.snippets.subtitle(of: snippet)?.hasPrefix("Abbreviation ;dp") == true)
         #expect(areas.snippets.abbreviationProblem == nil)
     }
 
@@ -60,7 +60,7 @@ private func makeDatabase() throws -> Database {
 
         let problem = try #require(areas.snippets.abbreviationProblem)
         #expect(problem.contains("Gruss"))
-        #expect(problem.contains("«;dp»"))
+        #expect(problem.contains("“;dp”"))
         #expect(try areas.expansions.abbreviation(for: .snippet(areas.snippetID)) == nil)
     }
 
@@ -81,7 +81,7 @@ private func makeDatabase() throws -> Database {
         areas.templates.save()
 
         let template = try #require(areas.templates.templates.first)
-        #expect(areas.templates.subtitle(of: template) == "Kürzel ;gr")
+        #expect(areas.templates.subtitle(of: template.id) == "Abbreviation ;gr")
         areas.templates.startNew()
         #expect(areas.templates.abbreviation.isEmpty)
         areas.templates.select(template.id)
@@ -195,7 +195,7 @@ private func makeDatabase() throws -> Database {
         model.setExpandsAbbreviations(true)
 
         #expect(!model.expandsAbbreviations)
-        #expect(model.message?.contains("nicht gelesen") == true)
+        #expect(model.message?.contains("could not be read") == true)
         #expect(permissions.requests.isEmpty)
     }
 

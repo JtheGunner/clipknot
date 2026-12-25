@@ -137,14 +137,14 @@ import Testing
         let long = String(repeating: "x", count: 80)
         let titles = [
             SnippetExplorer.variantMenuTitle(
-                position: 1, text: long + "a", copyCount: 2, age: "vor 1 Std."),
+                position: 1, text: long + "a", copyCount: 2, age: "1 h ago"),
             SnippetExplorer.variantMenuTitle(
-                position: 2, text: long + "b", copyCount: 2, age: "vor 1 Std."),
+                position: 2, text: long + "b", copyCount: 2, age: "1 h ago"),
             SnippetExplorer.variantMenuTitle(
-                position: 3, text: "SELECT 1\nFROM a", copyCount: 0, age: "vor 1 Std."),
+                position: 3, text: "SELECT 1\nFROM a", copyCount: 0, age: "1 h ago"),
         ]
         #expect(Set(titles).count == titles.count)
         #expect(titles[0].hasPrefix("1 · "))
-        #expect(titles[2] == "3 · SELECT 1  ·  zuletzt vor 1 Std.")
+        #expect(titles[2] == "3 · SELECT 1  ·  last used 1 h ago")
     }
 }

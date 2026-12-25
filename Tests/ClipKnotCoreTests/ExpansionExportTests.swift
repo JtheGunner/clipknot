@@ -118,11 +118,11 @@ import Testing
         #expect(try target.abbreviations() == [";old"])
     }
 
-    /// A file snippet whose last variant is stored already, while an earlier one is new, reaches
-    /// the stored snippet and its abbreviation.
-    @Test(arguments: [(";new", 1), (";old", 0)])
-    func onlyAnAbbreviationDifferingFromTheStoredOneIsCounted(
-        imported: String, notImported: Int
+    /// A file snippet with a stored variant and a new one: the new variant becomes a snippet of its
+    /// own, which takes the abbreviation unless it collides with the stored snippet's.
+    @Test(arguments: [(";new", 0, [";old", ";new"]), (";old", 1, [";old"])])
+    func theNewSnippetOfAPartlyStoredOneTakesTheAbbreviation(
+        imported: String, notImported: Int, stored expected: [String]
     ) throws {
         let source = try Fixture()
         let target = try Fixture()
@@ -142,7 +142,7 @@ import Testing
 
         #expect(report.snippets == 1)
         #expect(report.abbreviationsNotImported == notImported)
-        #expect(try target.abbreviations() == [";old"])
+        #expect(try Set(target.abbreviations()) == Set(expected))
     }
 
     @Test func anInvalidAbbreviationInAnEditedFileIsDropped() throws {

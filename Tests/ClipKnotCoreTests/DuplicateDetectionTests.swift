@@ -283,11 +283,11 @@ import Testing
             bestCPUShare = max(bestCPUShare, nextWithoutLinking.cpuShare)
         }
         // The import is CPU bound, so its wall time shows up as thread CPU time. Work that ran on
-        // another thread leaves a share near zero; the bound is low so that a busy runner, which
-        // stretches wall time but not CPU time, cannot trip it.
-        #expect(bestCPUShare >= 0.2)
-        // Like every other timing budget, the ratio is only judged in release builds: a debug
-        // build on a busy runner says nothing about the cost of the search.
+        // another thread leaves a share near zero, and the ratio below would compare nothing. The
+        // bound is low because a busy runner stretches wall time but not CPU time.
+        // Like every other timing budget, both are only judged in release builds: a debug build on
+        // a busy runner says nothing about the cost of the search.
+        #expect(!PerformanceBudget.isEnforced || bestCPUShare >= 0.2)
         #expect(!PerformanceBudget.isEnforced || withLinking.seconds < withoutLinking.seconds * 1.5)
         #expect(!withLinking.links.isEmpty)
         #expect(withLinking.links.count <= DuplicateConfiguration.default.maximumLinks)

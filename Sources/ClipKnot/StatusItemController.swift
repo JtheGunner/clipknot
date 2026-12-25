@@ -47,8 +47,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
 
-        configure(clipboardItem, "Zwischenablage öffnen", "clock", #selector(openClipboard))
-        configure(snippetsItem, "Snippets öffnen", "curlybraces", #selector(openSnippets))
+        configure(
+            clipboardItem, String(localized: "Open clipboard"), "clock", #selector(openClipboard))
+        configure(
+            snippetsItem, String(localized: "Open snippets"), "curlybraces", #selector(openSnippets)
+        )
         menu.addItem(clipboardItem)
         menu.addItem(snippetsItem)
         menu.addItem(.separator())
@@ -64,17 +67,21 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         paletteSeparator.isHidden = true
         menu.addItem(paletteSeparator)
 
-        configure(newNoteItem, "Neue Notiz", "note.text.badge.plus", #selector(createNote))
-        configure(showNotesItem, "Alle Notizen anzeigen", "note.text", #selector(showAllNotes))
+        configure(
+            newNoteItem, String(localized: "New note"), "note.text.badge.plus",
+            #selector(createNote))
+        configure(
+            showNotesItem, String(localized: "Show all notes"), "note.text", #selector(showAllNotes)
+        )
         newNoteItem.isEnabled = false
         menu.addItem(newNoteItem)
         menu.addItem(showNotesItem)
         menu.addItem(notesSeparator)
 
-        configure(pauseItem, "Aufnahme pausieren", "pause", #selector(togglePause))
+        configure(pauseItem, String(localized: "Pause capturing"), "pause", #selector(togglePause))
         pauseItem.isEnabled = false
         menu.addItem(pauseItem)
-        configure(settingsItem, "Einstellungen", "gearshape", #selector(openSettings))
+        configure(settingsItem, String(localized: "Settings"), "gearshape", #selector(openSettings))
         menu.addItem(settingsItem)
 
         for item in [captureItem, pasteboardItem] {
@@ -88,7 +95,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
         let quit = NSMenuItem(
-            title: "ClipKnot beenden", action: #selector(quitApplication), keyEquivalent: "")
+            title: String(localized: "Quit ClipKnot"), action: #selector(quitApplication),
+            keyEquivalent: "")
         quit.target = self
         quit.image = Symbols.image("xmark.circle", nil)
         menu.addItem(quit)
@@ -116,7 +124,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         snippetsItem.isHidden = !(modules?.isEnabled(.snippets) ?? true)
         updatePaletteItems()
         let paused = control?.isPaused ?? false
-        pauseItem.title = paused ? "Aufnahme fortsetzen" : "Aufnahme pausieren"
+        pauseItem.title =
+            paused ? String(localized: "Resume capturing") : String(localized: "Pause capturing")
         pauseItem.image = Symbols.image(paused ? "play" : "pause", nil)
         captureItem.title = fatalProblem ?? ""
         captureItem.isEnabled = fatalProblemDetail != nil
@@ -226,7 +235,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func updateIcon() {
         guard let button = statusItem.button else { return }
         let paused = control?.isPaused ?? false
-        let description = paused ? "\(AppInfo.name) pausiert" : AppInfo.name
+        let description = paused ? String(localized: "\(AppInfo.name) paused") : AppInfo.name
         if let logo = MenuBarIcon.logo() {
             logo.accessibilityDescription = description
             button.image = logo
@@ -241,7 +250,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     /// Shown until the menu is opened again.
     private func showSaveProblem() {
-        captureItem.title = "Einstellung konnte nicht gespeichert werden"
+        captureItem.title = String(localized: "The setting could not be saved")
         captureItem.isEnabled = false
         captureItem.isHidden = false
     }
@@ -259,7 +268,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func showCaptureProblemDetail() {
         guard let detail = fatalProblemDetail else { return }
         let alert = NSAlert()
-        alert.messageText = "Aufzeichnung inaktiv"
+        alert.messageText = String(localized: "Recording inactive")
         alert.informativeText = detail
         alert.addButton(withTitle: "OK")
         NSApp.activate(ignoringOtherApps: true)

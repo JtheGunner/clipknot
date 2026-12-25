@@ -34,10 +34,16 @@ public struct TopicService: Sendable {
 
     private let database: Database
     private let configuration: TopicConfiguration
+    private let reads: ReadConnection
 
-    public init(database: Database, configuration: TopicConfiguration = .default) {
+    /// `reads` is where `topics` runs; clustering and everything else stays on the writer.
+    public init(
+        database: Database, configuration: TopicConfiguration = .default,
+        reads: ReadConnection = .writer
+    ) {
         self.database = database
         self.configuration = configuration
+        self.reads = reads
     }
 
     // MARK: - Clustering
@@ -131,7 +137,7 @@ public struct TopicService: Sendable {
                 }
                 try Self.assign(
                     document.id, to: topic,
-                    reason: reason?.text ?? "Erste Session dieses Themas",
+                    reason: reason?.text ?? String(localized: "First session of this topic"),
                     score: reason?.similarity ?? 1, locked: false, in: connection)
             }
         }
@@ -146,7 +152,7 @@ public struct TopicService: Sendable {
 
     public func topics(limit: Int = 100) throws -> [TopicSummary] {
         guard limit > 0 else { return [] }
-        return try database.read { connection in
+        return try database.read(from: reads) { connection in
             try connection.query(
                 """
                 SELECT t.id, t.label, t.keywords, t.label_is_manual,
@@ -215,7 +221,8 @@ public struct TopicService: Sendable {
             else { return false }
             let old = try Self.topicID(ofSession: sessionID, connection)
             try Self.assign(
-                sessionID, to: topicID, reason: "Manuell zugeordnet", score: 1, locked: true,
+                sessionID, to: topicID, reason: String(localized: "Assigned manually"), score: 1,
+                locked: true,
                 in: connection)
             try Self.cleanUpAndRefresh(
                 Set([old, topicID].compactMap { $0 }), connection, configuration)
@@ -234,7 +241,8 @@ public struct TopicService: Sendable {
                 "INSERT INTO topics (label, created_at) VALUES ('', ?)", [SQLValue(now)])
             let topic = connection.lastInsertRowID
             try Self.assign(
-                sessionID, to: topic, reason: "Manuell abgetrennt", score: 1, locked: true,
+                sessionID, to: topic, reason: String(localized: "Split off manually"), score: 1,
+                locked: true,
                 in: connection)
             try Self.cleanUpAndRefresh(
                 Set([old, topic].compactMap { $0 }), connection, configuration)
@@ -252,10 +260,10 @@ public struct TopicService: Sendable {
             else { return false }
             try connection.execute(
                 """
-                UPDATE sessions SET topic_id = ?, topic_locked = 1, topic_reason = 'Manuell zusammengeführt',
+                UPDATE sessions SET topic_id = ?, topic_locked = 1, topic_reason = ?,
                     topic_score = 1 WHERE topic_id = ?
                 """,
-                [.int(target), .int(source)])
+                [.int(target), .text(String(localized: "Merged manually")), .int(source)])
             // The merged topic is the user's decision, so its other sessions stay together too.
             try connection.execute(
                 "UPDATE sessions SET topic_locked = 1 WHERE topic_id = ?", [.int(target)])
@@ -494,7 +502,8 @@ public struct TopicService: Sendable {
             let stored = values + keywords.terms
             let automaticLabel =
                 values.first
-                ?? (keywords.terms.prefix(3).joined(separator: ", ").nonEmpty ?? "Thema")
+                ?? (keywords.terms.prefix(3).joined(separator: ", ").nonEmpty
+                    ?? String(localized: "Topic"))
             try connection.execute(
                 """
                 UPDATE topics SET anchor_session_id = ?, keywords = ?,

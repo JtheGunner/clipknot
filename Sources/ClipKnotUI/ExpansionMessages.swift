@@ -2,10 +2,16 @@ import ClipKnotCore
 
 /// What the areas say about abbreviations.
 enum ExpansionMessages {
-    static let rules =
-        "\(Abbreviation.minimumLength) bis \(Abbreviation.maximumLength) Zeichen ohne Leerzeichen, Gross-/Kleinschreibung zählt. Empfohlen: mit einem Sonderzeichen beginnen, z. B. «;sig»."
+    static var rules: String {
+        String(
+            localized:
+                "\(Abbreviation.minimumLength) to \(Abbreviation.maximumLength) characters without spaces, case matters. Recommended: start with a special character, for example “;sig”."
+        )
+    }
 
-    static func label(_ abbreviation: String) -> String { "Kürzel \(abbreviation)" }
+    static func label(_ abbreviation: String) -> String {
+        String(localized: "Abbreviation \(abbreviation)")
+    }
 
     /// Why an abbreviation was not taken; nil when it was.
     static func problem(of outcome: TextExpansionOutcome) -> String? {
@@ -13,28 +19,38 @@ enum ExpansionMessages {
         case .saved, .removed: nil
         case .invalid(let error): describe(error)
         case .conflict(let conflict): describe(conflict)
-        case .ownerNotFound: "Das Element existiert nicht mehr."
+        case .ownerNotFound: String(localized: "The element no longer exists.")
         }
     }
 
     static func describe(_ error: AbbreviationError) -> String {
         switch error {
         case .tooShort:
-            "Das Kürzel braucht mindestens \(Abbreviation.minimumLength) Zeichen."
+            String(
+                localized:
+                    "The abbreviation needs at least \(Abbreviation.minimumLength) characters.")
         case .tooLong:
-            "Das Kürzel darf höchstens \(Abbreviation.maximumLength) Zeichen haben."
-        case .containsWhitespace: "Das Kürzel darf keine Leerzeichen enthalten."
-        case .containsControlCharacter: "Das Kürzel enthält ein nicht tippbares Zeichen."
+            String(
+                localized:
+                    "The abbreviation can have at most \(Abbreviation.maximumLength) characters.")
+        case .containsWhitespace: String(localized: "The abbreviation cannot contain spaces.")
+        case .containsControlCharacter:
+            String(localized: "The abbreviation contains a character that cannot be typed.")
         }
     }
 
     static func describe(_ conflict: AbbreviationConflict) -> String {
-        let owner =
-            switch conflict.owner {
-            case .snippet: "vom Snippet"
-            case .template: "vom Template"
-            }
-        return
-            "Kollidiert mit dem Kürzel «\(conflict.abbreviation)» \(owner) „\(conflict.ownerTitle)“. Kürzel dürfen nicht gleich sein oder ineinander vorkommen."
+        switch conflict.owner {
+        case .snippet:
+            String(
+                localized:
+                    "Collides with the abbreviation “\(conflict.abbreviation)” of the snippet “\(conflict.ownerTitle)”. Abbreviations cannot be the same or contain each other."
+            )
+        case .template:
+            String(
+                localized:
+                    "Collides with the abbreviation “\(conflict.abbreviation)” of the template “\(conflict.ownerTitle)”. Abbreviations cannot be the same or contain each other."
+            )
+        }
     }
 }

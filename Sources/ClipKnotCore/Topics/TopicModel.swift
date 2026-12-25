@@ -67,18 +67,19 @@ public struct TopicReason: Sendable, Equatable {
     public var text: String {
         var parts: [String] = []
         let phrases = [
-            "repo": "gleiches Repo", "domain": "gleiche Domain", "ticket": "gleiches Ticket",
+            "repo": String(localized: "same repo"), "domain": String(localized: "same domain"),
+            "ticket": String(localized: "same ticket"),
         ]
         for feature in sharedFeatures {
             let pieces = feature.split(separator: ":", maxSplits: 1).map(String.init)
             if pieces.count == 2 { parts.append("\(phrases[pieces[0]] ?? pieces[0]) \(pieces[1])") }
         }
         if !sharedTerms.isEmpty {
-            parts.append("gemeinsame Begriffe: " + sharedTerms.joined(separator: ", "))
+            parts.append(String(localized: "shared terms: ") + sharedTerms.joined(separator: ", "))
         }
         let percent = Int((similarity * 100).rounded())
-        return (parts.isEmpty ? "Ähnlicher Text" : parts.joined(separator: "; "))
-            + " (Ähnlichkeit \(percent) %)"
+        return (parts.isEmpty ? String(localized: "Similar text") : parts.joined(separator: "; "))
+            + String(localized: " (similarity \(percent) %)")
     }
 }
 

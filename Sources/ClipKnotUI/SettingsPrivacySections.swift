@@ -6,22 +6,22 @@ struct SettingsIgnoringSection: View {
     @State private var newRule = ""
 
     var body: some View {
-        Section("Ignorieren") {
+        Section("Ignore") {
             ForEach(model.ignoredApps) { app in
                 HStack {
                     Text(app.name)
                     Spacer()
-                    Button("Entfernen", systemImage: "minus.circle") {
+                    Button("Remove", systemImage: "minus.circle") {
                         model.stopIgnoringApp(app.id)
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .help("„\(app.name)“ nicht mehr ignorieren")
+                    .help("Stop ignoring “\(app.name)”")
                 }
             }
-            Menu("App ignorieren …") {
+            Menu("Ignore app …") {
                 let apps = model.ignorableApps()
-                if apps.isEmpty { Text("Keine weiteren laufenden Apps") }
+                if apps.isEmpty { Text("No other running apps") }
                 ForEach(apps) { app in
                     Button(app.name) { model.ignoreApp(app.id) }
                 }
@@ -30,25 +30,31 @@ struct SettingsIgnoringSection: View {
                 HStack {
                     Text("/\(pattern)/").font(AreaFont.code)
                     Spacer()
-                    Button("Entfernen", systemImage: "minus.circle") {
+                    Button("Remove", systemImage: "minus.circle") {
                         model.removeRule(pattern)
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .help("Regel entfernen")
+                    .help("Remove rule")
                 }
             }
-            HStack {
-                InputField(text: $newRule, prompt: "Inhaltsregel, z. B. ^intern-")
+            VStack(alignment: .leading, spacing: AreaSpacing.heading) {
+                Text("Content rule")
+                HStack {
+                    InputField(
+                        text: $newRule, prompt: String(localized: "e.g. ^internal-"),
+                        accessibilityTitle: String(localized: "Content rule")
+                    )
                     .onSubmit(addRule)
-                Button("Hinzufügen", action: addRule)
-                    .disabled(newRule.isEmpty)
+                    Button("Add", action: addRule)
+                        .disabled(newRule.isEmpty)
+                }
             }
             if let ruleMessage = model.ruleMessage {
                 ToneLabel(tone: .failure, text: ruleMessage, font: AreaFont.note)
             }
             Text(
-                "Kopien, auf die eine Regel passt, werden nicht gespeichert (geprüft werden die ersten 20 000 Zeichen)."
+                "Copies matched by a rule are not stored (the first 20 000 characters are checked)."
             )
             .font(AreaFont.note).foregroundStyle(.secondary)
         }
@@ -67,30 +73,36 @@ struct SettingsSecretsSection: View {
 
     var body: some View {
         Section("Secrets") {
-            HStack {
-                InputField(
-                    text: $exceptionText, prompt: "Text, der kein Secret ist", isSecure: true)
-                Button("Als Ausnahme hinzufügen") {
-                    if model.addException(text: exceptionText) { exceptionText = "" }
+            VStack(alignment: .leading, spacing: AreaSpacing.heading) {
+                Text("Text that is not a secret")
+                HStack {
+                    InputField(
+                        text: $exceptionText, prompt: String(localized: "Enter text"),
+                        accessibilityTitle: String(localized: "Text that is not a secret"),
+                        isSecure: true)
+                    Button("Add as exception") {
+                        if model.addException(text: exceptionText) { exceptionText = "" }
+                    }
+                    .disabled(
+                        exceptionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                .disabled(exceptionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             Text(
-                "Kopien genau dieses Textes werden nicht mehr als Secret gesichert. Gespeichert wird nur ein Fingerabdruck, nie der Text."
+                "Copies of exactly this text are no longer secured as a secret. Only a fingerprint is stored, never the text."
             )
             .font(AreaFont.detail).foregroundStyle(.secondary)
             if model.exceptions.isEmpty {
-                Text("Keine Ausnahmen").foregroundStyle(.secondary)
+                Text("No exceptions").foregroundStyle(.secondary)
             }
             ForEach(model.exceptions, id: \.id) { exception in
                 HStack {
                     VStack(alignment: .leading) {
                         Text(exception.label)
-                        Text("Ausnahme entfernen: der Zwischenablage-Eintrag bleibt")
+                        Text("Remove exception: the clipboard entry stays")
                             .font(AreaFont.detail).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Ausnahme entfernen", systemImage: "minus.circle") {
+                    Button("Remove exception", systemImage: "minus.circle") {
                         model.removeException(exception.id)
                     }
                     .labelStyle(.iconOnly)
@@ -98,5 +110,7 @@ struct SettingsSecretsSection: View {
                 }
             }
         }
+        // A kept area must not hold on to a text that was treated as a secret.
+        .onAreaVisit(leave: { exceptionText = "" })
     }
 }

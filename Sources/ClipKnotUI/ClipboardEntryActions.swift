@@ -23,20 +23,21 @@ struct ClipboardEntryActions: View {
     var prepare: () -> Void = {}
 
     var body: some View {
-        Button("Kopieren", systemImage: "doc.on.doc") {
+        Button("Copy", systemImage: "doc.on.doc") {
             prepare()
             model.copySelected()
         }
         .disabled(!state.canCopy)
         Button(
-            state.isPinned ? "Lösen" : "Anheften", systemImage: state.isPinned ? "pin.slash" : "pin"
+            state.isPinned ? String(localized: "Unpin") : String(localized: "Pin"),
+            systemImage: state.isPinned ? "pin.slash" : "pin"
         ) {
             prepare()
             model.togglePinned()
         }
         .disabled(!state.hasEntry)
         Button(
-            state.isStarred ? "Markierung entfernen" : "Markieren",
+            state.isStarred ? String(localized: "Remove mark") : String(localized: "Mark"),
             systemImage: state.isStarred ? "star.slash" : "star"
         ) {
             prepare()
@@ -45,41 +46,41 @@ struct ClipboardEntryActions: View {
         .disabled(!state.hasEntry)
         if model.pasteboardsEnabled { pasteboardMenu }
         topicMenu
-        Button("Als Snippet speichern", systemImage: "chevron.left.forwardslash.chevron.right") {
+        Button("Save as snippet", systemImage: "chevron.left.forwardslash.chevron.right") {
             prepare()
             if model.saveAsSnippet() { handlers.chooseSnippetLanguage() }
         }
         .disabled(!state.canCopy)
         if model.notesEnabled {
-            Button("Als Notiz speichern", systemImage: "note.text") {
+            Button("Save as note", systemImage: "note.text") {
                 prepare()
                 model.saveAsNote()
             }
             .disabled(!state.canSaveAsNote)
         }
         if state.isImage {
-            Button("Als Datei speichern …", systemImage: "square.and.arrow.down") {
+            Button("Save as file …", systemImage: "square.and.arrow.down") {
                 prepare()
                 handlers.saveImage()
             }
         }
-        Button("Löschen", systemImage: "trash") {
+        Button("Delete", systemImage: "trash") {
             prepare()
             model.deleteSelected()
         }
         .disabled(!state.hasEntry)
         if model.lastDeletedID != nil {
-            Button("Löschen rückgängig", systemImage: "arrow.uturn.backward") { model.undoDelete() }
+            Button("Undo delete", systemImage: "arrow.uturn.backward") { model.undoDelete() }
         }
-        Button("Exportieren …", systemImage: "square.and.arrow.up", action: handlers.export)
+        Button("Export …", systemImage: "square.and.arrow.up", action: handlers.export)
             .disabled(!model.canExport)
         if state.showsSecretActions {
-            Button("Aus Bitwarden abrufen", systemImage: "key") {
+            Button("Retrieve from Bitwarden", systemImage: "key") {
                 prepare()
                 model.fetchSecret()
             }
             .disabled(model.isWorkingOnSecret)
-            Button("Kein Secret", systemImage: "lock.open") {
+            Button("Not a secret", systemImage: "lock.open") {
                 prepare()
                 handlers.confirmNotSecret()
             }
@@ -89,21 +90,21 @@ struct ClipboardEntryActions: View {
 
     /// The session and the topic of the entry: where the actions of the former sidebar live.
     private var topicMenu: some View {
-        Menu("Thema", systemImage: "tag") {
-            Button("Thema umbenennen …") {
+        Menu("Topic", systemImage: "tag") {
+            Button("Rename topic …") {
                 prepare()
                 handlers.renameTopic()
             }
-            Button("Mit anderem Thema zusammenführen …") {
+            Button("Merge with another topic …") {
                 prepare()
                 handlers.mergeTopic()
             }
             Divider()
-            Button("Session in anderes Thema verschieben …") {
+            Button("Move session to another topic …") {
                 prepare()
                 handlers.moveSession()
             }
-            Button("Eigenes Thema aus der Session machen") {
+            Button("Make the session its own topic") {
                 prepare()
                 model.splitShownSession()
             }
@@ -125,7 +126,7 @@ struct ClipboardEntryActions: View {
                         }))
             }
             if !model.pasteboardChoices.isEmpty { Divider() }
-            Button("Neues Pasteboard …") {
+            Button("New pasteboard …") {
                 prepare()
                 handlers.newPasteboard()
             }

@@ -12,20 +12,21 @@ struct NoteColorsSettingsSection: View {
             ForEach(palette.customColors) { color in
                 row(for: color)
             }
-            Button("Farbe hinzufügen", systemImage: "plus") {
+            Button("Add colour", systemImage: "plus") {
                 palette.addColor(
                     name: "", paper: NSColor(srgbRed: 1.0, green: 0.86, blue: 0.64, alpha: 1))
             }
             .disabled(!palette.canAddColor)
             .help(
                 palette.canAddColor
-                    ? "Eine eigene Notizfarbe anlegen"
-                    : "Es sind höchstens \(NoteColorLibrary.limit) eigene Farben möglich")
+                    ? String(localized: "Create a custom note colour")
+                    : String(
+                        localized: "At most \(NoteColorLibrary.limit) custom colours are possible"))
         } header: {
-            Text("Notizfarben")
+            Text("Note colours")
         } footer: {
             Text(
-                "Eigene Farben erscheinen im Farbmenü jeder Notiz, zusätzlich zu den fünf eingebauten. Der Text in Notizen bleibt dunkel. Wird eine Farbe gelöscht, erscheinen ihre Notizen gelb."
+                "Custom colours appear in the colour menu of every note, in addition to the five built-in ones. The text in notes stays dark. When a colour is deleted, its notes appear yellow."
             )
         }
     }
@@ -34,7 +35,8 @@ struct NoteColorsSettingsSection: View {
         VStack(alignment: .leading, spacing: AreaSpacing.heading / 2) {
             HStack {
                 ColorPicker(
-                    "Farbe von \(color.name)", selection: paper(of: color), supportsOpacity: false
+                    String(localized: "Colour of \(color.name)"), selection: paper(of: color),
+                    supportsOpacity: false
                 )
                 .labelsHidden()
                 TextField(
@@ -42,17 +44,17 @@ struct NoteColorsSettingsSection: View {
                     text: Binding(
                         get: { color.name },
                         set: { palette.renameColor(id: color.id, to: $0) }),
-                    prompt: Text("Eigene Farbe")
+                    prompt: Text("Custom colour")
                 )
-                Button("Löschen", systemImage: "trash", role: .destructive) {
+                Button("Delete", systemImage: "trash", role: .destructive) {
                     palette.removeColor(id: color.id)
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
-                .help("Diese Farbe löschen; ihre Notizen erscheinen gelb")
+                .help("Delete this colour; its notes appear yellow")
             }
             if color.contrastWithNoteText < NoteColorLibrary.readableContrast {
-                Text("Dunkle Farbe: der dunkle Text in Notizen ist darauf schlecht lesbar.")
+                Text("Dark colour: the dark text in notes is hard to read on it.")
                     .font(AreaFont.detail)
                     .foregroundStyle(.orange)
             }

@@ -60,14 +60,16 @@ struct EntryInfo: Equatable {
 
     init(entry: EntryDetail, imageSize: PixelSize? = nil, session: Session? = nil) {
         let format = ClipboardFormat()
-        var facts = imageSize.map { ["Grösse: \($0.label)"] } ?? []
-        facts.append("\(entry.occurrenceCount)× kopiert")
+        var facts = imageSize.map { [String(localized: "Size: \($0.label)")] } ?? []
+        facts.append(String(localized: "copied \(entry.occurrenceCount)×"))
         if !entry.flavourTypes.isEmpty {
             let names = entry.flavourTypes.map { $0 == RichFlavour.rtf ? "RTF" : "HTML" }
-            facts.append("Enthält Formatierung (\(names.joined(separator: ", "))).")
+            facts.append(
+                String(localized: "Contains formatting (\(names.joined(separator: ", ")))."))
         }
         if entry.kind == ContentKind.secret.rawValue {
-            facts.append("Gesichertes Secret: der Wert liegt im Schlüsselbund, nicht hier.")
+            facts.append(
+                String(localized: "Secured secret: the value is in the keychain, not here."))
         }
         self.facts = facts
         occurrences = entry.occurrences.map {
@@ -85,14 +87,20 @@ struct EntryInfo: Equatable {
         scoreLines = entry.score.map(format.scoreLines) ?? []
     }
 
-    private static let similarityPrefix = " (Ähnlichkeit "
+    /// The reason of a topic is stored in the language that was active when it was written, so
+    /// the ending is recognised in every language the app ships. The German form also covers
+    /// the rows written before the app was localized.
+    private static let similarityPrefixes = [" (similarity ", " (Ähnlichkeit "]
 
-    /// Splits the "(Ähnlichkeit 83 %)" ending off the stored reason of a topic.
+    /// Splits the "(similarity 83 %)" ending off the stored reason of a topic.
     static func topic(label: String, reason storedReason: String, isManual: Bool) -> Topic {
         var reason = storedReason
         var similarity: String?
         if reason.hasSuffix(")"),
-            let start = reason.range(of: similarityPrefix, options: .backwards)
+            let start =
+                similarityPrefixes
+                .compactMap({ reason.range(of: $0, options: .backwards) })
+                .max(by: { $0.lowerBound < $1.lowerBound })
         {
             similarity = String(reason[start.upperBound...].dropLast())
             reason = String(reason[..<start.lowerBound])

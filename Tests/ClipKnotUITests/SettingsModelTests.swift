@@ -140,11 +140,11 @@ import Testing
         #expect(fixture.model.notificationPermission == .denied)
         #expect(
             SettingsModel.notificationTitle(.denied)
-                == "Nicht erlaubt: Systemeinstellungen öffnen …")
+                == "Not allowed: open System Settings …")
         #expect(
             SettingsModel.notificationTitle(.notAsked)
-                == "Noch nicht erlaubt: Mitteilungen erlauben …")
-        #expect(SettingsModel.notificationTitle(.allowed) == "Erlaubt")
+                == "Not allowed yet: allow notifications …")
+        #expect(SettingsModel.notificationTitle(.allowed) == "Allowed")
     }
 
     @Test func askingForNotificationsRequestsThePermission() async {
@@ -201,7 +201,7 @@ import Testing
         #expect(fixture.model.patterns == ["^intern-"])
         #expect(fixture.model.ruleMessage == nil)
         #expect(!fixture.model.addRule("("))
-        #expect(fixture.model.ruleMessage == "Der reguläre Ausdruck ist ungültig.")
+        #expect(fixture.model.ruleMessage == "The regular expression is invalid.")
         #expect(fixture.model.patterns == ["^intern-"])
         fixture.model.removeRule("^intern-")
         #expect(fixture.model.patterns.isEmpty)
@@ -246,18 +246,19 @@ import Testing
     }
 
     @Test func automationStatesAreNamed() {
-        #expect(SettingsModel.automationTitle([:]).hasPrefix("Nicht erlaubt"))
-        #expect(SettingsModel.automationTitle(["a": .allowed]) == "Erlaubt")
-        #expect(SettingsModel.automationTitle(["a": .allowed, "b": .denied]).hasPrefix("Nicht"))
-        #expect(SettingsModel.automationTitle(["a": .notAsked]).hasPrefix("Noch nicht"))
+        #expect(SettingsModel.automationTitle([:]).hasPrefix("Not allowed"))
+        #expect(SettingsModel.automationTitle(["a": .allowed]) == "Allowed")
+        #expect(
+            SettingsModel.automationTitle(["a": .allowed, "b": .denied]).hasPrefix("Not allowed"))
+        #expect(SettingsModel.automationTitle(["a": .notAsked]).hasPrefix("Not allowed yet"))
     }
 
     @Test func aTransferReportIsPutIntoWords() {
         let done = TransferReport(transferred: 2, remaining: 0, failure: nil)
-        #expect(BitwardenSettingsModel.describe(done) == "2 Secret(s) übertragen")
+        #expect(BitwardenSettingsModel.describe(done) == "2 secret(s) transferred")
         let none = TransferReport(transferred: 0, remaining: 0, failure: nil)
-        #expect(BitwardenSettingsModel.describe(none) == "Keine Secrets zu übertragen")
+        #expect(BitwardenSettingsModel.describe(none) == "No secrets to transfer")
         let partial = TransferReport(transferred: 1, remaining: 3, failure: .offline)
-        #expect(BitwardenSettingsModel.describe(partial).contains("3 warten noch"))
+        #expect(BitwardenSettingsModel.describe(partial).contains("3 still waiting"))
     }
 }

@@ -34,12 +34,12 @@ public enum ShortcutAction: String, CaseIterable, Codable, Sendable {
     /// Shown in the settings window.
     public var title: String {
         switch self {
-        case .openPalette: "Suchpalette öffnen"
-        case .openSnippetPalette: "Snippet-Suche öffnen"
-        case .pasteNextQueued: "Nächsten Eintrag der Warteschlange einfügen"
-        case .newNote: "Neue Notiz"
-        case .pastePreviousItem: "Vorheriges Element einfügen"
-        case .pasteWithLastFilter: "Aktuellen Eintrag mit letztem Filter einfügen"
+        case .openPalette: String(localized: "Open search palette")
+        case .openSnippetPalette: String(localized: "Open snippet search")
+        case .pasteNextQueued: String(localized: "Paste next queued entry")
+        case .newNote: String(localized: "New note")
+        case .pastePreviousItem: String(localized: "Paste previous item")
+        case .pasteWithLastFilter: String(localized: "Paste current entry with last filter")
         }
     }
 

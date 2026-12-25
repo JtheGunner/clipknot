@@ -14,11 +14,11 @@ public enum ShortcutProblem: Error, Equatable, Sendable {
     public var message: String {
         switch self {
         case .needsModifier:
-            "Der Kurzbefehl braucht ⌃ oder ⌘ (oder ⌥ mit einem Buchstaben oder einer Ziffer)."
+            String(localized: "The shortcut needs ⌃ or ⌘ (or ⌥ with a letter or digit).")
         case .reservedBySystem:
-            "Diesen Kurzbefehl nutzt macOS selbst."
+            String(localized: "macOS uses this shortcut itself.")
         case .alreadyAssigned(let action):
-            "Der Kurzbefehl ist schon für «\(action.title)» belegt."
+            String(localized: "The shortcut is already assigned to “\(action.title)”.")
         }
     }
 }

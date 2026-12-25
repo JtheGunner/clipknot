@@ -28,7 +28,7 @@ final class ExpansionController {
             askFields: {
                 TemplateFormController.ask(templateName: $0, fields: $1, onKeyboardTaken: $2)
             },
-            onFailure: { notice.show("Das Kürzel wurde nicht ersetzt.") },
+            onFailure: { notice.show(String(localized: "The abbreviation was not replaced.")) },
             onError: { error in
                 // Never log typed or stored text, only the error.
                 Self.logger.error(

@@ -32,7 +32,7 @@ public struct KeyShortcut: Hashable, Codable, Sendable {
         if modifiers.contains(.option) { text += "⌥" }
         if modifiers.contains(.shift) { text += "⇧" }
         if modifiers.contains(.command) { text += "⌘" }
-        return text + (Self.keyNames[keyCode] ?? "Taste \(keyCode)")
+        return text + (Self.keyNames[keyCode] ?? String(localized: "Key \(keyCode)"))
     }
 
     /// The key as a menu key equivalent: a single lowercase character, or nil for keys such as

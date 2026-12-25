@@ -47,6 +47,9 @@ public protocol PasteSystem {
 
 /// Puts an entry on the pasteboard, returns the focus to the previous app and pastes it there.
 /// Without the Accessibility permission, or without a target, the entry is only copied.
+///
+/// A paste that starts before an earlier one on the same pasteboard has restored takes over that
+/// one's backup instead of backing up the earlier paste's content, also across instances.
 @MainActor
 public final class PasteCoordinator {
     /// How long to wait so that the run loop reports input which is still pending.

@@ -215,7 +215,7 @@ import Testing
         #expect(rows.count == 1)
         #expect(rows.first?.contentID == greeting)
         #expect(rows.first?.isSuggested == true)
-        #expect(rows.first?.subtitle.hasPrefix("Vorschlag: Ziel-App · ") == true)
+        #expect(rows.first?.subtitle.hasPrefix("Suggestion: Target app · ") == true)
         #expect(rows.first?.text == "Hello and thank you.")
     }
 

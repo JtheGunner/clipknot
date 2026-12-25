@@ -14,7 +14,7 @@ public final class LaunchAtLoginController {
     public var errorMessage: String? {
         if let failureMessage { return failureMessage }
         if service.status == .requiresApproval {
-            return "Bitte in den Systemeinstellungen unter Anmeldeobjekte erlauben"
+            return String(localized: "Please allow it in System Settings under Login Items")
         }
         return nil
     }
@@ -25,7 +25,8 @@ public final class LaunchAtLoginController {
             try service.setEnabled(service.status == .disabled)
             failureMessage = nil
         } catch {
-            failureMessage = "Autostart nicht möglich: \(error.localizedDescription)"
+            failureMessage = String(
+                localized: "Launch at login is not possible: \(error.localizedDescription)")
         }
     }
 }

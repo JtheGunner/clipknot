@@ -20,7 +20,8 @@ public protocol SecretVault: Sendable {
 /// One item means one access list: macOS asks for the login password at most once and
 /// "Always Allow" covers every secret. With an item per secret the transfer to Bitwarden
 /// prompted once per secret. The item is read once and then served from memory, so create a
-/// single instance per service and share it.
+/// single instance per service and share it. The protection is that of the database key, see
+/// `KeychainDatabaseKeyStore`: the item is not bound to this Mac.
 ///
 /// Earlier versions kept one item per secret under `legacyService`. They are moved into the
 /// consolidated item the first time the vault is used and removed afterwards.
@@ -185,7 +186,6 @@ public final class KeychainSecretVault: SecretVault, @unchecked Sendable {
         } else {
             var attributes = consolidatedQuery
             attributes[kSecValueData as String] = data
-            attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             status = SecItemAdd(attributes as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw SecretVaultError.keychain(status) }

@@ -64,15 +64,40 @@ enum AreaDateStyle {
     case relative, absolute, dayAndTime
 }
 
+/// Tells the time relative dates are counted from.
+final class AreaClock: Sendable {
+    static let system = AreaClock { Date() }
+
+    let now: @Sendable () -> Date
+
+    init(now: @escaping @Sendable () -> Date) {
+        self.now = now
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var areaClock = AreaClock.system
+}
+
 /// A date in a table column, in the secondary style.
 struct AreaDateCell: View {
     let date: Date
     var style: AreaDateStyle = .relative
 
+    @Environment(\.areaClock) private var clock
+    @Environment(\.areaPresence) private var presence
+
     var body: some View {
+        // A kept area does not rebuild its cells. Depending on the presence draws the date again
+        // on every return, so a relative one is counted from now.
+        _ = presence
+        return content
+    }
+
+    @ViewBuilder private var content: some View {
         switch style {
         case .relative:
-            Text(AreaDateFormat.relative(date)).foregroundStyle(.secondary)
+            Text(AreaDateFormat.relative(date, now: clock.now())).foregroundStyle(.secondary)
         case .absolute:
             Text(AreaDateFormat.absolute(date)).foregroundStyle(.secondary)
         case .dayAndTime:

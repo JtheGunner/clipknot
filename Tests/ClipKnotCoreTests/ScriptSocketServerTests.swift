@@ -251,7 +251,7 @@ import Testing
         let droppedAfter = client.dripUntilClosed(interval: 0.1, maximumSeconds: 3)
 
         let elapsed = try #require(droppedAfter)
-        #expect(elapsed < 1.0)
+        #expect(elapsed < PerformanceBudget.limit(1))
     }
 
     @Test(arguments: [false, true])
@@ -269,14 +269,38 @@ import Testing
         defer { next.close() }
         try next.send(try ScriptFraming.encode(ScriptRequest.filters))
         if trickle {
-            stalled.startTrickleRead(seconds: 4)
+            stalled.startTrickleRead(seconds: PerformanceBudget.waitSeconds(4))
         }
 
         let started = Date()
-        let reply = next.readReply(waitSeconds: 3)
+        // Building the large reply alone takes seconds in a debug build on a busy runner.
+        let reply = next.readReply(waitSeconds: PerformanceBudget.waitSeconds(3))
 
         #expect(reply == .filters([]))
         #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(2))
+    }
+
+    @Test func clientThatLeftBeforeItsTurnIsSkipped() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.server.start()
+
+        // The first client holds the serving slot, so the second is gone before it is accepted.
+        let first = try TestSocketClient(connectingTo: fixture.socketURL)
+        let gone = try TestSocketClient(connectingTo: fixture.socketURL)
+        try gone.send(try ScriptFraming.encode(ScriptRequest.add(text: "must not be stored")))
+        gone.close()
+        first.close()
+
+        // Replying to the second client would end this process with SIGPIPE.
+        let next = try TestSocketClient(connectingTo: fixture.socketURL)
+        defer { next.close() }
+        try next.send(try ScriptFraming.encode(ScriptRequest.filters))
+        #expect(next.readReply(waitSeconds: PerformanceBudget.waitSeconds(5)) == .filters([]))
+        let rows = try fixture.database.open().read { connection in
+            try connection.query("SELECT text FROM contents") { $0.text(0) }
+        }
+        #expect(rows.isEmpty)
     }
 
     @Test func switchedOffServerAnswersInterfaceOffWithoutCallingTheHandler() throws {

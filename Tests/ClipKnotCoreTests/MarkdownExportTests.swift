@@ -12,6 +12,13 @@ import Testing
         return calendar
     }
 
+    private func zurichDate(day: Int, hour: Int, minute: Int) throws -> Date {
+        try #require(
+            zurich.date(
+                from: DateComponents(
+                    year: 2027, month: 1, day: day, hour: hour, minute: minute)))
+    }
+
     private struct Fixture {
         let temp: TemporaryDatabase
         let database: Database
@@ -68,6 +75,51 @@ import Testing
         #expect(try exporter(fixture).export(.day(base.addingTimeInterval(10 * 86_400))) == nil)
     }
 
+    @Test func aSessionAcrossMidnightIsSplitBetweenTheDayExports() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let evening = try zurichDate(day: 15, hour: 23, minute: 50)
+        let night = try zurichDate(day: 16, hour: 0, minute: 5)
+        let later = try zurichDate(day: 16, hour: 0, minute: 20)
+        _ = try fixture.store.record(text: "before midnight", copiedAt: evening)
+        _ = try fixture.store.record(text: "after midnight", copiedAt: night)
+        _ = try fixture.store.record(text: "later at night", copiedAt: later)
+        let sessions = try SessionService(database: fixture.database).sessions()
+        #expect(sessions.count == 1)
+        let session = try #require(sessions.first)
+
+        let first = try #require(try exporter(fixture).export(.day(evening)))
+        #expect(first.fileName == "clipknot-2027-01-15.md")
+        #expect(first.entryCount == 1)
+        #expect(first.text.contains("before midnight"))
+        #expect(!first.text.contains("after midnight"))
+        #expect(!first.text.contains("later at night"))
+        #expect(first.text.contains("## 15.01.2027 23:50 – 23:50"))
+
+        let second = try #require(try exporter(fixture).export(.day(later)))
+        #expect(second.fileName == "clipknot-2027-01-16.md")
+        #expect(second.entryCount == 2)
+        #expect(!second.text.contains("before midnight"))
+        #expect(second.text.contains("after midnight"))
+        #expect(second.text.contains("later at night"))
+        #expect(second.text.contains("## 16.01.2027 00:05 – 00:20"))
+
+        let whole = try #require(try exporter(fixture).export(.session(session.id)))
+        #expect(whole.entryCount == 3)
+        #expect(whole.text.contains("## 15.01.2027 23:50 – 00:20"))
+    }
+
+    @Test func aCopyAtMidnightBelongsToTheNewDay() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let midnight = try zurichDate(day: 16, hour: 0, minute: 0)
+        _ = try fixture.store.record(text: "stroke of midnight", copiedAt: midnight)
+        let previousDay = try zurichDate(day: 15, hour: 12, minute: 0)
+        #expect(try exporter(fixture).export(.day(previousDay)) == nil)
+        let document = try #require(try exporter(fixture).export(.day(midnight)))
+        #expect(document.entryCount == 1)
+    }
+
     @Test func aTopicExportsUnderASlugOfItsLabel() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
@@ -77,14 +129,14 @@ import Testing
             now: base.addingTimeInterval(30 * 86_400))
         let topic = try #require(try TopicService(database: fixture.database).topics().first)
         let document = try #require(try exporter(fixture).export(.topic(topic.id)))
-        #expect(document.fileName == "clipknot-thema-github-com-acme-api.md")
-        #expect(document.text.hasPrefix("# Thema: \(topic.label)"))
+        #expect(document.fileName == "clipknot-topic-github-com-acme-api.md")
+        #expect(document.text.hasPrefix("# Topic: \(topic.label)"))
         #expect(try exporter(fixture).export(.topic(9_999)) == nil)
     }
 
     @Test(arguments: [
         ("Swift Actors & Isolation", "swift-actors-isolation"), ("Über Größe", "uber-grosse"),
-        ("  --  ", "thema"), ("日本語", "thema"),
+        ("  --  ", "topic"), ("日本語", "topic"),
     ])
     func slugsAreKebabCase(label: String, expected: String) {
         #expect(MarkdownExporter.slug(label) == expected)
@@ -172,7 +224,7 @@ import Testing
         let topic = try #require(try topics.topics().first)
         try topics.rename(topic: topic.id, to: "first\n## injected")
         let document = try #require(try exporter(fixture).export(.topic(topic.id)))
-        #expect(document.text.hasPrefix("# Thema: first ## injected\n"))
+        #expect(document.text.hasPrefix("# Topic: first ## injected\n"))
         #expect(!document.text.contains("\n## injected"))
     }
 

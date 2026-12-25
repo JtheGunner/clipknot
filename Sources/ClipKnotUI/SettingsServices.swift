@@ -117,6 +117,8 @@ public struct SettingsServices {
     let appearance: AppearanceAccess
     let launchAtLogin: LaunchAtLoginController?
     let promoter: SnippetPromoter?
+    /// For cleaning stored value remainders.
+    let snippets: SnippetStore?
     let secrets: SecretParker?
     let bitwarden: BitwardenSync?
     let installer: any BitwardenInstalling
@@ -125,6 +127,8 @@ public struct SettingsServices {
     let readsSafariKey: String
     let defaults: UserDefaults
     let onPauseChanged: @MainActor @Sendable () -> Void
+    /// Starts the app anew so a changed language applies; the app keeps running if it cannot.
+    let onRelaunch: @MainActor @Sendable () -> Void
     let onShowQueue: @MainActor @Sendable () -> Void
     let onShowPalette: @MainActor @Sendable () -> Void
     let onShowShortcuts: @MainActor @Sendable () -> Void
@@ -148,6 +152,7 @@ public struct SettingsServices {
         appearance: AppearanceAccess = AppearanceAccess(),
         launchAtLogin: LaunchAtLoginController? = nil,
         promoter: SnippetPromoter? = nil,
+        snippets: SnippetStore? = nil,
         secrets: SecretParker? = nil,
         bitwarden: BitwardenSync? = nil,
         installer: any BitwardenInstalling = HomebrewBitwardenInstaller(),
@@ -156,6 +161,7 @@ public struct SettingsServices {
         readsSafariKey: String = "readsSafariContext",
         defaults: UserDefaults = .standard,
         onPauseChanged: @escaping @MainActor @Sendable () -> Void = {},
+        onRelaunch: @escaping @MainActor @Sendable () -> Void = {},
         onShowQueue: @escaping @MainActor @Sendable () -> Void = {},
         onShowPalette: @escaping @MainActor @Sendable () -> Void = {},
         onShowShortcuts: @escaping @MainActor @Sendable () -> Void = {},
@@ -178,6 +184,7 @@ public struct SettingsServices {
         self.appearance = appearance
         self.launchAtLogin = launchAtLogin
         self.promoter = promoter
+        self.snippets = snippets
         self.secrets = secrets
         self.bitwarden = bitwarden
         self.installer = installer
@@ -186,6 +193,7 @@ public struct SettingsServices {
         self.readsSafariKey = readsSafariKey
         self.defaults = defaults
         self.onPauseChanged = onPauseChanged
+        self.onRelaunch = onRelaunch
         self.onShowQueue = onShowQueue
         self.onShowPalette = onShowPalette
         self.onShowShortcuts = onShowShortcuts

@@ -33,7 +33,7 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
 
     /// The label in the settings sidebar. A module pane carries the module's name.
     var title: String {
-        self == .general ? "Allgemein" : module?.title ?? area.title
+        self == .general ? String(localized: "General") : module?.title ?? area.title
     }
 
     /// The sections of the pane, top to bottom, below the module switch where there is one.
@@ -41,8 +41,8 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .general:
             [
-                .start, .notifications, .tools, .appearance, .permissions, .scriptInterface,
-                .textImport, .dataTransfer,
+                .language, .start, .notifications, .tools, .appearance, .permissions,
+                .scriptInterface, .textImport, .dataTransfer,
             ]
         case .clipboard: [.paste, .capture, .retention, .ignoring, .secrets, .bitwarden]
         case .snippets: [.snippetCapture]
@@ -59,7 +59,7 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
 
 /// A group of settings that belongs to exactly one pane.
 enum SettingsSection: CaseIterable {
-    case start, notifications, tools, appearance, permissions, scriptInterface, textImport
+    case language, start, notifications, tools, appearance, permissions, scriptInterface, textImport
     case dataTransfer
     case paste, capture, retention, ignoring, secrets, bitwarden
     case snippetCapture

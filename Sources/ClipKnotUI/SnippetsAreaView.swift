@@ -10,12 +10,10 @@ struct SnippetsAreaView: View {
     @Bindable var model: SnippetsModel
     @State private var showsCreateSheet = false
     @State private var confirmsDeletion = false
-    @State private var isEditing = false
-    @State private var editDraft = ""
-    @State private var editError: String?
-    @State private var editTarget: EditTarget?
     @State private var topicSheetSnippet: Snippet?
     @State private var abbreviationSheetSnippet: Snippet?
+    @Environment(\.areaPresence) private var presence
+    @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     var body: some View {
         AreaListDetail(area: "snippets", listShare: 0.45) {
@@ -24,52 +22,58 @@ struct SnippetsAreaView: View {
             detail
         }
         .toolbar {
-            AreaToolbar(
-                search: AreaToolbarSearch(text: $model.query.text, prompt: "Snippets durchsuchen"),
-                help: HelpTexts.snippets,
-                actions: {
-                    Button("Snippet hinzufügen", systemImage: "plus") { showsCreateSheet = true }
-                        .help("Ein Snippet von Hand hinzufügen")
-                },
-                filters: {
-                    Picker("Sprache", selection: $model.query.language) {
-                        Text("Alle Sprachen").tag(SnippetLanguage?.none)
-                        Divider()
-                        SnippetLanguageOptions {
-                            Text($0.displayName).tag(SnippetLanguage?.some($0))
+            if showsAreaToolbar {
+                AreaToolbar(
+                    search: AreaToolbarSearch(
+                        text: $model.query.text, prompt: String(localized: "Search snippets")),
+                    help: HelpTexts.snippets,
+                    actions: {
+                        Button("Add snippet", systemImage: "plus") { showsCreateSheet = true }
+                            .help("Add a snippet by hand")
+                    },
+                    filters: {
+                        Picker("Language", selection: $model.query.language) {
+                            Text("All languages").tag(SnippetLanguage?.none)
+                            Divider()
+                            SnippetLanguageOptions {
+                                Text($0.displayName).tag(SnippetLanguage?.some($0))
+                            }
                         }
-                    }
-                    .areaToolbarPicker()
-                    TopicPicker(
-                        options: model.topics.map { TopicOption(name: $0.name, count: $0.count) },
-                        selection: $model.query.topic
-                    )
-                    .areaToolbarPicker()
-                    .help(
-                        "Ohne eigenes Thema steht es im Text: Programm, Tabelle oder Schlüssel")
-                })
+                        .areaToolbarPicker()
+                        TopicPicker(
+                            options: model.topics.map {
+                                TopicOption(name: $0.name, count: $0.count)
+                            },
+                            selection: $model.query.topic
+                        )
+                        .areaToolbarPicker()
+                        .help(
+                            "Without a topic of its own, it is read from the text: program, table or key"
+                        )
+                    })
+            }
         }
         .sheet(isPresented: $showsCreateSheet) { SnippetCreateSheet(model: model) }
         .sheet(item: $topicSheetSnippet) { SnippetTopicSheet(model: model, snippet: $0) }
         .sheet(item: $abbreviationSheetSnippet) { abbreviationSheet(for: $0) }
-        .confirmationDialog("Snippet löschen?", isPresented: $confirmsDeletion) {
-            Button("Löschen", role: .destructive) { model.deleteSelected() }
-            Button("Abbrechen", role: .cancel) {}
+        .confirmationDialog("Delete snippet?", isPresented: $confirmsDeletion) {
+            Button("Delete", role: .destructive) { model.deleteSelected() }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "Das Snippet wird entfernt und nicht wieder automatisch erfasst. Über „Als Snippet speichern“ in der Zwischenablage lässt es sich zurückholen."
+                "The snippet is removed and not captured again automatically. You can get it back with “Save as snippet” in the clipboard."
             )
         }
-        .task { model.reload() }
+        .onAreaVisit(arrive: { model.reload() }, leave: leave)
         // Captures add snippets while the window is in the background.
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
         ) {
-            _ in model.reload()
+            _ in
+            if presence != .hidden { model.reload() }
         }
         // A comment still being typed is saved when the window closes, the app goes to the
         // background or it quits, not only when the field loses focus.
-        .onDisappear { model.commitComment() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) {
             _ in model.commitComment()
         }
@@ -83,38 +87,31 @@ struct SnippetsAreaView: View {
         // remembers what it started on, so a menu that selects a row and then starts editing it
         // is not dropped by the selection change it caused itself.
         .onChange(of: currentTarget) {
-            if isEditing && editTarget != currentTarget { stopEditing() }
+            if let edit = model.textEdit,
+                EditTarget(snippetID: edit.snippetID, variantID: edit.variantID) != currentTarget
+            {
+                model.cancelTextEdit()
+            }
         }
     }
 
     /// The snippet and variant whose text is shown.
     private struct EditTarget: Equatable {
         let snippetID: Int64?
-        let variantIndex: Int
+        let variantID: Int64?
     }
 
     private var currentTarget: EditTarget {
-        EditTarget(snippetID: model.selectedID, variantIndex: model.variantIndex)
+        EditTarget(snippetID: model.selectedID, variantID: model.selectedVariantID)
     }
 
-    private func startEditing() {
-        editDraft = model.displayedText
-        editError = nil
-        editTarget = currentTarget
-        isEditing = true
-    }
-
-    private func stopEditing() {
-        isEditing = false
-        editError = nil
-    }
-
-    private func saveEdit() {
-        if let reason = model.saveEditedText(editDraft) {
-            editError = reason
-        } else {
-            stopEditing()
-        }
+    /// Saves what is typed and closes what is open. A text edit in progress stays, unsaved, for
+    /// the return.
+    private func leave() {
+        model.commitComment()
+        showsCreateSheet = false
+        topicSheetSnippet = nil
+        confirmsDeletion = false
     }
 
     private var table: some View {
@@ -123,9 +120,10 @@ struct SnippetsAreaView: View {
             selection: Binding(get: { model.selectedID }, set: { model.select($0) }),
             defaultSort: SnippetSort(key: .lastUsed, order: .reverse),
             empty: AreaEmptyState(
-                title: "Keine Snippets", systemImage: "curlybraces",
+                title: String(localized: "No snippets"), systemImage: "curlybraces",
                 description: model.emptySelectionMessage),
             onSort: { model.setSort($0.key, ascending: $0.order == .forward) },
+            onDelete: { if model.asksBeforeDeletingSelected { confirmsDeletion = true } },
             onOpen: { id in
                 model.select(id)
                 model.copySelected()
@@ -141,22 +139,22 @@ struct SnippetsAreaView: View {
                 .width(min: 200, ideal: 340)
                 .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
-                TableColumn("Varianten") { snippet in
+                TableColumn("Variants") { snippet in
                     if snippet.variantCount > 1 {
                         AreaCountCell(
                             count: snippet.variantCount, style: .symbol("square.on.square")
                         )
-                        .help("\(snippet.variantCount) Varianten: Texte mit demselben Aufbau")
+                        .help("\(snippet.variantCount) variants: texts with the same structure")
                     }
                 }
                 .width(.symbolCount)
                 .customizationID("variants")
-                TableColumn("Sprache", sortUsing: SnippetSort(key: .language)) {
+                TableColumn("Language", sortUsing: SnippetSort(key: .language)) {
                     AreaTextCell(text: $0.language.displayName)
                 }
                 .width(.shortLabel)
                 .customizationID("language")
-                TableColumn("Thema", sortUsing: SnippetSort(key: .topic)) {
+                TableColumn("Topic", sortUsing: SnippetSort(key: .topic)) {
                     AreaTextCell(
                         text: model.topic(of: $0) ?? "–", tooltip: model.topic(of: $0))
                 }
@@ -166,18 +164,18 @@ struct SnippetsAreaView: View {
                 .defaultVisibility(.hidden)
                 .customizationID("topic")
                 TableColumn(
-                    "Zuletzt genutzt", sortUsing: SnippetSort(key: .lastUsed, order: .reverse)
+                    "Last used", sortUsing: SnippetSort(key: .lastUsed, order: .reverse)
                 ) {
                     AreaDateCell(date: $0.lastCopiedAt, style: .relative)
                 }
                 .width(.relativeDate)
                 .customizationID("lastUsed")
-                TableColumn("Häufigkeit", sortUsing: SnippetSort(key: .count, order: .reverse)) {
+                TableColumn("Frequency", sortUsing: SnippetSort(key: .count, order: .reverse)) {
                     AreaCountCell(count: $0.copyCount)
                 }
                 .width(.total)
                 .customizationID("count")
-                TableColumn("Angelegt", sortUsing: SnippetSort(key: .created, order: .reverse)) {
+                TableColumn("Created", sortUsing: SnippetSort(key: .created, order: .reverse)) {
                     AreaDateCell(date: $0.createdAt, style: .absolute)
                 }
                 .width(.absoluteDate)
@@ -186,15 +184,15 @@ struct SnippetsAreaView: View {
     }
 
     @ViewBuilder private func rowMenu(for id: Int64) -> some View {
-        EntryMenuButton(title: "Kopieren", systemImage: "doc.on.doc") {
+        EntryMenuButton(title: String(localized: "Copy"), systemImage: "doc.on.doc") {
             model.select(id)
             model.copySelected()
         }
-        EntryMenuButton(title: "Bearbeiten", systemImage: "pencil") {
+        EntryMenuButton(title: String(localized: "Edit"), systemImage: "pencil") {
             model.select(id)
-            startEditing()
+            model.startTextEdit()
         }
-        Menu("Sprache ändern", systemImage: "chevron.left.forwardslash.chevron.right") {
+        Menu("Change language", systemImage: "chevron.left.forwardslash.chevron.right") {
             SnippetLanguageOptions { language in
                 Toggle(
                     language.displayName,
@@ -203,17 +201,17 @@ struct SnippetsAreaView: View {
                         set: { _ in model.changeLanguage(of: id, to: language) }))
             }
         }
-        .disabled(isEditing)
-        EntryMenuButton(title: "Thema festlegen …", systemImage: "tag") {
+        .disabled(model.isEditingText)
+        EntryMenuButton(title: String(localized: "Set topic …"), systemImage: "tag") {
             model.select(id)
             topicSheetSnippet = model.selected
         }
-        .disabled(isEditing)
-        EntryMenuButton(title: "Kürzel festlegen …", systemImage: "keyboard") {
+        .disabled(model.isEditingText)
+        EntryMenuButton(title: String(localized: "Set abbreviation …"), systemImage: "keyboard") {
             model.select(id)
             if let snippet = model.selected { editAbbreviation(of: snippet) }
         }
-        .disabled(isEditing)
+        .disabled(model.isEditingText)
         EntryDeleteMenuButton {
             model.select(id)
             confirmsDeletion = true
@@ -223,21 +221,25 @@ struct SnippetsAreaView: View {
     /// The buttons above the text, as in the clipboard area; they wrap when the area is narrow.
     private var actions: some View {
         WrappingLayout {
-            if isEditing {
-                Button("Abbrechen") { stopEditing() }
-                    .keyboardShortcut(.cancelAction)
-                Button("Speichern") { saveEdit() }
-                    .keyboardShortcut("s", modifiers: .command)
+            if model.isEditingText {
+                // A hidden area keeps its edit: its keys must not cancel or save it.
+                Button("Cancel") { model.cancelTextEdit() }
+                    .keyboardShortcut(presence == .hidden ? nil : .cancelAction)
+                Button("Save") { model.saveTextEdit() }
+                    .keyboardShortcut(
+                        presence == .hidden ? nil : KeyboardShortcut("s", modifiers: .command))
             } else {
-                Button("Bearbeiten", systemImage: "pencil") { startEditing() }
+                Button("Edit", systemImage: "pencil") { model.startTextEdit() }
                     .disabled(model.selected == nil)
-                    .help("Den Text des angezeigten Snippets ändern")
+                    .help("Edit the text of the shown snippet")
             }
-            Button("Löschen …", systemImage: "trash") { confirmsDeletion = true }
+            Button("Delete …", systemImage: "trash") { confirmsDeletion = true }
                 .disabled(model.selected == nil)
-            Button("Kopieren", systemImage: "doc.on.doc") { model.copySelected() }
+            Button("Copy", systemImage: "doc.on.doc") { model.copySelected() }
                 .disabled(model.selected == nil)
-                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .keyboardShortcut(
+                    presence == .hidden
+                        ? nil : KeyboardShortcut("c", modifiers: [.command, .shift]))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -272,14 +274,14 @@ struct SnippetsAreaView: View {
                 SyntaxStatusView(check: model.syntaxCheck)
                 Spacer()
                 if model.variants.count > 1 {
-                    Picker("Variante", selection: $model.variantIndex) {
-                        ForEach(model.variants.indices, id: \.self) {
-                            Text(model.variantTitle(at: $0)).tag($0)
+                    Picker("Variant", selection: $model.selectedVariantID) {
+                        ForEach(Array(model.variants.enumerated()), id: \.element.id) {
+                            Text(model.variantTitle(at: $0.offset)).tag(Int64?.some($0.element.id))
                         }
                     }
                     .labelsHidden()
                     .frame(maxWidth: 320)
-                    .help("Die Variante, die angezeigt und mit „Kopieren“ kopiert wird")
+                    .help("The variant that is shown and copied with “Copy”")
                 }
             }
             .padding(.horizontal, AreaSpacing.inset)
@@ -292,9 +294,10 @@ struct SnippetsAreaView: View {
     }
 
     @ViewBuilder private func code(of snippet: Snippet) -> some View {
-        if isEditing {
+        if model.isEditingText {
             InputTextArea(
-                text: $editDraft, accessibilityTitle: "Text des Snippets",
+                text: $model.textEditDraft,
+                accessibilityTitle: String(localized: "Text of the snippet"),
                 minHeight: 140, maxHeight: .infinity)
         } else {
             ScrollView {
@@ -326,27 +329,39 @@ struct SnippetsAreaView: View {
                         }
                     }
                 }
-                AreaInfoBlock(title: "Einordnung", symbol: "tag", tint: .teal) {
+                AreaInfoBlock(
+                    title: String(localized: "Classification"), symbol: "tag", tint: .teal
+                ) {
                     SnippetClassificationRow(
-                        model: model, snippet: snippet, isDisabled: isEditing)
+                        model: model, snippet: snippet, isDisabled: model.isEditingText)
                 }
-                AreaInfoBlock(title: "Kürzel", symbol: "keyboard", tint: .purple) {
+                AreaInfoBlock(
+                    title: String(localized: "Abbreviation"), symbol: "keyboard", tint: .purple
+                ) {
                     HStack {
-                        Text(model.abbreviation(of: snippet) ?? "Kein Kürzel")
-                            .font(AreaFont.code)
+                        Text(
+                            model.abbreviation(of: snippet) ?? String(localized: "No abbreviation")
+                        )
+                        .font(AreaFont.code)
                         Spacer()
-                        Button("Festlegen …") { editAbbreviation(of: snippet) }
-                            .disabled(isEditing)
+                        Button("Set …") { editAbbreviation(of: snippet) }
+                            .disabled(model.isEditingText)
                     }
                 }
-                AreaInfoBlock(title: "Kommentar", symbol: "text.bubble", tint: .orange) {
+                AreaInfoBlock(
+                    title: String(localized: "Comment"), symbol: "text.bubble", tint: .orange
+                ) {
                     InputTextArea(
-                        text: $model.commentDraft, accessibilityTitle: "Kommentar",
+                        text: $model.commentDraft, accessibilityTitle: String(localized: "Comment"),
                         minHeight: InputMetrics.commentHeight,
                         maxHeight: InputMetrics.commentHeight,
-                        prompt: "Kommentar hinzufügen (⌘↩ speichert)",
+                        prompt: String(localized: "Add comment (⌘↩ saves)"),
                         onSubmit: { model.commitComment() },
                         onFocusChange: { focused in if !focused { model.commitComment() } })
+                    if model.holdsCommentDraft {
+                        Button("Discard") { model.discardCommentDraft() }
+                            .help("Discard the draft and show the saved comment")
+                    }
                 }
             }
             .padding(AreaSpacing.inset)
@@ -360,9 +375,11 @@ struct SnippetsAreaView: View {
 
     private func abbreviationSheet(for snippet: Snippet) -> some View {
         TextInputSheet(
-            title: "Kürzel",
-            detail: ExpansionMessages.rules + " Leer entfernt das Kürzel.",
-            confirmTitle: "Speichern", initialText: model.abbreviation(of: snippet) ?? "",
+            title: String(localized: "Abbreviation"),
+            detail: ExpansionMessages.rules + " "
+                + String(localized: "Leaving it empty removes the abbreviation."),
+            confirmTitle: String(localized: "Save"),
+            initialText: model.abbreviation(of: snippet) ?? "",
             problem: model.abbreviationProblem
         ) { model.setAbbreviation($0, ofSnippet: snippet.id) }
     }
@@ -370,11 +387,11 @@ struct SnippetsAreaView: View {
     /// The notice of the last action and the count line.
     private var messages: some View {
         VStack(alignment: .leading, spacing: AreaSpacing.heading) {
-            if let notice = editError ?? model.notice {
+            if let notice = model.textEditError ?? model.notice {
                 HStack {
                     ToneLabel(tone: .failure, text: notice)
-                    if editError == nil, model.collidingSnippetID != nil {
-                        Button("Zum vorhandenen Snippet") { model.showCollidingSnippet() }
+                    if model.textEditError == nil, model.collidingSnippetID != nil {
+                        Button("To the existing snippet") { model.showCollidingSnippet() }
                             .font(AreaFont.detail)
                     }
                 }

@@ -99,6 +99,25 @@ struct TableLocatorTests {
         #expect(TableLocator.table(near: probe, in: root) === inner)
     }
 
+    @Test func aFadedOutListIsSkipped() {
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 600))
+        let shown = makeList(frame: NSRect(x: 0, y: 0, width: 600, height: 600), in: root)
+        let faded = makeList(frame: NSRect(x: 100, y: 100, width: 200, height: 200), in: root)
+        faded.enclosingScrollView?.alphaValue = 0
+        let probe = NSView(frame: NSRect(x: 200, y: 200, width: 0, height: 0))
+        root.addSubview(probe)
+        #expect(TableLocator.table(near: probe, in: root) === shown)
+    }
+
+    @Test func aFadedOutProbeFindsNothing() {
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 300))
+        _ = makeList(frame: NSRect(x: 0, y: 0, width: 600, height: 300), in: root)
+        let probe = NSView(frame: NSRect(x: 300, y: 150, width: 0, height: 0))
+        probe.isHidden = true
+        root.addSubview(probe)
+        #expect(TableLocator.table(near: probe, in: root) == nil)
+    }
+
     @Test func aProbeOutsideEveryListFindsNothing() {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 300))
         _ = makeList(frame: NSRect(x: 0, y: 0, width: 100, height: 100), in: root)

@@ -288,11 +288,11 @@ import Testing
     }
 
     @Test func tableBlockHasHeadingsAndEmptyRows() {
-        #expect(NoteText.tableBlock(rows: 3, columns: 2) == "Spalte 1\tSpalte 2\n\t\n\t\n")
+        #expect(NoteText.tableBlock(rows: 3, columns: 2) == "Column 1\tColumn 2\n\t\n\t\n")
     }
 
     @Test func tableBlockClampsItsSize() {
-        #expect(NoteText.tableBlock(rows: 0, columns: 0) == "Spalte 1\n")
+        #expect(NoteText.tableBlock(rows: 0, columns: 0) == "Column 1\n")
         #expect(NoteText.tableBlock(rows: 1, columns: 99).split(separator: "\t").count == 12)
     }
 }

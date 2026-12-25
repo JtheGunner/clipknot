@@ -10,6 +10,7 @@ struct SettingsAreaView: View {
     @Bindable var importer: ImportModel
     @Bindable var transfer: DataTransferModel
     @Binding var pane: SettingsPane
+    @Environment(\.areaPresence) private var presence
 
     var body: some View {
         HStack(spacing: 0) {
@@ -17,19 +18,18 @@ struct SettingsAreaView: View {
             Divider()
             form
         }
-        .task {
+        .onAreaVisit(arrive: {
             model.refreshPermissions()
             model.bitwarden.refresh()
-            // The controls also change elsewhere (the palette, the queue), so the area follows.
-            while !Task.isCancelled {
-                model.refresh()
-                try? await Task.sleep(for: .seconds(2))
-            }
-        }
+            model.refresh()
+        })
+        // The controls also change elsewhere (the palette, the queue), so the area follows.
+        .pollWhileAreaSettled(every: .seconds(2)) { model.refresh() }
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
         ) {
             _ in
+            guard presence != .hidden else { return }
             model.refreshPermissions()
             model.bitwarden.refresh()
         }
@@ -71,6 +71,7 @@ struct SettingsAreaView: View {
 
     @ViewBuilder private func view(for section: SettingsSection) -> some View {
         switch section {
+        case .language: SettingsLanguageSection(model: model)
         case .start: SettingsStartSection(model: model)
         case .notifications: SettingsNotificationsSection(model: model)
         case .tools: SettingsToolsSection(model: model)

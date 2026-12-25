@@ -1,0 +1,12 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSAppleEventsUsageDescription" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "ClipKnot liest die Adresse des aktiven Browser-Tabs, um Kopien dem Kontext zuzuordnen." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "ClipKnot reads the address of the active browser tab to attribute copies to their context." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

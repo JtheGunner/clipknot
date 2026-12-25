@@ -57,8 +57,8 @@ import Testing
     @Test func sectionsInAScrollViewAreMeasuredWithoutTrapping() {
         let root = ScrollView {
             SectionColumns {
-                Text("Vorkommen")
-                Text("Sitzung")
+                Text("Occurrences")
+                Text("Session")
                 Text("Entitäten")
             }
         }
@@ -70,8 +70,8 @@ import Testing
     @Test func sectionsMeasuredWithAnInfiniteProposalGiveAFiniteSize() {
         let hosting = NSHostingController(
             rootView: SectionColumns {
-                Text("Vorkommen")
-                Text("Sitzung")
+                Text("Occurrences")
+                Text("Session")
             })
         let unbounded = CGSize(width: CGFloat.infinity, height: CGFloat.infinity)
         let size = hosting.sizeThatFits(in: unbounded)

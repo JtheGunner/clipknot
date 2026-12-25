@@ -13,20 +13,22 @@ struct AreaEmptyState: View, Equatable {
     /// The notes area; also tells when the notes could not be read.
     static func notes(loadFailed: Bool) -> AreaEmptyState {
         AreaEmptyState(
-            title: loadFailed ? "Notizen nicht lesbar" : "Keine Notizen", systemImage: "note.text",
+            title: loadFailed
+                ? String(localized: "Notes unreadable") : String(localized: "No notes"),
+            systemImage: "note.text",
             description: loadFailed
-                ? "Die Notizen konnten nicht geladen werden."
-                : "Lege oben eine Notiz an oder drücke ⌃⌥K.")
+                ? String(localized: "The notes could not be loaded.")
+                : String(localized: "Create a note above or press ⌃⌥K."))
     }
 
     static let pasteboards = AreaEmptyState(
-        title: "Keine Pasteboards", systemImage: "rectangle.stack",
-        description: "Lege oben ein Pasteboard an.")
+        title: String(localized: "No pasteboards"), systemImage: "rectangle.stack",
+        description: String(localized: "Create a pasteboard above."))
 
     /// A search that hides every item of a list that is not empty.
     static let noResults = AreaEmptyState(
-        title: "Keine Treffer", systemImage: "magnifyingglass",
-        description: "Ändere oder lösche den Suchbegriff.")
+        title: String(localized: "No matches"), systemImage: "magnifyingglass",
+        description: String(localized: "Change or clear the search term."))
 
     /// The state of a searched list: no results when items exist but the search hides all of
     /// them, else the usual state of the area.
@@ -35,14 +37,14 @@ struct AreaEmptyState: View, Equatable {
     }
 
     static let clipboard = AreaEmptyState(
-        title: "Keine Einträge", systemImage: "tray",
-        description: "Kopiere etwas, dann erscheint es hier.")
+        title: String(localized: "No entries"), systemImage: "tray",
+        description: String(localized: "Copy something and it appears here."))
 
     static let pasteboardEntries = AreaEmptyState(
-        title: "Keine Einträge", systemImage: "tray",
-        description: "Füge Einträge in der Zwischenablage über „Pasteboard“ hinzu.")
+        title: String(localized: "No entries"), systemImage: "tray",
+        description: String(localized: "Add entries in the clipboard via “Pasteboard”."))
 
     static let templates = AreaEmptyState(
-        title: "Keine Templates", systemImage: "doc.text",
-        description: "Lege oben das erste Template an.")
+        title: String(localized: "No templates"), systemImage: "doc.text",
+        description: String(localized: "Create the first template above."))
 }

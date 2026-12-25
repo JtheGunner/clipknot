@@ -96,7 +96,7 @@ import Testing
     @Test func theMessageExplainsTheAllowedModifiers() {
         #expect(
             ShortcutProblem.needsModifier.message
-                == "Der Kurzbefehl braucht ⌃ oder ⌘ (oder ⌥ mit einem Buchstaben oder einer Ziffer)."
+                == "The shortcut needs ⌃ or ⌘ (or ⌥ with a letter or digit)."
         )
     }
 
@@ -127,7 +127,94 @@ import Testing
     @Test func displayListsModifiersInMenuOrder() {
         let all = KeyShortcut(keyCode: 0, modifiers: [.command, .shift, .option, .control])
         #expect(all.display == "⌃⌥⇧⌘A")
-        #expect(KeyShortcut(keyCode: 999, modifiers: .command).display == "⌘Taste 999")
+        #expect(KeyShortcut(keyCode: 999, modifiers: .command).display == "⌘Key 999")
+    }
+}
+
+@MainActor
+@Suite struct ShortcutRecordingSwitchTests {
+    private final class Recorder: ShortcutRecorder {
+        private(set) var recorded: [KeyShortcut] = []
+        func record(_ shortcut: KeyShortcut) { recorded.append(shortcut) }
+    }
+
+    private final class EndingRecorder: ShortcutRecorder {
+        private let recordingSwitch: ShortcutRecordingSwitch
+
+        init(_ recordingSwitch: ShortcutRecordingSwitch) {
+            self.recordingSwitch = recordingSwitch
+        }
+
+        func record(_ shortcut: KeyShortcut) { recordingSwitch.endRecording() }
+    }
+
+    private let shortcut = ShortcutAction.openPalette.defaultShortcut
+
+    @Test func withoutARecordingThePressRunsTheAction() {
+        var runs = 0
+        ShortcutRecordingSwitch().press(shortcut) { runs += 1 }
+        #expect(runs == 1)
+    }
+
+    @Test func whileRecordingThePressGoesToTheRecorderAndTheActionDoesNotRun() {
+        let recordingSwitch = ShortcutRecordingSwitch()
+        let recorder = Recorder()
+        var runs = 0
+        recordingSwitch.beginRecording(by: recorder)
+        recordingSwitch.press(shortcut) { runs += 1 }
+        #expect(recorder.recorded == [shortcut])
+        #expect(runs == 0)
+    }
+
+    @Test func afterTheRecordingEndedThePressRunsTheActionAgain() {
+        let recordingSwitch = ShortcutRecordingSwitch()
+        let recorder = Recorder()
+        var runs = 0
+        recordingSwitch.beginRecording(by: recorder)
+        recordingSwitch.endRecording()
+        recordingSwitch.press(shortcut) { runs += 1 }
+        #expect(recorder.recorded.isEmpty)
+        #expect(runs == 1)
+    }
+
+    @Test func aRecorderMayEndTheRecordingWhileItTakesThePress() {
+        let recordingSwitch = ShortcutRecordingSwitch()
+        let recorder = EndingRecorder(recordingSwitch)
+        var runs = 0
+        recordingSwitch.beginRecording(by: recorder)
+        recordingSwitch.press(shortcut) { runs += 1 }
+        #expect(runs == 0)
+        recordingSwitch.press(shortcut) { runs += 1 }
+        #expect(runs == 1)
+    }
+
+    @Test func aNewRecordingReplacesTheOneBeforeAndOneEndIsEnough() {
+        let recordingSwitch = ShortcutRecordingSwitch()
+        let first = Recorder()
+        let second = Recorder()
+        var runs = 0
+        recordingSwitch.beginRecording(by: first)
+        recordingSwitch.beginRecording(by: second)
+        recordingSwitch.press(shortcut) { runs += 1 }
+        #expect(first.recorded.isEmpty)
+        #expect(second.recorded == [shortcut])
+        recordingSwitch.endRecording()
+        recordingSwitch.press(shortcut) { runs += 1 }
+        #expect(runs == 1)
+    }
+
+    @Test func aReleasedRecorderNoLongerTakesThePress() {
+        let recordingSwitch = ShortcutRecordingSwitch()
+        var runs = 0
+        weak var released: Recorder?
+        do {
+            let recorder = Recorder()
+            released = recorder
+            recordingSwitch.beginRecording(by: recorder)
+        }
+        recordingSwitch.press(shortcut) { runs += 1 }
+        #expect(released == nil)
+        #expect(runs == 1)
     }
 }
 

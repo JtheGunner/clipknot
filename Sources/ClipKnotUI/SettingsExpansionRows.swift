@@ -12,19 +12,19 @@ struct SettingsExpansionRows: View {
                 get: { model.expandsAbbreviations },
                 set: { model.setExpandsAbbreviations($0) })
         ) {
-            Text("Textkürzel ersetzen")
+            Text("Replace abbreviations")
             Text(
-                "Ein getipptes Kürzel wird durch sein Snippet oder Template ersetzt. Dafür liest ClipKnot mit, was du in anderen Apps tippst; nur die letzten Zeichen bleiben kurz im Arbeitsspeicher, nichts wird gespeichert."
+                "A typed abbreviation is replaced by its snippet or template. For this, ClipKnot reads what you type in other apps; only the last characters stay in memory for a moment, nothing is stored."
             )
         }
         if model.expandsAbbreviations {
             if model.canExpandAbbreviations {
                 permissionRow(
-                    "Mitlesen der Tasten (Eingabeüberwachung)",
+                    String(localized: "Reading keystrokes (Input Monitoring)"),
                     isGranted: model.inputMonitoringGranted
                 ) { model.askForInputMonitoring() }
                 permissionRow(
-                    "Löschen und Einfügen (Bedienungshilfen)",
+                    String(localized: "Deleting and pasting (Accessibility)"),
                     isGranted: model.expansionAccessibilityGranted
                 ) { model.askForExpansionAccessibility() }
             }
@@ -35,14 +35,20 @@ struct SettingsExpansionRows: View {
 
     private var note: String {
         guard model.canExpandAbbreviations else {
-            return "Im Sandbox-Lauf werden keine Tasten gelesen."
+            return String(localized: "No keystrokes are read in a sandbox run.")
         }
         let missing =
             model.inputMonitoringGranted && model.expansionAccessibilityGranted
             ? ""
-            : "Ohne beide Berechtigungen passiert beim Tippen nichts. Nach dem Erlauben der Eingabeüberwachung muss ClipKnot eventuell neu gestartet werden. "
+            : String(
+                localized:
+                    "Without both permissions nothing happens when you type. After you allow Input Monitoring, ClipKnot may have to be restarted. "
+            )
         return missing
-            + "Bei aktiver sicherer Eingabe wird nichts ausgewertet, und in Passwortfeldern wird nichts ersetzt. In einem Passwortfeld ohne sichere Eingabe hält ClipKnot die letzten Zeichen aber kurz im Arbeitsspeicher und vergleicht sie mit den Kürzeln. Passwortabfragen, die sich weder über die sichere Eingabe noch als Passwortfeld zu erkennen geben (zum Beispiel in manchen Terminals oder Webseiten), kann ClipKnot nicht erkennen."
+            + String(
+                localized:
+                    "Nothing is evaluated while secure input is on, and nothing is replaced in password fields. In a password field without secure input, however, ClipKnot keeps the last characters in memory for a moment and compares them with the abbreviations. ClipKnot cannot recognise password prompts that show themselves neither through secure input nor as a password field (for example in some terminals or web pages)."
+            )
     }
 
     private func permissionRow(
@@ -50,38 +56,38 @@ struct SettingsExpansionRows: View {
     ) -> some View {
         LabeledContent(title) {
             if isGranted {
-                Text("Erlaubt")
+                Text("Allowed")
             } else {
-                Button("Erlauben …", action: ask)
+                Button("Allow …", action: ask)
             }
         }
     }
 
     private var excludedApps: some View {
         DisclosureGroup(
-            "Ausgeschlossene Apps (\(model.expansionExcludedApps.count))",
+            String(localized: "Excluded apps (\(model.expansionExcludedApps.count))"),
             isExpanded: $showsExcludedApps
         ) {
             ForEach(model.expansionExcludedApps) { app in
                 HStack {
                     Text(app.name)
                     Spacer()
-                    Button("Entfernen", systemImage: "minus.circle") {
+                    Button("Remove", systemImage: "minus.circle") {
                         model.includeInExpansion(app.id)
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .help("Kürzel in „\(app.name)“ wieder ersetzen")
+                    .help(String(localized: "Replace abbreviations in “\(app.name)” again"))
                 }
             }
-            Menu("App ausschliessen …") {
+            Menu("Exclude app …") {
                 let apps = model.excludableFromExpansion()
-                if apps.isEmpty { Text("Keine weiteren laufenden Apps") }
+                if apps.isEmpty { Text("No other running apps") }
                 ForEach(apps) { app in
                     Button(app.name) { model.excludeFromExpansion(app.id) }
                 }
             }
-            Text("In diesen Apps wird nichts mitgelesen. ClipKnot selbst ist immer ausgeschlossen.")
+            Text("Nothing is read in these apps. ClipKnot itself is always excluded.")
                 .font(AreaFont.note).foregroundStyle(.secondary)
         }
     }

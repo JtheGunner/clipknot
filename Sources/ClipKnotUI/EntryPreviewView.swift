@@ -38,7 +38,7 @@ struct EntryPreviewView: View {
                 .sRGB, red: swatch.red, green: swatch.green, blue: swatch.blue,
                 opacity: swatch.alpha
             )
-            .accessibilityLabel("Farbe \(swatch.hex)")
+            .accessibilityLabel(String(localized: "Colour \(swatch.hex)"))
         case .image:
             ZStack {
                 Rectangle().fill(AreaColor.placeholder.color)
@@ -48,7 +48,7 @@ struct EntryPreviewView: View {
                         .scaledToFit()
                 }
             }
-            .accessibilityLabel("Bildvorschau")
+            .accessibilityLabel(String(localized: "Image preview"))
         }
     }
 }
@@ -112,8 +112,13 @@ struct ClipboardContentCell: View {
 struct ClipboardDayCell: View {
     let day: Date
 
+    @Environment(\.areaClock) private var clock
+    @Environment(\.areaPresence) private var presence
+
     var body: some View {
-        Text(ClipboardFormat().dayTitle(day))
+        // As in `AreaDateCell`: drawn again on every return, so "Heute" is counted from now.
+        _ = presence
+        return Text(ClipboardFormat(now: clock.now()).dayTitle(day))
             .font(AreaFont.detail.weight(.semibold))
             .foregroundStyle(.secondary)
     }

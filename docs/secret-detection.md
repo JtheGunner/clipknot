@@ -1,0 +1,162 @@
+# Secret detection: known limits
+
+ClipKnot recognises secrets by known token formats, by a key or command that names them, and by
+randomness. It reads text only, without knowing which shell or program will run it. The forms below
+are deliberately not reported, because reporting them would also flag help texts, paths or ordinary
+prose. The rules live in [`Sources/ClipKnotCore/Secrets`](../Sources/ClipKnotCore/Secrets).
+
+## Values behind a key
+
+Behind a key such as `password:`, a value that reads like code, a label or markup is left alone.
+Known token formats are still recognised in it.
+
+| Not reported | Example | Recognised instead |
+| --- | --- | --- |
+| Without quotes, a name starting in lower case or with `_`, `$` or `@` that reads as an element or optional member, with no digits outside indexes of one or two digits | `geheim[12]`, `geheim[Welt]`, `geheim?.Welt` | in quotes |
+| A passphrase in quotes made of plain words, also with a number as a word of its own | `"correct horse battery staple"`, `"Sommer 2024 Berlin"` | with a word that mixes letters and digits: `"Sommer2024 in Berlin"` |
+| A value that opens a markup tag which is closed within 512 characters on the same line | `<a>Geheim2024</a>` | not in quotes either |
+| Parentheses that look like a call: no `)` runs straight into a letter or digit, or the value starts with `(` or holds `()`, `((`, `func(` or `.name(` | `"Sommer(2024)"`, `"(Sommer2024)"` | `Ab3(x)Yz9kq` |
+| A `)` without a `(`, unless the value is in quotes: it reads as the end of a call | `Sommer2024)` | `"Sommer2024)"` |
+| The same in quotes, when the value starts about 1,000 bytes or more into its line | `"Sommer2024)"` at the end of a long line | nearer to the start of the line |
+| A template marker such as `{name}` or `%s`, also with `&` and more text behind it | `{summer2024}`, `%s&geheim123` | `{Summer2024}`, `%s&Rest9abc`, `%s\|geheim123` |
+| A placeholder in brackets such as `<x>`, `${VAR}`, `$(cmd)` or `{{x}}`, also with `&` or `\|` and more text behind it | `<x>&geheim123`, `${VAR}\|geheim` | `<x>\|Rest9abc` |
+| Any text behind such a placeholder and `&` in a query, and the name of an encoding behind `\|` | `?password=<pw>&Rest9abc`, `${PW}\|base64Decode` | `password: <pw>&Rest9abc` |
+| `your_` and more, also a technical term such as `S3` or `OAuth2` with capitalised words behind it | `your_api_key`, `your_S3SecretKey` | one other word that mixes upper case, lower case and digits: `your_Abc123X` |
+| Without quotes, a name starting with `password`, `passwords`, `changeme`, `example`, `nullable`, `null` or `none` that goes on with a capital letter, or with `_` or `.` and a letter | `passwordSommer2024`, `passwordHash2!` | `"passwordSommer2024"`, `passwordSommer2024!`, `{password: passwordSommer2024!}` |
+
+Behind a placeholder and `&` or `|`, "more text" is anything but one word that mixes upper case,
+lower case and digits. Such a word is the rest of a password, except in a query.
+
+## Command lines
+
+| Not reported | Example | Recognised instead |
+| --- | --- | --- |
+| Values under 8 characters behind `--password` | `--password=Ab1!xy` | `mysql --password=Ab1!xy`, `mysql -pAb1!xy` |
+| A plain word behind `--password` and a space, also with `-` or `_` | `--password Summer-House` | in quotes or with `=`, if it holds a `-` and has a capital letter or 12 characters; one unbroken name (`MySecret`, `my_secret_word`) is not reported in any of these forms |
+| A word with punctuation behind it, after `--password` and a space (except a capitalised word with `!`) | `--password Sommerzeit?`, `--password supersecretword!` | in quotes or with `=`, if it ends in `!` or `?` and has a capital letter or 12 characters |
+| A path behind `--password` and a space | `--password /run/secrets/db` | in quotes, or with `=` |
+| A value starting with `-` behind `--password` and a space | `--password -Ab3xyz9q` | with `=` |
+| `ath`, `erm`, `rint`, `rint0`, `rintf` or `rune` directly behind `-p` of a MySQL client, as they are options of `find` | `find /var/lib/mysql -print` | `mysql -p'rune'`, `mysql --password=rune` |
+
+## Assignments and quoting
+
+| Not reported | Example | Recognised instead |
+| --- | --- | --- |
+| `;` in a value without quotes whose start has fewer than 8 characters, unless the assignment stands alone on its line without spaces around `=` | `export TOKEN=abc;defgh1234 && ./run` | in quotes, or alone on its line |
+| The same in quotes, with `;name=` or a character reference such as `&amp;` in the value | `TOKEN="abc;defgh=1234"`, `TOKEN="abc&amp;defgh1234"` | `TOKEN="abc;defgh1234"` |
+| `,` in a value without spaces whose start has fewer than 8 characters | `TOKEN="abc,defgh1234"` | with 8 or more characters in front of the `,` |
+| `!`, `#`, `%`, `^`, `*`, `?`, `~` or `-` and what follows, glued behind the closing quote of a value behind a key | `PASSWORD="Ab3xyz9q"-old` | only the part in quotes; behind a command (`mysql -p"…"-old`) the whole word |
+| `.`, `/`, `=` or `:` glued behind the closing quote of a value behind a key, and a full stop, `/`, `=` or `:` that no letter or digit follows | `PASSWORD="Ab3xyz9q".old`, `mysql -p'Ab3xyz9q'.` | only the part in quotes; behind a command, with a letter or digit after it (`mysql -p'…'.old`, `-p"…"/old`), the whole word |
+| The first `=` of a password that starts with one, behind `=` or `:`, when the rest alone does not count | `PASSWORD==secretpassword` | `==`, `===` and `:=` are read as operators |
+| What is glued behind a value, when the whole word does not count, for example because it reads as code | `PASSWORD=Secret2024'(!)'` | only the part in front of the quotes |
+| `=>` | `password => 'Ab3xyz9q'` | with `=` or `:` |
+| A value with spaces in a string, behind `:` | `"password: correct horse 42"` | behind `=`, or with quotes of its own |
+| A value with spaces in a string that reads as a command: a variable first, or options or paths behind it | `"PASSWORD=$PW psql -h db"` | |
+| A whole `$name` as a word of a quoted phrase, also in escaped quotes | `password: \"open $esame1 now\"` | a phrase with another word that mixes letters and digits or symbols |
+| A value over 512 characters in quotes behind a command, or as the password of a URL | `mysql -p"…"` | unquoted, or behind a key |
+
+## URLs
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| `/` or a space in the password | `postgres://u:ab/cd@host` | it cannot be told from a path or from prose |
+| `"`, `'`, `<`, `>` or a backtick in a URL that no quote opens (`"…"`, `'…'` and a `jdbc:` URL in either do) | `postgres://u:ab<cd@host` | it ends the URL in text and markup |
+| `;`, `&` or a pipe in a URL that is an argument of a command and has no quotes | `git clone https://u:ab&cd@host` | the shell ends the argument there |
+| A password in backticks, in a URL in quotes | ``"postgres://u:`Ab3xyz9q`@host"`` | reads as a command whose output is inserted |
+| Digits followed by `<` and a letter, when the user name holds a dot | `"postgres://j.doe:2024<x@host"` | reads as a port followed by markup |
+
+Percent-encoded characters (`%2F`, `%20`) are recognised.
+
+## SQL statements
+
+A quoted password is recognised behind `IDENTIFIED BY`, `IDENTIFIED WITH <plugin> BY` and
+`IDENTIFIED BY PASSWORD`. One without quotes is recognised behind `CREATE` or `ALTER USER` or
+`ROLE`, `GRANT … TO` and `CONNECT TO` with the name right in front of `IDENTIFIED BY`, when the
+statement or line ends behind the password or a clause such as `REPLACE` follows. A password that
+looks like a word (`secret`, `Secret`, `SECRET`) or ends like the name of a column (`user_id`,
+`userName`) only counts with `;` behind it or before a clause such as `DEFAULT TABLESPACE`,
+`ACCOUNT UNLOCK` or `USING '…'`.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| A password without quotes and without such a statement | `IDENTIFIED BY Ab3xyz9q` | prose says "identified by" too |
+| A password that looks like a word or a column name, without quotes, `;` or such a clause | `ALTER USER u IDENTIFIED BY secret`, `… IDENTIFIED BY user_id` | a sentence such as "create user accounts identified by email" ends the same way |
+| A password without quotes that holds other characters than letters, digits, `_`, `$` and `#` | `ALTER USER u IDENTIFIED BY Ab3!xyz9` | SQL needs quotes there |
+| The hash behind `IDENTIFIED WITH <plugin> AS` or `IDENTIFIED BY VALUES` | `IDENTIFIED BY VALUES 'S:3F2A…'` | not covered |
+| The old password behind `REPLACE` | `IDENTIFIED BY 'new' REPLACE 'old'` | not covered |
+| `'$name'` | `IDENTIFIED BY '$password'` | the quotes belong to SQL, a script may insert a variable there |
+
+## Variables
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| `$name` outside single quotes, unless it is one word without `_` in front of three or more digits (`$ummer2024` is reported) or a `!` or `?` follows | `password: $ummer`, `password: $ummer24` | the shell inserts a variable there |
+| `$name/…` outside single quotes, behind a key or `--password` | `password: $data/key` | the shell inserts a variable there |
+| `'$NAME/…'` in capitals | `'$HOME/.config/token'` | reads as a path |
+| `%NAME%` in one letter case and `$env:NAME` | `-p%SECRET%` | cmd and PowerShell insert a variable there |
+| `$ENV{'NAME'}` and PHP's `{$name['key']}` or `{$name->property}` | `"mysql://u:{$config['pw']}@host"` | Perl and PHP insert a variable there |
+| `-p$name:1234` where the name is a [port name](#port-names) | `mysql -p$DB_PORT:3306` | reads as a published port |
+
+### Port names
+
+A variable name counts as a port name when it starts with the word `port`, or holds it in one of
+these places:
+
+| Form | Examples |
+| --- | --- |
+| at the start, in any letter case | `PORT`, `port`, `portNumber` |
+| behind `db`, `host`, `my`, `mysql`, `sql`, `server`, `local` or `container` at the start, in any letter case | `dbport`, `MYPORT`, `HOSTPORT` |
+| behind `_`, also with one of these prefixes in between | `DB_PORT`, `app_port`, `app_dbport` |
+| as a camel-case word with a capital `P` | `dbPort`, `appPort` |
+
+No lowercase letter may follow `port`. So `$ports`, `$Passport`, `$import`, `$support` and
+`$appport` are no port names, and `-p$Passport:2024` is reported as a password.
+
+## Messages and UI texts
+
+A quoted phrase behind a key, such as `"password_hint": "…"`, is reported when one of its words
+mixes letters with digits or symbols. Format and template slots (`%d`, `%{count}`, `{user}@{host}`,
+`$(cmd)`) do not count. Slots joined to one word count as slots only if their `$name`s are in
+capitals without digits (`$USER@$HOST`, not `$user@$host`).
+
+"Words follow" below means: only words without digits, symbols or inner capitals stand behind the
+value, up to the closing quote or the end of the line. Without quotes, a space has to stand in front
+of the value, so `DB_PASSWORD=Password* docker compose up` is reported.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| A first word that is a variable in capitals with `_`, also with a single digit behind its parts (`$OAUTH2_CLIENT_SECRET`), outside single quotes, in a phrase with a word such as `is`, `not`, `missing`, `nicht` or `fehlt` | `"$DATABASE_USER is missing"` | reads as a sentence about a configuration variable, also if a passphrase starts like it |
+| The terms `OAuth1`, `OAuth2`, `2FA`, `Base64`, `SHA-1`/`256`/`512`, `IPv4`, `IPv6` and `S3` in a phrase | `"Paste your OAuth2 token"` | names of standards, not parts of a password |
+| `Password*`, `Passwort*`, `Kennwort*`, `Passphrase*` when words follow, and anywhere in a quoted phrase | `"Password* required"`, `"My Password*"`, also a passphrase such as `password: Password* horse battery` | the label of a required field |
+| A number format with a word when words follow | `"%d-stelliger Code"` | a message with a slot |
+| `{name}@{name}`, also joined with `:` or `/`, when words follow | `"{user}@{host}'s password"`, also a passphrase such as `"{summer}:{winter} horse battery"` | a prompt |
+| `process.env.NAME!` and `import.meta.env.NAME!` without quotes, when no word with a digit or symbol follows on the line | `token: process.env.API_TOKEN!` | TypeScript code |
+| The name behind `$(` in a phrase, also with digits, when arguments and `)` follow; the arguments are still judged | `"$(sha256sum file)"`, also a passphrase such as `"horse $(tr0ub4dor x) battery"` | reads as a command substitution |
+
+| Still reported | Example | Why |
+| --- | --- | --- |
+| Another word with a digit or symbol in a message | `"Token for the iOS17 app"` | it cannot be told from a passphrase |
+| A first word of 8 or more characters that is another `$name`, or a variable in front of words that do not read as a sentence | `"$HOSTNAME is missing"`, `"$API_USER and token"` | it may be the start of a passphrase |
+| A label or format with nothing, or something like a password, behind it | `password: "Password*"`, `password=%d-Geheimnis!` | it may be a password |
+
+Snippets are stricter: the anonymiser replaces a quoted value behind a key with `<VALUE>` also when
+it is a message (`"token": "Paste your OAuth2 token"`), because a passphrase of plain words looks
+the same. Not every message is replaced: a value with parentheses reads as code, so
+`"Passwort* (Pflichtfeld)"` stays unchanged.
+
+## Anonymised snippets
+
+- What is glued to the closing quote of a value goes with it, because it may be the rest of a
+  password. This also takes code: `password="Ab3xyz9q"?b:c` becomes `password="<VALUE>"`. When the
+  quote was opened in front of the key, as in `x='?token=Ab3xyz9q'?b:c`, it goes too.
+- Replacing a value can make what is left read as a secret, so a text is read up to eight times.
+  The time grows in line with the length of the text, but contrived text takes all eight rounds:
+  `password="` followed by `$(token: "` again and again up to 128 KiB, the largest size of a
+  snippet, takes about 3 to 4 seconds. In such text, a value may be left after the last round.
+
+## Variables in single quotes
+
+A `$name` in single quotes is taken literally, also behind `user:` or a header name. So
+`-H 'X-Api-Token:$API_TOKEN'` is reported. It is not reported when double quotes around it make the
+shell expand it: `sh -c "psql 'postgres://u:$pass@host'"`. This also holds for code in another
+language that only looks that way, such as `"password='$name'"`.

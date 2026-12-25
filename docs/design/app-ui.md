@@ -39,7 +39,7 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 | Snippets | module switch; automatic snippet capture and the backfill from the clipboard history |
 | Notizen | module switch; Notizfarben |
 | Pasteboards | module switch |
-| Vorlagen | module switch |
+| Templates | module switch |
 
 - **Module panes (author):** a module pane stays listed while its module is off, because that is where it is switched on again; its other options are then disabled and keep their stored values.
 - **Fewer settings is better** **(HIG)**: no setting is added in this epic; task-specific options stay where they are used.

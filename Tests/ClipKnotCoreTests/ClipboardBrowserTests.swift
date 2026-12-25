@@ -429,8 +429,8 @@ import Testing
 
     @Test func daysAreNamedRelativeToToday() {
         let format = ClipboardFormat(now: base, calendar: zurich)
-        #expect(format.dayTitle(base) == "Heute")
-        #expect(format.dayTitle(base.addingTimeInterval(-86_400)) == "Gestern")
+        #expect(format.dayTitle(base) == "Today")
+        #expect(format.dayTitle(base.addingTimeInterval(-86_400)) == "Yesterday")
         #expect(format.dayTitle(base.addingTimeInterval(-5 * 86_400)).hasSuffix("10.01.2027"))
     }
 
@@ -442,7 +442,7 @@ import Testing
             dominantApps: [.init(bundleID: "com.apple.Safari", count: 8)],
             topEntities: [.init(kind: "repo", value: "github.com/acme/api", count: 3)], topicID: nil
         )
-        #expect(format.sessionTitle(session) == "09:00–09:47 · 12 Einträge")
+        #expect(format.sessionTitle(session) == "09:00–09:47 · 12 entries")
         #expect(format.sessionSubtitle(session) == "Safari · github.com/acme/api")
     }
 
@@ -455,8 +455,8 @@ import Testing
         let lines = ClipboardFormat(now: base, calendar: zurich).scoreLines(score)
         #expect(
             lines == [
-                "Aktualität und Häufigkeit: +1.50", "Summe: +1.50 → Wichtigkeit 40 %",
-                "Ablage: aktuell",
+                "Recency and frequency: +1.50", "Total: +1.50 → importance 40 %",
+                "Tier: current",
             ])
     }
 
@@ -496,7 +496,7 @@ import Testing
         let fromHit = ClipboardRow(hit: hit)
 
         #expect(fromHit.title == "pinned note text")
-        #expect(fromHit.sizeLabel == "16 Zeichen")
+        #expect(fromHit.sizeLabel == "16 characters")
         #expect(fromHit.copiedAt == base)
         #expect(fromHit.isPinned && fromHit.isStarred)
         #expect(fromHit.typeName == "Text")

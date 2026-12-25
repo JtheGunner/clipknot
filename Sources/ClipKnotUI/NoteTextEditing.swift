@@ -7,8 +7,9 @@ import ClipKnotCore
 @MainActor
 enum NoteTextEditing {
     static let tableSizes: [(title: String, columns: Int, rows: Int)] = [
-        ("2 Spalten × 3 Zeilen", 2, 3), ("3 Spalten × 4 Zeilen", 3, 4),
-        ("4 Spalten × 5 Zeilen", 4, 5),
+        (String(localized: "2 columns × 3 rows"), 2, 3),
+        (String(localized: "3 columns × 4 rows"), 3, 4),
+        (String(localized: "4 columns × 5 rows"), 4, 5),
     ]
     private static let tabWidth: CGFloat = 80
 

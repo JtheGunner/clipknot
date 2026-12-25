@@ -40,9 +40,12 @@ public struct PasteboardStore: Sendable {
     public static let maximumNameLength = 80
 
     private let database: Database
+    private let reads: ReadConnection
 
-    public init(database: Database) {
+    /// `reads` is where `list` and `entry(forShortcut:)`, the lookups of a search, run.
+    public init(database: Database, reads: ReadConnection = .writer) {
         self.database = database
+        self.reads = reads
     }
 
     // MARK: - Pasteboards
@@ -81,7 +84,7 @@ public struct PasteboardStore: Sendable {
 
     /// Alphabetical by name.
     public func list() throws -> [NamedPasteboard] {
-        try database.read { connection in
+        try database.read(from: reads) { connection in
             try connection.query(
                 """
                 SELECT p.id, p.name, p.created_at,
@@ -102,7 +105,9 @@ public struct PasteboardStore: Sendable {
     // MARK: - Entries
 
     /// Adds an entry; adding it again changes nothing.
-    public func add(contentID: Int64, to pasteboardID: Int64, now: Date = Date()) throws {
+    /// - Returns: whether the entry is new in the pasteboard.
+    @discardableResult
+    public func add(contentID: Int64, to pasteboardID: Int64, now: Date = Date()) throws -> Bool {
         try database.write { connection in
             try Self.requireExists(pasteboardID, in: connection)
             let known = try connection.query(
@@ -115,6 +120,7 @@ public struct PasteboardStore: Sendable {
                 VALUES (?, ?, ?)
                 """,
                 [.int(pasteboardID), .int(contentID), SQLValue(now)])
+            return connection.changedRowCount > 0
         }
     }
 
@@ -187,7 +193,7 @@ public struct PasteboardStore: Sendable {
     public func entry(forShortcut shortcut: String) throws -> PasteboardEntry? {
         let key = SearchText.fold(shortcut.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !key.isEmpty else { return nil }
-        return try database.read { connection in
+        return try database.read(from: reads) { connection in
             try connection.query(
                 Self.entrySelect + "WHERE i.shortcut = ? AND c.deleted_at IS NULL",
                 [.text(key)], map: Self.entry
@@ -226,7 +232,7 @@ public struct PasteboardStore: Sendable {
             shortcut: row.optionalText(4), addedAt: Date(timeIntervalSince1970: row.double(5)))
     }
 
-    private static func cleaned(_ name: String) throws -> String {
+    static func cleaned(_ name: String) throws -> String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw PasteboardError.emptyName }
         return String(name.prefix(maximumNameLength))

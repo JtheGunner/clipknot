@@ -34,6 +34,7 @@ struct SystemPaste: PasteSystem {
             let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: keyDown)
             // Only Command: modifiers still held from the palette shortcut must not leak in.
             event?.flags = .maskCommand
+            SyntheticEvent.mark(event)
             event?.post(tap: .cghidEventTap)
         }
     }

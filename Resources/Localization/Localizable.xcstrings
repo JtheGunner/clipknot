@@ -953,6 +953,22 @@
         }
       }
     },
+    "%lld to %lld characters without spaces, case matters. Recommended: start with a special character, for example “;sig”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld bis %lld Zeichen ohne Leerzeichen, Gross-/Kleinschreibung zählt. Empfohlen: mit einem Sonderzeichen beginnen, z. B. «;sig»."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld to %lld characters without spaces, case matters. Recommended: start with a special character, for example “;sig”."
+          }
+        }
+      }
+    },
     "%lld too short or too long (skipped)" : {
       "localizations" : {
         "de" : {
@@ -1329,6 +1345,22 @@
         }
       }
     },
+    "A typed abbreviation is replaced by its snippet or template. For this, ClipKnot reads what you type in other apps; only the last characters stay in memory for a moment, nothing is stored." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein getipptes Kürzel wird durch sein Snippet oder Template ersetzt. Dafür liest ClipKnot mit, was du in anderen Apps tippst; nur die letzten Zeichen bleiben kurz im Arbeitsspeicher, nichts wird gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A typed abbreviation is replaced by its snippet or template. For this, ClipKnot reads what you type in other apps; only the last characters stay in memory for a moment, nothing is stored."
+          }
+        }
+      }
+    },
     "AWS access key" : {
       "localizations" : {
         "de" : {
@@ -1373,6 +1405,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abbreviation %@"
+          }
+        }
+      }
+    },
+    "Abbreviation (optional)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kürzel (optional)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbreviation (optional)"
+          }
+        }
+      }
+    },
+    "Abbreviations not imported (already taken or not allowed): %lld." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht übernommene Kürzel (schon vergeben oder nicht zulässig): %lld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbreviations not imported (already taken or not allowed): %lld."
           }
         }
       }
@@ -3169,6 +3233,38 @@
         }
       }
     },
+    "Collides with the abbreviation “%@” of the snippet “%@”. Abbreviations cannot be the same or contain each other." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kollidiert mit dem Kürzel «%@» vom Snippet „%@“. Kürzel dürfen nicht gleich sein oder ineinander vorkommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collides with the abbreviation “%@” of the snippet “%@”. Abbreviations cannot be the same or contain each other."
+          }
+        }
+      }
+    },
+    "Collides with the abbreviation “%@” of the template “%@”. Abbreviations cannot be the same or contain each other." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kollidiert mit dem Kürzel «%@» vom Template „%@“. Kürzel dürfen nicht gleich sein oder ineinander vorkommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collides with the abbreviation “%@” of the template “%@”. Abbreviations cannot be the same or contain each other."
+          }
+        }
+      }
+    },
     "Colon after key missing" : {
       "localizations" : {
         "de" : {
@@ -4185,6 +4281,22 @@
         }
       }
     },
+    "Deleting and pasting (Accessibility)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löschen und Einfügen (Bedienungshilfen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting and pasting (Accessibility)"
+          }
+        }
+      }
+    },
     "Detach as floating note" : {
       "localizations" : {
         "de" : {
@@ -4533,6 +4645,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Every line"
+          }
+        }
+      }
+    },
+    "Exclude app …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App ausschliessen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exclude app …"
+          }
+        }
+      }
+    },
+    "Excluded apps (%lld)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgeschlossene Apps (%lld)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded apps (%lld)"
           }
         }
       }
@@ -5945,6 +6089,22 @@
         }
       }
     },
+    "Leaving it empty removes the abbreviation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer entfernt das Kürzel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leaving it empty removes the abbreviation."
+          }
+        }
+      }
+    },
     "Length" : {
       "localizations" : {
         "de" : {
@@ -6585,6 +6745,22 @@
         }
       }
     },
+    "No abbreviation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Kürzel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No abbreviation"
+          }
+        }
+      }
+    },
     "No connection to Bitwarden." : {
       "localizations" : {
         "de" : {
@@ -6709,6 +6885,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No filter with the abbreviation “%@”."
+          }
+        }
+      }
+    },
+    "No keystrokes are read in a sandbox run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Sandbox-Lauf werden keine Tasten gelesen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No keystrokes are read in a sandbox run."
           }
         }
       }
@@ -7317,6 +7509,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nothing imported: everything in the backup already exists."
+          }
+        }
+      }
+    },
+    "Nothing is evaluated while secure input is on, and nothing is replaced in password fields. In a password field without secure input, however, ClipKnot keeps the last characters in memory for a moment and compares them with the abbreviations. ClipKnot cannot recognise password prompts that show themselves neither through secure input nor as a password field (for example in some terminals or web pages)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei aktiver sicherer Eingabe wird nichts ausgewertet, und in Passwortfeldern wird nichts ersetzt. In einem Passwortfeld ohne sichere Eingabe hält ClipKnot die letzten Zeichen aber kurz im Arbeitsspeicher und vergleicht sie mit den Kürzeln. Passwortabfragen, die sich weder über die sichere Eingabe noch als Passwortfeld zu erkennen geben (zum Beispiel in manchen Terminals oder Webseiten), kann ClipKnot nicht erkennen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is evaluated while secure input is on, and nothing is replaced in password fields. In a password field without secure input, however, ClipKnot keeps the last characters in memory for a moment and compares them with the abbreviations. ClipKnot cannot recognise password prompts that show themselves neither through secure input nor as a password field (for example in some terminals or web pages)."
+          }
+        }
+      }
+    },
+    "Nothing is read in these apps. ClipKnot itself is always excluded." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesen Apps wird nichts mitgelesen. ClipKnot selbst ist immer ausgeschlossen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is read in these apps. ClipKnot itself is always excluded."
           }
         }
       }
@@ -8297,6 +8521,22 @@
         }
       }
     },
+    "Reading keystrokes (Input Monitoring)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitlesen der Tasten (Eingabeüberwachung)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading keystrokes (Input Monitoring)"
+          }
+        }
+      }
+    },
     "Reading the file …" : {
       "localizations" : {
         "de" : {
@@ -8713,6 +8953,38 @@
         }
       }
     },
+    "Replace abbreviations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textkürzel ersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace abbreviations"
+          }
+        }
+      }
+    },
+    "Replace abbreviations in “%@” again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kürzel in „%@“ wieder ersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace abbreviations in “%@” again"
+          }
+        }
+      }
+    },
     "Replace with" : {
       "localizations" : {
         "de" : {
@@ -8741,6 +9013,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Replace «%@» with «%@»"
+          }
+        }
+      }
+    },
+    "Replaced by this template as you type. " : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Tippen durch dieses Template ersetzt. "
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replaced by this template as you type. "
           }
         }
       }
@@ -9753,6 +10041,22 @@
         }
       }
     },
+    "Set …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Festlegen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set …"
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "de" : {
@@ -10609,6 +10913,86 @@
         }
       }
     },
+    "The abbreviation can have at most %lld characters." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Kürzel darf höchstens %lld Zeichen haben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The abbreviation can have at most %lld characters."
+          }
+        }
+      }
+    },
+    "The abbreviation cannot contain spaces." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Kürzel darf keine Leerzeichen enthalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The abbreviation cannot contain spaces."
+          }
+        }
+      }
+    },
+    "The abbreviation contains a character that cannot be typed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Kürzel enthält ein nicht tippbares Zeichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The abbreviation contains a character that cannot be typed."
+          }
+        }
+      }
+    },
+    "The abbreviation could not be saved." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Kürzel konnte nicht gespeichert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The abbreviation could not be saved."
+          }
+        }
+      }
+    },
+    "The abbreviation needs at least %lld characters." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Kürzel braucht mindestens %lld Zeichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The abbreviation needs at least %lld characters."
+          }
+        }
+      }
+    },
     "The abbreviation of a custom filter (case does not matter)." : {
       "localizations" : {
         "de" : {
@@ -10621,6 +11005,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The abbreviation of a custom filter (case does not matter)."
+          }
+        }
+      }
+    },
+    "The abbreviation was not replaced." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Kürzel wurde nicht ersetzt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The abbreviation was not replaced."
           }
         }
       }
@@ -10877,6 +11277,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The database comes from a newer version – update ClipKnot"
+          }
+        }
+      }
+    },
+    "The element no longer exists." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Element existiert nicht mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The element no longer exists."
           }
         }
       }
@@ -11985,6 +12401,22 @@
         }
       }
     },
+    "The stored settings of the abbreviation expansion could not be read. It stays switched off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die gespeicherten Einstellungen zu den Textkürzeln konnten nicht gelesen werden. Die Funktion bleibt ausgeschaltet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The stored settings of the abbreviation expansion could not be read. It stays switched off."
+          }
+        }
+      }
+    },
     "The template could not be deleted." : {
       "localizations" : {
         "de" : {
@@ -13053,6 +13485,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Without a topic of its own, it is read from the text: program, table or key"
+          }
+        }
+      }
+    },
+    "Without both permissions nothing happens when you type. After you allow Input Monitoring, ClipKnot may have to be restarted. " : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne beide Berechtigungen passiert beim Tippen nichts. Nach dem Erlauben der Eingabeüberwachung muss ClipKnot eventuell neu gestartet werden. "
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without both permissions nothing happens when you type. After you allow Input Monitoring, ClipKnot may have to be restarted. "
           }
         }
       }

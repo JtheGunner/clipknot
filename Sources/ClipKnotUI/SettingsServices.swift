@@ -57,6 +57,35 @@ public struct SettingsServices {
         }
     }
 
+    /// What the abbreviation expansion needs from the system. The shell is the only place that
+    /// asks for real permissions.
+    public struct ExpansionAccess: Sendable {
+        /// False in a sandbox run, where no key is ever read.
+        let isSupported: Bool
+        let isInputMonitoringGranted: @MainActor @Sendable () -> Bool
+        let isAccessibilityGranted: @MainActor @Sendable () -> Bool
+        let requestInputMonitoring: @MainActor @Sendable () -> Void
+        let requestAccessibility: @MainActor @Sendable () -> Void
+        /// Opens a pane of the privacy settings, given its anchor.
+        let openPrivacyPane: @MainActor @Sendable (String) -> Void
+
+        public init(
+            isSupported: Bool = false,
+            isInputMonitoringGranted: @escaping @MainActor @Sendable () -> Bool = { false },
+            isAccessibilityGranted: @escaping @MainActor @Sendable () -> Bool = { false },
+            requestInputMonitoring: @escaping @MainActor @Sendable () -> Void = {},
+            requestAccessibility: @escaping @MainActor @Sendable () -> Void = {},
+            openPrivacyPane: @escaping @MainActor @Sendable (String) -> Void = { _ in }
+        ) {
+            self.isSupported = isSupported
+            self.isInputMonitoringGranted = isInputMonitoringGranted
+            self.isAccessibilityGranted = isAccessibilityGranted
+            self.requestInputMonitoring = requestInputMonitoring
+            self.requestAccessibility = requestAccessibility
+            self.openPrivacyPane = openPrivacyPane
+        }
+    }
+
     /// Whether the system lets ClipKnot show notifications, and the way to ask for it. The
     /// permission is nil when it cannot be read, as for a build without an app bundle.
     public struct NotificationPermissionAccess: Sendable {
@@ -80,6 +109,8 @@ public struct SettingsServices {
     let paste: PasteControl
     let snippetCapture: SnippetCaptureControl
     let modules: ModuleSwitches
+    let expansion: ExpansionControl
+    let expansionAccess: ExpansionAccess
     let queue: PasteQueue
     let imageText: ImageTextAccess
     let scriptInterface: ScriptInterfaceAccess
@@ -111,6 +142,8 @@ public struct SettingsServices {
         paste: PasteControl = PasteControl(),
         snippetCapture: SnippetCaptureControl = SnippetCaptureControl(),
         modules: ModuleSwitches = ModuleSwitches(),
+        expansion: ExpansionControl = ExpansionControl(),
+        expansionAccess: ExpansionAccess = ExpansionAccess(),
         queue: PasteQueue = PasteQueue(),
         imageText: ImageTextAccess = ImageTextAccess(),
         scriptInterface: ScriptInterfaceAccess = ScriptInterfaceAccess(),
@@ -143,6 +176,8 @@ public struct SettingsServices {
         self.paste = paste
         self.snippetCapture = snippetCapture
         self.modules = modules
+        self.expansion = expansion
+        self.expansionAccess = expansionAccess
         self.queue = queue
         self.imageText = imageText
         self.scriptInterface = scriptInterface

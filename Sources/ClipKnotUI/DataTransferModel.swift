@@ -171,7 +171,13 @@ public final class DataTransferModel {
         ]
         .filter { $0.0 > 0 }
         .map { "\($0.0) \($0.1)" }
-        return String(localized: "Imported: ") + parts.joined(separator: ", ") + "."
+        let imported = String(localized: "Imported: ") + parts.joined(separator: ", ") + "."
+        guard report.abbreviationsNotImported > 0 else { return imported }
+        return imported + " "
+            + String(
+                localized:
+                    "Abbreviations not imported (already taken or not allowed): \(report.abbreviationsNotImported)."
+            )
     }
 
     static func message(for error: Error) -> String {

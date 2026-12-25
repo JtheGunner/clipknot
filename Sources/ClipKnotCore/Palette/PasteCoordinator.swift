@@ -48,21 +48,22 @@ public protocol PasteSystem {
 /// Puts an entry on the pasteboard, returns the focus to the previous app and pastes it there.
 /// Without the Accessibility permission, or without a target, the entry is only copied.
 ///
-/// Everything that pastes must share one instance: a paste that starts before an earlier one has
-/// restored takes over that one's backup instead of backing up the earlier paste's content.
+/// A paste that starts before an earlier one on the same pasteboard has restored takes over that
+/// one's backup instead of backing up the earlier paste's content, also across instances.
 @MainActor
 public final class PasteCoordinator {
-    /// The backup a running paste still has to put back, and the change count of its own copy.
-    private struct PendingRestore {
-        let backup: ClipboardBackup
-        let changeCount: Int
-    }
+    /// How long to wait so that the run loop reports input which is still pending.
+    private static let pendingInputDelay: Duration = .milliseconds(30)
 
-    private var pending: PendingRestore?
     private let writer: OwnCopyWriter
     private let system: any PasteSystem
     private let restoreDelay: Duration
     private let sleep: @MainActor (Duration) async -> Void
+    private let activity: PasteActivity
+
+    /// Whether a paste, of any coordinator on this pasteboard, is under way. A replacement of
+    /// typed text does not count.
+    var isPasting: Bool { activity.runningPastes > 0 }
 
     /// The restore delay is how long the target app gets to read the pasteboard before the
     /// previous content is put back.
@@ -75,6 +76,7 @@ public final class PasteCoordinator {
         self.system = system
         self.restoreDelay = restoreDelay
         self.sleep = sleep
+        activity = PasteActivity.shared(for: writer.pasteboardName)
     }
 
     @discardableResult
@@ -88,7 +90,13 @@ public final class PasteCoordinator {
     public func paste(
         _ content: PasteContent, into target: PasteTarget?, restorePrevious: Bool
     ) async -> PasteOutcome {
-        let backup = restorePrevious ? backupOfPreviousContent() : nil
+        activity.runningPastes += 1
+        defer { activity.runningPastes -= 1 }
+        // While another paste has its copy on the pasteboard, the user's content is the one that
+        // paste set aside.
+        let backup =
+            restorePrevious
+            ? activity.backup(setAsideAt: writer.changeCount) ?? writer.backup() : nil
         let copied =
             switch content {
             case .text(let text): writer.copy(text)
@@ -97,11 +105,8 @@ public final class PasteCoordinator {
             }
         guard copied else { return .copyFailed }
         let ownChangeCount = writer.changeCount
-        // No suspension since the copy, so a following paste cannot miss this.
-        if let backup { pending = PendingRestore(backup: backup, changeCount: ownChangeCount) }
-        defer {
-            if pending?.changeCount == ownChangeCount { pending = nil }
-        }
+        if let backup { activity.setAside(backup, at: ownChangeCount) }
+        defer { activity.release(at: ownChangeCount) }
         guard system.isAccessibilityGranted else { return .copiedOnly(.accessibilityMissing) }
         guard let target else { return .copiedOnly(.noTargetApp) }
         guard await system.activate(target) else { return .copiedOnly(.focusNotReturned) }
@@ -119,10 +124,46 @@ public final class PasteCoordinator {
         return .pasted
     }
 
-    /// While the pasteboard still holds an earlier paste's copy, what was there before that paste;
-    /// otherwise what is on the pasteboard now.
-    private func backupOfPreviousContent() -> ClipboardBackup {
-        if let pending, pending.changeCount == writer.changeCount { return pending.backup }
-        return writer.backup()
+    /// Brings the target back to the front without pasting. A target that does not get there is
+    /// left as it is: nothing depends on it.
+    func returnFocus(to target: PasteTarget) async {
+        _ = await system.activate(target)
+    }
+
+    /// Returns once input that is still pending had a chance to be reported.
+    func waitForPendingInput() async {
+        await sleep(Self.pendingInputDelay)
+    }
+
+    /// Pastes `text` in place of something the user typed. `willPaste` runs once the target has
+    /// the focus and pending input had a chance to be reported; it removes the typed text or
+    /// refuses. The pasteboard is written only after that, so a replacement that is given up
+    /// leaves it untouched: content that cannot be backed up, such as a secret, would be lost
+    /// otherwise. After the paste the previous clipboard is restored. When something else took
+    /// the pasteboard meanwhile, nothing is replaced. Nothing starts while a paste is under way.
+    /// Returns whether the text was pasted.
+    public func replace(
+        with text: String, into target: PasteTarget, willPaste: @MainActor () -> Bool
+    ) async -> Bool {
+        guard !isPasting, system.isAccessibilityGranted else { return false }
+        let originalChangeCount = writer.changeCount
+        let backup = writer.backup()
+        guard await system.activate(target) else { return false }
+        // Reading the pasteboard above can take long and does not let the run loop work.
+        await waitForPendingInput()
+        // The backup no longer is the user's content once something else took the pasteboard.
+        guard writer.changeCount == originalChangeCount, willPaste() else { return false }
+        let copied = writer.copy(text)
+        let ownChangeCount = writer.changeCount
+        activity.setAside(backup, at: ownChangeCount)
+        defer { activity.release(at: ownChangeCount) }
+        guard copied else {
+            writer.restore(backup, ifChangeCountIs: ownChangeCount)
+            return false
+        }
+        system.sendPaste()
+        await sleep(restoreDelay)
+        writer.restore(backup, ifChangeCountIs: ownChangeCount)
+        return true
     }
 }

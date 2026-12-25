@@ -64,7 +64,7 @@ struct TemplatesAreaView: View {
                 TableColumn("Template") { template in
                     AreaPrimaryCell(
                         leading: .symbol("doc.text"), title: template.name,
-                        subtitle: model.subtitle(of: template.id))
+                        subtitle: model.subtitle(of: template.id), tooltipIncludesSubtitle: true)
                 }
                 .width(min: 160, ideal: 340)
                 .disabledCustomizationBehavior(.visibility)
@@ -104,6 +104,12 @@ struct TemplatesAreaView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             InputField(text: $model.name, prompt: "Name")
+            InputField(
+                text: $model.abbreviation, prompt: String(localized: "Abbreviation (optional)")
+            )
+            .help(
+                String(localized: "Replaced by this template as you type. ")
+                    + ExpansionMessages.rules)
             InputTextArea(text: $model.body, accessibilityTitle: "Text")
             Text(HelpTexts.templateFields)
                 .font(AreaFont.detail)
@@ -111,6 +117,7 @@ struct TemplatesAreaView: View {
             HStack {
                 if let message = model.message {
                     ToneLabel(tone: .failure, text: message)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 if model.hasUnsavedDraft {

@@ -236,6 +236,7 @@ public struct DataExporter: Sendable {
         }
         let byID = Dictionary(grouping: variants, by: { $0.0 })
         var result: [ExportDocument.Snippet] = []
+        let abbreviations = try TextExpansionStore(database: database).abbreviations()
         for (id, var snippet) in snippets {
             let own = (byID[id] ?? []).map(\.1)
             let safe = own.filter { !flagged($0.text) }
@@ -246,6 +247,7 @@ public struct DataExporter: Sendable {
             }
             guard !safe.isEmpty else { continue }
             snippet.variants = safe
+            snippet.abbreviation = exportable(abbreviations[.snippet(id)])
             result.append(snippet)
         }
         return result
@@ -303,10 +305,17 @@ public struct DataExporter: Sendable {
     }
 
     private func readTemplates() throws -> [ExportDocument.Template] {
-        try TemplateStore(database: database).list(limit: 100_000).map {
+        let abbreviations = try TextExpansionStore(database: database).abbreviations()
+        return try TemplateStore(database: database).list(limit: 100_000).map {
             ExportDocument.Template(
-                name: $0.name, body: $0.body, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
+                name: $0.name, body: $0.body, createdAt: $0.createdAt, updatedAt: $0.updatedAt,
+                abbreviation: exportable(abbreviations[.template($0.id)]))
         }
+    }
+
+    /// The abbreviation, unless it looks like a secret.
+    private func exportable(_ abbreviation: String?) -> String? {
+        flagged(abbreviation) ? nil : abbreviation
     }
 }
 

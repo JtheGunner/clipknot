@@ -27,6 +27,9 @@ public final class Database: @unchecked Sendable {
     private static let logger = Logger(subsystem: AppInfo.bundleIdentifier, category: "database")
     private let queue = DispatchQueue(label: "li.wuermli.clipknot.database")
     private let connection: Connection
+    // Both are only touched on `queue`.
+    private var tableObservers: [(table: String, observer: @Sendable () -> Void)] = []
+    private var changedTables: Set<String> = []
     private let path: String
     private let key: Data
     private let searchConnectionLock = NSLock()
@@ -72,6 +75,14 @@ public final class Database: @unchecked Sendable {
         self.key = key
         searchConnection = readOnly ? .unavailable : .unopened
         queue.setSpecific(key: Self.queueKey, value: ())
+        // Also reports rows that a foreign key deletes along with their owner.
+        sqlite3_update_hook(
+            connection.handle,
+            { context, _, _, table, _ in
+                guard let context, let table else { return }
+                let database = Unmanaged<Database>.fromOpaque(context).takeUnretainedValue()
+                database.changedTables.insert(String(cString: table))
+            }, Unmanaged.passUnretained(self).toOpaque())
     }
 
     deinit {
@@ -100,17 +111,29 @@ public final class Database: @unchecked Sendable {
     }
 
     private func transaction<T>(_ begin: String, _ body: (Connection) throws -> T) throws -> T {
-        try onQueue {
+        var toNotify: [@Sendable () -> Void] = []
+        let result = try onQueue {
+            changedTables = []
             try connection.execute(begin)
             do {
                 let result = try body(connection)
                 try connection.execute("COMMIT")
+                toNotify = tableObservers.filter { changedTables.contains($0.table) }
+                    .map(\.observer)
                 return result
             } catch {
                 try? connection.execute("ROLLBACK")
                 throw error
             }
         }
+        for observer in toNotify { observer() }
+        return result
+    }
+
+    /// Runs `observer` on the writing thread after every committed `write` that inserted,
+    /// updated or deleted rows of `table`.
+    func observeChanges(of table: String, _ observer: @escaping @Sendable () -> Void) {
+        queue.sync { tableObservers.append((table, observer)) }
     }
 
     /// Opens the search connection on first use, which is after the migrations, with the path and

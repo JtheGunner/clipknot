@@ -23,7 +23,7 @@ enum TemplateFormController {
         alert.messageText = templateName
         alert.informativeText = String(localized: "Fill in fields")
         alert.addButton(withTitle: String(localized: "Insert"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addCancelButton(withTitle: String(localized: "Cancel"))
 
         let model = TemplateFillModel(fields: fields, clipboard: clipboardText())
         let form = NSHostingView(rootView: TemplateFillView(model: model))

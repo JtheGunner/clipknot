@@ -18,28 +18,45 @@ public final class TemplatesModel {
     public private(set) var editingID: Int64?
     public var name = ""
     public var body = ""
+    /// The abbreviation of the draft; blank for none.
+    public var abbreviation = ""
+    /// The abbreviation of each template that has one, as last read.
+    public private(set) var abbreviations: [Int64: String] = [:]
     /// The last problem, in words for the user; nil when there is none.
     public private(set) var message: String?
 
     /// The unsaved drafts of the targets that are not in the editor; nil is the new template.
     private var drafts: [Int64?: Draft] = [:]
     private let store: TemplateStore
+    private let expansions: TextExpansionStore?
 
     private struct Draft: Equatable {
         var name = ""
         var body = ""
+        var abbreviation = ""
     }
 
     private let list: () throws -> [Template]
+    private let listAbbreviations: () throws -> [ExpansionOwner: String]
 
-    public convenience init(store: TemplateStore) {
-        self.init(store: store) { try store.list() }
+    public convenience init(store: TemplateStore, expansions: TextExpansionStore? = nil) {
+        self.init(
+            store: store, expansions: expansions, list: { try store.list() },
+            listAbbreviations: { try expansions?.abbreviations() ?? [:] })
     }
 
-    /// - Parameter list: reads every template of `store`; apart so a failing read can be tested.
-    init(store: TemplateStore, list: @escaping () throws -> [Template]) {
+    /// - Parameters:
+    ///   - list: reads every template of `store`; apart so a failing read can be tested.
+    ///   - listAbbreviations: reads every abbreviation of `expansions`, for the same reason.
+    init(
+        store: TemplateStore, expansions: TextExpansionStore? = nil,
+        list: @escaping () throws -> [Template],
+        listAbbreviations: @escaping () throws -> [ExpansionOwner: String] = { [:] }
+    ) {
         self.store = store
+        self.expansions = expansions
         self.list = list
+        self.listAbbreviations = listAbbreviations
     }
 
     /// The templates whose name or text match the search, in list order.
@@ -56,16 +73,21 @@ public final class TemplatesModel {
 
     /// Whether the editor differs from the stored template, or a new one has been typed into.
     public var hasUnsavedDraft: Bool {
-        Draft(name: name, body: body) != storedDraft(of: editingID)
+        draftInEditor != storedDraft(of: editingID)
     }
 
     /// How many templates, a new one included, have text that is not saved.
     public var unsavedDraftCount: Int { drafts.count + (hasUnsavedDraft ? 1 : 0) }
 
-    /// The secondary line of a template's row; nil while its text is saved.
+    /// The secondary line of a template's row: its abbreviation, and whether its text is saved;
+    /// nil when there is neither to say.
     public func subtitle(of id: Int64) -> String? {
         let isUnsaved = id == editingID ? hasUnsavedDraft : drafts[id] != nil
-        return isUnsaved ? String(localized: "Not saved") : nil
+        let parts = [
+            abbreviations[id].map(ExpansionMessages.label),
+            isUnsaved ? String(localized: "Not saved") : nil,
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// Reads the templates again. The template being edited stays selected while it exists; one
@@ -80,6 +102,7 @@ public final class TemplatesModel {
             message = String(localized: "The templates could not be loaded.")
             return
         }
+        loadAbbreviations()
         let existing = Set(templates.map(\.id))
         drafts = drafts.filter { target, _ in target.map(existing.contains) ?? true }
         if let editingID, !existing.contains(editingID) {
@@ -117,9 +140,17 @@ public final class TemplatesModel {
         select(id)
     }
 
-    /// Saves the draft. A new template clears the search, so it is visible and selected.
+    /// Saves the draft. A new template clears the search, so it is visible and selected. A
+    /// refused abbreviation saves nothing, so the draft stays as typed. An abbreviation that was
+    /// not changed is not written: after a failed read the editor does not know the stored one.
     public func save() {
         do {
+            if let problem = try abbreviationProblem() {
+                message = problem
+                return
+            }
+            let abbreviationChanged =
+                Abbreviation.normalised(abbreviation) != storedDraft(of: editingID).abbreviation
             let saved: Template
             if let editingID {
                 saved = try store.update(id: editingID, name: name, body: body)
@@ -138,6 +169,14 @@ public final class TemplatesModel {
             name = saved.name
             body = saved.body
             message = nil
+            if abbreviationChanged, let expansions {
+                message = ExpansionMessages.problem(
+                    of: try expansions.set(abbreviation, for: .template(saved.id)))
+                if message == nil {
+                    abbreviation = Abbreviation.normalised(abbreviation)
+                    abbreviations[saved.id] = abbreviation.isEmpty ? nil : abbreviation
+                }
+            }
             reload()
         } catch let error as TemplateError {
             message = Self.message(for: error)
@@ -165,12 +204,20 @@ public final class TemplatesModel {
         reload()
     }
 
+    private var draftInEditor: Draft {
+        Draft(name: name, body: body, abbreviation: Abbreviation.normalised(abbreviation))
+    }
+
     private func storedDraft(of target: Int64?) -> Draft {
-        templates.first { $0.id == target }.map { Draft(name: $0.name, body: $0.body) } ?? Draft()
+        guard let target, let template = templates.first(where: { $0.id == target }) else {
+            return Draft()
+        }
+        return Draft(
+            name: template.name, body: template.body, abbreviation: abbreviations[target] ?? "")
     }
 
     private func keepDraft() {
-        if hasUnsavedDraft { drafts[editingID] = Draft(name: name, body: body) }
+        if hasUnsavedDraft { drafts[editingID] = draftInEditor }
     }
 
     /// Fills the editor with the kept draft of `target`, else with what is stored. The target in
@@ -180,7 +227,31 @@ public final class TemplatesModel {
         editingID = target
         name = draft.name
         body = draft.body
+        abbreviation = draft.abbreviation
         message = nil
+    }
+
+    /// Why the abbreviation of the draft cannot be saved; nil when it can.
+    private func abbreviationProblem() throws -> String? {
+        let text = Abbreviation.normalised(abbreviation)
+        guard let expansions, !text.isEmpty else { return nil }
+        if let error = Abbreviation.problem(in: text) { return ExpansionMessages.describe(error) }
+        let conflict = try expansions.conflict(
+            for: text, ignoring: editingID.map(ExpansionOwner.template))
+        return conflict.map(ExpansionMessages.describe)
+    }
+
+    /// A failed read keeps the abbreviations as last read, like the list: an empty table would
+    /// make every stored abbreviation look removed.
+    private func loadAbbreviations() {
+        do {
+            abbreviations = try listAbbreviations().reduce(into: [:]) { result, entry in
+                if case .template(let id) = entry.key { result[id] = entry.value }
+            }
+        } catch {
+            Self.logger.error(
+                "Loading abbreviations failed: \(String(describing: error), privacy: .public)")
+        }
     }
 
     private static func message(for error: TemplateError) -> String {

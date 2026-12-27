@@ -23,9 +23,12 @@ public final class AppServices: Sendable {
         onCopied: @escaping @MainActor (CopiedItem) -> Void = { _ in }
     ) {
         self.database = database
-        templates = TemplatesModel(store: TemplateStore(database: database))
+        let expansions = TextExpansionStore(database: database)
+        templates = TemplatesModel(
+            store: TemplateStore(database: database), expansions: expansions)
         pasteboards = PasteboardsModel(store: PasteboardStore(database: database))
-        snippets = SnippetsModel(store: SnippetStore(database: database))
+        snippets = SnippetsModel(
+            store: SnippetStore(database: database), expansions: expansions)
         notes = NotesAreaModel(store: NoteStore(database: database))
         importer = ImportModel(
             importer: textImporter ?? TextImporter(database: database, secretSink: nil),

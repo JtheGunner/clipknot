@@ -302,6 +302,35 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 - [ ] <kbd>⌫</kbd> with a snippet selected in the list asks "Delete snippet?"; "Cancel" or <kbd>Esc</kbd> keeps it, "Delete" removes it. Holding the key opens one question and deletes nothing. Without a selection nothing happens. With the cursor in the search field, the "Comment" field or the text editor ("Edit"), <kbd>⌫</kbd> deletes characters only and no question appears.
 - [ ] A snippet captured while the window is open appears after clicking out of and back into the window. With no snippets the window says so instead of showing an empty table.
 
+## 5e. Abbreviation expansion
+
+Run on a bundle with the real permission dialogs; a sandbox run reads no keys. Start with `tccutil reset All li.wuermli.clipknot`. Create a snippet with the abbreviation `;sn`, a template without fields (`;tf`) and a template with fields (`;hi`).
+
+- [ ] Fresh install: Settings > Clipboard > Pasting > "Replace abbreviations" is off (and no other settings pane shows it), no Input Monitoring prompt appears, and typing `;sn` anywhere does nothing.
+- [ ] Switching it on asks for Input Monitoring and Accessibility. The two rows show "Allow …" until granted and "Allowed" afterwards (restart ClipKnot if macOS asks).
+- [ ] With only one of the two permissions granted (try both ways), typing `;sn` changes nothing: no character is deleted and the clipboard stays as it was.
+- [ ] Common apps: `;sn` is replaced in TextEdit, Notes, Mail, Safari and Chrome (text field and address bar), VS Code, Slack and Spotlight. The previous clipboard is back afterwards and the clipboard history gains no entry.
+- [ ] `;tf` is replaced directly. `;hi` opens the form; "Insert" replaces the abbreviation in the original app, "Cancel" and <kbd>Esc</kbd> leave `;hi` as typed, keep the clipboard and bring the original app back to the front, so typing continues there. Switching to another app while the form is open and then cancelling it does not pull the original app to the front. Typing in the original app while the form is open and then confirming changes nothing and shows "The abbreviation was not replaced."
+- [ ] While the `;hi` form is open, click into the target app so that the cursor moves, then confirm with "Insert": nothing is deleted or pasted and "The abbreviation was not replaced." appears.
+- [ ] Filling the `;hi` form with the mouse (click into a field, choose from a pop-up menu of a choice field, pick a date, click "Insert") still replaces the abbreviation, also on a second display and with Return instead of the button.
+- [ ] `;hi` directly followed by more typing, before the form has appeared, deletes nothing.
+- [ ] `;hi` typed into Spotlight opens no form and changes nothing.
+- [ ] Typing on without a pause (`;sn` directly followed by more text), also with a large image on the clipboard, deletes nothing.
+- [ ] Copy a password in a password manager, switch to TextEdit and type `;sn` directly followed by more text: nothing is deleted and Command+V still pastes the password. After a successful `;sn` the clipboard is empty.
+- [ ] While the `;hi` form is open, switch to another app and lock the screen: afterwards a half-typed abbreviation does not fire.
+- [ ] Choose a template with fields in the palette and leave its form open: typing `;sn` in another app changes nothing, and after "Insert" with clipboard restore on the previous clipboard is back. Typing `;sn` in another app while a file dialog of the filter editor is open changes nothing either, and after closing any of these dialogs `;sn` is replaced again.
+- [ ] Lock the screen while the `;hi` form is open, unlock and confirm: nothing is deleted and "The abbreviation was not replaced." appears.
+- [ ] Removing the only abbreviation, or deleting its snippet or template, stops the expansion without switching apps first.
+- [ ] `x;sn` typed in one go does nothing; `(;sn` and ` ;sn` fire. `;s`, wait 6 seconds, `n` does nothing. `;s`, click, `n` does nothing. `;sx`, Backspace, `n` fires.
+- [ ] On a Swiss German layout an abbreviation with an Option character (`@sn`) fires.
+- [ ] Password fields: typing `;sn` into a password field in Safari and Chrome, into the password dialog of System Settings and at a `sudo` prompt in Terminal (with Terminal removed from the excluded apps and "Secure Keyboard Entry" on) changes nothing.
+- [ ] Excluded apps: nothing happens in Terminal or a password manager on the preset list. After removing Terminal from the list `;sn` fires there; after adding TextEdit it no longer fires in TextEdit.
+- [ ] Typing `;sn` into ClipKnot's palette, template editor or a sticky note does nothing.
+- [ ] With the Snippets module off `;sn` does nothing and `;tf` still works; on again `;sn` works.
+- [ ] "Pause capturing" does not stop the expansion.
+- [ ] After sleep and after locking the screen the expansion works again, and a half-typed abbreviation from before does not fire.
+- [ ] An abbreviation that equals, contains or is contained in an existing one is refused in the Snippets and Templates areas and the message names the owner.
+
 ## 6. Clipboard area
 
 - [ ] "Open clipboard …" opens the main window on Clipboard (⌘1 does too). The entry list sits on top over the full width, grouped under day headings ("Today", "Yesterday", then dates), and the detail view with the entry and its context below it. There is no second column next to the list. No separate clipboard history window exists any more.

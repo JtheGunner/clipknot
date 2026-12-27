@@ -46,6 +46,8 @@ public struct ExportDocument: Codable, Sendable, Equatable {
         public var comment: String?
         /// The topic the user chose; absent in backups from before topics could be edited.
         public var topic: String?
+        /// The abbreviation that expands into the snippet; absent without one.
+        public var abbreviation: String?
         public var createdAt: Date
         public var variants: [Variant]
     }
@@ -91,5 +93,7 @@ public struct ExportDocument: Codable, Sendable, Equatable {
         public var body: String
         public var createdAt: Date
         public var updatedAt: Date
+        /// The abbreviation that expands into the template; absent without one.
+        public var abbreviation: String?
     }
 }

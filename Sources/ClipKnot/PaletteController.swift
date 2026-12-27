@@ -471,9 +471,10 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
                 restorePrevious: restorePrevious, loggedID: loggedID)
             return
         }
-        // The palette is gone; the form opens on the next turn of the run loop. Cancelling the
-        // form pastes nothing and leaves the clipboard alone.
-        DispatchQueue.main.async { [weak self] in
+        // The palette is gone; the form opens on the next turn of the run loop, not from the main
+        // queue, which the form would hold up. Cancelling the form pastes nothing and leaves the
+        // clipboard alone.
+        TextExpander.onNextRunLoopTurn { [weak self] in
             let fields = TemplateParser.fields(of: row.text)
             var values: [String: String] = [:]
             if !fields.isEmpty {

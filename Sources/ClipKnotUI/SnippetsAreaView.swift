@@ -11,6 +11,7 @@ struct SnippetsAreaView: View {
     @State private var showsCreateSheet = false
     @State private var confirmsDeletion = false
     @State private var topicSheetSnippet: Snippet?
+    @State private var abbreviationSheetSnippet: Snippet?
     @Environment(\.areaPresence) private var presence
     @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
@@ -54,6 +55,7 @@ struct SnippetsAreaView: View {
         }
         .sheet(isPresented: $showsCreateSheet) { SnippetCreateSheet(model: model) }
         .sheet(item: $topicSheetSnippet) { SnippetTopicSheet(model: model, snippet: $0) }
+        .sheet(item: $abbreviationSheetSnippet) { abbreviationSheet(for: $0) }
         .confirmationDialog("Delete snippet?", isPresented: $confirmsDeletion) {
             Button("Delete", role: .destructive) { model.deleteSelected() }
             Button("Cancel", role: .cancel) {}
@@ -131,7 +133,7 @@ struct SnippetsAreaView: View {
                 TableColumn("Snippet", sortUsing: SnippetSort(key: .title)) {
                     AreaPrimaryCell(
                         leading: .tile($0.language.shortCode),
-                        title: PaletteRow(snippet: $0).title, subtitle: model.topic(of: $0),
+                        title: PaletteRow(snippet: $0).title, subtitle: model.subtitle(of: $0),
                         titleStyle: .code, fullText: $0.text, tooltipIncludesSubtitle: true)
                 }
                 .width(min: 200, ideal: 340)
@@ -157,7 +159,8 @@ struct SnippetsAreaView: View {
                         text: model.topic(of: $0) ?? "–", tooltip: model.topic(of: $0))
                 }
                 .width(.name)
-                // The topic is the secondary line of the first column; the column stays for sorting.
+                // The topic is part of the secondary line of the first column; the column stays
+                // for sorting.
                 .defaultVisibility(.hidden)
                 .customizationID("topic")
                 TableColumn(
@@ -202,6 +205,11 @@ struct SnippetsAreaView: View {
         EntryMenuButton(title: String(localized: "Set topic …"), systemImage: "tag") {
             model.select(id)
             topicSheetSnippet = model.selected
+        }
+        .disabled(model.isEditingText)
+        EntryMenuButton(title: String(localized: "Set abbreviation …"), systemImage: "keyboard") {
+            model.select(id)
+            if let snippet = model.selected { editAbbreviation(of: snippet) }
         }
         .disabled(model.isEditingText)
         EntryDeleteMenuButton {
@@ -328,6 +336,19 @@ struct SnippetsAreaView: View {
                         model: model, snippet: snippet, isDisabled: model.isEditingText)
                 }
                 AreaInfoBlock(
+                    title: String(localized: "Abbreviation"), symbol: "keyboard", tint: .purple
+                ) {
+                    HStack {
+                        Text(
+                            model.abbreviation(of: snippet) ?? String(localized: "No abbreviation")
+                        )
+                        .font(AreaFont.code)
+                        Spacer()
+                        Button("Set …") { editAbbreviation(of: snippet) }
+                            .disabled(model.isEditingText)
+                    }
+                }
+                AreaInfoBlock(
                     title: String(localized: "Comment"), symbol: "text.bubble", tint: .orange
                 ) {
                     InputTextArea(
@@ -345,6 +366,22 @@ struct SnippetsAreaView: View {
             }
             .padding(AreaSpacing.inset)
         }
+    }
+
+    private func editAbbreviation(of snippet: Snippet) {
+        model.clearAbbreviationProblem()
+        abbreviationSheetSnippet = snippet
+    }
+
+    private func abbreviationSheet(for snippet: Snippet) -> some View {
+        TextInputSheet(
+            title: String(localized: "Abbreviation"),
+            detail: ExpansionMessages.rules + " "
+                + String(localized: "Leaving it empty removes the abbreviation."),
+            confirmTitle: String(localized: "Save"),
+            initialText: model.abbreviation(of: snippet) ?? "",
+            problem: model.abbreviationProblem
+        ) { model.setAbbreviation($0, ofSnippet: snippet.id) }
     }
 
     /// The notice of the last action and the count line.

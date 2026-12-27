@@ -28,6 +28,7 @@ struct SettingsPasteSection: View {
                 Button("Clear queue") { model.clearQueue() }
                     .disabled(model.queueCount == 0)
             }
+            SettingsExpansionRows(model: model)
         }
     }
 }

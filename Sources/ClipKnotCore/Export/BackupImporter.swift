@@ -18,6 +18,9 @@ public struct BackupImportReport: Sendable, Equatable {
     public var templates = 0
     /// Entries in the file that were already stored, or that hold a secret and were skipped.
     public var skipped = 0
+    /// Abbreviations of imported elements that are invalid, look like a secret, collide, or
+    /// would have replaced the one the element already has.
+    public var abbreviationsNotImported = 0
 
     public init() {}
 
@@ -30,11 +33,12 @@ public struct BackupImportReport: Sendable, Equatable {
 /// text. An entry that is already in a pasteboard keeps its shortcut, or stays without one. Other
 /// stored data can change: for example, a copy that is new here can set the pin and star of its
 /// entry and shows the entry again if it was deleted, and a manual variant in the file makes the
-/// stored snippet a manual one. A text the detector flags is skipped, whatever the file says, so
-/// an edited file cannot bring a secret in as plain text. Clipboard entries are identified by the
-/// hash computed from their content, not by the one in the file, which older backups made from the
-/// exact bytes. Snippet variants the import creates take their copy count and last copy from the
-/// file.
+/// stored snippet a manual one. An abbreviation is only given to a snippet or template this import
+/// created; one that collides is dropped and counted in the report. A text the detector flags is
+/// skipped, whatever the file says, so an edited file cannot bring a secret in as plain text.
+/// Clipboard entries are identified by the hash computed from their content, not by the one in the
+/// file, which older backups made from the exact bytes. Snippet variants the import creates take
+/// their copy count and last copy from the file.
 public struct BackupImporter: Sendable {
     public static let maximumFileBytes = 1_000_000_000
 
@@ -291,6 +295,11 @@ public struct BackupImporter: Sendable {
                     _ = try creator.setTopic(id: id, topic: topic)
                 }
             }
+            // An abbreviation belongs to one element: when the variants were split over several new
+            // snippets, the first of them takes it.
+            if let id = createdIDs.min() {
+                try restoreAbbreviation(snippet.abbreviation, for: .snippet(id), into: &report)
+            }
             if createdIDs.isEmpty { report.skipped += 1 } else { report.snippets += 1 }
         }
     }
@@ -350,13 +359,36 @@ public struct BackupImporter: Sendable {
                 continue
             }
             do {
-                _ = try store.add(
+                let added = try store.add(
                     name: template.name, body: template.body, at: template.createdAt)
+                try restoreAbbreviation(
+                    template.abbreviation, for: .template(added.id), into: &report)
                 report.templates += 1
             } catch is TemplateError {
                 report.skipped += 1
             }
         }
+    }
+
+    // MARK: - Abbreviations
+
+    /// A secret is not taken over, and the store refuses an invalid or colliding abbreviation;
+    /// the element then stays without one. An abbreviation the element already has is never
+    /// replaced. Every abbreviation lost this way is counted.
+    private func restoreAbbreviation(
+        _ abbreviation: String?, for owner: ExpansionOwner, into report: inout BackupImportReport
+    ) throws {
+        guard let abbreviation else { return }
+        let normalised = Abbreviation.normalised(abbreviation)
+        let store = TextExpansionStore(database: database)
+        let current = try store.abbreviation(for: owner)
+        guard !normalised.isEmpty, normalised != current else { return }
+        if current == nil, !isSecret(abbreviation),
+            try store.set(abbreviation, for: owner) == .saved
+        {
+            return
+        }
+        report.abbreviationsNotImported += 1
     }
 
     // MARK: - Pasteboards

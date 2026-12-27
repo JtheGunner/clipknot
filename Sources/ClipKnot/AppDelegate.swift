@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var modules: ModuleSwitches?
     private var scriptInterface: ScriptInterfaceRunner?
     private var queueController: PasteQueueController?
+    private var expansion: ExpansionController?
     /// Lives as long as the app: copies are appended to it while sequence mode is on.
     private let pasteQueue = PasteQueue()
     private let systemContext = SystemContext()
@@ -206,6 +207,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         )
                     })
                 snippetControl.modules = modules
+                let expansionControl = ExpansionControl.loadOrDisabled(
+                    settings: SettingsStore(database: database),
+                    onError: { error in
+                        Self.logger.error(
+                            "Abbreviation expansion disabled: \(String(describing: error), privacy: .public)"
+                        )
+                    })
                 let pasteControl = PasteControl.loadOrDefault(
                     settings: SettingsStore(database: database),
                     onError: { error in
@@ -310,6 +318,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await self?.captureStarted(
                     watcher, control: control, snippetControl: snippetControl, modules: modules,
                     pasteControl: pasteControl, captureLimits: captureLimits,
+                    expansionControl: expansionControl,
+                    expansions: TextExpansionStore(database: database),
                     imageText: imageTextIndexer, imageTextWorker: imageTextWorker,
                     clipboardRetention: clipboardRetention,
                     scriptInterface: scriptInterface, copyNotification: copyNotification,
@@ -409,7 +419,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func captureStarted(
         _ watcher: ClipboardWatcher, control: CaptureControl,
         snippetControl: SnippetCaptureControl, modules: ModuleSwitches, pasteControl: PasteControl,
-        captureLimits: CaptureLimits, imageText: ImageTextIndexer, imageTextWorker: ImageTextWorker,
+        captureLimits: CaptureLimits, expansionControl: ExpansionControl,
+        expansions: TextExpansionStore, imageText: ImageTextIndexer,
+        imageTextWorker: ImageTextWorker,
         clipboardRetention: ClipboardRetention, scriptInterface: ScriptInterfaceRunner,
         copyNotification: CopyNotificationControl, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch,
@@ -459,10 +471,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeys.bind(.pastePreviousItem) { [weak quickPaste] in quickPaste?.pastePrevious() }
         hotKeys.bind(.pasteWithLastFilter) { [weak quickPaste] in quickPaste?.pasteWithLastFilter()
         }
+        let expansion = ExpansionController(
+            control: expansionControl, store: expansions, modules: modules)
+        self.expansion = expansion
+        expansion.start()
         let shortcutsWindow = ShortcutsWindowController(registry: hotKeys)
         settingsServices = SettingsServices(
             capture: control, limits: captureLimits, retention: clipboardRetention,
             paste: pasteControl, snippetCapture: snippetControl, modules: modules,
+            expansion: expansionControl, expansionAccess: ExpansionController.settingsAccess,
             queue: pasteQueue,
             imageText: SettingsServices.ImageTextAccess(
                 isEnabled: { imageText.control.isEnabled },
@@ -505,6 +522,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notes?.setActive(modules?.isEnabled(.notes) ?? true)
         if palette?.isVisible == true, let palette, !isAvailable(palette.mode) { palette.hide() }
         palette?.refreshSwitcher()
+        expansion?.refresh()
     }
 
     /// Opens the stored sticky notes and enables the menu items and the shortcut for new ones.

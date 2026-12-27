@@ -110,9 +110,10 @@ import Testing
 
     // MARK: Migration
 
-    /// Puts a fully migrated database back to the schema of version 21: the columns added by
-    /// later migrations go, so running the migrator again does not add them twice.
+    /// Puts a fully migrated database back to the schema of version 21: the tables and columns
+    /// added by later migrations go, so running the migrator again does not add them twice.
     private func rewindToVersion21(_ connection: Connection) throws {
+        try connection.execute("DROP TABLE text_expansions")
         try connection.execute("ALTER TABLE snippets DROP COLUMN topic_override")
         try connection.execute("PRAGMA user_version = 21")
     }

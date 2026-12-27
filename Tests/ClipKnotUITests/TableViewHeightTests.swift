@@ -8,7 +8,8 @@ import Testing
     let table = NSTableView()
     let scroll = NSScrollView()
     let window: NSWindow
-    private let rowCount: Int
+    /// The rows the list holds; call `reload()` after a change.
+    var rowCount: Int
 
     init(rowCount: Int, rowHeight: CGFloat) {
         self.rowCount = rowCount
@@ -41,6 +42,13 @@ import Testing
     }
 
     var visible: NSRect { scroll.documentVisibleRect }
+
+    /// Changes the rows of the shown list, as a search in the open palette does.
+    func reload(rowCount: Int) {
+        self.rowCount = rowCount
+        table.reloadData()
+        window.contentView?.layoutSubtreeIfNeeded()
+    }
 
     func numberOfRows(in tableView: NSTableView) -> Int { rowCount }
 
@@ -90,5 +98,15 @@ struct TableViewHeightTests {
         let list = HostedList(rowCount: 20, rowHeight: 44)
 
         #expect(list.table.height(showingRows: 5) - list.table.height(showingRows: 4) == 44)
+    }
+
+    @Test(arguments: [0, 1, 4])
+    func aListThatShrinksInPlaceGetsTheHeightOfItsRows(rows: Int) {
+        let list = HostedList(rowCount: 20, rowHeight: 44)
+        list.fit(showing: 8)
+        list.reload(rowCount: rows)
+        let fresh = HostedList(rowCount: rows, rowHeight: 44)
+
+        #expect(list.table.height(showingRows: rows) == fresh.table.height(showingRows: rows))
     }
 }

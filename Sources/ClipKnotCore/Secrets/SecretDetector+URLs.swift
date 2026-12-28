@@ -44,11 +44,21 @@ extension SecretDetector {
         "code", "key", "password", "secret", "sessid", "session", "sessionid", "signature", "token",
     ]
 
-    /// Words of a path whose link acts for its owner: it resets a password, confirms an address or
-    /// accepts an invitation.
-    private static let credentialPathWords: Set<String> = [
-        "activate", "activation", "confirm", "confirmation", "invitation", "invite", "magic",
-        "password", "passwort", "reset", "token", "verification", "verify",
+    /// Starts of words in a path whose link acts for its owner: it resets a password, confirms an
+    /// address or accepts an invitation. Starts, so that `invitations` and `resetpassword` count.
+    private static let credentialPathStarts = [
+        "activat", "confirm", "invit", "magic", "password", "passwort", "reset", "token", "verif",
+    ]
+    /// The same at the end of a word: `newpassword`, `accesstokens`.
+    private static let credentialPathEndings = [
+        "password", "passwords", "passwort", "token", "tokens",
+    ]
+
+    /// Parameters that only say where a visitor came from. They stay ordinary in a link that acts
+    /// for its owner, where any other random value may be the credential.
+    private static let trackingNames: Set<String> = [
+        "_ga", "_gl", "dclid", "fbclid", "gbraid", "gclid", "igshid", "list", "mc_eid", "msclkid",
+        "ttclid", "twclid", "wbraid", "yclid",
     ]
 
     /// Parameters of links that share a file. Like the ID in the path, they open what the sender
@@ -84,9 +94,8 @@ extension SecretDetector {
         let queryStart = rest.firstIndex { $0 == "?" || $0 == "#" } ?? rest.endIndex
         let address = rest[..<queryStart]
         var end = endOfValue(address)
-        if !holdsCredential(address: address), !mentionsCredential(address) {
-            parts.append(address.startIndex..<end)
-        }
+        var actsForOwner = holdsCredential(address: address) || mentionsCredential(address)
+        if !actsForOwner { parts.append(address.startIndex..<end) }
         // Behind a separator the URL may be over, so only a named parameter still counts as one.
         var mayBeOver = end < queryStart
         var start = queryStart
@@ -94,11 +103,15 @@ extension SecretDetector {
             let partStart = rest.index(after: start)
             let partEnd = rest[partStart...].firstIndex { "?&#".contains($0) } ?? rest.endIndex
             let part = rest[partStart..<partEnd]
-            let value = value(of: part)
-            end = endOfValue(value ?? part)
-            if value != nil || !mayBeOver, !mentionsCredential(part) {
-                parts.append(partStart..<end)
-            }
+            let parameter = parameter(of: part)
+            end = endOfValue(parameter?.value ?? part)
+            let isCredential = mentionsCredential(part)
+            // A fragment may hold a path of its own: `#/reset?id=…`.
+            if parameter == nil, isCredential { actsForOwner = true }
+            let isCleared =
+                parameter.map { !actsForOwner || isTracking($0.name) }
+                ?? !(actsForOwner || mayBeOver)
+            if isCleared, !isCredential { parts.append(partStart..<end) }
             mayBeOver = mayBeOver || end < partEnd
             start = partEnd
         }
@@ -110,8 +123,10 @@ extension SecretDetector {
         value.firstIndex { ",;|()[]{}".contains($0) } ?? value.endIndex
     }
 
-    /// The value of `name=value` in a query; nil without a proper name.
-    private static func value(of part: Substring) -> Substring? {
+    /// `name=value` in a query; nil without a proper name.
+    private static func parameter(
+        of part: Substring
+    ) -> (name: Substring, value: Substring)? {
         // `&amp;` is the `&` of a URL in markup.
         let part = part.hasPrefix("amp;") ? part.dropFirst(4) : part
         guard let equals = part.firstIndex(of: "="), equals > part.startIndex,
@@ -120,7 +135,13 @@ extension SecretDetector {
                 $0.isLetter || $0.isNumber || "_-.[]%$~:".contains($0)
             })
         else { return nil }
-        return part[part.index(after: equals)...]
+        return (part[..<equals], part[part.index(after: equals)...])
+    }
+
+    private static func isTracking(_ name: Substring) -> Bool {
+        let lowered = name.lowercased()
+        return trackingNames.contains(lowered) || lowered.hasPrefix("utm_")
+            || matches(pageTokenName, name)
     }
 
     /// Whether a part of a URL speaks of a credential: in the name of a parameter, or in another
@@ -135,9 +156,9 @@ extension SecretDetector {
             decoded = next[...]
         }
         return decoded.split(whereSeparator: { "?&#;,".contains($0) }).contains { piece in
-            if piece.split(separator: "=").dropLast().contains(where: namesCredential) {
-                return true
-            }
+            // The value may be empty here: a decoded `#` in front of it ended the piece.
+            let names = piece.split(separator: "=", omittingEmptySubsequences: false).dropLast()
+            if names.contains(where: namesCredential) { return true }
             if let scheme = piece.range(of: "://") {
                 return holdsCredential(address: piece[scheme.upperBound...])
             }
@@ -168,7 +189,10 @@ extension SecretDetector {
             let lowered = start.lowercased()
             return lowered.hasPrefix("webhook") || lowered == "hook" || lowered == "hooks"
                 || (lowered.hasPrefix("bot") && lowered.contains(":"))
-                || words(of: start).contains(where: credentialPathWords.contains)
+                || words(of: start).contains { word in
+                    credentialPathStarts.contains(where: word.hasPrefix)
+                        || credentialPathEndings.contains(where: word.hasSuffix)
+                }
         }
     }
 

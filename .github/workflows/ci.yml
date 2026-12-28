@@ -53,8 +53,12 @@ jobs:
     steps:
       - name: Check that every job passed
         env:
-          ALL_PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
-          RESULTS: ${{ join(needs.*.result, ', ') }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        # Only "success" counts. A job that never got a runner reports "abandoned", a result that
+        # the documentation of GitHub does not list.
         run: |
           echo "Results: $RESULTS"
-          [[ "$ALL_PASSED" == true ]]
+          [[ -n "$RESULTS" ]]
+          for result in $RESULTS; do
+            [[ "$result" == success ]]
+          done

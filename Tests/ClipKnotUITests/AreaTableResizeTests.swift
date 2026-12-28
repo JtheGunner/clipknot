@@ -156,11 +156,16 @@ private struct HostedRoot: View {
                 table: ResizeTable(set: set, area: area), hasSidebar: hasSidebar))
         host.sizingOptions = []
         window.contentView = host
-        try await Self.layOut(window, width: width)
-        table = try #require(Self.table(in: host))
+        window.setContentSize(NSSize(width: width, height: 300))
+        let built = try await Self.builtTable(in: host)
+        table = try #require(built)
+        try await settle(untilFitted: true)
     }
 
-    func resize(to width: CGFloat) async throws { try await Self.layOut(window, width: width) }
+    func resize(to width: CGFloat) async throws {
+        window.setContentSize(NSSize(width: width, height: 300))
+        try await settle(untilFitted: true)
+    }
 
     /// Changes the width of a column as dragging its header edge does.
     func setWidth(_ width: CGFloat, ofColumn index: Int) async throws {
@@ -191,8 +196,47 @@ private struct HostedRoot: View {
         try await settle()
     }
 
-    private func settle() async throws {
-        try await Self.layOut(window, width: window.contentLayoutRect.width)
+    /// Lays the window out until a turn of the main queue changes nothing, for at most a minute:
+    /// other tests can hold the main actor for seconds. The fitting that `AreaTableColumnFit`
+    /// schedules runs in such a turn. With `untilFitted`, it also waits until the columns are
+    /// fitted to the visible width: until the first fit has run, it is still due and would undo a
+    /// width set by hand.
+    private func settle(untilFitted: Bool = false) async throws {
+        let deadline = ContinuousClock.now + .seconds(60)
+        var previous: ColumnLayout?
+        while ContinuousClock.now < deadline {
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+            let current = columnLayout
+            if current == previous && (!untilFitted || isFitted) { return }
+            previous = current
+        }
+    }
+
+    /// What `settle` compares from one turn to the next.
+    private struct ColumnLayout: Equatable {
+        let visibleWidth: CGFloat
+        let widths: [CGFloat]
+        let hidden: [Bool]
+    }
+
+    private var columnLayout: ColumnLayout {
+        ColumnLayout(
+            visibleWidth: visibleWidth, widths: table.tableColumns.map(\.width),
+            hidden: table.tableColumns.map(\.isHidden))
+    }
+
+    /// Whether the columns are as `AreaTableColumnFit` leaves them for the visible width: the
+    /// system's autoresizing is off, and the content column, the one without a maximum, takes what
+    /// the others leave. At its minimum, the others are at theirs while the columns still overflow.
+    private var isFitted: Bool {
+        let columns = shown.map { table.tableColumns[$0] }
+        guard table.columnAutoresizingStyle == .noColumnAutoresizing,
+            let content = columns.max(by: { $0.maxWidth < $1.maxWidth })
+        else { return false }
+        if usedWidth == visibleWidth { return true }
+        return content.width == content.minWidth && usedWidth > visibleWidth
+            && columns.allSatisfy { $0 === content || $0.width == $0.minWidth }
     }
 
     /// The width of the part of the scroll view that no sidebar covers.
@@ -216,11 +260,15 @@ private struct HostedRoot: View {
         table.rect(ofColumn: shown.last!).maxX + table.rect(ofColumn: shown.first!).minX
     }
 
-    private static func layOut(_ window: NSWindow, width: CGFloat) async throws {
-        window.setContentSize(NSSize(width: width, height: 300))
-        window.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(150))
-        window.layoutIfNeeded()
+    /// Lays `host` out until SwiftUI has built the area table, for at most a minute.
+    private static func builtTable(in host: NSView) async throws -> NSTableView? {
+        let deadline = ContinuousClock.now + .seconds(60)
+        repeat {
+            host.window?.layoutIfNeeded()
+            if let table = table(in: host) { return table }
+            try await Task.sleep(for: .milliseconds(10))
+        } while ContinuousClock.now < deadline
+        return nil
     }
 
     /// The area table, not the list of the sidebar, which has one column only.
@@ -352,8 +400,14 @@ struct AreaTableResizeTests {
         }
     }
 
-    @Test func aColumnResizedByHandKeepsItsWidth() async throws {
+    /// Also with the main thread held while the table is built, as on a busy CI runner: the first
+    /// fit then comes late and must not undo the width set by hand.
+    @Test(arguments: [0, 400])
+    func aColumnResizedByHandKeepsItsWidth(mainThreadHeldForMilliseconds hold: Int) async throws {
         try await withArea { area in
+            if hold > 0 {
+                DispatchQueue.main.async { Thread.sleep(forTimeInterval: Double(hold) / 1000) }
+            }
             let hosted = try await HostedAreaTable(set: .notes, area: area, width: 1000)
 
             try await hosted.setWidth(500, ofColumn: 0)

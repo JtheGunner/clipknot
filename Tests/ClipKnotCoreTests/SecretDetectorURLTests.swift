@@ -48,6 +48,14 @@ private let ordinaryURLs = [
     "https://app.example.com:8443/items/\(Random.id)",
     "http://app.example.com/#/board/\(Random.id)",
     "HTTPS://app.example.com/items/\(Random.id)",
+    "https://www.google.com/maps/@46.95,7.32,12z?entry=ttu&g_ep=\(Random.id)",
+    "https://en.wikipedia.org/wiki/Mercury_(planet)?gclid=\(Random.id)",
+    "https://shop.example.com/a?ids=1,2&gclid=\(Random.id)",
+    "https://shop.example.com/a?filter[x]=1&page_token=\(Random.id)",
+    "https://www.facebook.com/a/posts/1?__cft__[0]=\(Random.id)&__tn__=R",
+    "https://shop.example.com/a;v=1|2?gclid=\(Random.id)",
+    "https://example.com/r?url=https%3A%2F%2Fexample.org%2Fa%3Fgclid%3D\(Random.id)",
+    "https://example.com/r?url=https%3A%2F%2Fexample.org%2Fd%2F\(Random.id)%2Fedit",
 ]
 
 /// A URL and the part of it that has to be reported.
@@ -88,6 +96,24 @@ private let protectedURLs = [
     ProtectedURL("https://example.com/cb?state=1&code=", Random.id),
     ProtectedURL("https://meet.example.com/j/123?pwd=", Random.id),
     ProtectedURL("https://example.com/a?u=https://example.org/b?sig=", Random.id),
+    ProtectedURL(
+        "https://example.com/r?url=https%3A%2F%2Fb.example.org%2Ff%3FX-Amz-Signature%3D", Random.id
+    ),
+    ProtectedURL(
+        "https://example.com/r?url=https%3A%2F%2Fexample.org%2F%3Fa%3D1%26token%3D", Random.id),
+    ProtectedURL(
+        "https://example.com/r?url=https%253A%252F%252Fexample.org%252F%253Fsig%253D", Random.id),
+    ProtectedURL("https://example.com/r?state=token%3D", Random.id),
+    ProtectedURL("https://example.com/r?url=https%3A%2F%2Fexample.org%2Fwebhook%2F", Random.id),
+    ProtectedURL("https://example.com/r?url=https://example.org/webhook/", Random.id),
+    ProtectedURL("https://example.com/r/https%3A%2F%2Fexample.org%2F%3Fsig%3D", Random.id),
+    ProtectedURL("https://example.com/a?filter[x]=1&user[session]=", Random.id),
+    ProtectedURL("https://example.com/a?ids=1,2&sig=", Random.id),
+    ProtectedURL("https://example.com/a?PHPSESSID=", Random.id),
+    ProtectedURL("https://example.com/a?JSESSIONID=", Random.id),
+    ProtectedURL("https://example.com/a?SAMLResponse=", Random.id),
+    ProtectedURL("https://example.com/a?client_assertion=", Random.id),
+    ProtectedURL("https://example.com/a?code_verifier=", Random.id),
     ProtectedURL("https://discord.com/api/webhooks/112233445566778899/", Random.id),
     ProtectedURL("https://flows.example.com/webhook/", Random.id),
     ProtectedURL("https://hooks.example.com/catch/", Random.id),
@@ -147,6 +173,10 @@ private let surroundings: [@Sendable (String) -> String] = [
         "https://example.com/p\n\(Random.id)",
         "https://example.com/p,\(Random.id)",
         "https://example.com/p|\(Random.id)",
+        "https://example.com/p?a=1,\(Random.id)",
+        "https://example.com/p?a=1;AccountKey=\(Random.id)",
+        "[Link](https://example.com/p?a)\(Random.id)",
+        "[Link](https://example.com/p?a=1)\(Random.id)",
         "Endpoint=https://db.example.com:443/;AccountKey=\(Random.id)",
         "[Link](https://example.com/p)\(Random.id)",
         "\(Random.id) https://example.com/p",
@@ -169,6 +199,8 @@ private let surroundings: [@Sendable (String) -> String] = [
         "&id=\(Random.id)",
         "&amp;id=\(Random.id)",
         "/\(Random.id)",
+        "%253Fid%253D\(Random.id)",
+        "[0]",
         "https://",
     ])
     func scanStaysLinear(_ unit: String) {

@@ -31,14 +31,17 @@ extension SecretDetector {
 
     /// Words of a parameter name that make its value a credential: `X-Amz-Signature`, `authKey`.
     private static let credentialWords: Set<String> = [
-        "auth", "bearer", "code", "credential", "credentials", "hmac", "jwt", "key", "kennwort",
-        "otp", "pass", "passcode", "passphrase", "passwd", "password", "passwort", "pw", "pwd",
-        "sas", "secret", "session", "sessionid", "sid", "sig", "sign", "signature", "ticket",
-        "token",
+        "assertion", "auth", "authorization", "bearer", "code", "credential", "credentials", "hmac",
+        "jwt", "key", "kennwort",
+        "oauth", "otp", "pass", "passcode", "passphrase", "passwd", "password", "passwort", "pw",
+        "pwd",
+        "saml", "samlart", "samlrequest", "samlresponse", "sas", "secret", "session", "sessionid",
+        "sid", "sig", "sign", "signature", "ticket",
+        "token", "verifier",
     ]
     /// The same at the end of a name written as one word: `apikey`, `authtoken`.
     private static let credentialEndings = [
-        "code", "key", "password", "secret", "session", "signature", "token",
+        "code", "key", "password", "secret", "sessid", "session", "sessionid", "signature", "token",
     ]
 
     /// Parameters of links that share a file. Like the ID in the path, they open what the sender
@@ -60,26 +63,11 @@ extension SecretDetector {
         return parts
     }
 
-    /// Where the URL ends. Characters that also separate values, such as `,`, `;`, `|` and `)`,
-    /// end it although a URL may hold them, so that a token behind one is judged on its own.
+    /// Where the URL ends in any text: at a blank, a quote, a tag or a backslash.
     private static func endOfURL(from start: String.Index, in text: String) -> String.Index {
-        let scalars = text.unicodeScalars
-        var index = start
-        while index < scalars.endIndex {
-            let scalar = scalars[index]
-            if scalar == ";" {
-                // `&amp;` is the `&` of a URL in markup.
-                guard scalars[start..<index].suffix(4).elementsEqual("&amp".unicodeScalars) else {
-                    break
-                }
-            } else if scalar.properties.isWhitespace
-                || "\"'<>`,|\\(){}[]".unicodeScalars.contains(scalar)
-            {
-                break
-            }
-            index = scalars.index(after: index)
-        }
-        return index
+        text.unicodeScalars[start...].firstIndex {
+            $0.properties.isWhitespace || "\"'<>`\\".unicodeScalars.contains($0)
+        } ?? text.endIndex
     }
 
     /// `rest` is a URL behind its `://`.
@@ -88,18 +76,64 @@ extension SecretDetector {
     ) {
         let queryStart = rest.firstIndex { $0 == "?" || $0 == "#" } ?? rest.endIndex
         let address = rest[..<queryStart]
-        if !holdsCredential(address: address) {
-            parts.append(address.startIndex..<address.endIndex)
+        if !holdsCredential(address: address), !holdsNestedCredential(address) {
+            parts.append(address.startIndex..<endOfValue(address))
         }
         var start = queryStart
         while start < rest.endIndex {
-            let nameStart = rest.index(after: start)
-            let end = rest[nameStart...].firstIndex { "?&#".contains($0) } ?? rest.endIndex
-            // The `amp;` of an escaped `&` is no part of the name.
-            let name = rest[nameStart..<end].prefix { $0 != "=" }
-            let parameter = name.hasPrefix("amp;") ? name.dropFirst(4) : name
-            if !namesCredential(parameter) { parts.append(nameStart..<end) }
+            let partStart = rest.index(after: start)
+            let end = rest[partStart...].firstIndex { "?&#".contains($0) } ?? rest.endIndex
+            let parameter = Parameter(rest[partStart..<end])
+            if !namesCredential(parameter.name), !holdsNestedCredential(parameter.value) {
+                parts.append(partStart..<endOfValue(parameter.value))
+            }
             start = end
+        }
+    }
+
+    /// Where a path or a value ends for certain. A URL may hold these characters, but they also
+    /// separate it from what follows, so a token behind one is judged on its own.
+    private static func endOfValue(_ value: Substring) -> String.Index {
+        value.firstIndex { ",;|()[]{}".contains($0) } ?? value.endIndex
+    }
+
+    /// `name=value` of a query. Without a proper name everything is the value.
+    private struct Parameter {
+        let name: Substring
+        let value: Substring
+
+        init(_ part: Substring) {
+            // `&amp;` is the `&` of a URL in markup.
+            let part = part.hasPrefix("amp;") ? part.dropFirst(4) : part
+            guard let equals = part.firstIndex(of: "="),
+                part[..<equals].utf8.count <= 128,
+                part[..<equals].allSatisfy({
+                    $0.isLetter || $0.isNumber || "_-.[]%$~:".contains($0)
+                })
+            else {
+                name = part.prefix(0)
+                value = part
+                return
+            }
+            name = part[..<equals]
+            value = part[part.index(after: equals)...]
+        }
+    }
+
+    /// Whether a path or value holds another URL or query with a credential, percent-encoded or
+    /// not, as in the links of redirects: `?url=https%3A%2F%2Fhost%2F%3Fsig%3D…`.
+    private static func holdsNestedCredential(_ value: Substring) -> Bool {
+        var decoded = value
+        // A redirect of a redirect is encoded twice.
+        for _ in 0..<3 where decoded.contains("%") {
+            // What cannot be decoded cannot be cleared.
+            guard let next = String(decoded).removingPercentEncoding else { return true }
+            decoded = next[...]
+        }
+        return decoded.split(whereSeparator: { "?&#".contains($0) }).contains { part in
+            namesCredential(Parameter(part).name)
+                || part.range(of: "://").map { holdsCredential(address: part[$0.upperBound...]) }
+                    ?? false
         }
     }
 
@@ -124,8 +158,7 @@ extension SecretDetector {
     }
 
     private static func namesCredential(_ name: Substring) -> Bool {
-        // Longer than any name: a value without a name.
-        guard !name.isEmpty, name.utf8.count <= 128, !matches(pageTokenName, name) else {
+        guard !name.isEmpty, !matches(pageTokenName, name) else {
             return false
         }
         let lowered = name.lowercased()

@@ -78,8 +78,14 @@ and so is a value behind a key such as `token=`, `password=` or `api_key=`.
 | The parameters `rlkey` and `resourcekey` of links that share a file | `?rlkey=<id>` | |
 | The parameter that names the next page of a list | `?page_token=<id>`, `&nextPageToken=<id>` | outside a query: `page_token: <id>` |
 
-For this rule a URL ends at a blank, a quote, a bracket and at `,`, `;`, `|` or `\`. What follows is
-judged like any other text.
+A parameter that holds another URL or query, percent-encoded or not, counts when that one holds a
+credential: `?url=https%3A%2F%2Fhost%2F%3Fsig%3D<value>`. A value of hexadecimal digits only reads as
+a checksum there.
+
+In a path or value, what follows a bracket, `,`, `;` or `|` is judged like any other text, because
+these characters also separate a URL from a token next to it. A long random value behind one is
+therefore reported in an ordinary link as well: `?ids=1,<id>`. The next parameter is judged by its
+name again.
 
 ## SQL statements
 

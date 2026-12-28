@@ -11,6 +11,8 @@ import Testing
     var creations: [AppArea: Int] = [:]
     var presences: [AppArea: AreaPresence] = [:]
     var showsToolbar: [AppArea: Bool] = [:]
+    /// Called as an area is reported settled, within the update that settles it.
+    @ObservationIgnored var settled: ((AppArea) -> Void)?
 }
 
 /// A text view standing in for an area's content, identified by the area.
@@ -39,6 +41,7 @@ private struct AreaProbe: View {
         ProbeTextView(identifier: area.rawValue) { log.creations[area, default: 0] += 1 }
             .onChange(of: presence, initial: true) { _, presence in
                 log.presences[area] = presence
+                if presence == .settled { log.settled?(area) }
             }
             .onChange(of: showsToolbar, initial: true) { _, showsToolbar in
                 log.showsToolbar[area] = showsToolbar
@@ -136,6 +139,24 @@ private struct TabPress {
         return Self.textViews(in: content).filter { $0.identifier?.rawValue != "sibling" }
     }
 
+    /// Makes the window take the fade on `lag` after `area` is reported settled: the faded areas
+    /// are opaque again from that moment until `lag` has passed. This is the state the CI failure
+    /// points to; see `theTabKeyNeverReachesAHiddenArea`.
+    func delayFade(by lag: Duration, onceSettledOn area: AppArea) {
+        log.settled = { [log, window] settled in
+            guard settled == area, let content = window.contentView else { return }
+            log.settled = nil
+            let faded = Self.textViews(in: content).compactMap { view in
+                sequence(first: view as NSView, next: \.superview).first { $0.alphaValue == 0 }
+            }
+            for view in faded { view.alphaValue = 1 }
+            Task { @MainActor in
+                try? await Task.sleep(for: lag)
+                for view in faded { view.alphaValue = 0 }
+            }
+        }
+    }
+
     /// Whether the view or one around it is fully transparent, as kept areas that are not shown.
     private static func isFadedOut(_ view: NSView) -> Bool {
         sequence(first: view, next: \.superview).contains { $0.alphaValue == 0 }
@@ -218,11 +239,24 @@ struct KeptAreasViewTests {
         #expect(hit === clipboard)
     }
 
-    @Test(arguments: [false, true])
-    func theTabKeyNeverReachesAHiddenArea(backwards: Bool) async throws {
+    /// The Tab key guard hides the views it finds fully transparent, so the test may press Tab
+    /// only once AppKit has taken on the fade, not as soon as SwiftUI reports the area settled.
+    ///
+    /// A CI run once focused the templates (forwards), which fits a fade taken on after that
+    /// report: the test waited for `.settled` alone and then pressed. That was not reproduced
+    /// here (macOS 27; CI runs macOS 15): when `.settled` is reported, the other areas have
+    /// always been transparent, whether a layout or the run loop drove the update, also with a
+    /// loaded CPU, a held main thread or a flooded main queue. The cases with a lag set that
+    /// order up by hand. They fail with the former wait for `.settled` and a fixed sleep, with
+    /// the templates focused as in CI, and pass because `select` waits for the fade itself.
+    @Test(arguments: [false, true], [0, 300])
+    func theTabKeyNeverReachesAHiddenArea(backwards: Bool, fadeLagMilliseconds: Int) async throws {
         let hosted = try await HostedKeptAreas()
         try await hosted.select(.notes)
         try await hosted.select(.templates)
+        if fadeLagMilliseconds > 0 {
+            hosted.delayFade(by: .milliseconds(fadeLagMilliseconds), onceSettledOn: .notes)
+        }
         try await hosted.select(.notes)
         let shown = try #require(hosted.textView(AppArea.notes.rawValue))
         hosted.window.recalculateKeyViewLoop()

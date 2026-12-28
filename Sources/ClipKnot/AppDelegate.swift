@@ -120,17 +120,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return confirmsDiscarding(summary) ? .terminateNow : .terminateCancel
     }
 
-    /// The first button, "Cancel", is the default one.
+    /// The first button, "Cancel", is the default one; Escape presses it too.
     private func confirmsDiscarding(_ summary: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = String(localized: "Discard unsaved changes?")
         alert.informativeText =
             String(localized: "Not saved: \(summary). These changes are lost when you quit.")
-        alert.addButton(withTitle: String(localized: "Cancel"))
+        let cancel = alert.addDefaultCancelButton(withTitle: String(localized: "Cancel"))
         alert.addButton(withTitle: String(localized: "Discard and quit")).hasDestructiveAction =
             true
         NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal() == .alertSecondButtonReturn
+        return alert.runModal(cancellingOnEscapeWith: cancel) == .alertSecondButtonReturn
     }
 
     func applicationWillTerminate(_ notification: Notification) {

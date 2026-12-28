@@ -845,9 +845,7 @@ import Testing
         var exported: URL?
         fixture.model.onExported = { exported = $0 }
         fixture.model.export(to: target)
-        for _ in 0..<100 where fixture.model.isExporting {
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await TurnWait.require("the export to finish") { !fixture.model.isExporting }
         let url = try #require(exported)
         #expect(try String(contentsOf: url, encoding: .utf8).contains("Inhalt zum Export"))
         #expect(fixture.model.header.contains("Exported:"))

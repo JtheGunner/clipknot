@@ -61,4 +61,33 @@ struct TurnWaitTests {
         }
         #expect(calls == 1)
     }
+
+    /// A wait whose condition never holds fails the test in finite time and names what was missing.
+    @MainActor
+    @Test func aRequiredConditionThatNeverHoldsFailsNamingWhatWasWaitedFor() async throws {
+        var checks = 0
+        try await withKnownIssue {
+            try await TurnWait.require(
+                "the area to settle", deadline: .zero, minimumTurns: 3
+            ) {
+                checks += 1
+                return false
+            }
+        } matching: { issue in
+            issue.comments.contains {
+                $0.rawValue.hasPrefix("Gave up waiting for the area to settle after 3 turns in ")
+            }
+        }
+        #expect(checks == 3)
+    }
+
+    @MainActor
+    @Test func aRequiredConditionThatHoldsEndsTheWait() async throws {
+        var checks = 0
+        try await TurnWait.require("the third check", deadline: .zero, minimumTurns: 5) {
+            checks += 1
+            return checks == 3
+        }
+        #expect(checks == 3)
+    }
 }

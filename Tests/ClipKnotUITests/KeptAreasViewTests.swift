@@ -88,14 +88,16 @@ private struct TabPress {
         host.sizingOptions = []
         window.contentView = host
         window.setContentSize(NSSize(width: 500, height: 300))
-        try await wait { log.presences[.clipboard] == .settled }
+        try await wait(for: "the clipboard to settle") { log.presences[.clipboard] == .settled }
     }
 
     /// Selects `area` and waits until it has settled and the window shows it alone. The state of
     /// SwiftUI is not enough: the Tab key guard reads the transparency of the AppKit views.
     func select(_ area: AppArea) async throws {
         log.selected = area
-        try await wait { log.presences[area] == .settled && showsOnly(area) }
+        try await wait(for: "\(area) to settle and be shown alone") {
+            log.presences[area] == .settled && showsOnly(area)
+        }
     }
 
     func textView(_ identifier: String) -> NSTextView? {
@@ -120,7 +122,7 @@ private struct TabPress {
         } else {
             window.selectKeyView(following: view)
         }
-        try await wait { hiddenAreas.isEmpty }
+        try await wait(for: "the hidden areas to be shown again") { hiddenAreas.isEmpty }
         return TabPress(
             hidden: hidden, focused: (window.firstResponder as? NSView)?.identifier?.rawValue)
     }
@@ -176,15 +178,11 @@ private struct TabPress {
     /// Lays the window out until `condition` holds, and fails the test if the `TurnWait` gives up
     /// first: other tests can hold the main actor for seconds.
     func wait(
-        until condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation
+        for expectation: String, sourceLocation: SourceLocation = #_sourceLocation,
+        until condition: () -> Bool
     ) async throws {
-        let wait = try await TurnWait.run {
-            window.layoutIfNeeded()
-            try await Task.sleep(for: .milliseconds(10))
-            return condition()
-        }
-        try #require(
-            wait.holds, "The condition did not hold in \(wait)", sourceLocation: sourceLocation)
+        try await TurnWait.require(
+            expectation, layingOut: window, sourceLocation: sourceLocation, until: condition)
     }
 
     private static func textViews(in view: NSView) -> [NSTextView] {
@@ -218,7 +216,9 @@ struct KeptAreasViewTests {
     @Test func theToolbarFollowsTheContent() async throws {
         let hosted = try await HostedKeptAreas()
         try await hosted.select(.notes)
-        try await hosted.wait { hosted.log.showsToolbar[.notes] == true }
+        try await hosted.wait(for: "the notes to show their toolbar") {
+            hosted.log.showsToolbar[.notes] == true
+        }
         #expect(hosted.log.showsToolbar == [.clipboard: false, .notes: true])
         #expect(hosted.log.presences == [.clipboard: .hidden, .notes: .settled])
     }
@@ -323,7 +323,9 @@ struct KeptAreasViewTests {
         #expect(hosted.textView(AppArea.notes.rawValue) != nil)
 
         hosted.log.available = AppArea.allCases.filter { $0 != .notes }
-        try await hosted.wait { hosted.textView(AppArea.notes.rawValue) == nil }
+        try await hosted.wait(for: "the notes to be removed") {
+            hosted.textView(AppArea.notes.rawValue) == nil
+        }
         #expect(hosted.textView(AppArea.clipboard.rawValue) != nil)
     }
 }

@@ -62,13 +62,13 @@ private struct OneCellTable<Cell: View>: View {
         host.sizingOptions = []
         window.contentView = host
         window.setContentSize(NSSize(width: 900, height: 600))
-        try await wait { state.seenPresence == .settled }
+        try await wait(for: "the area to see settled") { state.seenPresence == .settled }
         try await settle()
     }
 
     func show(_ presence: AreaPresence) async throws {
         state.presence = presence
-        try await wait { state.seenPresence == presence }
+        try await wait(for: "the area to see \(presence)") { state.seenPresence == presence }
     }
 
     /// Gives the hierarchy time to finish updating.
@@ -78,15 +78,14 @@ private struct OneCellTable<Cell: View>: View {
         window.layoutIfNeeded()
     }
 
-    /// Lays the window out until `condition` holds, for at most a minute: other tests can hold the
-    /// main actor for seconds.
-    func wait(until condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(60)
-        repeat {
-            window.layoutIfNeeded()
-            try await Task.sleep(for: .milliseconds(10))
-        } while !condition() && ContinuousClock.now < deadline
-        try #require(condition())
+    /// Lays the window out until `condition` holds, and fails the test if the `TurnWait` gives up
+    /// first.
+    func wait(
+        for expectation: String, sourceLocation: SourceLocation = #_sourceLocation,
+        until condition: () -> Bool
+    ) async throws {
+        try await TurnWait.require(
+            expectation, layingOut: window, sourceLocation: sourceLocation, until: condition)
     }
 
     func textView<T: NSTextView>(of type: T.Type) -> T? {
@@ -186,7 +185,7 @@ struct HiddenAreaTests {
         try await area.show(.settled)
         try await area.settle()
         try area.pressCommandS()
-        try await area.wait { (try? store.list().count) == 1 }
+        try await area.wait(for: "the template to be saved") { (try? store.list().count) == 1 }
     }
 
     @Test func aSnippetTextEditStaysOpenWhileTheAreaIsHidden() async throws {
@@ -214,7 +213,9 @@ struct HiddenAreaTests {
         try await area.settle()
         #expect(model.textEditDraft == "ls -la /tmp/b")
         try area.pressCommandS()
-        try await area.wait { (try? store.snippet(id: id)?.text) == "ls -la /tmp/b" }
+        try await area.wait(for: "the edited text to be saved") {
+            (try? store.snippet(id: id)?.text) == "ls -la /tmp/b"
+        }
         #expect(!model.isEditingText)
     }
 
@@ -233,7 +234,7 @@ struct HiddenAreaTests {
 
         try area.pressEscape()
 
-        try await area.wait { !model.isEditingText }
+        try await area.wait(for: "the edit to end") { !model.isEditingText }
         #expect(try store.snippet(id: id)?.text == "ls -la /tmp/a")
     }
 
@@ -253,7 +254,7 @@ struct HiddenAreaTests {
 
         model.select(second)
 
-        try await area.wait { !model.isEditingText }
+        try await area.wait(for: "the edit to end") { !model.isEditingText }
         #expect(try store.snippet(id: first)?.text == "ls -la /tmp/a")
     }
 
@@ -277,7 +278,7 @@ struct HiddenAreaTests {
         model.selectedVariantID = try #require(
             model.variants.first { $0.id != model.textEdit?.variantID }?.id)
 
-        try await area.wait { !model.isEditingText }
+        try await area.wait(for: "the edit to end") { !model.isEditingText }
     }
 
     @Test func editingAnotherRowFromItsMenuKeepsTheNewEdit() async throws {
@@ -313,7 +314,7 @@ struct HiddenAreaTests {
                 copyWriter: OwnCopyWriter(pasteboard: Self.makePasteboard())),
             thumbnails: ThumbnailCache())
         let area = try await HostedArea(ClipboardAreaView(model: model))
-        try await area.wait { model.rows.map(\.row.title) == ["eins"] }
+        try await area.wait(for: "the first entry") { model.rows.map(\.row.title) == ["eins"] }
 
         try await area.show(.hidden)
         _ = try contents.record(text: "zwei")
@@ -322,7 +323,9 @@ struct HiddenAreaTests {
         #expect(model.rows.map(\.row.title) == ["eins"])
 
         try await area.show(.settled)
-        try await area.wait { model.rows.map(\.row.title).sorted() == ["eins", "zwei"] }
+        try await area.wait(for: "the entry copied while hidden") {
+            model.rows.map(\.row.title).sorted() == ["eins", "zwei"]
+        }
     }
 
     /// The kept table does not rebuild its cells, so "vor 9 Sek." would stay on screen.
@@ -343,14 +346,14 @@ struct HiddenAreaTests {
             return Date()
         }
         let area = try await HostedArea(content.environment(\.areaClock, clock))
-        try await area.wait { counter.count > 0 }
+        try await area.wait(for: "the time to be read") { counter.count > 0 }
 
         try await area.show(.hidden)
         try await area.settle()
         let whileHidden = counter.count
         try await area.show(.settled)
 
-        try await area.wait { counter.count > whileHidden }
+        try await area.wait(for: "the time to be read again") { counter.count > whileHidden }
     }
 
     @Test func leavingTheSettingsDropsTheTypedSecretException() async throws {
@@ -386,7 +389,7 @@ struct HiddenAreaTests {
                 copyWriter: OwnCopyWriter(pasteboard: Self.makePasteboard())),
             thumbnails: ThumbnailCache())
         let area = try await HostedArea(ClipboardAreaView(model: model))
-        try await area.wait { model.rows.count == 1 }
+        try await area.wait(for: "the entry") { model.rows.count == 1 }
         model.setQuery("eins")
 
         try await area.show(.hidden)

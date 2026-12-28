@@ -1,3 +1,6 @@
+import AppKit
+import Testing
+
 /// A wait in a UI test that checks its condition once per turn of the main actor.
 ///
 /// It gives up only once its deadline has passed and it has checked the condition at least
@@ -49,5 +52,23 @@ struct TurnWait: CustomStringConvertible {
                 return TurnWait(holds: holds, turns: turns, elapsed: elapsed)
             }
         }
+    }
+
+    /// Waits until `condition` holds, laying `window` out in every turn if there is one. Fails the
+    /// test if the wait gives up first, saying that it waited for `expectation`.
+    @MainActor static func require(
+        _ expectation: String, layingOut window: NSWindow? = nil,
+        deadline: Duration = deadline, minimumTurns: Int = minimumTurns,
+        sourceLocation: SourceLocation = #_sourceLocation,
+        until condition: () throws -> Bool
+    ) async throws {
+        let wait = try await run(deadline: deadline, minimumTurns: minimumTurns) {
+            window?.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+            return try condition()
+        }
+        try #require(
+            wait.holds, "Gave up waiting for \(expectation) after \(wait)",
+            sourceLocation: sourceLocation)
     }
 }

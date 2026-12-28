@@ -15,12 +15,25 @@ struct LanguageExample: Sendable, CustomTestStringConvertible {
     var testDescription: String { "\(language.rawValue): \(text.prefix(60))" }
 }
 
-/// Texts the detector recognises as one of the languages that automatic capture leaves alone.
+/// Texts the detector recognises as one of the languages that `SnippetFilter` does not know.
 /// The capture and backfill tests use them as well.
 enum NewLanguageExamples {
     /// The languages the detector adds to the three of `SnippetFilter`.
     static let languages = Set(SnippetLanguage.allCases)
         .subtracting([.shell, .sql, .yaml, .plaintext])
+
+    /// The languages among them that automatic capture saves, from two lines of code on.
+    static let capturedLanguages: Set<SnippetLanguage> = [
+        .c, .cpp, .csharp, .go, .java, .javascript, .kotlin, .php, .powershell, .python, .ruby,
+        .rust, .swift, .typescript,
+    ]
+
+    static let captured = positive.filter(isCaptured)
+    static let notCaptured = positive.filter { !isCaptured($0) }
+
+    private static func isCaptured(_ example: LanguageExample) -> Bool {
+        capturedLanguages.contains(example.language) && example.text.contains("\n")
+    }
 
     static let positive: [LanguageExample] = [
         LanguageExample(

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The outcome of running the snippet filter over a clipboard history.
+/// The outcome of running the decision of automatic capture over a clipboard history.
 public struct SnippetEvaluationReport: Sendable {
     public struct Entry: Sendable, Equatable {
         public let language: SnippetLanguage?
@@ -13,7 +13,7 @@ public struct SnippetEvaluationReport: Sendable {
     }
 
     public let accepted: [Entry]
-    /// Texts the filter rejected although they look like commands, code or multi-line text.
+    /// Texts that are not captured although they look like commands, code or multi-line text.
     public let rejectedCodeLike: [Entry]
     public let examined: Int
 
@@ -40,14 +40,13 @@ public struct SnippetEvaluationReport: Sendable {
     }
 }
 
-/// Measures the snippet filter against stored clipboard history, to tune its thresholds before the
-/// collection is switched on.
 public enum SnippetEvaluationError: Error, Equatable {
     /// The database lacks what the evaluation reads. The cause is left out on purpose, so no
     /// SQL text or stored content ends up in an error message.
     case unreadableClipboard
 }
 
+/// Measures what automatic capture accepts in a stored clipboard history, to tune its rules.
 public enum SnippetEvaluation {
     private static let minimumCodeLikeLines = 3
 
@@ -70,7 +69,7 @@ public enum SnippetEvaluation {
             // The live paths drop a text that still holds a secret after redaction; the report
             // must not print one either.
             guard !residualDetector.containsSecret(in: text) else { continue }
-            if let language = SnippetFilter.evaluate(text) {
+            if let language = SnippetCaptureLanguage.evaluate(text) {
                 accepted.append(.init(language: language, text: text))
             } else if rejected.count < rejectedLimit, isCodeLike(text) {
                 rejected.append(.init(language: nil, text: text))

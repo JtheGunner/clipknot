@@ -3041,18 +3041,18 @@
         }
       }
     },
-    "ClipKnot searches the clipboard for shell, SQL and YAML commands and adopts them anonymised as snippets. Deleted snippets do not come back; the clipboard stays unchanged." : {
+    "ClipKnot searches the clipboard for code in Shell, SQL, YAML and common programming languages and adopts it anonymised as snippets. Deleted snippets do not come back; the clipboard stays unchanged." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ClipKnot durchsucht die Zwischenablage nach Shell-, SQL- und YAML-Befehlen und übernimmt sie anonymisiert als Snippets. Gelöschte Snippets kommen nicht zurück, die Zwischenablage bleibt unverändert."
+            "value" : "ClipKnot durchsucht die Zwischenablage nach Code in Shell, SQL, YAML und gängigen Programmiersprachen und übernimmt ihn anonymisiert als Snippets. Gelöschte Snippets kommen nicht zurück, die Zwischenablage bleibt unverändert."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ClipKnot searches the clipboard for shell, SQL and YAML commands and adopts them anonymised as snippets. Deleted snippets do not come back; the clipboard stays unchanged."
+            "value" : "ClipKnot searches the clipboard for code in Shell, SQL, YAML and common programming languages and adopts it anonymised as snippets. Deleted snippets do not come back; the clipboard stays unchanged."
           }
         }
       }
@@ -7113,18 +7113,18 @@
         }
       }
     },
-    "No snippets yet. Copied shell, SQL and YAML code appears here automatically." : {
+    "No snippets yet. Copied code in Shell, SQL, YAML and common programming languages appears here automatically." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine Snippets. Kopierter Shell-, SQL- und YAML-Code erscheint hier automatisch."
+            "value" : "Noch keine Snippets. Kopierter Code in Shell, SQL, YAML und gängigen Programmiersprachen erscheint hier automatisch."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No snippets yet. Copied shell, SQL and YAML code appears here automatically."
+            "value" : "No snippets yet. Copied code in Shell, SQL, YAML and common programming languages appears here automatically."
           }
         }
       }
@@ -10281,18 +10281,18 @@
         }
       }
     },
-    "Snippets are collected code and configuration texts. Shell, SQL and YAML are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand; its language is suggested from the text, or plain text when ClipKnot is not sure. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies." : {
+    "Snippets are collected code and configuration texts. Shell, SQL, YAML and common programming languages are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand; its language is suggested from the text, or plain text when ClipKnot is not sure. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Snippets sind gesammelte Code- und Konfigurationstexte. Automatisch erfasst werden Shell, SQL und YAML; von Hand wählst du auch andere Sprachen oder Klartext. Secrets sind darin durch Platzhalter ersetzt; Texte, die sich nur in Werten wie Pfaden oder Zahlen unterscheiden, bilden ein Snippet mit mehreren Varianten. Mit ⌃⌥S öffnest du die Palette auf den Snippets. Über das Plus legst du ein Snippet von Hand an; die Sprache wird aus dem Text vorgeschlagen, ohne sichere Erkennung ist es Klartext. Sprache und Thema änderst du im Detail oder per Rechtsklick auf eine Zeile; ohne eigenes Thema gilt das aus dem Text gelesene."
+            "value" : "Snippets sind gesammelte Code- und Konfigurationstexte. Automatisch erfasst werden Shell, SQL, YAML und gängige Programmiersprachen; von Hand wählst du auch andere Sprachen oder Klartext. Secrets sind darin durch Platzhalter ersetzt; Texte, die sich nur in Werten wie Pfaden oder Zahlen unterscheiden, bilden ein Snippet mit mehreren Varianten. Mit ⌃⌥S öffnest du die Palette auf den Snippets. Über das Plus legst du ein Snippet von Hand an; die Sprache wird aus dem Text vorgeschlagen, ohne sichere Erkennung ist es Klartext. Sprache und Thema änderst du im Detail oder per Rechtsklick auf eine Zeile; ohne eigenes Thema gilt das aus dem Text gelesene."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Snippets are collected code and configuration texts. Shell, SQL and YAML are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand; its language is suggested from the text, or plain text when ClipKnot is not sure. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies."
+            "value" : "Snippets are collected code and configuration texts. Shell, SQL, YAML and common programming languages are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand; its language is suggested from the text, or plain text when ClipKnot is not sure. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies."
           }
         }
       }

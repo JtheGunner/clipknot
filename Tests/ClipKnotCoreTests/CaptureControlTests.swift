@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import ClipKnotCore
 
@@ -115,14 +116,79 @@ import Testing
         var reports = 0
         // Short enough that the matching itself stays far below the budget on a slow runner.
         let text = String(repeating: "a", count: 200)
-        let result = CaptureControl.matchResult(of: [harmless], in: text) {
-            // Longer than the budget of all patterns together, once.
-            if reports == 0 { Thread.sleep(forTimeInterval: 0.4) }
-            reports += 1
-        }
+        let result = CaptureControl.matchResult(
+            of: [harmless], in: text,
+            onProgress: {
+                // Longer than the budget of all patterns together, once.
+                if reports == 0 { Thread.sleep(forTimeInterval: 0.4) }
+                reports += 1
+            })
         #expect(reports > 0, "without a progress report the deadline is never checked")
         #expect(result == .noMatch)
     }
+
+    /// A virtual machine goes on counting CPU time while its host gives it none, so the clock jumps
+    /// in the middle of a search.
+    @Test func aJumpOfTheClockDoesNotCountAsWork() throws {
+        let harmless = try NSRegularExpression(pattern: "rule1x")
+        var now = Duration.zero
+        var reads = 0
+        let result = CaptureControl.matchResult(
+            of: [harmless], in: Self.longText,
+            clock: {
+                reads += 1
+                now += reads == 3 ? .milliseconds(400) : .microseconds(1)
+                return now
+            })
+        #expect(reads >= 3, "the clock never jumped")
+        #expect(result == .noMatch)
+    }
+
+    @Test func steadyWorkBeyondThePatternBudgetIsStopped() throws {
+        let pattern = try NSRegularExpression(pattern: "rule1x")
+        var now = Duration.zero
+        let result = CaptureControl.matchResult(
+            of: [pattern], in: Self.longText,
+            clock: {
+                now += .milliseconds(1)
+                return now
+            })
+        #expect(result == .timedOut)
+        #expect(now < CaptureControl.patternBudget * 2)
+    }
+
+    @Test func patternsWithinTheirBudgetAreStoppedByTheTotalBudget() throws {
+        let pattern = try NSRegularExpression(pattern: "rule1x")
+        func result(patterns: Int) -> CaptureControl.MatchResult {
+            var now = Duration.zero
+            // About 30 ms for each pattern.
+            return CaptureControl.matchResult(
+                of: Array(repeating: pattern, count: patterns), in: Self.longText,
+                clock: {
+                    now += .microseconds(50)
+                    return now
+                })
+        }
+        #expect(result(patterns: 5) == .noMatch)
+        #expect(result(patterns: 12) == .timedOut)
+    }
+
+    /// In a virtual machine, reading the clock costs more than the search between two reports.
+    @Test func theClockIsReadOnlyOnSomeProgressReports() throws {
+        let harmless = try NSRegularExpression(pattern: "rule1x")
+        var reads = 0
+        var reports = 0
+        _ = CaptureControl.matchResult(
+            of: [harmless], in: Self.longText, onProgress: { reports += 1 },
+            clock: {
+                reads += 1
+                return .zero
+            })
+        #expect(reports > 10_000)
+        #expect(reads < reports / 20)
+    }
+
+    private static let longText = String(repeating: "lorem ipsum dolor sit amet ", count: 700)
 
     @Test func pausingStaysInEffectWhenSavingFails() throws {
         let temp = try TemporaryDatabase()
@@ -139,9 +205,15 @@ import Testing
 
     @Test func concurrentEditsKeepRulesAndMatchersInSync() throws {
         let control = CaptureControl()
+        let errors = OSAllocatedUnfairLock(initialState: [String]())
         DispatchQueue.concurrentPerform(iterations: 20) { index in
-            try? control.addPattern("rule\(index)x")
+            do {
+                try control.addPattern("rule\(index)x")
+            } catch {
+                errors.withLock { $0.append("rule\(index)x: \(error)") }
+            }
         }
+        #expect(errors.withLock { $0 } == [])
         #expect(control.rules.patterns.count == 20)
         for index in 0..<20 { #expect(control.matchesPattern("..rule\(index)x..")) }
     }

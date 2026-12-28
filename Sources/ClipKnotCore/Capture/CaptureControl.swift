@@ -187,31 +187,71 @@ public final class CaptureControl: @unchecked Sendable {
 
     enum MatchResult: Equatable { case matched, timedOut, noMatch }
 
-    /// `onProgress` runs on every progress report of the matcher; tests use it to let time pass.
+    /// `onProgress` runs on every progress report of the matcher. Tests use it to let time pass, and
+    /// `clock` to replace the CPU time of the thread.
     static func matchResult(
-        of expressions: [NSRegularExpression], in text: String, onProgress: () -> Void = {}
+        of expressions: [NSRegularExpression], in text: String,
+        onProgress: () -> Void = {}, clock: @escaping () -> Duration = threadCPUTime
     ) -> MatchResult {
         let scanned = prefix(of: text)
         let range = NSRange(location: 0, length: (scanned as NSString).length)
-        let totalDeadline = threadCPUTime() + totalBudget
+        var work = WorkMeter(clock: clock)
         for expression in expressions {
-            let deadline = min(threadCPUTime() + patternBudget, totalDeadline)
+            let budget = min(work.counted + patternBudget, totalBudget)
             var result = MatchResult.noMatch
             expression.enumerateMatches(in: scanned, options: [.reportProgress], range: range) {
                 match, flags, stop in
-                if flags.contains(.progress) { onProgress() }
+                if flags.contains(.progress) {
+                    onProgress()
+                    work.countReport()
+                }
                 if match != nil {
                     result = .matched
                     stop.pointee = true
-                } else if flags.contains(.progress), threadCPUTime() > deadline {
+                } else if flags.contains(.progress), work.counted > budget {
                     result = .timedOut
                     stop.pointee = true
                 }
             }
             if result != .noMatch { return result }
-            if threadCPUTime() > totalDeadline { return .timedOut }
+            work.readClock()
+            if work.counted > totalBudget { return .timedOut }
         }
         return .noMatch
+    }
+
+    /// Adds up the time a search works, without the time in which the thread stood still.
+    ///
+    /// In a virtual machine the CPU time of a thread goes on while the host runs something else. The
+    /// matcher reports progress at least about once per millisecond, so a long interval between two
+    /// readings is such a pause, and only `longestInterval` of it counts.
+    private struct WorkMeter {
+        /// Reading the clock on every report would take longer than the search itself in a virtual
+        /// machine.
+        static let reportsPerReading = 32
+        /// Slow patterns need about 5 ms for `reportsPerReading` reports.
+        static let longestInterval: Duration = .milliseconds(5)
+
+        private(set) var counted: Duration = .zero
+        private let clock: () -> Duration
+        private var lastReading: Duration
+        private var reports = 0
+
+        init(clock: @escaping () -> Duration) {
+            self.clock = clock
+            lastReading = clock()
+        }
+
+        mutating func countReport() {
+            reports += 1
+            if reports.isMultiple(of: Self.reportsPerReading) { readClock() }
+        }
+
+        mutating func readClock() {
+            let now = clock()
+            counted += min(now - lastReading, Self.longestInterval)
+            lastReading = now
+        }
     }
 
     /// CPU time of the calling thread. The budgets count the work a pattern does, not the time the

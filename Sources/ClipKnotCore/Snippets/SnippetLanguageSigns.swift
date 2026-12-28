@@ -292,14 +292,17 @@ enum SnippetLanguageSigns {
 
     /// How a statement, a call or an array element starts, so that a sentence is none.
     private static let phpStart =
-        #"(?:(?:return|echo|yield|throw)\h+|(?:\}\h*)?(?:if|else\h?if|while|foreach|switch|match)\h*\(|\$\w++[^\n=]{0,100}+=(?![=>])|(?:->|\\)?\w[\w\\]*+(?:::\w++)?\(|(?:'[^'\n]*+'|"[^"\n]*+")\h*+=>)"#
+        #"(?:(?:return|echo|yield|throw)\h+|(?:\}\h*)?(?:if|else\h?if|while|foreach|switch|match)\h*\(|\$\w++(?:[^\n=/]|/(?!/)){0,100}+=(?![=>])|(?:->|\\)?\w[\w\\]*+(?:::\w++)?\(|(?:'[^'\n]*+'|"[^"\n]*+")\h*+=>)"#
 
-    /// The code up to a sign. A string is skipped as a whole, because its text is no evidence.
+    /// The code up to a sign. A string is skipped as a whole and a `//` comment is never entered,
+    /// because their text is no evidence.
     private static let phpCode =
-        #"(?:[^\n"'`]|'(?:[^'\\\n]|\\.)*+'|"(?:[^"\\\n]|\\.)*+")*?"#
+        #"(?:[^\n"'`/]|/(?!/)|'(?:[^'\\\n]|\\.)*+'|"(?:[^"\\\n]|\\.)*+")*?"#
 
     /// The rest of the line ends like code, apart from a comment.
     private static let phpEnd = #"(?=[^\n]{0,500}[;,{(\[)](?:\h*//[^\n]*+)?$)"#
+
+    private static let phpStatementEnd = #"(?=[^\n]{0,500}[;{](?:\h*//[^\n]*+)?$)"#
 
     private static let phpClass = #"\\?(?:\w++\\)*+[A-Z]\w*+"#
 
@@ -308,7 +311,7 @@ enum SnippetLanguageSigns {
 
     /// Perl calls the functions of its modules in the same way, but passes references and lists.
     private static let perlCall =
-        #"(?:(?:POSIX|Carp|Cwd|Encode|Storable|Socket|Dumper)::|[^\n]{0,400}(?:[(,]\h*(?:\{|\\?[@%]\w|\\\$)|\hor\h+die\b|\hunless\h))"#
+        #"(?:(?:POSIX|Carp|Cwd|Encode|Storable|Socket|Dumper)::|JSON::(?:encode|decode|from|to)_json\b|[^\n]{0,400}(?:[(,]\h*(?:\{|\\?[@%]\w|\\\$)|\hor\h+die\b|\hunless\h))"#
 
     private static let php = [
         #"\$this->\w"#,
@@ -316,15 +319,18 @@ enum SnippetLanguageSigns {
         #"(?:static\h+)?"# + phpArrowFunction,
         // JavaScript compares with `===` and has `$` in names, but neither `->` nor `::`. Perl
         // has those, but no `===`.
-        phpStart + phpEnd + #"(?=[^\n]{0,500}[!=]==)"# + phpCode
-            + #"(?:\$\w++->\w|\b(?:[A-Z]\w*+|self|static)::\w)"#,
+        phpStart + phpEnd + "(?=" + phpCode + "[!=]==)" + phpCode + #"\$\w++->\w"#,
+        // Ruby and Kotlin have both `===` and `::`, but no `$` variable in a line that ends with
+        // a semicolon or a brace.
+        phpStart + phpStatementEnd + "(?=" + phpCode + "[!=]==)(?=" + phpCode + #"\$\w)"#
+            + phpCode + #"\b(?:[A-Z]\w*+|self|static)::\w"#,
         // A static call. Ruby has the same global variables, but no semicolon.
         #"\$\w+\h*=\h*(?!"# + perlCall + ")" + phpClass
             + #"::[a-z]\w*+\([^\n]{0,400}(?:[;(\[]$|$(?=\n\h*+->\w))"#,
         // Kotlin has `User::class` too, but no `=>`, no `->` behind a call and no semicolon.
         phpClass + #"::\w++\("# + phpCode + #"\w::class\b"#,
         #"(?:return\h|\$\w++\h*=)(?=[^\n]{0,500};$)"# + phpCode + #"\w::class\b"#,
-        #"\w++\([^\n"']{0,200}?\w::class\)->\w"#,
+        #"\w++\((?:[^\n"'/]|/(?!/)){0,200}?\w::class\)->\w"#,
         phpClass + #"::class\h*=>"#,
         #"(?:'[^'\n]*+'|"[^"\n]*+")\h*+=>\h*+"# + phpClass + #"::class\b"#,
         #"\\?(?:\w++\\)++\w++::class\b"#,

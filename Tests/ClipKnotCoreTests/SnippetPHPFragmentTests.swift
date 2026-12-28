@@ -44,6 +44,11 @@ import Testing
         "if ($this->status !== self::ACTIVE) {",
         "return $a->id === $b->id;",
         "$isOwner = $post->user_id === $user->id;",
+        "if (Status::Active === $status) {",
+        "return $status === Status::Active; // not archived",
+        // A slash or an address in a string starts no comment.
+        "return 100 / $this->total;",
+        "return 'https://example.com/' . $this->path;",
         // Static calls and `?->`
         "$user = User::find($id);",
         "$user = \\App\\Models\\User::find($id);",
@@ -77,6 +82,10 @@ import Testing
         "$total = List::Util::sum(@values);",
         "$low = POSIX::floor($value);",
         "$copy = Storable::dclone($data);",
+        "$text = JSON::encode_json($data);",
+        "$data = JSON::decode_json($text);",
+        "$text = JSON::to_json($data);",
+        "$text = JSON::XS::encode_json($data);",
         "$user = User::find($id) or die \"none\";",
         "$user = User::create({ name => 'Ada' });",
         "$count = Rows::count(\\@rows);",
@@ -97,6 +106,14 @@ import Testing
         "const text = \"return $this->name;\";",
         "log(\"fn ($x) => $x\");",
         "return $a.id === $b.id;",
+        "return a === b; // same as Foo::bar",
+        "return $a === b; // same as Foo::bar",
+        "return total; // was $this->total",
+        "return total; // was $this->total;",
+        "run(total); // was fn ($x) => $x",
+        "$list.run(); // total = $this->total;",
+        "return total; // was User::class;",
+        "run(total); // was app(User::class)->run()",
         // Ruby
         "$user = User::find($id)\nif $user === nil\n  abort\nend",
         "$items = values.map { |x| x * 2 }",
@@ -104,9 +121,14 @@ import Testing
         "return self.belongs_to(Company)",
         "belongs_to :company, class_name: Company::Base",
         "return true if Status::ACTIVE === $status",
+        "assert(Net::HTTPSuccess === response)",
+        "assert(Net::HTTPSuccess === $response)",
+        "if (Net::HTTPSuccess === response)\n  run\nend",
         // Kotlin shares `::class`.
         "return get(User::class)",
         "@Throws(IOException::class)",
+        "if (error::class === IOException::class) {",
+        "if (error::class === IOException::class) {\n    run()\n}",
         "listOf(\n    User::class,\n    Post::class,\n)",
         // Notes
         "Call $this->save() before you return.",
@@ -124,6 +146,8 @@ import Testing
         ("$items = @(1)\nif ($items -eq $null) {\n    exit 404\n}", .powershell),
         ("val type = User::class", .kotlin),
         ("items.map { |x| x === $other }", .ruby),
+        ("def check(response)\n  assert(Net::HTTPSuccess === response)\nend", .ruby),
+        ("def check(response)\n  if (Net::HTTPSuccess === response)\n    run\n  end\nend", .ruby),
         ("$self = $this;\n$self->run();\n$this->stop();", .php),
         ("$row->{$name} = 1;\n$row->save();", .php),
     ])
@@ -143,7 +167,8 @@ import Testing
         arguments: [
             "return $this-> ", "return $this->a ", "$a = A::b(", "$a = A::b(c, ", "$a = fn (",
             "a(fn ($a", "a(fn ($a) ", "a('", "a(\"\\", "a(''", "if ($a->b === ", "return a::class ",
-            "'a' => ", "A::b(C::class ", "; // ", "$a->{b", "if ($a eq", "unless (", "a\\",
+            "'a' => ", "A::b(C::class ", "; // ", "$a->{b", "return a/ ", "return $a === A::b ",
+            "a(b::class)", "if ($a eq", "unless (", "a\\",
             "$a = A::b()\n",
         ])
     func hostileFragmentsStayFast(unit: String) {

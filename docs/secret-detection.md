@@ -67,6 +67,34 @@ lower case and digits. Such a word is the rest of a password, except in a query.
 
 Percent-encoded characters (`%2F`, `%20`) are recognised.
 
+A random value in an `http` or `https` URL is judged by its place, because ordinary links are full
+of click IDs, document IDs and the like. Known token formats are recognised everywhere in a URL,
+and so is a value behind a key such as `token=`, `password=` or `api_key=`.
+
+| Not reported | Example | Recognised instead |
+| --- | --- | --- |
+| A random value in the path, also when it alone grants access, as in a link for sharing a file | `https://docs.google.com/document/d/<id>/edit` | behind a segment that starts with `webhook` or is `hook` or `hooks`, on a host that starts with `hooks.`, in the path of a Telegram bot, and in a path with a word such as `reset`, `password`, `verify`, `confirm`, `activate`, `invite`, `magic` or `token`, also joined or in the plural |
+| A random value of a parameter whose name does not speak of a credential, or without a name | `?gclid=<id>`, `&list=<id>` | behind a name with a word such as `sig`, `signature`, `key`, `code`, `auth`, `session` or `pwd`, also at the end of a joined word or with a number (`dbpass`, `sig2`), and behind one of the path words above: `X-Amz-Signature=<value>`, `?invitation=<value>` |
+| A random value in a fragment that starts with `/` | `#/reset/<id>` | with `?` in front of a parameter: `#/reset?code=<value>` |
+| The parameters `rlkey` and `resourcekey` of links that share a file | `?rlkey=<id>` | |
+| The parameter that names the next page of a list | `?page_token=<id>`, `&nextPageToken=<id>` | outside a query: `page_token: <id>` |
+
+A parameter that holds another URL or query, percent-encoded or not, counts when that one holds a
+credential: `?url=https%3A%2F%2Fhost%2F%3Fsig%3D<value>`. A value of hexadecimal digits only reads as
+a checksum there.
+
+In a link whose path speaks of a credential, a random value of any parameter counts too, as in
+`/verify?id=<value>`, except behind the names of click IDs, `utm_…` and page tokens.
+
+In a path or value, what follows a bracket, `,`, `;` or `|` is judged like any other text, because
+these characters also separate a URL from a token next to it. A long random value behind one is
+therefore reported in an ordinary link as well: `?ids=1,<id>`. The next parameter is judged by its
+name again; a part without a name is not cleared behind such a character. In the value of a parameter
+that holds no URL, a `:` counts as such a character as well: `?ref=1:<id>`.
+
+A URL escaped for JSON is not read as one, so an ordinary link in it may still be reported:
+`https:\/\/host\/<id>`, `?a=1\u0026gclid=<id>`.
+
 ## SQL statements
 
 A quoted password is recognised behind `IDENTIFIED BY`, `IDENTIFIED WITH <plugin> BY` and

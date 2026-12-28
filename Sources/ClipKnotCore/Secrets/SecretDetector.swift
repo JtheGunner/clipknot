@@ -123,9 +123,12 @@ public struct SecretDetector: Sendable {
     static let keywordAssignmentPattern =
         #"(?i)"# + credentialNamePattern + #"["']?\s{0,8}"# + assignmentOperatorPattern
         + #"\s{0,8}"#
-    /// An identifier that names a credential.
+    /// An identifier that names a credential. The parameter of a query that names the next page of
+    /// a list is none; its first letter is asked for first, because most words fail there and the
+    /// lookbehinds are slow.
     static let credentialNamePattern =
-        #"(?<![A-Za-z0-9_\-.])[A-Za-z0-9_\-.]{0,64}?(?:api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?)[A-Za-z0-9_\-.]{0,32}"#
+        #"(?<![A-Za-z0-9_\-.])(?!(?=[cnp])(?:(?<=[?&])|(?<=&amp;))"# + pageTokenNamePattern + "=)"
+        + #"[A-Za-z0-9_\-.]{0,64}?(?:api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?)[A-Za-z0-9_\-.]{0,32}"#
     /// `:=`, `::=`, `==`, `===`, `:` or `=`.
     static let assignmentOperatorPattern = #"(?::{1,2}=|={1,3}|:)"#
     /// An optional authorisation scheme between the key and its value.
@@ -231,9 +234,12 @@ public struct SecretDetector: Sendable {
         }
 
         var tokens: [Claim] = []
+        var ordinaryParts = OrdinaryURLParts(
+            in: includingEntropyTokens && literals.holds([["://"]]) ? text : "")
         for result in Self.tokenPattern.matches(in: text, range: whole)
         where includingEntropyTokens {
             guard let range = Range(result.range, in: text),
+                !ordinaryParts.contains(range.lowerBound),
                 isHighEntropySecret(text[range], before: text[..<range.lowerBound])
             else { continue }
             tokens.append(

@@ -104,8 +104,9 @@ public struct TopicService: Sendable {
             WHERE anchor_session_id IS NOT NULL
                 AND anchor_session_id IN (SELECT id FROM sessions)
                 AND id NOT IN (SELECT topic_id FROM sessions WHERE topic_id IS NOT NULL)
-            """
-        ) { (id: $0.int(0), anchor: $0.int(1)) } {
+            """,
+            map: { (id: $0.int(0), anchor: $0.int(1)) }
+        ) {
             reusable[row.anchor] = row.id
         }
 

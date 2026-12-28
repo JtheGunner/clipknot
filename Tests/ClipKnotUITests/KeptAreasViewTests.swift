@@ -13,7 +13,8 @@ import Testing
     var showsToolbar: [AppArea: Bool] = [:]
     /// Called as an area is reported settled, within the update that settles it.
     @ObservationIgnored var settled: ((AppArea) -> Void)?
-    /// The areas whose fade `delayFade` took back, so a case can tell that the lag took effect.
+    /// The other areas that were still opaque when `delayFade` had started its lag, so a case can
+    /// tell that the lag took effect.
     @ObservationIgnored var fadeDelayedAreas: Set<String> = []
 }
 
@@ -143,18 +144,23 @@ private struct TabPress {
 
     /// Makes the window take the fade on `lag` after `area` is reported settled: the faded areas
     /// are opaque again from that moment until `lag` has passed. This is the state the CI failure
-    /// points to; see `theTabKeyNeverReachesAHiddenArea`. The areas it made opaque are recorded in
-    /// `log.fadeDelayedAreas`; the test checks them, as the callback may run outside the test.
+    /// points to; see `theTabKeyNeverReachesAHiddenArea`. The window can be late by itself: then the
+    /// area shown before is opaque anyway and `area` is still faded, and both are left to SwiftUI.
+    /// The other areas that are opaque after this are recorded in `log.fadeDelayedAreas`; the test
+    /// checks them, as the callback may run outside the test.
     func delayFade(by lag: Duration, onceSettledOn area: AppArea) {
         log.settled = { [log, window] settled in
             guard settled == area, let content = window.contentView else { return }
             log.settled = nil
-            let fadedAreas = Self.textViews(in: content).filter { Self.isFadedOut($0) }
-            log.fadeDelayedAreas = Set(fadedAreas.compactMap(\.identifier?.rawValue))
-            let faded = fadedAreas.compactMap { view in
+            let otherAreas = Self.textViews(in: content).filter {
+                !["sibling", area.rawValue].contains($0.identifier?.rawValue)
+            }
+            let faded = otherAreas.compactMap { view in
                 sequence(first: view as NSView, next: \.superview).first { $0.alphaValue == 0 }
             }
             for view in faded { view.alphaValue = 1 }
+            log.fadeDelayedAreas = Set(
+                otherAreas.filter { !Self.isFadedOut($0) }.compactMap(\.identifier?.rawValue))
             Task { @MainActor in
                 try? await Task.sleep(for: lag)
                 for view in faded { view.alphaValue = 0 }
@@ -251,11 +257,11 @@ struct KeptAreasViewTests {
     /// only once AppKit has taken on the fade, not as soon as SwiftUI reports the area settled.
     ///
     /// A CI run once focused the templates (forwards), which fits a fade taken on after that
-    /// report: the test waited for `.settled` alone and then pressed. That was not reproduced
-    /// here (macOS 27; CI runs macOS 15): when `.settled` is reported, the other areas have
-    /// always been transparent, whether a layout or the run loop drove the update, also with a
-    /// loaded CPU, a held main thread or a flooded main queue. The cases with a lag set that
-    /// order up by hand. They fail with the former wait for `.settled` and a fixed sleep, with
+    /// report: the test waited for `.settled` alone and then pressed. Later CI runs (macOS 15) saw
+    /// that order: the area shown before was still opaque at the report. On macOS 27 the other
+    /// areas have always been transparent by then, whether a layout or the run loop drove the
+    /// update, also with a loaded CPU, a held main thread or a flooded main queue. The cases with
+    /// a lag set that order up by hand. They fail with the former wait for `.settled` and a fixed sleep, with
     /// the templates focused as in CI, and pass because `select` waits for the fade itself.
     @Test(arguments: [false, true], [0, 300])
     func theTabKeyNeverReachesAHiddenArea(backwards: Bool, fadeLagMilliseconds: Int) async throws {
@@ -291,6 +297,23 @@ struct KeptAreasViewTests {
             let view = try #require(hosted.textView(area.rawValue))
             #expect(!view.isHiddenOrHasHiddenAncestor)
         }
+    }
+
+    /// On macOS 15, an area can be reported settled before AppKit has faded out the one before it.
+    @Test func theFadeLagCoversAnAreaThatIsNotFadedYet() async throws {
+        let hosted = try await HostedKeptAreas()
+        try await hosted.select(.notes)
+        try await hosted.select(.templates)
+        hosted.delayFade(by: .milliseconds(300), onceSettledOn: .notes)
+        // The report comes while the window still shows the templates and has faded the notes.
+        hosted.log.settled?(.notes)
+        #expect(
+            hosted.log.fadeDelayedAreas
+                == [AppArea.clipboard.rawValue, AppArea.templates.rawValue])
+
+        let start = ContinuousClock.now
+        try await hosted.select(.notes)
+        #expect(ContinuousClock.now - start >= .milliseconds(250))
     }
 
     @Test func aSwitchedOffAreaIsRemoved() async throws {

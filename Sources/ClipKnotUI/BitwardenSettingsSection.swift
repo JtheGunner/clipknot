@@ -62,6 +62,7 @@ struct BitwardenSettingsSection: View {
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { asksForPassword = false }
+                    .keyboardShortcut(.cancelAction)
                 Button("Unlock", action: unlock)
                     .keyboardShortcut(.defaultAction)
                     .disabled(masterPassword.isEmpty)

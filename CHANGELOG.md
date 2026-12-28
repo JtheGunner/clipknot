@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Escape cancels dialogs again when the interface is in German, where the button reads "Abbrechen" instead of "Cancel": the filter abbreviation prompt of the palette, the question before discarding unsaved changes on quit, the question before closing a note whose text cannot be saved, and the Bitwarden master password prompt. In the two discard questions Return still presses "Cancel", and the discarding button has no key.
 - The search palette's list is tall enough for the entries it shows: a single entry, or up to eight, is visible in full without scrolling. Before, the last visible row was always cut off by about half a row. With more than eight entries the list keeps the height of eight rows and scrolls.
 - An edit of a snippet's text is no longer dropped when you switch to another area or close the main window: it is still open, with the typed text, when you come back. Quitting ClipKnot with a changed snippet text asks first, like other unsaved work. Selecting another snippet or variant still ends the edit.
 - The suggested language of a snippet added by hand is right in more cases: TypeScript with a type argument (`useState<string>('')`) or a cast (`data as User`) is no longer JavaScript, and a page with the short tag `<?=` is PHP. The text of C# and Rust strings over several lines, of strings behind `return`, `echo` or `print`, and of files written by a shell script no longer decides. A README or an unclosed HTML tag above code starts as Plain text.

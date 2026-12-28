@@ -146,10 +146,11 @@ final class NotePanelController: NSObject, NSWindowDelegate {
                 localized:
                     "The text of this note cannot be saved. Closing it loses the changes since the last save."
             )
-        alert.addButton(withTitle: String(localized: "Cancel"))
+        let cancel = alert.addDefaultCancelButton(withTitle: String(localized: "Cancel"))
         alert.addButton(withTitle: String(localized: "Discard")).hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertSecondButtonReturn else { return false }
+        guard alert.runModal(cancellingOnEscapeWith: cancel) == .alertSecondButtonReturn
+        else { return false }
         editor.discardUnsavedText()
         return true
     }

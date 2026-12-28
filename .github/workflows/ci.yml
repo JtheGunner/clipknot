@@ -80,20 +80,6 @@ jobs:
           REQUIRE_APP_INTENTS: "1"
         run: ./scripts/bundle-app.sh
 
-  # Temporary, for CLIPK-242: shows that the test is reliable on the hosted runner. Remove before merge.
-  repeat-linking-test:
-    if: github.event_name == 'pull_request'
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run the duplicate linking test ten times (release)
-        run: |
-          for run in {1..10}; do
-            echo "Run $run of 10"
-            ./scripts/test.sh -c release -Xswiftc -enable-testing --no-parallel \
-              --filter manyNearIdenticalTextsDoNotSlowDownEachOther
-          done
-
   # The ruleset of main requires the check "build-test", so keep the name of the job.
   build-test:
     needs: [route, local-vm, test-debug, test-release, lint-bundle]

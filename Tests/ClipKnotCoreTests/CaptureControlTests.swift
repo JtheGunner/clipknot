@@ -69,8 +69,9 @@ import os
         #expect(control.rules.patterns.count == CaptureControl.maximumPatterns)
     }
 
-    @Test func catastrophicPatternsCountAsMatchedInsteadOfHanging() {
-        let control = CaptureControl(rules: IgnoreRules(patterns: ["(a+)+$"]))
+    @Test(arguments: ["(a+)+$", "(a+)\\1c"])
+    func catastrophicPatternsCountAsMatchedInsteadOfHanging(pattern: String) {
+        let control = CaptureControl(rules: IgnoreRules(patterns: [pattern]))
         let text = String(repeating: "a", count: 5_000) + "b"
         let start = Date()
         #expect(control.matchesPattern(text))
@@ -127,65 +128,99 @@ import os
         #expect(result == .noMatch)
     }
 
-    /// A virtual machine goes on counting CPU time while its host gives it none, so the clock jumps
+    /// Clocks that tests move by hand. `elapsed` passes a millisecond on every look, so the CPU time
+    /// is read on every progress report.
+    private final class FakeClocks {
+        var elapsed = Duration.zero
+        var cpuTime = Duration.zero
+        var readings = 0
+        /// Work between a reading of the CPU time, by its number, and the one before.
+        let work: (Int) -> Duration
+
+        init(work: @escaping (Int) -> Duration) { self.work = work }
+
+        var clocks: CaptureControl.Clocks {
+            CaptureControl.Clocks(
+                elapsed: {
+                    self.elapsed += .milliseconds(1)
+                    return self.elapsed
+                },
+                cpuTime: {
+                    self.readings += 1
+                    self.cpuTime += self.work(self.readings)
+                    return self.cpuTime
+                })
+        }
+    }
+
+    /// A virtual machine goes on counting CPU time while its host gives it none, so the time jumps
     /// in the middle of a search.
-    @Test func aJumpOfTheClockDoesNotCountAsWork() throws {
+    @Test func aPauseDoesNotCountAsWork() throws {
         let harmless = try NSRegularExpression(pattern: "rule1x")
-        var now = Duration.zero
-        var reads = 0
+        let fake = FakeClocks { $0 == 3 ? .milliseconds(400) : .nanoseconds(1) }
         let result = CaptureControl.matchResult(
-            of: [harmless], in: Self.longText,
-            clock: {
-                reads += 1
-                now += reads == 3 ? .milliseconds(400) : .microseconds(1)
-                return now
-            })
-        #expect(reads >= 3, "the clock never jumped")
+            of: [harmless], in: Self.longText, clocks: fake.clocks)
+        #expect(fake.readings >= 3, "the time never jumped")
         #expect(result == .noMatch)
     }
 
     @Test func steadyWorkBeyondThePatternBudgetIsStopped() throws {
         let pattern = try NSRegularExpression(pattern: "rule1x")
-        var now = Duration.zero
+        let fake = FakeClocks { _ in .milliseconds(1) }
         let result = CaptureControl.matchResult(
-            of: [pattern], in: Self.longText,
-            clock: {
-                now += .milliseconds(1)
-                return now
-            })
+            of: [pattern], in: Self.longText, clocks: fake.clocks)
         #expect(result == .timedOut)
-        #expect(now < CaptureControl.patternBudget * 2)
+        #expect(fake.cpuTime < CaptureControl.patternBudget * 2)
+    }
+
+    /// One step of a back reference such as `(a+)\1` can take long, and so does the next one.
+    @Test func longStepsInARowCountAsWork() throws {
+        let pattern = try NSRegularExpression(pattern: "rule1x")
+        let fake = FakeClocks { _ in .milliseconds(100) }
+        let result = CaptureControl.matchResult(
+            of: [pattern], in: Self.longText, clocks: fake.clocks)
+        #expect(result == .timedOut)
+        #expect(fake.readings <= 4)
     }
 
     @Test func patternsWithinTheirBudgetAreStoppedByTheTotalBudget() throws {
         let pattern = try NSRegularExpression(pattern: "rule1x")
         func result(patterns: Int) -> CaptureControl.MatchResult {
-            var now = Duration.zero
             // About 30 ms for each pattern.
+            let fake = FakeClocks { _ in .nanoseconds(1_600) }
             return CaptureControl.matchResult(
                 of: Array(repeating: pattern, count: patterns), in: Self.longText,
-                clock: {
-                    now += .microseconds(50)
-                    return now
-                })
+                clocks: fake.clocks)
         }
         #expect(result(patterns: 5) == .noMatch)
         #expect(result(patterns: 12) == .timedOut)
     }
 
-    /// In a virtual machine, reading the clock costs more than the search between two reports.
-    @Test func theClockIsReadOnlyOnSomeProgressReports() throws {
+    /// In a virtual machine, reading the CPU time costs more than the search between two reports.
+    @Test func theCPUTimeIsNotReadOnEveryProgressReport() throws {
         let harmless = try NSRegularExpression(pattern: "rule1x")
-        var reads = 0
+        var readings = 0
         var reports = 0
         _ = CaptureControl.matchResult(
             of: [harmless], in: Self.longText, onProgress: { reports += 1 },
-            clock: {
-                reads += 1
-                return .zero
-            })
+            clocks: CaptureControl.Clocks(
+                elapsed: { .zero },
+                cpuTime: {
+                    readings += 1
+                    return .zero
+                }))
         #expect(reports > 10_000)
-        #expect(reads < reports / 20)
+        #expect(readings < 10)
+    }
+
+    @Test func aPatternIsSlowOnlyWhenASecondSearchIsSlowToo() throws {
+        let pattern = try NSRegularExpression(pattern: "rule1x")
+        // Two pauses in a row look like work, but do not come back.
+        let paused = FakeClocks { (3...4).contains($0) ? .milliseconds(100) : .nanoseconds(1) }
+        #expect(!CaptureControl.isTooSlow(pattern, clocks: paused.clocks))
+        #expect(paused.readings > 4)
+        let slow = FakeClocks { _ in .milliseconds(1) }
+        #expect(CaptureControl.isTooSlow(pattern, clocks: slow.clocks))
     }
 
     private static let longText = String(repeating: "lorem ipsum dolor sit amet ", count: 700)

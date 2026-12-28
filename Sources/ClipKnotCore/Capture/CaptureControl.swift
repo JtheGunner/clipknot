@@ -154,7 +154,7 @@ public final class CaptureControl: @unchecked Sendable {
         } catch {
             throw CaptureControlError.invalidPattern(pattern)
         }
-        guard Self.samples.allSatisfy({ Self.matchResult(of: [regex], in: $0) != .timedOut }) else {
+        guard !Self.isTooSlow(regex) else {
             throw CaptureControlError.patternTooSlow
         }
         try mutationLock.withLock {
@@ -185,17 +185,39 @@ public final class CaptureControl: @unchecked Sendable {
         return Self.matchResult(of: expressions, in: text) != .noMatch
     }
 
+    /// True when a search of a sample exceeds the budget twice. Several pauses of a virtual machine in
+    /// a row look like work, but hardly come back in the second search.
+    static func isTooSlow(_ expression: NSRegularExpression, clocks: Clocks = .system) -> Bool {
+        samples.contains { sample in
+            (1...2).allSatisfy { _ in
+                matchResult(of: [expression], in: sample, clocks: clocks) == .timedOut
+            }
+        }
+    }
+
+    /// The clocks that limit a search. Tests replace them.
+    struct Clocks {
+        var elapsed: () -> Duration
+        var cpuTime: () -> Duration
+
+        static var system: Clocks {
+            Clocks(
+                elapsed: { .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_UPTIME_RAW))) },
+                cpuTime: threadCPUTime)
+        }
+    }
+
     enum MatchResult: Equatable { case matched, timedOut, noMatch }
 
     /// `onProgress` runs on every progress report of the matcher. Tests use it to let time pass, and
-    /// `clock` to replace the CPU time of the thread.
+    /// `clocks` to replace the real ones.
     static func matchResult(
         of expressions: [NSRegularExpression], in text: String,
-        onProgress: () -> Void = {}, clock: @escaping () -> Duration = threadCPUTime
+        onProgress: () -> Void = {}, clocks: Clocks = .system
     ) -> MatchResult {
         let scanned = prefix(of: text)
         let range = NSRange(location: 0, length: (scanned as NSString).length)
-        var work = WorkMeter(clock: clock)
+        var work = WorkMeter(clocks: clocks)
         for expression in expressions {
             let budget = min(work.counted + patternBudget, totalBudget)
             var result = MatchResult.noMatch
@@ -214,43 +236,50 @@ public final class CaptureControl: @unchecked Sendable {
                 }
             }
             if result != .noMatch { return result }
-            work.readClock()
+            work.readCPUTime()
             if work.counted > totalBudget { return .timedOut }
         }
         return .noMatch
     }
 
-    /// Adds up the time a search works, without the time in which the thread stood still.
+    /// Adds up the time a search works, without a pause of the thread.
     ///
-    /// In a virtual machine the CPU time of a thread goes on while the host runs something else. The
-    /// matcher reports progress at least about once per millisecond, so a long interval between two
-    /// readings is such a pause, and only `longestInterval` of it counts.
+    /// In a virtual machine the CPU time of a thread goes on while the host runs something else. Most
+    /// patterns report progress at least once per millisecond, so a long interval is such a pause and
+    /// counts only up to `longestInterval`. One step of a back reference such as `(a+)\1` can take as
+    /// long, but then the next one does too: long intervals in a row count in full.
     private struct WorkMeter {
-        /// Reading the clock on every report would take longer than the search itself in a virtual
-        /// machine.
-        static let reportsPerReading = 32
-        /// Slow patterns need about 5 ms for `reportsPerReading` reports.
+        /// Reading the CPU time on every report would take longer than the search itself in a virtual
+        /// machine. The elapsed time is cheap to read and says when it is worth it.
+        static let readingInterval: Duration = .milliseconds(1)
         static let longestInterval: Duration = .milliseconds(5)
 
         private(set) var counted: Duration = .zero
-        private let clock: () -> Duration
-        private var lastReading: Duration
-        private var reports = 0
+        private let clocks: Clocks
+        private var lastElapsed: Duration
+        private var lastCPUTime: Duration
+        private var lastWasLong = false
 
-        init(clock: @escaping () -> Duration) {
-            self.clock = clock
-            lastReading = clock()
+        init(clocks: Clocks) {
+            self.clocks = clocks
+            lastElapsed = clocks.elapsed()
+            lastCPUTime = clocks.cpuTime()
         }
 
         mutating func countReport() {
-            reports += 1
-            if reports.isMultiple(of: Self.reportsPerReading) { readClock() }
+            let elapsed = clocks.elapsed()
+            guard elapsed - lastElapsed >= Self.readingInterval else { return }
+            lastElapsed = elapsed
+            readCPUTime()
         }
 
-        mutating func readClock() {
-            let now = clock()
-            counted += min(now - lastReading, Self.longestInterval)
-            lastReading = now
+        mutating func readCPUTime() {
+            let cpuTime = clocks.cpuTime()
+            let interval = cpuTime - lastCPUTime
+            let isLong = interval > Self.longestInterval
+            counted += isLong && !lastWasLong ? Self.longestInterval : interval
+            lastWasLong = isLong
+            lastCPUTime = cpuTime
         }
     }
 

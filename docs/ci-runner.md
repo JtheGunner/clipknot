@@ -1,14 +1,16 @@
 # CI runners
 
-ClipKnot's workflows run only on GitHub-hosted runners. This page says which job runs where, why
-there are no self-hosted runners, and what to know about the test runs.
+ClipKnot's workflows run on GitHub-hosted runners. Pull requests from branches of this repository can
+be tested in a virtual machine on the maintainer's Mac instead. This page says which job runs where,
+why there are no self-hosted runners here, and what to know about the test runs.
 
 ## Which job runs where
 
 | Workflow | Runs for | Runner | Why |
 | --- | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml): `test-debug`, `test-release`, `lint-bundle` | Pull requests and pushes to `main` | `macos-15` | Build, test and bundle the Swift package, so they need macOS. |
-| [`ci.yml`](../.github/workflows/ci.yml): `build-test` | Pull requests and pushes to `main` | `ubuntu-latest` | Only checks that the three jobs above passed. |
+| [`ci.yml`](../.github/workflows/ci.yml): `test-debug`, `test-release`, `lint-bundle` | Pushes to `main`, and pull requests that the local VM does not test | `macos-15` | Build, test and bundle the Swift package, so they need macOS. |
+| [`ci.yml`](../.github/workflows/ci.yml): `build-test` | Pull requests and pushes to `main` | `ubuntu-latest` | Only checks that the jobs that had to run passed. |
+| [`ci.yml`](../.github/workflows/ci.yml): `route`, `local-vm` | Pull requests and pushes to `main`; `local-vm` only for pull requests that the local VM tests | `ubuntu-latest` | Choose the route, start the run in the local VM and wait for it. |
 | [`docs-drift.yml`](../.github/workflows/docs-drift.yml) | Pull requests | `ubuntu-latest` | Needs only Go and git. |
 | [`release.yml`](../.github/workflows/release.yml) | Releases | `macos-15` | Signs `ClipKnot.app` with the release identity and publishes it. |
 
@@ -22,8 +24,37 @@ account, so further jobs wait when several pull requests are active. A new push 
 cancels its previous run; runs on `main` are never cancelled.
 
 The ruleset of `main` requires the check `build-test`, which is the name of the last job in
-`ci.yml`. It fails unless every job in its `needs` list passed. Renaming the job needs the ruleset
-changed too.
+`ci.yml`. It fails unless `local-vm` passed, or all three macOS jobs did when the local VM was not
+used. Renaming the job needs the ruleset changed too.
+
+## Pull requests in the local VM
+
+Hosted macOS runners are slow and sometimes start late. `scripts/run-mac-ci.sh` therefore starts the
+same checks in the private repository `mac-ci`, whose runner creates a fresh VM with macOS 15 and
+Xcode 16.4 for every run and deletes it afterwards. It tests the branch merged with `main`,
+also when the pull request has another base. Branch names may contain only letters, digits and `._/-`.
+
+This happens only when all of these are true. Otherwise the three hosted jobs run:
+
+- The repository variable `USE_LOCAL_VM` is `true`.
+- The pull request comes from a branch of this repository, not from a fork.
+- Dependabot did not open it.
+
+The secret `MAC_CI_TOKEN` is a fine-grained token that may only read and write the Actions of
+`mac-ci`. When the Mac is off, the job waits until it times out. Switch to the hosted runners, then
+cancel the run and start all of its jobs again:
+
+```sh
+gh variable set USE_LOCAL_VM --body false
+gh run cancel <run-id>
+gh run watch <run-id>   # GitHub starts a run again only after it has ended
+gh run rerun <run-id>
+```
+
+Do not add `--failed` here: it keeps the result of the `route` job, so the run waits for the Mac again.
+The request in `mac-ci` stays queued and runs when the Mac is back, unless you cancel it there too.
+
+The checks are listed twice: in `ci.yml` and in `projects/clipknot.sh` of `mac-ci`. Change both.
 
 ## No self-hosted runners
 
@@ -241,7 +272,12 @@ part of the speed, but the variable for it is experimental.
 2. Give the job only the permissions it needs.
 3. In `ci.yml`, add the job to the `needs` list of `build-test`. Otherwise its failure does not block
    a merge.
-4. Add the job to the table at the top of this page.
+4. If the VM runs the same checks, give the job `needs: route` and
+   `if: needs.route.outputs.local-vm == 'false'`, like the other macOS jobs. `build-test` ignores the
+   result of such a job when the local VM is used. A job that must also run then needs its own rule in
+   the check of `build-test`.
+5. Add the commands of such a job to `projects/clipknot.sh` in `mac-ci` as well.
+6. Add the job to the table at the top of this page.
 
 ## When a job does not start
 

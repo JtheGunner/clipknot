@@ -60,8 +60,9 @@ its title under or next to the symbol, like the buttons in a Finder window.
 
 ## CI runners
 
-All jobs run on GitHub-hosted runners, for every pull request and for `main`. Do not add a job with a
-self-hosted label. See [`docs/ci-runner.md`](docs/ci-runner.md) for the runners and the reason.
+All jobs run on GitHub-hosted runners. Pull requests from branches of this repository can start their
+macOS checks in a virtual machine of the maintainer instead. Do not add a job with a self-hosted
+label. See [`docs/ci-runner.md`](docs/ci-runner.md) for the runners and the reason.
 
 ## Code and language conventions
 

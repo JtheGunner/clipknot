@@ -139,14 +139,64 @@ private struct HostedRoot: View {
     }
 }
 
+/// Holds the main thread once, as a busy CI runner can, at the moment the CI failure of
+/// `aColumnResizedByHandKeepsItsWidth` points to: SwiftUI has built the area table, and the probe
+/// of `AreaTableColumnFit` has not attached to it yet, so its first fit is still due.
+///
+/// The hold is a block on the main queue that puts itself back until the table is there. It is
+/// queued before the table can be built, so an attach the probe queues for the table comes after
+/// it, and the first fit, which the attach queues, later still. What the block found when it held
+/// is recorded in `moment`; the test checks it, as the block may run outside the test.
+@MainActor private final class MainThreadHold {
+    /// The state the main thread was held in.
+    struct Moment {
+        /// Whether SwiftUI had built the area table.
+        let isTableBuilt: Bool
+        /// Whether the probe had attached, which turns the system's autoresizing off and only then
+        /// schedules the first fit.
+        let isColumnFitAttached: Bool
+    }
+
+    private let duration: Duration
+    private weak var host: NSView?
+    /// Set once the main thread was held; nil until then.
+    private(set) var moment: Moment?
+
+    init(duration: Duration, host: NSView) {
+        self.duration = duration
+        self.host = host
+    }
+
+    func start() {
+        DispatchQueue.main.async { [weak self] in self?.holdOnceBuilt() }
+    }
+
+    /// Ends without holding once the host is gone, so a test that failed leaves no block behind.
+    private func holdOnceBuilt() {
+        guard let host else { return }
+        guard let table = HostedAreaTable.table(in: host) else { return start() }
+        moment = Moment(
+            isTableBuilt: true,
+            isColumnFitAttached: table.columnAutoresizingStyle == .noColumnAutoresizing)
+        Thread.sleep(forTimeInterval: duration / .seconds(1))
+    }
+}
+
 /// An area table in a window that is never shown. It reads and writes its column layout in the
 /// defaults of the test process under its own area name, as the app does.
 @MainActor private struct HostedAreaTable {
     let window: NSWindow
     let host: NSHostingView<HostedRoot>
     let table: NSTableView
+    /// The hold `init` set up, if any; see `MainThreadHold`.
+    let mainThreadHold: MainThreadHold?
 
-    init(set: ColumnSet, area: String, width: CGFloat, hasSidebar: Bool = false) async throws {
+    /// With a `mainThreadHold` above zero, the main thread is held that long once the table is
+    /// built and before the first column fit; see `MainThreadHold`.
+    init(
+        set: ColumnSet, area: String, width: CGFloat, hasSidebar: Bool = false,
+        mainThreadHold hold: Duration = .zero
+    ) async throws {
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: width, height: 300),
             styleMask: [.titled, .resizable], backing: .buffered, defer: true)
@@ -155,6 +205,8 @@ private struct HostedRoot: View {
             rootView: HostedRoot(
                 table: ResizeTable(set: set, area: area), hasSidebar: hasSidebar))
         host.sizingOptions = []
+        mainThreadHold = hold > .zero ? MainThreadHold(duration: hold, host: host) : nil
+        mainThreadHold?.start()
         window.contentView = host
         window.setContentSize(NSSize(width: width, height: 300))
         table = try await Self.builtTable(in: host)
@@ -300,7 +352,7 @@ private struct HostedRoot: View {
     }
 
     /// The area table, not the list of the sidebar, which has one column only.
-    private static func table(in view: NSView) -> NSTableView? {
+    static func table(in view: NSView) -> NSTableView? {
         if let table = view as? NSTableView, table.tableColumns.count > 1 { return table }
         return view.subviews.lazy.compactMap { table(in: $0) }.first
     }
@@ -428,15 +480,20 @@ struct AreaTableResizeTests {
         }
     }
 
-    /// Also with the main thread held while the table is built, as on a busy CI runner: the first
-    /// fit then comes late and must not undo the width set by hand.
+    /// Also with the main thread held once the table is built and before the first fit, as on a
+    /// busy CI runner: the first fit then comes late and must not undo the width set by hand.
     @Test(arguments: [0, 400])
     func aColumnResizedByHandKeepsItsWidth(mainThreadHeldForMilliseconds hold: Int) async throws {
         try await withArea { area in
+            let hosted = try await HostedAreaTable(
+                set: .notes, area: area, width: 1000, mainThreadHold: .milliseconds(hold))
             if hold > 0 {
-                DispatchQueue.main.async { Thread.sleep(forTimeInterval: Double(hold) / 1000) }
+                // Without the hold at that moment this case would only repeat the one without it.
+                let moment = try #require(
+                    hosted.mainThreadHold?.moment, "The main thread was never held")
+                #expect(moment.isTableBuilt)
+                #expect(!moment.isColumnFitAttached)
             }
-            let hosted = try await HostedAreaTable(set: .notes, area: area, width: 1000)
 
             try await hosted.setWidth(500, ofColumn: 0)
             #expect(hosted.contentWidth == 500)

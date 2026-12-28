@@ -157,8 +157,7 @@ private struct HostedRoot: View {
         host.sizingOptions = []
         window.contentView = host
         window.setContentSize(NSSize(width: width, height: 300))
-        let built = try await Self.builtTable(in: host)
-        table = try #require(built)
+        table = try await Self.builtTable(in: host)
         try await settle(untilFittedSinceTakenOver: true)
     }
 
@@ -196,42 +195,40 @@ private struct HostedRoot: View {
         try await settle()
     }
 
-    /// Lays the window out until a turn of the main queue changes nothing, for at most a minute:
-    /// other tests can hold the main actor for seconds. The fitting that `AreaTableColumnFit`
-    /// schedules runs in such a turn. Fails the test if that does not happen in time.
+    /// Lays the window out until a turn of the main queue changes nothing. The fitting that
+    /// `AreaTableColumnFit` schedules runs in such a turn. Fails the test if that does not happen
+    /// before the `TurnWait` gives up: other tests can hold the main actor for seconds.
     private func settle() async throws {
-        let deadline = ContinuousClock.now + .seconds(60)
         var previous: ColumnLayout?
-        var isSettled = false
-        while !isSettled && ContinuousClock.now < deadline {
+        let wait = try await TurnWait.run {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(10))
             let current = columnLayout
-            isSettled = current == previous
-            previous = current
+            defer { previous = current }
+            return current == previous
         }
-        try #require(isSettled, "The columns did not settle within a minute: \(diagnosis)")
+        try #require(wait.holds, "The columns did not settle in \(wait): \(diagnosis)")
     }
 
     /// Lays the window out until the columns are fitted to the visible width in two turns of the
-    /// main queue in a row, for at most a minute, and fails the test otherwise. A fit that was due
-    /// at the first of them has run by the second.
+    /// main queue in a row, and fails the test if the `TurnWait` gives up first. A fit that was
+    /// due at the first of them has run by the second.
     ///
     /// With `sinceTakenOver`, only turns after the probe has turned the system's autoresizing off
     /// count: until then the first fit is still due, and the system's autoresizing can fill the
     /// width as well. Only that moment is read from the style; SwiftUI may set the style again
     /// later, so the check of the fit itself does not depend on it.
     private func settle(untilFittedSinceTakenOver sinceTakenOver: Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(60)
         var isTakenOver = !sinceTakenOver
         var fittedTurns = 0
-        while fittedTurns < 2 && ContinuousClock.now < deadline {
+        let wait = try await TurnWait.run {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(10))
             fittedTurns = isTakenOver && isFitted ? fittedTurns + 1 : 0
             isTakenOver = isTakenOver || table.columnAutoresizingStyle == .noColumnAutoresizing
+            return fittedTurns >= 2
         }
-        try #require(fittedTurns >= 2, "The columns were not fitted within a minute: \(diagnosis)")
+        try #require(wait.holds, "The columns were not fitted in \(wait): \(diagnosis)")
     }
 
     /// The state of the columns, for a wait that timed out.
@@ -288,15 +285,18 @@ private struct HostedRoot: View {
         table.rect(ofColumn: shown.last!).maxX + table.rect(ofColumn: shown.first!).minX
     }
 
-    /// Lays `host` out until SwiftUI has built the area table, for at most a minute.
-    private static func builtTable(in host: NSView) async throws -> NSTableView? {
-        let deadline = ContinuousClock.now + .seconds(60)
-        repeat {
+    /// Lays `host` out until SwiftUI has built the area table, and fails the test if the
+    /// `TurnWait` gives up first.
+    private static func builtTable(in host: NSView) async throws -> NSTableView {
+        var built: NSTableView?
+        let wait = try await TurnWait.run {
             host.window?.layoutIfNeeded()
-            if let table = table(in: host) { return table }
+            built = table(in: host)
+            if built != nil { return true }
             try await Task.sleep(for: .milliseconds(10))
-        } while ContinuousClock.now < deadline
-        return nil
+            return false
+        }
+        return try #require(built, "SwiftUI did not build the area table in \(wait)")
     }
 
     /// The area table, not the list of the sidebar, which has one column only.

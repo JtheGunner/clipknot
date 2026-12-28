@@ -162,15 +162,18 @@ private struct TabPress {
         sequence(first: view, next: \.superview).contains { $0.alphaValue == 0 }
     }
 
-    /// Lays the window out until `condition` holds, for at most a minute: other tests can hold the
-    /// main actor for seconds.
-    func wait(until condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(60)
-        repeat {
+    /// Lays the window out until `condition` holds, and fails the test if the `TurnWait` gives up
+    /// first: other tests can hold the main actor for seconds.
+    func wait(
+        until condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        let wait = try await TurnWait.run {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(10))
-        } while !condition() && ContinuousClock.now < deadline
-        try #require(condition())
+            return condition()
+        }
+        try #require(
+            wait.holds, "The condition did not hold in \(wait)", sourceLocation: sourceLocation)
     }
 
     private static func textViews(in view: NSView) -> [NSTextView] {
@@ -187,11 +190,11 @@ struct KeptAreasViewTests {
         AfterNextCommit.run { log.selected = .notes }
         #expect(log.selected == .clipboard)
 
-        let deadline = ContinuousClock.now + .seconds(60)
-        while log.selected == .clipboard && ContinuousClock.now < deadline {
+        let wait = try await TurnWait.run {
             try await Task.sleep(for: .milliseconds(10))
+            return log.selected != .clipboard
         }
-        #expect(log.selected == .notes)
+        #expect(log.selected == .notes, "The action did not run in \(wait)")
     }
 
     @Test func aVisitedAreaIsCreatedOnce() async throws {

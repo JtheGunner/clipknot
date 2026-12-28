@@ -67,6 +67,18 @@ private let ordinaryURLs = [
     "https://app.example.com/a?filter%5Bx%5D=\(Random.id)",
     "https://example.com/r?url=https%3A%2F%2Fexample.org%2Fa%3Fgclid%3D\(Random.id)",
     "https://example.com/r?url=https%3A%2F%2Fexample.org%2Fd%2F\(Random.id)%2Fedit",
+    "https://example.com/r?ei=\(Random.id)&url=https://example.org/reset",
+    "https://example.com/r?url=https://example.org/reset&gclid=\(Random.id)",
+    "https://example.com/r?next=%2Freset&ei=\(Random.id)",
+    "https://example.com/r?sig=1&id=\(Random.id)",
+    "https://app.example.com/d/\(Random.id)#/tokens",
+    "https://app.example.com/?id=\(Random.id)#password",
+    "https://app.example.com/?gclid=\(Random.id)#/reset-password",
+    "[Link](https://app.example.com/?id=\(Random.id))#/reset-password",
+    "https://www.linkedin.com/in/urn:li:fsd_profile:\(Random.id)",
+    "https://www.linkedin.com/in/urn:li:\(Random.id)",
+    "https://app.example.com/login:\(Random.id)",
+    "https://app.example.com/a:b:c#\(Random.id)",
 ]
 
 /// A URL and the part of it that has to be reported.
@@ -175,6 +187,13 @@ private let protectedURLs = [
     ProtectedURL("https://flows.example.com/webhook/", Random.id),
     ProtectedURL("https://hooks.example.com/catch/", Random.id),
     ProtectedURL("https://api.telegram.org/bot123456789:", Random.id, "/getMe"),
+    ProtectedURL("https://example.com/r?url=https://example.org/reset?id=", Random.id),
+    ProtectedURL("https://example.com/r?url=https://example.org/reset?a=1&id=", Random.id),
+    ProtectedURL("https://example.com/r?url=https://hook.example.org/a?id=", Random.id),
+    ProtectedURL("https://example.com/?id=", Random.id, "#/reset-password"),
+    ProtectedURL("https://example.com/?id=", Random.id, "&gclid=1#/reset-password?a=1"),
+    ProtectedURL("https://hook.eu1.make.com/", Random.id),
+    ProtectedURL("https://example.com/login:user:", Random.id),
 ]
 
 /// The places a URL is copied from.
@@ -262,6 +281,9 @@ private let surroundings: [@Sendable (String) -> String] = [
         "%253Fid%253D\(Random.id)",
         "[0]",
         "https://",
+        "&url=https://example.org/reset?id=\(Random.id)",
+        "&gclid=\(Random.id)#/reset",
+        "/a:b:\(Random.id)",
     ])
     func scanStaysLinear(_ unit: String) {
         func seconds(_ count: Int) -> Double {

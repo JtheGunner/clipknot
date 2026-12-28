@@ -73,7 +73,8 @@ and so is a value behind a key such as `token=`, `password=` or `api_key=`.
 
 | Not reported | Example | Recognised instead |
 | --- | --- | --- |
-| A random value in the path, also when it alone grants access, as in a link for sharing a file | `https://docs.google.com/document/d/<id>/edit` | behind a segment that starts with `webhook` or is `hook` or `hooks`, on a host that starts with `hooks.`, in the path of a Telegram bot, and in a path with a word such as `reset`, `password`, `verify`, `confirm`, `activate`, `invite`, `magic` or `token`, also joined or in the plural |
+| A random value in the path, also when it alone grants access, as in a link for sharing a file | `https://docs.google.com/document/d/<id>/edit` | behind a segment that starts with `webhook` or is `hook` or `hooks`, on a host that starts with `hook.` or `hooks.`, in the path of a Telegram bot, and in a path with a word such as `reset`, `password`, `verify`, `confirm`, `activate`, `invite`, `magic` or `token`, also joined or in the plural |
+| A random value behind a single `:` in the path, or in a last segment that starts with `urn:` | `/login:<id>`, `/urn:li:<id>` | behind the second of exactly two `:` in the last segment: `/login:user:<value>` |
 | A random value of a parameter whose name does not speak of a credential, or without a name | `?gclid=<id>`, `&list=<id>` | behind a name with a word such as `sig`, `signature`, `key`, `code`, `auth`, `session` or `pwd`, also at the end of a joined word or with a number (`dbpass`, `sig2`), and behind one of the path words above: `X-Amz-Signature=<value>`, `?invitation=<value>` |
 | A random value in a fragment that starts with `/` | `#/reset/<id>` | with `?` in front of a parameter: `#/reset?code=<value>` |
 | The parameters `rlkey` and `resourcekey` of links that share a file | `?rlkey=<id>` | |
@@ -84,7 +85,16 @@ credential: `?url=https%3A%2F%2Fhost%2F%3Fsig%3D<value>`. A value of hexadecimal
 a checksum there.
 
 In a link whose path speaks of a credential, a random value of any parameter counts too, as in
-`/verify?id=<value>`, except behind the names of click IDs, `utm_…` and page tokens.
+`/verify?id=<value>`, except behind the names of click IDs, `utm_…` and page tokens. With the same
+exceptions, this also holds for:
+
+- the parameters behind an unencoded URL whose host or path speaks of a credential:
+  `?url=https://host/reset?id=<value>`. Parameters in front of it are judged by their names, and so
+  are those next to an encoded URL: `?ei=<id>&url=https://host/reset`, `?next=%2Freset&ei=<id>`.
+- the parameters in front of a fragment with such a path: `/?id=<value>#/reset-password`. The path in
+  front of the `?` is judged on its own (`/d/<id>#/tokens`), and an anchor without `/`, such as
+  `#password`, does not count. Neither does a fragment behind a bracket, `,`, `;` or `|`, because the
+  URL may be over there.
 
 In a path or value, what follows a bracket, `,`, `;` or `|` is judged like any other text, because
 these characters also separate a URL from a token next to it. A long random value behind one is

@@ -97,9 +97,15 @@ extension SecretDetector {
         let address = rest[..<queryStart]
         var end = endOfValue(address)
         var actsForOwner = holdsCredential(address: address) || mentionsCredential(address)
-        if !actsForOwner { parts.append(address.startIndex..<end) }
+        if !actsForOwner {
+            let pathEnd = credentialColon(inPath: address[..<end]) ?? end
+            parts.append(address.startIndex..<pathEnd)
+        }
         // Behind a separator the URL may be over, so only a named parameter still counts as one.
         var mayBeOver = end < queryStart
+        // Released at the end, because a fragment also decides about the parameters before it.
+        var cleared: [(range: Range<String.Index>, isTracking: Bool)] = []
+        var countBeforeOwningFragment = 0
         var start = queryStart
         while start < rest.endIndex {
             let partStart = rest.index(after: start)
@@ -110,12 +116,46 @@ extension SecretDetector {
             let isCredential = mentionsCredential(part)
             // A fragment may hold a path of its own: `#/reset?id=…`.
             if parameter == nil, isCredential { actsForOwner = true }
-            let isCleared =
-                parameter.map { !actsForOwner || isTracking($0.name) }
-                ?? !(actsForOwner || mayBeOver)
-            if isCleared, !isCredential { parts.append(partStart..<end) }
+            if parameter == nil, !mayBeOver, rest[start] == "#",
+                holdsOwningPath(fragment: rest[partStart..<end])
+            {
+                countBeforeOwningFragment = cleared.count
+            }
+            let onlyTracks = parameter.map { isTracking($0.name) } ?? false
+            let isCleared = onlyTracks || !(actsForOwner || (parameter == nil && mayBeOver))
+            if isCleared, !isCredential { cleared.append((partStart..<end, onlyTracks)) }
+            // What follows an unencoded target belongs to it: `?url=https://host/reset?id=…`.
+            if let parameter, holdsOwningTarget(parameter.value) { actsForOwner = true }
             mayBeOver = mayBeOver || end < partEnd
             start = partEnd
+        }
+        for (index, part) in cleared.enumerated()
+        where part.isTracking || index >= countBeforeOwningFragment {
+            parts.append(part.range)
+        }
+    }
+
+    /// The second of exactly two `:` in the last segment of a path. A credential may follow it,
+    /// as in `/login:user:<token>`. In a URN such as `urn:li:<id>` it does not.
+    private static func credentialColon(inPath address: Substring) -> String.Index? {
+        guard let slash = address.lastIndex(of: "/") else { return nil }
+        let segment = address[address.index(after: slash)...]
+        let colons = segment.indices.filter { segment[$0] == ":" }
+        guard colons.count == 2, !segment.lowercased().hasPrefix("urn:") else { return nil }
+        return colons[1]
+    }
+
+    /// Whether a fragment is a path that speaks of a credential: `#/reset-password`. An anchor
+    /// such as `#password` is none.
+    private static func holdsOwningPath(fragment: Substring) -> Bool {
+        fragment.contains("/") && holdsCredential(path: fragment.split(separator: "/"))
+    }
+
+    /// Whether a value holds an unencoded URL whose host or path speaks of a credential.
+    private static func holdsOwningTarget(_ value: Substring) -> Bool {
+        value.split(whereSeparator: { ";,".contains($0) }).contains { piece in
+            guard let scheme = piece.range(of: "://") else { return false }
+            return holdsCredential(address: piece[scheme.upperBound...])
         }
     }
 
@@ -186,7 +226,8 @@ extension SecretDetector {
         {
             return true
         }
-        if authority.lowercased().hasPrefix("hooks.") { return true }
+        let host = authority.lowercased()
+        if host.hasPrefix("hook.") || host.hasPrefix("hooks.") { return true }
         return holdsCredential(path: Array(segments.dropFirst()))
     }
 

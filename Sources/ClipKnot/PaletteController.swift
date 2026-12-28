@@ -1,5 +1,6 @@
 import AppKit
 import ClipKnotCore
+import ClipKnotUI
 import os
 
 /// What the palette searches.
@@ -54,7 +55,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         subsystem: AppInfo.bundleIdentifier, category: "palette")
     private static let width = Metrics.Window.paletteWidth
     private var rowHeight: CGFloat { Theme.rowHeight(Metrics.Row.palette) }
-    private static let visibleRows: CGFloat = 8
+    private static let visibleRows = 8
 
     private let clipboard: any PaletteSource
     private let suggested: SuggestionPaletteSearch
@@ -298,11 +299,10 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     }
 
     private func resizePanel() {
-        let shown = min(CGFloat(max(rows.count, 1)), Self.visibleRows)
         let margin = Metrics.PaletteField.outerMargin
         let height =
             margin + Self.fieldHeight + margin + Metrics.PaletteField.switcherHeight + margin
-            + shown * rowHeight + margin
+            + table.height(showingRows: min(rows.count, Self.visibleRows)) + margin
         var frame = panel.frame
         frame.origin.y += frame.height - height
         frame.size = NSSize(width: Self.width, height: height)

@@ -44,6 +44,13 @@ extension SecretDetector {
         "code", "key", "password", "secret", "sessid", "session", "sessionid", "signature", "token",
     ]
 
+    /// Words of a path whose link acts for its owner: it resets a password, confirms an address or
+    /// accepts an invitation.
+    private static let credentialPathWords: Set<String> = [
+        "activate", "activation", "confirm", "confirmation", "invitation", "invite", "magic",
+        "password", "passwort", "reset", "token", "verification", "verify",
+    ]
+
     /// Parameters of links that share a file. Like the ID in the path, they open what the sender
     /// chose to share, so such a link counts as ordinary.
     private static let sharingNames: Set<String> = ["resourcekey", "rlkey"]
@@ -76,18 +83,24 @@ extension SecretDetector {
     ) {
         let queryStart = rest.firstIndex { $0 == "?" || $0 == "#" } ?? rest.endIndex
         let address = rest[..<queryStart]
-        if !holdsCredential(address: address), !holdsNestedCredential(address) {
-            parts.append(address.startIndex..<endOfValue(address))
+        var end = endOfValue(address)
+        if !holdsCredential(address: address), !mentionsCredential(address) {
+            parts.append(address.startIndex..<end)
         }
+        // Behind a separator the URL may be over, so only a named parameter still counts as one.
+        var mayBeOver = end < queryStart
         var start = queryStart
         while start < rest.endIndex {
             let partStart = rest.index(after: start)
-            let end = rest[partStart...].firstIndex { "?&#".contains($0) } ?? rest.endIndex
-            let parameter = Parameter(rest[partStart..<end])
-            if !namesCredential(parameter.name), !holdsNestedCredential(parameter.value) {
-                parts.append(partStart..<endOfValue(parameter.value))
+            let partEnd = rest[partStart...].firstIndex { "?&#".contains($0) } ?? rest.endIndex
+            let part = rest[partStart..<partEnd]
+            let value = value(of: part)
+            end = endOfValue(value ?? part)
+            if value != nil || !mayBeOver, !mentionsCredential(part) {
+                parts.append(partStart..<end)
             }
-            start = end
+            mayBeOver = mayBeOver || end < partEnd
+            start = partEnd
         }
     }
 
@@ -97,48 +110,42 @@ extension SecretDetector {
         value.firstIndex { ",;|()[]{}".contains($0) } ?? value.endIndex
     }
 
-    /// `name=value` of a query. Without a proper name everything is the value.
-    private struct Parameter {
-        let name: Substring
-        let value: Substring
-
-        init(_ part: Substring) {
-            // `&amp;` is the `&` of a URL in markup.
-            let part = part.hasPrefix("amp;") ? part.dropFirst(4) : part
-            guard let equals = part.firstIndex(of: "="),
-                part[..<equals].utf8.count <= 128,
-                part[..<equals].allSatisfy({
-                    $0.isLetter || $0.isNumber || "_-.[]%$~:".contains($0)
-                })
-            else {
-                name = part.prefix(0)
-                value = part
-                return
-            }
-            name = part[..<equals]
-            value = part[part.index(after: equals)...]
-        }
+    /// The value of `name=value` in a query; nil without a proper name.
+    private static func value(of part: Substring) -> Substring? {
+        // `&amp;` is the `&` of a URL in markup.
+        let part = part.hasPrefix("amp;") ? part.dropFirst(4) : part
+        guard let equals = part.firstIndex(of: "="), equals > part.startIndex,
+            part[..<equals].utf8.count <= 128,
+            part[..<equals].allSatisfy({
+                $0.isLetter || $0.isNumber || "_-.[]%$~:".contains($0)
+            })
+        else { return nil }
+        return part[part.index(after: equals)...]
     }
 
-    /// Whether a path or value holds another URL or query with a credential, percent-encoded or
-    /// not, as in the links of redirects: `?url=https%3A%2F%2Fhost%2F%3Fsig%3D…`.
-    private static func holdsNestedCredential(_ value: Substring) -> Bool {
-        var decoded = value
+    /// Whether a part of a URL speaks of a credential: in the name of a parameter, or in another
+    /// URL, path or query it holds, percent-encoded or not, as in the links of redirects:
+    /// `?url=https%3A%2F%2Fhost%2F%3Fsig%3D…`.
+    private static func mentionsCredential(_ part: Substring) -> Bool {
+        var decoded = part
         // A redirect of a redirect is encoded twice.
         for _ in 0..<3 where decoded.contains("%") {
             // What cannot be decoded cannot be cleared.
             guard let next = String(decoded).removingPercentEncoding else { return true }
             decoded = next[...]
         }
-        return decoded.split(whereSeparator: { "?&#".contains($0) }).contains { part in
-            namesCredential(Parameter(part).name)
-                || part.range(of: "://").map { holdsCredential(address: part[$0.upperBound...]) }
-                    ?? false
+        return decoded.split(whereSeparator: { "?&#;,".contains($0) }).contains { piece in
+            if piece.split(separator: "=").dropLast().contains(where: namesCredential) {
+                return true
+            }
+            if let scheme = piece.range(of: "://") {
+                return holdsCredential(address: piece[scheme.upperBound...])
+            }
+            return piece.contains("/") && holdsCredential(path: piece.split(separator: "/"))
         }
     }
 
-    /// Whether host and path hold a user with a password, or belong to a webhook or a Telegram
-    /// bot, whose path is the credential.
+    /// Whether host and path hold a user with a password, or a path that is the credential.
     private static func holdsCredential(address: Substring) -> Bool {
         let segments = address.split(separator: "/", omittingEmptySubsequences: false)
         guard let authority = segments.first else { return false }
@@ -150,10 +157,18 @@ extension SecretDetector {
             return true
         }
         if authority.lowercased().hasPrefix("hooks.") { return true }
-        return segments.dropFirst().contains { segment in
-            let lowered = segment.prefix(64).lowercased()
+        return holdsCredential(path: Array(segments.dropFirst()))
+    }
+
+    /// Whether the path belongs to a webhook, to a Telegram bot or to a link that acts for its
+    /// owner, such as one for resetting a password.
+    private static func holdsCredential(path segments: [Substring]) -> Bool {
+        segments.contains { segment in
+            let start = segment.prefix(64)
+            let lowered = start.lowercased()
             return lowered.hasPrefix("webhook") || lowered == "hook" || lowered == "hooks"
                 || (lowered.hasPrefix("bot") && lowered.contains(":"))
+                || words(of: start).contains(where: credentialPathWords.contains)
         }
     }
 

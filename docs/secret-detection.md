@@ -73,8 +73,9 @@ and so is a value behind a key such as `token=`, `password=` or `api_key=`.
 
 | Not reported | Example | Recognised instead |
 | --- | --- | --- |
-| A random value in the path, also when it alone grants access, as in a link for sharing a file or resetting a password | `https://docs.google.com/document/d/<id>/edit` | behind a segment that starts with `webhook` or is `hook` or `hooks`, on a host that starts with `hooks.`, and in the path of a Telegram bot |
+| A random value in the path, also when it alone grants access, as in a link for sharing a file | `https://docs.google.com/document/d/<id>/edit` | behind a segment that starts with `webhook` or is `hook` or `hooks`, on a host that starts with `hooks.`, in the path of a Telegram bot, and in a path with a word such as `reset`, `password`, `verify`, `confirm`, `activate`, `invite`, `magic` or `token` |
 | A random value of a parameter whose name does not speak of a credential, or without a name | `?gclid=<id>`, `&list=<id>` | behind a name with a word such as `sig`, `signature`, `key`, `code`, `auth`, `session` or `pwd`: `X-Amz-Signature=<value>` |
+| A random value in a fragment that starts with `/` | `#/reset/<id>` | with `?` in front of a parameter: `#/reset?code=<value>` |
 | The parameters `rlkey` and `resourcekey` of links that share a file | `?rlkey=<id>` | |
 | The parameter that names the next page of a list | `?page_token=<id>`, `&nextPageToken=<id>` | outside a query: `page_token: <id>` |
 
@@ -85,7 +86,7 @@ a checksum there.
 In a path or value, what follows a bracket, `,`, `;` or `|` is judged like any other text, because
 these characters also separate a URL from a token next to it. A long random value behind one is
 therefore reported in an ordinary link as well: `?ids=1,<id>`. The next parameter is judged by its
-name again.
+name again; a part without a name is not cleared behind such a character.
 
 ## SQL statements
 

@@ -159,12 +159,12 @@ private struct HostedRoot: View {
         window.setContentSize(NSSize(width: width, height: 300))
         let built = try await Self.builtTable(in: host)
         table = try #require(built)
-        try await settle(untilFitted: true)
+        try await settle(untilFittedSinceTakenOver: true)
     }
 
     func resize(to width: CGFloat) async throws {
         window.setContentSize(NSSize(width: width, height: 300))
-        try await settle(untilFitted: true)
+        try await settle(untilFittedSinceTakenOver: false)
     }
 
     /// Changes the width of a column as dragging its header edge does.
@@ -198,10 +198,8 @@ private struct HostedRoot: View {
 
     /// Lays the window out until a turn of the main queue changes nothing, for at most a minute:
     /// other tests can hold the main actor for seconds. The fitting that `AreaTableColumnFit`
-    /// schedules runs in such a turn. With `untilFitted`, it also waits until the columns are
-    /// fitted to the visible width: until the first fit has run, it is still due and would undo a
-    /// width set by hand. Fails the test if that does not happen in time.
-    private func settle(untilFitted: Bool = false) async throws {
+    /// schedules runs in such a turn. Fails the test if that does not happen in time.
+    private func settle() async throws {
         let deadline = ContinuousClock.now + .seconds(60)
         var previous: ColumnLayout?
         var isSettled = false
@@ -209,10 +207,40 @@ private struct HostedRoot: View {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(10))
             let current = columnLayout
-            isSettled = current == previous && (!untilFitted || isFitted)
+            isSettled = current == previous
             previous = current
         }
-        try #require(isSettled, "The columns did not settle within a minute")
+        try #require(isSettled, "The columns did not settle within a minute: \(diagnosis)")
+    }
+
+    /// Lays the window out until the columns are fitted to the visible width in two turns of the
+    /// main queue in a row, for at most a minute, and fails the test otherwise. A fit that was due
+    /// at the first of them has run by the second.
+    ///
+    /// With `sinceTakenOver`, only turns after the probe has turned the system's autoresizing off
+    /// count: until then the first fit is still due, and the system's autoresizing can fill the
+    /// width as well. Only that moment is read from the style; SwiftUI may set the style again
+    /// later, so the check of the fit itself does not depend on it.
+    private func settle(untilFittedSinceTakenOver sinceTakenOver: Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(60)
+        var isTakenOver = !sinceTakenOver
+        var fittedTurns = 0
+        while fittedTurns < 2 && ContinuousClock.now < deadline {
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+            fittedTurns = isTakenOver && isFitted ? fittedTurns + 1 : 0
+            isTakenOver = isTakenOver || table.columnAutoresizingStyle == .noColumnAutoresizing
+        }
+        try #require(fittedTurns >= 2, "The columns were not fitted within a minute: \(diagnosis)")
+    }
+
+    /// The state of the columns, for a wait that timed out.
+    private var diagnosis: String {
+        let columns = table.tableColumns.map { column in
+            "\(column.width) [\(column.minWidth)...\(column.maxWidth)]\(column.isHidden ? " hidden" : "")"
+        }
+        return "autoresizing \(table.columnAutoresizingStyle.rawValue), visible \(visibleWidth), "
+            + "used \(usedWidth), fitted \(isFitted), columns \(columns)"
     }
 
     /// What `settle` compares from one turn to the next.
@@ -228,14 +256,12 @@ private struct HostedRoot: View {
             hidden: table.tableColumns.map(\.isHidden))
     }
 
-    /// Whether the columns are as `AreaTableColumnFit` leaves them for the visible width: the
-    /// system's autoresizing is off, and the content column, the one without a maximum, takes what
-    /// the others leave. At its minimum, the others are at theirs while the columns still overflow.
+    /// Whether the columns are as `AreaTableColumnFit` leaves them for the visible width, by the
+    /// rule it follows: the content column, the one without a maximum, takes what the others
+    /// leave. At its minimum, the others are at theirs while the columns still overflow.
     private var isFitted: Bool {
         let columns = shown.map { table.tableColumns[$0] }
-        guard table.columnAutoresizingStyle == .noColumnAutoresizing,
-            let content = columns.max(by: { $0.maxWidth < $1.maxWidth })
-        else { return false }
+        guard let content = columns.max(by: { $0.maxWidth < $1.maxWidth }) else { return false }
         if usedWidth == visibleWidth { return true }
         return content.width == content.minWidth && usedWidth > visibleWidth
             && columns.allSatisfy { $0 === content || $0.width == $0.minWidth }

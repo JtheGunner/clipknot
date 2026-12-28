@@ -67,6 +67,20 @@ lower case and digits. Such a word is the rest of a password, except in a query.
 
 Percent-encoded characters (`%2F`, `%20`) are recognised.
 
+A random value in an `http` or `https` URL is judged by its place, because ordinary links are full
+of click IDs, document IDs and the like. Known token formats are recognised everywhere in a URL,
+and so is a value behind a key such as `token=`, `password=` or `api_key=`.
+
+| Not reported | Example | Recognised instead |
+| --- | --- | --- |
+| A random value in the path, also when it alone grants access, as in a link for sharing a file or resetting a password | `https://docs.google.com/document/d/<id>/edit` | behind a segment that starts with `webhook` or is `hook` or `hooks`, on a host that starts with `hooks.`, and in the path of a Telegram bot |
+| A random value of a parameter whose name does not speak of a credential, or without a name | `?gclid=<id>`, `&list=<id>` | behind a name with a word such as `sig`, `signature`, `key`, `code`, `auth`, `session` or `pwd`: `X-Amz-Signature=<value>` |
+| The parameters `rlkey` and `resourcekey` of links that share a file | `?rlkey=<id>` | |
+| The parameter that names the next page of a list | `?page_token=<id>`, `&nextPageToken=<id>` | outside a query: `page_token: <id>` |
+
+For this rule a URL ends at a blank, a quote, a bracket and at `,`, `;`, `|` or `\`. What follows is
+judged like any other text.
+
 ## SQL statements
 
 A quoted password is recognised behind `IDENTIFIED BY`, `IDENTIFIED WITH <plugin> BY` and

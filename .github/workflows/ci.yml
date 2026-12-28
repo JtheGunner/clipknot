@@ -10,9 +10,40 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# GitHub-hosted runners only, because this repository is public. See docs/ci-runner.md.
+# This repository is public, so it has no self-hosted runner. Pull requests from its own branches are
+# tested in a VM that the private repository mac-ci starts; everything else runs on GitHub-hosted
+# runners. See docs/ci-runner.md.
 jobs:
+  route:
+    runs-on: ubuntu-latest
+    outputs:
+      local-vm: ${{ steps.route.outputs.local-vm }}
+    steps:
+      - id: route
+        env:
+          # Forks and Dependabot get no secrets. The variable switches the VM off, for example when
+          # the Mac is not running.
+          LOCAL_VM: ${{ vars.USE_LOCAL_VM == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
+        run: echo "local-vm=$LOCAL_VM" >> "$GITHUB_OUTPUT"
+
+  local-vm:
+    needs: route
+    if: needs.route.outputs.local-vm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test in the local VM
+        env:
+          GH_TOKEN: ${{ secrets.MAC_CI_TOKEN }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          REQUEST_ID: clipknot-${{ github.run_id }}-${{ github.run_attempt }}
+        run: ./scripts/run-mac-ci.sh
+
   test-debug:
+    needs: route
+    if: needs.route.outputs.local-vm == 'false'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +53,8 @@ jobs:
         run: ./scripts/test.sh
 
   test-release:
+    needs: route
+    if: needs.route.outputs.local-vm == 'false'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +63,8 @@ jobs:
         run: ./scripts/test.sh -c release -Xswiftc -enable-testing --no-parallel
 
   lint-bundle:
+    needs: route
+    if: needs.route.outputs.local-vm == 'false'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -45,17 +80,21 @@ jobs:
 
   # The ruleset of main requires the check "build-test", so keep the name of the job.
   build-test:
-    needs: [test-debug, test-release, lint-bundle]
+    needs: [route, local-vm, test-debug, test-release, lint-bundle]
     # Without always(), a failed or cancelled job above would skip this one, and GitHub counts a
     # skipped job as a passed check.
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Check that every job passed
+      - name: Check that every job of the chosen route passed
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
-        # Only "success" counts. A job that never got a runner reports "abandoned", a result that
-        # the documentation of GitHub does not list.
+          LOCAL_VM: ${{ needs.route.outputs.local-vm }}
+          LOCAL_VM_RESULT: ${{ needs.local-vm.result }}
+          HOSTED_RESULTS: ${{ needs.test-debug.result }} ${{ needs.test-release.result }} ${{ needs.lint-bundle.result }}
         run: |
-          echo "Results: $RESULTS"
-          jq -e 'length > 0 and all(. == "success")' <<< "$RESULTS"
+          echo "local VM: $LOCAL_VM ($LOCAL_VM_RESULT), hosted: $HOSTED_RESULTS"
+          case "$LOCAL_VM" in
+            true) [[ "$LOCAL_VM_RESULT" == success ]] ;;
+            false) [[ "$HOSTED_RESULTS" == "success success success" ]] ;;
+            *) exit 1 ;;
+          esac

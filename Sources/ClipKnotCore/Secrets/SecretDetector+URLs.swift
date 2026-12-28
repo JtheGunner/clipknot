@@ -39,18 +39,20 @@ extension SecretDetector {
         "sid", "sig", "sign", "signature", "ticket",
         "token", "verifier",
     ]
-    /// The same at the end of a name written as one word: `apikey`, `authtoken`.
+    /// The same at the end of a name written as one word: `apikey`, `authtoken`, `dbpass`.
     private static let credentialEndings = [
-        "code", "key", "password", "secret", "sessid", "session", "sessionid", "signature", "token",
+        "auth", "code", "jwt", "key", "pass", "passwd", "password", "passwort", "pwd", "secret",
+        "sessid", "session", "sessionid", "sig", "signature", "token",
     ]
 
-    /// Starts of words in a path whose link acts for its owner: it resets a password, confirms an
-    /// address or accepts an invitation. Starts, so that `invitations` and `resetpassword` count.
-    private static let credentialPathStarts = [
+    /// Starts of words in a path or parameter name whose link acts for its owner: it resets a
+    /// password, confirms an address or accepts an invitation. Starts, so that `invitations` and
+    /// `resetpassword` count.
+    private static let owningWordStarts = [
         "activat", "confirm", "invit", "magic", "password", "passwort", "reset", "token", "verif",
     ]
     /// The same at the end of a word: `newpassword`, `accesstokens`.
-    private static let credentialPathEndings = [
+    private static let owningWordEndings = [
         "password", "passwords", "passwort", "token", "tokens",
     ]
 
@@ -104,7 +106,7 @@ extension SecretDetector {
             let partEnd = rest[partStart...].firstIndex { "?&#".contains($0) } ?? rest.endIndex
             let part = rest[partStart..<partEnd]
             let parameter = parameter(of: part)
-            end = endOfValue(parameter?.value ?? part)
+            end = parameter.map { endOfParameter($0.value) } ?? endOfValue(part)
             let isCredential = mentionsCredential(part)
             // A fragment may hold a path of its own: `#/reset?id=…`.
             if parameter == nil, isCredential { actsForOwner = true }
@@ -121,6 +123,13 @@ extension SecretDetector {
     /// separate it from what follows, so a token behind one is judged on its own.
     private static func endOfValue(_ value: Substring) -> String.Index {
         value.firstIndex { ",;|()[]{}".contains($0) } ?? value.endIndex
+    }
+
+    /// Like `endOfValue`, but a `:` ends the value too, unless it belongs to a URL in the value.
+    private static func endOfParameter(_ value: Substring) -> String.Index {
+        let end = endOfValue(value)
+        guard value.range(of: "://") == nil else { return end }
+        return value[..<end].firstIndex(of: ":") ?? end
     }
 
     /// `name=value` in a query; nil without a proper name.
@@ -185,15 +194,16 @@ extension SecretDetector {
     /// owner, such as one for resetting a password.
     private static func holdsCredential(path segments: [Substring]) -> Bool {
         segments.contains { segment in
-            let start = segment.prefix(64)
-            let lowered = start.lowercased()
+            let lowered = segment.lowercased()
             return lowered.hasPrefix("webhook") || lowered == "hook" || lowered == "hooks"
                 || (lowered.hasPrefix("bot") && lowered.contains(":"))
-                || words(of: start).contains { word in
-                    credentialPathStarts.contains(where: word.hasPrefix)
-                        || credentialPathEndings.contains(where: word.hasSuffix)
-                }
+                || words(of: segment).contains(where: actsForOwner)
         }
+    }
+
+    private static func actsForOwner(_ word: String) -> Bool {
+        owningWordStarts.contains(where: word.hasPrefix)
+            || owningWordEndings.contains(where: word.hasSuffix)
     }
 
     private static func namesCredential(_ name: Substring) -> Bool {
@@ -202,8 +212,12 @@ extension SecretDetector {
         }
         let lowered = name.lowercased()
         guard !sharingNames.contains(lowered) else { return false }
-        return credentialEndings.contains(where: lowered.hasSuffix)
-            || words(of: name).contains(where: credentialWords.contains)
+        // A number only counts the parameters: `sig2`.
+        return words(of: name).contains { numbered in
+            let word = numbered.trimmingCharacters(in: .decimalDigits)
+            return credentialWords.contains(word)
+                || credentialEndings.contains(where: word.hasSuffix) || actsForOwner(word)
+        }
     }
 
     /// The words of a name in lower case: `X-Amz-Signature` and `xAmzSignature` have three.

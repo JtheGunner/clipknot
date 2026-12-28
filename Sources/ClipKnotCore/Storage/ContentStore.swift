@@ -74,6 +74,7 @@ public struct ContentStore: Sendable {
     /// Stores a copied image once per distinct byte sequence; copying the same image again only
     /// adds an event. The bytes go into the encrypted database. The text of the entry is a short
     /// label such as "Bild PNG, 12 KB (3fa9c1d2)", which search finds.
+    @discardableResult
     public func recordImage(
         _ image: PasteboardImage, copiedAt: Date = Date(), context: CopyContext = CopyContext()
     ) throws -> RecordedCopy {
@@ -104,6 +105,7 @@ public struct ContentStore: Sendable {
     ///   - kind: replaces the classified kind of a text stored for the first time.
     ///   - inTransaction: runs in the same transaction after the copy was stored; if it throws,
     ///     nothing of the copy is kept.
+    @discardableResult
     public func record(
         text: String, copiedAt: Date = Date(), context: CopyContext = CopyContext(),
         kind: ContentKind? = nil,

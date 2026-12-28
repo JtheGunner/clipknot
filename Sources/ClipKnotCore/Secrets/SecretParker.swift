@@ -270,7 +270,7 @@ public struct SecretParker: SecretSink {
                     detector.detect(in: value).max { $0.confidence < $1.confidence }?.kind
                     ?? .highEntropyToken
                 let label = String(localized: "Recovered secret · \(Self.typeName(kind))")
-                let inserted = try? database.write { connection in
+                let inserted: Void? = try? database.write { connection in
                     try connection.execute(
                         """
                         INSERT INTO parked_secrets (vault_key, fingerprint, kind, label, parked_at)

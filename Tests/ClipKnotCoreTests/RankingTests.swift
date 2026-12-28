@@ -209,7 +209,7 @@ import Testing
     }
 
     @Test func searchPrefersImportantItemsOfEqualRelevance() throws {
-        let (store, ranking, database, temp) = try makeFixture()
+        let (store, _, database, temp) = try makeFixture()
         defer { temp.remove() }
         let plain = try store.record(text: "deploy notes alpha", copiedAt: now)
         let favourite = try store.record(text: "deploy notes bravo", copiedAt: at(daysAgo: 30))

@@ -133,8 +133,9 @@ public struct SessionService: Sendable {
     ) throws {
         guard
             let event = try connection.query(
-                "SELECT copied_at FROM copy_events WHERE id = ?", [.int(eventID)]
-            ) { $0.double(0) }.first
+                "SELECT copied_at FROM copy_events WHERE id = ?", [.int(eventID)],
+                map: { $0.double(0) }
+            ).first
         else { return }
 
         let isLate = try !connection.query(
@@ -176,8 +177,9 @@ public struct SessionService: Sendable {
                 """
                 SELECT started_at, first_event_id FROM sessions
                 ORDER BY started_at DESC, first_event_id DESC LIMIT 1
-                """
-            ) { (time: $0.double(0), id: $0.int(1)) }.first,
+                """,
+                map: { (time: $0.double(0), id: $0.int(1)) }
+            ).first,
             let anchor = try anchor(atOrBefore: tail, in: connection)
         else {
             try resegment(

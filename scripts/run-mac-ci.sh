@@ -12,7 +12,8 @@ set -euo pipefail
 : "${GH_TOKEN:?secret MAC_CI_TOKEN is not set}" "${BRANCH:?}" "${SHA:?}" "${REQUEST_ID:?}"
 repository="JtheGunner/mac-ci"
 
-gh workflow run run.yaml --repo "$repository" \
+# Without --ref, gh looks up the default branch, which the token may not read.
+gh workflow run run.yaml --repo "$repository" --ref main \
   -f project=clipknot -f branch="$BRANCH" -f sha="$SHA" -f request_id="$REQUEST_ID"
 
 # A single failed request to the API must not end the search or the wait.

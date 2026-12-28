@@ -73,9 +73,7 @@ private struct OneCellTable<Cell: View>: View {
 
     /// Gives the hierarchy time to finish updating.
     func settle() async throws {
-        window.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(200))
-        window.layoutIfNeeded()
+        try await TurnWait.settle(window, for: .milliseconds(200))
     }
 
     /// Lays the window out until `condition` holds, and fails the test if the `TurnWait` gives up

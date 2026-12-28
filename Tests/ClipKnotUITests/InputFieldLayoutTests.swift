@@ -32,9 +32,7 @@ private final class KeyWindow: NSWindow {
     }
 
     func settle() async throws {
-        window.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(150))
-        window.layoutIfNeeded()
+        try await TurnWait.settle(window, for: .milliseconds(150))
     }
 
     /// The editable AppKit field behind the SwiftUI text field.

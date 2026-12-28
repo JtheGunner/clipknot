@@ -1,4 +1,16 @@
+import AppKit
 import Testing
+
+/// Counts its layouts and asks for another one after each, on the next turn of the main queue.
+private final class LayoutCounter: NSView {
+    private(set) var layouts = 0
+
+    override func layout() {
+        super.layout()
+        layouts += 1
+        DispatchQueue.main.async { self.needsLayout = true }
+    }
+}
 
 @Suite("Turn wait")
 struct TurnWaitTests {
@@ -79,6 +91,21 @@ struct TurnWaitTests {
             }
         }
         #expect(checks == 3)
+    }
+
+    /// However short the time is, work that takes several turns of the main queue gets them.
+    @MainActor
+    @Test func settlingTakesTheMinimumTurns() async throws {
+        let view = LayoutCounter()
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
+            styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+
+        try await TurnWait.settle(window, for: .zero, minimumTurns: 5)
+
+        #expect(view.layouts >= 5)
     }
 
     @MainActor

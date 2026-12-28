@@ -74,10 +74,7 @@ struct KeptAreaTablesTests {
             try await TurnWait.require("\(area) to settle", layingOut: window) {
                 state.presences[area] == .settled
             }
-            for _ in 0..<20 {
-                window.layoutIfNeeded()
-                try await Task.sleep(for: .milliseconds(10))
-            }
+            try await TurnWait.settle(window, for: .milliseconds(200))
         }
 
         var found: [AppArea: NSTableView] = [:]

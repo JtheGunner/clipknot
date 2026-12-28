@@ -71,4 +71,18 @@ struct TurnWait: CustomStringConvertible {
             wait.holds, "Gave up waiting for \(expectation) after \(wait)",
             sourceLocation: sourceLocation)
     }
+
+    /// Lays the window out for at least the given time and the minimum number of turns, for
+    /// updates that no condition shows. A single sleep is one turn only: on a loaded runner it can
+    /// end before the work that the main queue still has to do.
+    @MainActor static func settle(
+        _ window: NSWindow, for duration: Duration, minimumTurns: Int = minimumTurns
+    ) async throws {
+        _ = try await run(deadline: duration, minimumTurns: minimumTurns) {
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+            return false
+        }
+        window.layoutIfNeeded()
+    }
 }

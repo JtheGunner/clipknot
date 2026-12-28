@@ -41,11 +41,15 @@ This happens only when all of these are true. Otherwise the three hosted jobs ru
 
 The secret `MAC_CI_TOKEN` is a fine-grained token that may only read and write the Actions of
 `mac-ci`. When the Mac is off, the job waits until it times out. Switch to the hosted runners, then
-start the run again:
+cancel the run and start all of its jobs again:
 
 ```sh
 gh variable set USE_LOCAL_VM --body false
+gh run cancel <run-id>
+gh run rerun <run-id>
 ```
+
+Do not add `--failed` here: it keeps the result of the `route` job, so the run waits for the Mac again.
 
 The checks are listed twice: in `ci.yml` and in `projects/clipknot.sh` of `mac-ci`. Change both.
 
@@ -263,10 +267,14 @@ part of the speed, but the variable for it is experimental.
 
 1. Use `ubuntu-latest`, or `macos-15` if the job needs macOS. Never use a self-hosted label.
 2. Give the job only the permissions it needs.
-3. In `ci.yml`, add the job to the `needs` list of `build-test` and to its `HOSTED_RESULTS`.
-   Otherwise its failure does not block a merge.
-4. If the job checks pull requests, add its commands to `projects/clipknot.sh` in `mac-ci`.
-5. Add the job to the table at the top of this page.
+3. In `ci.yml`, add the job to the `needs` list of `build-test`. Otherwise its failure does not block
+   a merge.
+4. If the VM runs the same checks, give the job `needs: route` and
+   `if: needs.route.outputs.local-vm == 'false'`, like the other macOS jobs. `build-test` ignores the
+   result of such a job when the local VM is used. A job that must also run then needs its own rule in
+   the check of `build-test`.
+5. Add the commands of such a job to `projects/clipknot.sh` in `mac-ci` as well.
+6. Add the job to the table at the top of this page.
 
 ## When a job does not start
 

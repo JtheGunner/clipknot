@@ -88,13 +88,14 @@ jobs:
     steps:
       - name: Check that every job of the chosen route passed
         env:
-          LOCAL_VM: ${{ needs.route.outputs.local-vm }}
-          LOCAL_VM_RESULT: ${{ needs.local-vm.result }}
-          HOSTED_RESULTS: ${{ needs.test-debug.result }} ${{ needs.test-release.result }} ${{ needs.lint-bundle.result }}
+          NEEDS: ${{ toJSON(needs) }}
+        # Only "success" counts. A job that never got a runner reports "abandoned", a result that
+        # the documentation of GitHub does not list.
         run: |
-          echo "local VM: $LOCAL_VM ($LOCAL_VM_RESULT), hosted: $HOSTED_RESULTS"
-          case "$LOCAL_VM" in
-            true) [[ "$LOCAL_VM_RESULT" == success ]] ;;
-            false) [[ "$HOSTED_RESULTS" == "success success success" ]] ;;
-            *) exit 1 ;;
-          esac
+          jq -c 'map_values(.result)' <<< "$NEEDS"
+          jq -e '
+            .route.outputs["local-vm"] as $local_vm
+            | if $local_vm == "true" then .["local-vm"].result == "success"
+              elif $local_vm == "false" then
+                del(.route, .["local-vm"]) | length > 0 and all(.[]; .result == "success")
+              else false end' <<< "$NEEDS"

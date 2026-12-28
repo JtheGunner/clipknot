@@ -5,14 +5,16 @@ on:
   push:
     branches: [main]
 
-# A new push to a pull request cancels the run of the previous one. Every commit on main is tested.
+# A new push to a pull request cancels the run of the previous one. The local VM tests only the tip of
+# a branch, one run at a time, so with it a new commit on main does the same. On the hosted runners,
+# every commit on main is tested.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event.pull_request.number || (vars.USE_LOCAL_VM == 'true' && github.ref) || github.sha }}
+  cancel-in-progress: true
 
-# This repository is public, so it has no self-hosted runner. Pull requests from its own branches are
-# tested in a VM that the private repository mac-ci starts; everything else runs on GitHub-hosted
-# runners. See docs/ci-runner.md.
+# This repository is public, so it has no self-hosted runner. Pushes to main and pull requests from
+# its own branches are tested in a VM that the private repository mac-ci starts; everything else runs
+# on GitHub-hosted runners. See docs/ci-runner.md.
 jobs:
   route:
     runs-on: ubuntu-latest
@@ -23,7 +25,7 @@ jobs:
         env:
           # Forks and Dependabot get no secrets. The variable switches the VM off, for example when
           # the Mac is not running.
-          LOCAL_VM: ${{ vars.USE_LOCAL_VM == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
+          LOCAL_VM: ${{ vars.USE_LOCAL_VM == 'true' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}
         run: echo "local-vm=$LOCAL_VM" >> "$GITHUB_OUTPUT"
 
   local-vm:
@@ -36,8 +38,8 @@ jobs:
       - name: Test in the local VM
         env:
           GH_TOKEN: ${{ secrets.MAC_CI_TOKEN }}
-          BRANCH: ${{ github.head_ref }}
-          SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           REQUEST_ID: clipknot-${{ github.run_id }}-${{ github.run_attempt }}
         run: ./scripts/run-mac-ci.sh
 

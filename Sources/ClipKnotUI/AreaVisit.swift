@@ -79,11 +79,18 @@ private struct AreaPolling: ViewModifier {
         let isSettled = presence == .settled
         return content.task(id: isSettled) { [interval, action] in
             guard isSettled else { return }
-            // Leaving the area cancels the task. The sleep then throws, unless it had already ended
-            // and only the main actor was busy, so the task is checked again before the action.
-            while (try? await Task.sleep(for: interval)) != nil, !Task.isCancelled {
-                action()
-            }
+            await pollUntilCancelled(every: interval, action)
         }
+    }
+}
+
+/// Calls `action` after every `interval` until the task is cancelled, and never after that.
+@MainActor func pollUntilCancelled(
+    every interval: Duration, _ action: @MainActor () -> Void
+) async {
+    // The sleep does not throw when it had already ended and only the main actor was busy, so the
+    // task is checked again before the action.
+    while (try? await Task.sleep(for: interval)) != nil, !Task.isCancelled {
+        action()
     }
 }

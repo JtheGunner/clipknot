@@ -190,20 +190,22 @@ struct AreaVisitTests {
         try await probe.wait { probe.state.pollCount > count }
     }
 
-    /// On a busy main actor, an interval can end before the area is left while the poll after it
-    /// has not run yet.
-    @Test func aPollThatIsDueWhenTheAreaIsLeftDoesNotRun() async throws {
-        let probe = try await HostedProbe(presence: .settled)
-        try await probe.wait { probe.state.pollCount > 0 }
+    /// Leaving an area cancels its polling. On a busy main actor, an interval can end before that
+    /// while the poll after it has not run yet.
+    @Test func aPollThatIsDueWhenThePollingIsCancelledDoesNotRun() async throws {
+        var pollCount = 0
+        let polling = Task { await pollUntilCancelled(every: .milliseconds(10)) { pollCount += 1 } }
+        let wait = try await TurnWait.run {
+            try await Task.sleep(for: .milliseconds(10))
+            return pollCount > 0
+        }
+        try #require(wait.holds, "No poll in \(wait)")
 
-        // No await until the area is left: the interval of 10 ms ends, but the poll has to wait.
+        // No await until the task is cancelled: the interval ends, but the poll has to wait.
         holdMainThread(for: 0.1)
-        let count = probe.state.pollCount
-        probe.state.presence = .hidden
-        probe.window.layoutIfNeeded()
-        try #require(probe.state.seenPresence == .hidden)
-
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(probe.state.pollCount == count)
+        let count = pollCount
+        polling.cancel()
+        await polling.value
+        #expect(pollCount == count)
     }
 }

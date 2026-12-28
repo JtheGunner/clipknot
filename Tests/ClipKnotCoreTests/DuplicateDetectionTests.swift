@@ -1,4 +1,5 @@
 import Foundation
+import SQLCipher
 import Testing
 
 @testable import ClipKnotCore
@@ -236,61 +237,60 @@ import Testing
     }
 
     @Test func manyNearIdenticalTextsDoNotSlowDownEachOther() throws {
-        // Storing many near-identical texts is slow in itself, so a fixed wall-clock budget
-        // mostly measures the CI runner. Linking is compared with the same import without
-        // linking on the same machine instead: an unbounded candidate search made it more than
-        // twice as slow, the bounded one adds little.
-        let count = 1_000
-        // CPU time of the calling thread instead of wall-clock time: waiting for a busy CPU or
-        // the disk, and other tests running in parallel in this process, stretch the wall clock
-        // without this code doing more work. The store runs its queries synchronously on the
-        // calling thread, so its work is counted here; the CPU share check below fails loudly
-        // if that ever stops being true.
-        func threadCPUSeconds() -> Double {
-            var spec = timespec()
-            clock_gettime(CLOCK_THREAD_CPUTIME_ID, &spec)
-            return Double(spec.tv_sec) + Double(spec.tv_nsec) / 1e9
-        }
-        func importTexts(_ configuration: DuplicateConfiguration) throws -> (
-            seconds: Double, cpuShare: Double, links: [DuplicateLink]
-        ) {
-            let (store, temp) = try makeStore(configuration)
-            defer { temp.remove() }
-            let cpuStarted = threadCPUSeconds()
-            let wallStarted = Date()
-            var last: RecordedCopy?
-            for number in 0..<count {
-                last = try store.record(text: article + " revision \(number)")
+        // Counts the steps SQLite executes instead of measuring time: the same work always takes
+        // the same number of steps, however busy the machine is. Both sizes are above the
+        // candidate budget, because below it a bounded and an unbounded search do the same work.
+        let count = 2 * DuplicateConfiguration.candidateBudget
+        let single = try linkingSteps(besideIdenticalFingerprints: count)
+        let double = try linkingSteps(besideIdenticalFingerprints: 2 * count)
+        let growth = Double(double) / Double(single)
+        #expect(
+            growth < 1.1,
+            "\(single) steps beside \(count) texts, \(double) beside \(2 * count): \(growth) times")
+    }
+
+    /// The SQLite steps that linking adds to storing `article` beside `count` texts with the same
+    /// fingerprint: the steps with linking minus those of the same copy without it.
+    private func linkingSteps(besideIdenticalFingerprints count: Int) throws -> Int {
+        let limit = DuplicateConfiguration.default.maximumLinks
+        let linked = try recordArticle(besideIdenticalFingerprints: count, maximumLinks: limit)
+        let unlinked = try recordArticle(besideIdenticalFingerprints: count, maximumLinks: 0)
+        #expect(linked.linkCount == limit)
+        #expect(unlinked.linkCount == 0)
+        // Without this, a step counter that stopped working would compare nothing.
+        try #require(unlinked.steps > 0 && linked.steps > unlinked.steps)
+        return linked.steps - unlinked.steps
+    }
+
+    private func recordArticle(
+        besideIdenticalFingerprints count: Int, maximumLinks: Int
+    ) throws -> (steps: Int, linkCount: Int) {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let database = try temp.open()
+        let store = ContentStore(
+            database: database, duplicates: DuplicateConfiguration(maximumLinks: maximumLinks))
+        let fingerprint = try #require(SimHash.fingerprint(of: article))
+        let hash = SQLValue.int(Int64(bitPattern: fingerprint))
+        // Inserted directly, because recording thousands of texts takes far longer than the search.
+        try database.write { connection in
+            for id in 1...count {
+                try connection.execute(
+                    "INSERT INTO contents (hash, normalized_hash, text, kind, first_seen_at, simhash) VALUES (?, ?, 'x', 'text', 0, ?)",
+                    [.text("filler\(id)"), .text("filler\(id)"), hash])
+                let contentID = connection.lastInsertRowID
+                for (band, value) in FingerprintBands.values(of: fingerprint).enumerated() {
+                    try connection.execute(
+                        "INSERT INTO content_bands (content_id, band, value, simhash) VALUES (?, ?, ?, ?)",
+                        [.int(contentID), .int(Int64(band)), .int(value), hash])
+                }
             }
-            let seconds = threadCPUSeconds() - cpuStarted
-            let wallSeconds = Date().timeIntervalSince(wallStarted)
-            return (
-                seconds, seconds / wallSeconds,
-                try store.duplicateLinks(of: try #require(last).contentID)
-            )
         }
-        // Every variant runs several times, alternating, and the fastest run counts: noise only
-        // ever makes a run slower, and an unbounded search is slower in every run, so a real
-        // regression stays visible.
-        var withLinking = try importTexts(.default)
-        var withoutLinking = try importTexts(DuplicateConfiguration(maximumLinks: 0))
-        var bestCPUShare = withoutLinking.cpuShare
-        for _ in 1..<3 {
-            let nextWithLinking = try importTexts(.default)
-            let nextWithoutLinking = try importTexts(DuplicateConfiguration(maximumLinks: 0))
-            withLinking.seconds = min(withLinking.seconds, nextWithLinking.seconds)
-            withoutLinking.seconds = min(withoutLinking.seconds, nextWithoutLinking.seconds)
-            bestCPUShare = max(bestCPUShare, nextWithoutLinking.cpuShare)
-        }
-        // The import is CPU bound, so its wall time shows up as thread CPU time. Work that ran on
-        // another thread leaves a share near zero, and the ratio below would compare nothing. The
-        // bound is low because a busy runner stretches wall time but not CPU time.
-        // Like every other timing budget, both are only judged in release builds: a debug build on
-        // a busy runner says nothing about the cost of the search.
-        #expect(!PerformanceBudget.isEnforced || bestCPUShare >= 0.2)
-        #expect(!PerformanceBudget.isEnforced || withLinking.seconds < withoutLinking.seconds * 1.5)
-        #expect(!withLinking.links.isEmpty)
-        #expect(withLinking.links.count <= DuplicateConfiguration.default.maximumLinks)
+        let counter = SQLiteStepCounter()
+        try database.write { counter.start(on: $0) }
+        let recorded = try store.record(text: article)
+        try database.write { counter.stop(on: $0) }
+        return (counter.steps, try store.duplicateLinks(of: recorded.contentID).count)
     }
 
     @Test func bandsAreIndexedEvenWhileLinkingIsOff() throws {
@@ -342,5 +342,32 @@ import Testing
         #expect(
             try store.duplicateLinks(of: decomposed.contentID).first?.relatedID
                 == composed.contentID)
+    }
+}
+
+/// Adds up the virtual machine steps of every statement that finishes on a connection.
+private final class SQLiteStepCounter {
+    private(set) var steps = 0
+
+    /// The connection keeps an unretained reference, so the counter must outlive the counting.
+    func start(on connection: Connection) {
+        let countSteps:
+            @convention(c) (
+                UInt32, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?
+            ) -> Int32 = { _, context, statement, _ in
+                guard let context, let statement else { return 0 }
+                let counter = Unmanaged<SQLiteStepCounter>.fromOpaque(context).takeUnretainedValue()
+                counter.steps += Int(
+                    sqlite3_stmt_status(
+                        OpaquePointer(statement), SQLITE_STMTSTATUS_VM_STEP, 0))
+                return 0
+            }
+        sqlite3_trace_v2(
+            connection.handle, UInt32(SQLITE_TRACE_PROFILE), countSteps,
+            Unmanaged.passUnretained(self).toOpaque())
+    }
+
+    func stop(on connection: Connection) {
+        sqlite3_trace_v2(connection.handle, 0, nil, nil)
     }
 }

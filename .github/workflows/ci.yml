@@ -5,10 +5,31 @@ on:
   push:
     branches: [main]
 
+# A new push to a pull request cancels the run of the previous one. Every commit on main is tested.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# GitHub-hosted runners only, because this repository is public. See docs/ci-runner.md.
 jobs:
-  build-test:
-    # GitHub-hosted runners only, because this repository is public. See docs/ci-runner.md.
-    # The ruleset of main requires the check "build-test", so keep the name of the job.
+  test-debug:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: swift build
+      - name: Test (debug)
+        run: ./scripts/test.sh
+
+  test-release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      # Serial, so a heavy import test cannot slow down a test that asserts a latency budget.
+      - name: Test (release, enforces timing budgets)
+        run: ./scripts/test.sh -c release -Xswiftc -enable-testing --no-parallel
+
+  lint-bundle:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -16,15 +37,24 @@ jobs:
         run: brew install swift-format
       - name: Lint
         run: ./scripts/lint.sh
-      - name: Build
-        run: swift build
-      - name: Test (debug)
-        run: ./scripts/test.sh
-      # Serial, so a heavy import test cannot slow down a test that asserts a latency budget.
-      - name: Test (release, enforces timing budgets)
-        run: ./scripts/test.sh -c release -Xswiftc -enable-testing --no-parallel
       - name: Bundle the app and check the App Intents metadata
         env:
           CODESIGN_IDENTITY: "-"
           REQUIRE_APP_INTENTS: "1"
         run: ./scripts/bundle-app.sh
+
+  # The ruleset of main requires the check "build-test", so keep the name of the job.
+  build-test:
+    needs: [test-debug, test-release, lint-bundle]
+    # Without always(), a failed or cancelled job above would skip this one, and GitHub counts a
+    # skipped job as a passed check.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that every job passed
+        env:
+          ALL_PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+          RESULTS: ${{ join(needs.*.result, ', ') }}
+        run: |
+          echo "Results: $RESULTS"
+          [[ "$ALL_PASSED" == true ]]

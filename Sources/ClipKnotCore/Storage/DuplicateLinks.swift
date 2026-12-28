@@ -29,8 +29,8 @@ public struct DuplicateConfiguration: Sendable, Equatable {
     public let maximumLinks: Int
     /// Most candidates read per band for a new content, newest first and including deleted ones.
     /// Many texts can share one band value, and comparing against all of them makes importing
-    /// quadratic. A match is only missed when every band it shares with the new content holds more
-    /// newer texts than this.
+    /// quadratic. A match is only missed when every band it shares with the new content holds at
+    /// least this many newer texts.
     public static let candidateBudget = 2_000
 
     public init(maximumDistance: Int = 8, maximumLinks: Int = 5) {

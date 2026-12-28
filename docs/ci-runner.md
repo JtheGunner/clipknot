@@ -7,15 +7,23 @@ there are no self-hosted runners, and what to know about the test runs.
 
 | Workflow | Runs for | Runner | Why |
 | --- | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml) | Pull requests and pushes to `main` | `macos-15` | Builds and tests the Swift package, so it needs macOS. |
+| [`ci.yml`](../.github/workflows/ci.yml): `test-debug`, `test-release`, `lint-bundle` | Pull requests and pushes to `main` | `macos-15` | Build, test and bundle the Swift package, so they need macOS. |
+| [`ci.yml`](../.github/workflows/ci.yml): `build-test` | Pull requests and pushes to `main` | `ubuntu-latest` | Only checks that the three jobs above passed. |
 | [`docs-drift.yml`](../.github/workflows/docs-drift.yml) | Pull requests | `ubuntu-latest` | Needs only Go and git. |
 | [`release.yml`](../.github/workflows/release.yml) | Releases | `macos-15` | Signs `ClipKnot.app` with the release identity and publishes it. |
 
 Every job starts on a clean machine that is deleted afterwards. Standard GitHub-hosted runners are
 free for public repositories.
 
-The ruleset of `main` requires the check `build-test`, which is the name of the job in `ci.yml`.
-Renaming the job needs the ruleset changed too.
+The three macOS jobs of `ci.yml` run at the same time, so a run takes as long as the slowest one.
+GitHub runs at most
+[five macOS jobs at once](https://docs.github.com/en/actions/reference/limits) for the whole
+account, so further jobs wait when several pull requests are active. A new push to a pull request
+cancels its previous run; runs on `main` are never cancelled.
+
+The ruleset of `main` requires the check `build-test`, which is the name of the last job in
+`ci.yml`. It fails unless every job in its `needs` list passed. Renaming the job needs the ruleset
+changed too.
 
 ## No self-hosted runners
 
@@ -111,7 +119,8 @@ Use a new directory for every round; the cache is filled after the first success
 
 ### Stalls in the debug test run
 
-`ci.yml` runs the tests twice: a debug build in parallel and a release build with `--no-parallel`.
+`ci.yml` runs the tests twice, in separate jobs: a debug build with parallel tests and a release
+build with `--no-parallel`.
 In the parallel run, tests that need milliseconds report minutes. Figures from the hosted `macos-15`
 runner, pushes to `main`:
 
@@ -230,7 +239,9 @@ part of the speed, but the variable for it is experimental.
 
 1. Use `ubuntu-latest`, or `macos-15` if the job needs macOS. Never use a self-hosted label.
 2. Give the job only the permissions it needs.
-3. Add the job to the table at the top of this page.
+3. In `ci.yml`, add the job to the `needs` list of `build-test`. Otherwise its failure does not block
+   a merge.
+4. Add the job to the table at the top of this page.
 
 ## When a job does not start
 

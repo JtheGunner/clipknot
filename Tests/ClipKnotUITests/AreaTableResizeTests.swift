@@ -139,14 +139,64 @@ private struct HostedRoot: View {
     }
 }
 
+/// Holds the main thread once, as a busy CI runner can, at the moment the CI failure of
+/// `aColumnResizedByHandKeepsItsWidth` points to: SwiftUI has built the area table, and the probe
+/// of `AreaTableColumnFit` has not attached to it yet, so its first fit is still due.
+///
+/// The hold is a block on the main queue that puts itself back until the table is there. It is
+/// queued before the table can be built, so an attach the probe queues for the table comes after
+/// it, and the first fit, which the attach queues, later still. What the block found when it held
+/// is recorded in `moment`; the test checks it, as the block may run outside the test.
+@MainActor private final class MainThreadHold {
+    /// The state the main thread was held in.
+    struct Moment {
+        /// Whether SwiftUI had built the area table.
+        let isTableBuilt: Bool
+        /// Whether the probe had attached, which turns the system's autoresizing off and only then
+        /// schedules the first fit.
+        let isColumnFitAttached: Bool
+    }
+
+    private let duration: Duration
+    private weak var host: NSView?
+    /// Set once the main thread was held; nil until then.
+    private(set) var moment: Moment?
+
+    init(duration: Duration, host: NSView) {
+        self.duration = duration
+        self.host = host
+    }
+
+    func start() {
+        DispatchQueue.main.async { [weak self] in self?.holdOnceBuilt() }
+    }
+
+    /// Ends without holding once the host is gone, so a test that failed leaves no block behind.
+    private func holdOnceBuilt() {
+        guard let host else { return }
+        guard let table = HostedAreaTable.table(in: host) else { return start() }
+        moment = Moment(
+            isTableBuilt: true,
+            isColumnFitAttached: table.columnAutoresizingStyle == .noColumnAutoresizing)
+        Thread.sleep(forTimeInterval: duration / .seconds(1))
+    }
+}
+
 /// An area table in a window that is never shown. It reads and writes its column layout in the
 /// defaults of the test process under its own area name, as the app does.
 @MainActor private struct HostedAreaTable {
     let window: NSWindow
     let host: NSHostingView<HostedRoot>
     let table: NSTableView
+    /// The hold `init` set up, if any; see `MainThreadHold`.
+    let mainThreadHold: MainThreadHold?
 
-    init(set: ColumnSet, area: String, width: CGFloat, hasSidebar: Bool = false) async throws {
+    /// With a `mainThreadHold` above zero, the main thread is held that long once the table is
+    /// built and before the first column fit; see `MainThreadHold`.
+    init(
+        set: ColumnSet, area: String, width: CGFloat, hasSidebar: Bool = false,
+        mainThreadHold hold: Duration = .zero
+    ) async throws {
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: width, height: 300),
             styleMask: [.titled, .resizable], backing: .buffered, defer: true)
@@ -155,12 +205,18 @@ private struct HostedRoot: View {
             rootView: HostedRoot(
                 table: ResizeTable(set: set, area: area), hasSidebar: hasSidebar))
         host.sizingOptions = []
+        mainThreadHold = hold > .zero ? MainThreadHold(duration: hold, host: host) : nil
+        mainThreadHold?.start()
         window.contentView = host
-        try await Self.layOut(window, width: width)
-        table = try #require(Self.table(in: host))
+        window.setContentSize(NSSize(width: width, height: 300))
+        table = try await Self.builtTable(in: host)
+        try await settle(untilFittedSinceTakenOver: true)
     }
 
-    func resize(to width: CGFloat) async throws { try await Self.layOut(window, width: width) }
+    func resize(to width: CGFloat) async throws {
+        window.setContentSize(NSSize(width: width, height: 300))
+        try await settle(untilFittedSinceTakenOver: false)
+    }
 
     /// Changes the width of a column as dragging its header edge does.
     func setWidth(_ width: CGFloat, ofColumn index: Int) async throws {
@@ -191,8 +247,73 @@ private struct HostedRoot: View {
         try await settle()
     }
 
+    /// Lays the window out until a turn of the main queue changes nothing. The fitting that
+    /// `AreaTableColumnFit` schedules runs in such a turn. Fails the test if that does not happen
+    /// before the `TurnWait` gives up: other tests can hold the main actor for seconds.
     private func settle() async throws {
-        try await Self.layOut(window, width: window.contentLayoutRect.width)
+        var previous: ColumnLayout?
+        let wait = try await TurnWait.run {
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+            let current = columnLayout
+            defer { previous = current }
+            return current == previous
+        }
+        try #require(wait.holds, "The columns did not settle in \(wait): \(diagnosis)")
+    }
+
+    /// Lays the window out until the columns are fitted to the visible width in two turns of the
+    /// main queue in a row, and fails the test if the `TurnWait` gives up first. A fit that was
+    /// due at the first of them has run by the second.
+    ///
+    /// With `sinceTakenOver`, only turns after the probe has turned the system's autoresizing off
+    /// count: until then the first fit is still due, and the system's autoresizing can fill the
+    /// width as well. Only that moment is read from the style; SwiftUI may set the style again
+    /// later, so the check of the fit itself does not depend on it.
+    private func settle(untilFittedSinceTakenOver sinceTakenOver: Bool) async throws {
+        var isTakenOver = !sinceTakenOver
+        var fittedTurns = 0
+        let wait = try await TurnWait.run {
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+            fittedTurns = isTakenOver && isFitted ? fittedTurns + 1 : 0
+            isTakenOver = isTakenOver || table.columnAutoresizingStyle == .noColumnAutoresizing
+            return fittedTurns >= 2
+        }
+        try #require(wait.holds, "The columns were not fitted in \(wait): \(diagnosis)")
+    }
+
+    /// The state of the columns, for a wait that timed out.
+    private var diagnosis: String {
+        let columns = table.tableColumns.map { column in
+            "\(column.width) [\(column.minWidth)...\(column.maxWidth)]\(column.isHidden ? " hidden" : "")"
+        }
+        return "autoresizing \(table.columnAutoresizingStyle.rawValue), visible \(visibleWidth), "
+            + "used \(usedWidth), fitted \(isFitted), columns \(columns)"
+    }
+
+    /// What `settle` compares from one turn to the next.
+    private struct ColumnLayout: Equatable {
+        let visibleWidth: CGFloat
+        let widths: [CGFloat]
+        let hidden: [Bool]
+    }
+
+    private var columnLayout: ColumnLayout {
+        ColumnLayout(
+            visibleWidth: visibleWidth, widths: table.tableColumns.map(\.width),
+            hidden: table.tableColumns.map(\.isHidden))
+    }
+
+    /// Whether the columns are as `AreaTableColumnFit` leaves them for the visible width, by the
+    /// rule it follows: the content column, the one without a maximum, takes what the others
+    /// leave. At its minimum, the others are at theirs while the columns still overflow.
+    private var isFitted: Bool {
+        let columns = shown.map { table.tableColumns[$0] }
+        guard let content = columns.max(by: { $0.maxWidth < $1.maxWidth }) else { return false }
+        if usedWidth == visibleWidth { return true }
+        return content.width == content.minWidth && usedWidth > visibleWidth
+            && columns.allSatisfy { $0 === content || $0.width == $0.minWidth }
     }
 
     /// The width of the part of the scroll view that no sidebar covers.
@@ -216,15 +337,22 @@ private struct HostedRoot: View {
         table.rect(ofColumn: shown.last!).maxX + table.rect(ofColumn: shown.first!).minX
     }
 
-    private static func layOut(_ window: NSWindow, width: CGFloat) async throws {
-        window.setContentSize(NSSize(width: width, height: 300))
-        window.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(150))
-        window.layoutIfNeeded()
+    /// Lays `host` out until SwiftUI has built the area table, and fails the test if the
+    /// `TurnWait` gives up first.
+    private static func builtTable(in host: NSView) async throws -> NSTableView {
+        var built: NSTableView?
+        let wait = try await TurnWait.run {
+            host.window?.layoutIfNeeded()
+            built = table(in: host)
+            if built != nil { return true }
+            try await Task.sleep(for: .milliseconds(10))
+            return false
+        }
+        return try #require(built, "SwiftUI did not build the area table in \(wait)")
     }
 
     /// The area table, not the list of the sidebar, which has one column only.
-    private static func table(in view: NSView) -> NSTableView? {
+    static func table(in view: NSView) -> NSTableView? {
         if let table = view as? NSTableView, table.tableColumns.count > 1 { return table }
         return view.subviews.lazy.compactMap { table(in: $0) }.first
     }
@@ -352,9 +480,20 @@ struct AreaTableResizeTests {
         }
     }
 
-    @Test func aColumnResizedByHandKeepsItsWidth() async throws {
+    /// Also with the main thread held once the table is built and before the first fit, as on a
+    /// busy CI runner: the first fit then comes late and must not undo the width set by hand.
+    @Test(arguments: [0, 400])
+    func aColumnResizedByHandKeepsItsWidth(mainThreadHeldForMilliseconds hold: Int) async throws {
         try await withArea { area in
-            let hosted = try await HostedAreaTable(set: .notes, area: area, width: 1000)
+            let hosted = try await HostedAreaTable(
+                set: .notes, area: area, width: 1000, mainThreadHold: .milliseconds(hold))
+            if hold > 0 {
+                // Without the hold at that moment this case would only repeat the one without it.
+                let moment = try #require(
+                    hosted.mainThreadHold?.moment, "The main thread was never held")
+                #expect(moment.isTableBuilt)
+                #expect(!moment.isColumnFitAttached)
+            }
 
             try await hosted.setWidth(500, ofColumn: 0)
             #expect(hosted.contentWidth == 500)

@@ -11,6 +11,10 @@ import Testing
     var creations: [AppArea: Int] = [:]
     var presences: [AppArea: AreaPresence] = [:]
     var showsToolbar: [AppArea: Bool] = [:]
+    /// Called as an area is reported settled, within the update that settles it.
+    @ObservationIgnored var settled: ((AppArea) -> Void)?
+    /// The areas whose fade `delayFade` took back, so a case can tell that the lag took effect.
+    @ObservationIgnored var fadeDelayedAreas: Set<String> = []
 }
 
 /// A text view standing in for an area's content, identified by the area.
@@ -39,6 +43,7 @@ private struct AreaProbe: View {
         ProbeTextView(identifier: area.rawValue) { log.creations[area, default: 0] += 1 }
             .onChange(of: presence, initial: true) { _, presence in
                 log.presences[area] = presence
+                if presence == .settled { log.settled?(area) }
             }
             .onChange(of: showsToolbar, initial: true) { _, showsToolbar in
                 log.showsToolbar[area] = showsToolbar
@@ -60,6 +65,14 @@ private struct HostedRoot: View {
     }
 }
 
+/// What one press of the Tab key did.
+private struct TabPress {
+    /// The areas that were out of the way of the key.
+    let hidden: Set<String>
+    /// The identifier of the view that has the focus after the press.
+    let focused: String?
+}
+
 /// The container in a window that is never shown, starting on the clipboard.
 @MainActor private struct HostedKeptAreas {
     let log = ProbeLog()
@@ -77,10 +90,11 @@ private struct HostedRoot: View {
         try await wait { log.presences[.clipboard] == .settled }
     }
 
-    /// Selects `area` and waits until it has settled.
+    /// Selects `area` and waits until it has settled and the window shows it alone. The state of
+    /// SwiftUI is not enough: the Tab key guard reads the transparency of the AppKit views.
     func select(_ area: AppArea) async throws {
         log.selected = area
-        try await wait { log.presences[area] == .settled }
+        try await wait { log.presences[area] == .settled && showsOnly(area) }
     }
 
     func textView(_ identifier: String) -> NSTextView? {
@@ -88,9 +102,10 @@ private struct HostedRoot: View {
         return Self.textViews(in: content).first { $0.identifier?.rawValue == identifier }
     }
 
-    /// Presses Tab as a user would, then moves on from `view` the way AppKit does for that key.
-    /// Returns the identifier of the view that has the focus then.
-    func tab(from view: NSView, backwards: Bool) async throws -> String? {
+    /// Presses Tab as a user would, then moves on from `view` the way AppKit does for that key,
+    /// and waits until the faded areas are shown again. Returns the areas that were hidden while
+    /// the key was handled and the identifier of the view that has the focus then.
+    func tab(from view: NSView, backwards: Bool) async throws -> TabPress {
         let event = try #require(
             NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: backwards ? .shift : [],
@@ -98,24 +113,72 @@ private struct HostedRoot: View {
                 charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48))
         // A window that is never shown gets no key events; this still passes the app's monitors.
         NSApplication.shared.sendEvent(event)
+        let hidden = hiddenAreas
         if backwards {
             window.selectKeyView(preceding: view)
         } else {
             window.selectKeyView(following: view)
         }
-        try await Task.sleep(for: .milliseconds(50))
-        return (window.firstResponder as? NSView)?.identifier?.rawValue
+        try await wait { hiddenAreas.isEmpty }
+        return TabPress(
+            hidden: hidden, focused: (window.firstResponder as? NSView)?.identifier?.rawValue)
     }
 
-    /// Lays the window out until `condition` holds, for at most a minute: other tests can hold the
-    /// main actor for seconds.
-    func wait(until condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(60)
-        repeat {
+    /// Whether `area` is the only area that is not faded out.
+    private func showsOnly(_ area: AppArea) -> Bool {
+        areaViews.allSatisfy { view in
+            Self.isFadedOut(view) != (view.identifier?.rawValue == area.rawValue)
+        }
+    }
+
+    /// The identifiers of the area views that are hidden, themselves or by a view around them.
+    private var hiddenAreas: Set<String> {
+        Set(areaViews.filter(\.isHiddenOrHasHiddenAncestor).compactMap(\.identifier?.rawValue))
+    }
+
+    private var areaViews: [NSTextView] {
+        guard let content = window.contentView else { return [] }
+        return Self.textViews(in: content).filter { $0.identifier?.rawValue != "sibling" }
+    }
+
+    /// Makes the window take the fade on `lag` after `area` is reported settled: the faded areas
+    /// are opaque again from that moment until `lag` has passed. This is the state the CI failure
+    /// points to; see `theTabKeyNeverReachesAHiddenArea`. The areas it made opaque are recorded in
+    /// `log.fadeDelayedAreas`; the test checks them, as the callback may run outside the test.
+    func delayFade(by lag: Duration, onceSettledOn area: AppArea) {
+        log.settled = { [log, window] settled in
+            guard settled == area, let content = window.contentView else { return }
+            log.settled = nil
+            let fadedAreas = Self.textViews(in: content).filter { Self.isFadedOut($0) }
+            log.fadeDelayedAreas = Set(fadedAreas.compactMap(\.identifier?.rawValue))
+            let faded = fadedAreas.compactMap { view in
+                sequence(first: view as NSView, next: \.superview).first { $0.alphaValue == 0 }
+            }
+            for view in faded { view.alphaValue = 1 }
+            Task { @MainActor in
+                try? await Task.sleep(for: lag)
+                for view in faded { view.alphaValue = 0 }
+            }
+        }
+    }
+
+    /// Whether the view or one around it is fully transparent, as kept areas that are not shown.
+    private static func isFadedOut(_ view: NSView) -> Bool {
+        sequence(first: view, next: \.superview).contains { $0.alphaValue == 0 }
+    }
+
+    /// Lays the window out until `condition` holds, and fails the test if the `TurnWait` gives up
+    /// first: other tests can hold the main actor for seconds.
+    func wait(
+        until condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        let wait = try await TurnWait.run {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(10))
-        } while !condition() && ContinuousClock.now < deadline
-        try #require(condition())
+            return condition()
+        }
+        try #require(
+            wait.holds, "The condition did not hold in \(wait)", sourceLocation: sourceLocation)
     }
 
     private static func textViews(in view: NSView) -> [NSTextView] {
@@ -132,11 +195,11 @@ struct KeptAreasViewTests {
         AfterNextCommit.run { log.selected = .notes }
         #expect(log.selected == .clipboard)
 
-        let deadline = ContinuousClock.now + .seconds(60)
-        while log.selected == .clipboard && ContinuousClock.now < deadline {
+        let wait = try await TurnWait.run {
             try await Task.sleep(for: .milliseconds(10))
+            return log.selected != .clipboard
         }
-        #expect(log.selected == .notes)
+        #expect(log.selected == .notes, "The action did not run in \(wait)")
     }
 
     @Test func aVisitedAreaIsCreatedOnce() async throws {
@@ -184,12 +247,31 @@ struct KeptAreasViewTests {
         #expect(hit === clipboard)
     }
 
-    @Test(arguments: [false, true])
-    func theTabKeyNeverReachesAHiddenArea(backwards: Bool) async throws {
+    /// The Tab key guard hides the views it finds fully transparent, so the test may press Tab
+    /// only once AppKit has taken on the fade, not as soon as SwiftUI reports the area settled.
+    ///
+    /// A CI run once focused the templates (forwards), which fits a fade taken on after that
+    /// report: the test waited for `.settled` alone and then pressed. That was not reproduced
+    /// here (macOS 27; CI runs macOS 15): when `.settled` is reported, the other areas have
+    /// always been transparent, whether a layout or the run loop drove the update, also with a
+    /// loaded CPU, a held main thread or a flooded main queue. The cases with a lag set that
+    /// order up by hand. They fail with the former wait for `.settled` and a fixed sleep, with
+    /// the templates focused as in CI, and pass because `select` waits for the fade itself.
+    @Test(arguments: [false, true], [0, 300])
+    func theTabKeyNeverReachesAHiddenArea(backwards: Bool, fadeLagMilliseconds: Int) async throws {
         let hosted = try await HostedKeptAreas()
         try await hosted.select(.notes)
         try await hosted.select(.templates)
+        if fadeLagMilliseconds > 0 {
+            hosted.delayFade(by: .milliseconds(fadeLagMilliseconds), onceSettledOn: .notes)
+        }
         try await hosted.select(.notes)
+        if fadeLagMilliseconds > 0 {
+            // Without the lag taking effect this case would only repeat the one without it.
+            #expect(
+                hosted.log.fadeDelayedAreas
+                    == [AppArea.clipboard.rawValue, AppArea.templates.rawValue])
+        }
         let shown = try #require(hosted.textView(AppArea.notes.rawValue))
         hosted.window.recalculateKeyViewLoop()
         try #require(hosted.window.makeFirstResponder(shown))
@@ -197,8 +279,9 @@ struct KeptAreasViewTests {
         var focused: Set<String> = []
         var current: NSView = shown
         for _ in 0..<8 {
-            let identifier = try await hosted.tab(from: current, backwards: backwards)
-            focused.insert(identifier ?? "none")
+            let press = try await hosted.tab(from: current, backwards: backwards)
+            #expect(press.hidden == [AppArea.clipboard.rawValue, AppArea.templates.rawValue])
+            focused.insert(press.focused ?? "none")
             current = try #require(hosted.window.firstResponder as? NSView)
         }
 

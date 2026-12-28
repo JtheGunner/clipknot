@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Storing a copy takes less time when the history holds many texts, which mostly helps large imports: the search for similar texts reads fewer rows. When more than 2,000 texts share a part of the fingerprint, it only looks at the newest 2,000 of them, so it can link another, equally similar text or miss an older one.
 - The language of a snippet added by hand is suggested for all languages, not only for Shell, SQL and YAML. Only an unambiguous text gets a suggestion; everything else, such as prose, a URL or a short command like `ls`, starts as Plain text instead of Shell. "Save as snippet" still asks when the entry is not Shell, SQL or YAML, now with the suggestion preselected. Automatic capture and "Adopt snippets from the clipboard …" still collect Shell, SQL and YAML only.
 - Markdown exports of a topic are named `clipknot-topic-….md` (before: `clipknot-thema-….md`), independent of the language.
 - Topic reasons, session names and the default filter group are written in the language that is active when they are created; entries created before the change keep their German text.

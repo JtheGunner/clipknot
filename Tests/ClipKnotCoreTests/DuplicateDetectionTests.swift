@@ -236,26 +236,72 @@ import Testing
                 target.contentID))
     }
 
+    @Test func deletedTextIsSkippedForTheNextBestMatch() throws {
+        let texts = [article, article + " The exporter now writes markdown files."]
+        let copy = article.replacingOccurrences(of: "menu bar", with: "status bar")
+        func linkedIDs(maximumLinks: Int, deleting deletedID: Int64? = nil) throws -> [Int64] {
+            let temp = try TemporaryDatabase()
+            defer { temp.remove() }
+            let database = try temp.open()
+            let store = ContentStore(
+                database: database, duplicates: DuplicateConfiguration(maximumLinks: maximumLinks))
+            for text in texts { _ = try store.record(text: text) }
+            if let deletedID {
+                try database.write {
+                    try $0.execute(
+                        "UPDATE contents SET deleted_at = 1 WHERE id = ?", [.int(deletedID)])
+                }
+            }
+            let recorded = try store.record(text: copy)
+            return try store.duplicateLinks(of: recorded.contentID).map(\.relatedID)
+        }
+        let ranked = try linkedIDs(maximumLinks: 2)
+        try #require(ranked.count == 2)
+        #expect(try linkedIDs(maximumLinks: 1) == [ranked[0]])
+        #expect(try linkedIDs(maximumLinks: 1, deleting: ranked[0]) == [ranked[1]])
+    }
+
     @Test func manyNearIdenticalTextsDoNotSlowDownEachOther() throws {
-        // Counts the steps SQLite executes instead of measuring time: the same work always takes
-        // the same number of steps, however busy the machine is. Both sizes are above the
-        // candidate budget, because below it a bounded and an unbounded search do the same work.
+        try expectBoundedSearch(
+            beside: .identicalFingerprints,
+            linkCount: DuplicateConfiguration.default.maximumLinks)
+    }
+
+    @Test func manyDifferentTextsInOneBandDoNotSlowDownTheSearch() throws {
+        try expectBoundedSearch(beside: .oneSharedBand, linkCount: 0)
+    }
+
+    private enum StoredTexts {
+        case identicalFingerprints
+        /// Far from `article`, but with the same value in the first band.
+        case oneSharedBand
+    }
+
+    /// Counts the steps SQLite executes instead of measuring time: the same work always takes the
+    /// same number of steps, however busy the machine is. Both sizes are above the candidate
+    /// budget, because below it a bounded and an unbounded search do the same work.
+    private func expectBoundedSearch(
+        beside texts: StoredTexts, linkCount: Int, sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
         let count = 2 * DuplicateConfiguration.candidateBudget
-        let single = try linkingSteps(besideIdenticalFingerprints: count)
-        let double = try linkingSteps(besideIdenticalFingerprints: 2 * count)
+        let single = try linkingSteps(beside: count, texts, linkCount: linkCount)
+        let double = try linkingSteps(beside: 2 * count, texts, linkCount: linkCount)
         let growth = Double(double) / Double(single)
         #expect(
             growth < 1.1,
-            "\(single) steps beside \(count) texts, \(double) beside \(2 * count): \(growth) times")
+            "\(single) steps beside \(count) texts, \(double) beside \(2 * count): \(growth) times",
+            sourceLocation: sourceLocation)
     }
 
-    /// The SQLite steps that linking adds to storing `article` beside `count` texts with the same
-    /// fingerprint: the steps with linking minus those of the same copy without it.
-    private func linkingSteps(besideIdenticalFingerprints count: Int) throws -> Int {
+    /// The SQLite steps that linking adds to storing `article` beside `count` texts: the steps with
+    /// linking minus those of the same copy without it.
+    private func linkingSteps(
+        beside count: Int, _ texts: StoredTexts, linkCount: Int
+    ) throws -> Int {
         let limit = DuplicateConfiguration.default.maximumLinks
-        let linked = try recordArticle(besideIdenticalFingerprints: count, maximumLinks: limit)
-        let unlinked = try recordArticle(besideIdenticalFingerprints: count, maximumLinks: 0)
-        #expect(linked.linkCount == limit)
+        let linked = try recordArticle(beside: count, texts, maximumLinks: limit)
+        let unlinked = try recordArticle(beside: count, texts, maximumLinks: 0)
+        #expect(linked.linkCount == linkCount)
         #expect(unlinked.linkCount == 0)
         // Without this, a step counter that stopped working would compare nothing.
         try #require(unlinked.steps > 0 && linked.steps > unlinked.steps)
@@ -263,7 +309,7 @@ import Testing
     }
 
     private func recordArticle(
-        besideIdenticalFingerprints count: Int, maximumLinks: Int
+        beside count: Int, _ texts: StoredTexts, maximumLinks: Int
     ) throws -> (steps: Int, linkCount: Int) {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }
@@ -271,7 +317,13 @@ import Testing
         let store = ContentStore(
             database: database, duplicates: DuplicateConfiguration(maximumLinks: maximumLinks))
         let fingerprint = try #require(SimHash.fingerprint(of: article))
-        let hash = SQLValue.int(Int64(bitPattern: fingerprint))
+        let stored =
+            switch texts {
+            case .identicalFingerprints: fingerprint
+            // The first band is the lowest 7 bits.
+            case .oneSharedBand: ~fingerprint ^ 0x7F
+            }
+        let hash = SQLValue.int(Int64(bitPattern: stored))
         // Inserted directly, because recording thousands of texts takes far longer than the search.
         try database.write { connection in
             for id in 1...count {
@@ -279,7 +331,7 @@ import Testing
                     "INSERT INTO contents (hash, normalized_hash, text, kind, first_seen_at, simhash) VALUES (?, ?, 'x', 'text', 0, ?)",
                     [.text("filler\(id)"), .text("filler\(id)"), hash])
                 let contentID = connection.lastInsertRowID
-                for (band, value) in FingerprintBands.values(of: fingerprint).enumerated() {
+                for (band, value) in FingerprintBands.values(of: stored).enumerated() {
                     try connection.execute(
                         "INSERT INTO content_bands (content_id, band, value, simhash) VALUES (?, ?, ?, ?)",
                         [.int(contentID), .int(Int64(band)), .int(value), hash])

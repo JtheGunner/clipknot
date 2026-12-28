@@ -53,12 +53,9 @@ jobs:
     steps:
       - name: Check that every job passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          RESULTS: ${{ toJSON(needs.*.result) }}
         # Only "success" counts. A job that never got a runner reports "abandoned", a result that
         # the documentation of GitHub does not list.
         run: |
           echo "Results: $RESULTS"
-          [[ -n "$RESULTS" ]]
-          for result in $RESULTS; do
-            [[ "$result" == success ]]
-          done
+          jq -e 'length > 0 and all(. == "success")' <<< "$RESULTS"

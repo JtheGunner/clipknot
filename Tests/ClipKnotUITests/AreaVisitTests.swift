@@ -88,6 +88,11 @@ private struct DismissalRoot: View {
     }
 }
 
+/// Blocks the main thread, as other tests do in a parallel run.
+@MainActor private func holdMainThread(for seconds: TimeInterval) {
+    Thread.sleep(forTimeInterval: seconds)
+}
+
 @MainActor
 @Suite("Area visit", .serialized)
 struct AreaVisitTests {
@@ -183,5 +188,24 @@ struct AreaVisitTests {
         let count = probe.state.pollCount
         try await probe.show(.settled)
         try await probe.wait { probe.state.pollCount > count }
+    }
+
+    /// Leaving an area cancels its polling. On a busy main actor, an interval can end before that
+    /// while the poll after it has not run yet.
+    @Test func aPollThatIsDueWhenThePollingIsCancelledDoesNotRun() async throws {
+        var pollCount = 0
+        let polling = Task { await pollUntilCancelled(every: .milliseconds(10)) { pollCount += 1 } }
+        let wait = try await TurnWait.run {
+            try await Task.sleep(for: .milliseconds(10))
+            return pollCount > 0
+        }
+        try #require(wait.holds, "No poll in \(wait)")
+
+        // No await until the task is cancelled: the interval ends, but the poll has to wait.
+        holdMainThread(for: 0.1)
+        let count = pollCount
+        polling.cancel()
+        await polling.value
+        #expect(pollCount == count)
     }
 }

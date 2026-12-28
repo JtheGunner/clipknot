@@ -27,10 +27,10 @@ public struct DuplicateConfiguration: Sendable, Equatable {
     public let maximumDistance: Int
     /// Upper bound of links stored per new content, closest first.
     public let maximumLinks: Int
-    /// Most candidates compared per band for a new content. Many near-identical texts fill one
-    /// band bucket, and comparing against all of them makes importing quadratic. Identical
-    /// fingerprints are looked at first, then the newest, so the cap only matters in such
-    /// crowded buckets.
+    /// Most candidates read per band for a new content, newest first and including deleted ones.
+    /// Many texts can share one band value, and comparing against all of them makes importing
+    /// quadratic. A match is only missed when every band it shares with the new content holds at
+    /// least this many newer texts.
     public static let candidateBudget = 2_000
 
     public init(maximumDistance: Int = 8, maximumLinks: Int = 5) {

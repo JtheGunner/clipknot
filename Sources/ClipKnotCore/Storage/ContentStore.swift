@@ -277,47 +277,45 @@ public struct ContentStore: Sendable {
         if let fingerprint = analysis.fingerprint, let bands {
             var seen = Set(links.map(\.relatedID))
             var near: [DuplicateLink] = []
-            let signed = Int64(bitPattern: fingerprint)
-            // Identical fingerprints first: they are the closest possible match, and enough of
-            // them end the search without looking at the rest of a crowded bucket.
-            for exact in [true, false] {
-                for (band, value) in bands.enumerated() {
-                    let rows = try connection.query(
-                        """
-                        SELECT b.content_id, b.simhash FROM content_bands b
-                        JOIN contents c ON c.id = b.content_id AND c.deleted_at IS NULL
-                        WHERE b.band = ? AND b.value = ? AND b.content_id != ?
-                            AND (b.simhash = ?) = ?
-                        ORDER BY b.content_id DESC LIMIT ?
-                        """,
-                        [
-                            .int(Int64(band)), .int(value), .int(contentID), .int(signed),
-                            .int(exact ? 1 : 0),
-                            .int(Int64(DuplicateConfiguration.candidateBudget)),
-                        ]
-                    ) { (id: $0.int(0), hash: UInt64(bitPattern: $0.int(1))) }
-                    for row in rows where seen.insert(row.id).inserted {
-                        let distance = SimHash.distance(fingerprint, row.hash)
-                        if distance <= duplicates.maximumDistance {
-                            near.append(
-                                DuplicateLink(
-                                    contentID: contentID, relatedID: row.id, kind: .near,
-                                    distance: distance))
-                        }
+            // Reads only `content_bands_lookup`, newest first. A condition on anything the index
+            // cannot seek to would let the query pass the limit while it looks for matching rows,
+            // and looking up every candidate in `contents` costs more than the rest of the search.
+            for (band, value) in bands.enumerated() {
+                let rows = try connection.query(
+                    """
+                    SELECT content_id, simhash FROM content_bands
+                    WHERE band = ? AND value = ? AND content_id != ?
+                    ORDER BY content_id DESC LIMIT ?
+                    """,
+                    [
+                        .int(Int64(band)), .int(value), .int(contentID),
+                        .int(Int64(DuplicateConfiguration.candidateBudget)),
+                    ]
+                ) { (id: $0.int(0), hash: UInt64(bitPattern: $0.int(1))) }
+                for row in rows where seen.insert(row.id).inserted {
+                    let distance = SimHash.distance(fingerprint, row.hash)
+                    if distance <= duplicates.maximumDistance {
+                        near.append(
+                            DuplicateLink(
+                                contentID: contentID, relatedID: row.id, kind: .near,
+                                distance: distance))
                     }
-                }
-                // Enough identical matches: nothing can beat them.
-                if exact,
-                    near.filter({ $0.distance == 0 }).count + links.count
-                        >= duplicates.maximumLinks
-                {
-                    break
                 }
             }
             near.sort { ($0.distance, $0.relatedID) < ($1.distance, $1.relatedID) }
-            links += near
+            // Deleted contents keep their bands until they are purged.
+            for link in near {
+                guard links.count < duplicates.maximumLinks else { break }
+                if try isStored(link.relatedID, in: connection) { links.append(link) }
+            }
         }
-        return Array(links.prefix(duplicates.maximumLinks))
+        return links
+    }
+
+    private func isStored(_ contentID: Int64, in connection: Connection) throws -> Bool {
+        try !connection.query(
+            "SELECT 1 FROM contents WHERE id = ? AND deleted_at IS NULL", [.int(contentID)]
+        ) { $0.int(0) }.isEmpty
     }
 
     /// Fingerprints and indexes contents stored before duplicate detection existed, so new copies

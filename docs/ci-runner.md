@@ -1,16 +1,16 @@
 # CI runners
 
-ClipKnot's workflows run on GitHub-hosted runners. Pull requests from branches of this repository can
-be tested in a virtual machine on the maintainer's Mac instead. This page says which job runs where,
-why there are no self-hosted runners here, and what to know about the test runs.
+ClipKnot's workflows run on GitHub-hosted runners. Pushes to `main` and pull requests from branches of
+this repository can be tested in a virtual machine on the maintainer's Mac instead. This page says
+which job runs where, why there are no self-hosted runners here, and what to know about the test runs.
 
 ## Which job runs where
 
 | Workflow | Runs for | Runner | Why |
 | --- | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml): `test-debug`, `test-release`, `lint-bundle` | Pushes to `main`, and pull requests that the local VM does not test | `macos-15` | Build, test and bundle the Swift package, so they need macOS. |
+| [`ci.yml`](../.github/workflows/ci.yml): `test-debug`, `test-release`, `lint-bundle` | Pushes to `main` and pull requests that the local VM does not test | `macos-15` | Build, test and bundle the Swift package, so they need macOS. |
 | [`ci.yml`](../.github/workflows/ci.yml): `build-test` | Pull requests and pushes to `main` | `ubuntu-latest` | Only checks that the jobs that had to run passed. |
-| [`ci.yml`](../.github/workflows/ci.yml): `route`, `local-vm` | Pull requests and pushes to `main`; `local-vm` only for pull requests that the local VM tests | `ubuntu-latest` | Choose the route, start the run in the local VM and wait for it. |
+| [`ci.yml`](../.github/workflows/ci.yml): `route`, `local-vm` | Pull requests and pushes to `main`; `local-vm` only when the local VM tests them | `ubuntu-latest` | Choose the route, start the run in the local VM and wait for it. |
 | [`docs-drift.yml`](../.github/workflows/docs-drift.yml) | Pull requests | `ubuntu-latest` | Needs only Go and git. |
 | [`release.yml`](../.github/workflows/release.yml) | Releases | `macos-15` | Signs `ClipKnot.app` with the release identity and publishes it. |
 
@@ -21,24 +21,28 @@ The three macOS jobs of `ci.yml` run at the same time, so a run takes as long as
 GitHub runs at most
 [five macOS jobs at once](https://docs.github.com/en/actions/reference/limits) for the whole
 account, so further jobs wait when several pull requests are active. A new push to a pull request
-cancels its previous run; runs on `main` are never cancelled.
+cancels its previous run. A new commit on `main` does the same only when the local VM is used, so then
+the newest commit is tested and an older run can end as cancelled. Start only the newest run of `main`
+again: an older one would cancel it and then fail, because the VM accepts only the tip of a branch.
 
 The ruleset of `main` requires the check `build-test`, which is the name of the last job in
 `ci.yml`. It fails unless `local-vm` passed, or all three macOS jobs did when the local VM was not
 used. Renaming the job needs the ruleset changed too.
 
-## Pull requests in the local VM
+## Test runs in the local VM
 
 Hosted macOS runners are slow and sometimes start late. `scripts/run-mac-ci.sh` therefore starts the
 same checks in the private repository `mac-ci`, whose runner creates a fresh VM with macOS 15 and
-Xcode 16.4 for every run and deletes it afterwards. It tests the branch merged with `main`,
-also when the pull request has another base. Branch names may contain only letters, digits and `._/-`.
+Xcode 16.4 for every run and deletes it afterwards. It tests the tip of the branch merged with
+`main`, also when the pull request has another base. Branch names may contain only letters, digits
+and `._/-`.
 
 This happens only when all of these are true. Otherwise the three hosted jobs run:
 
 - The repository variable `USE_LOCAL_VM` is `true`.
-- The pull request comes from a branch of this repository, not from a fork.
-- Dependabot did not open it.
+- The run belongs to a push to `main`, or to a pull request from a branch of this repository, not
+  from a fork.
+- Dependabot did not open the pull request.
 
 The secret `MAC_CI_TOKEN` is a fine-grained token that may only read and write the Actions of
 `mac-ci`. When the Mac is off, the job waits until it times out. Switch to the hosted runners, then

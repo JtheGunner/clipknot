@@ -200,17 +200,19 @@ private struct HostedRoot: View {
     /// other tests can hold the main actor for seconds. The fitting that `AreaTableColumnFit`
     /// schedules runs in such a turn. With `untilFitted`, it also waits until the columns are
     /// fitted to the visible width: until the first fit has run, it is still due and would undo a
-    /// width set by hand.
+    /// width set by hand. Fails the test if that does not happen in time.
     private func settle(untilFitted: Bool = false) async throws {
         let deadline = ContinuousClock.now + .seconds(60)
         var previous: ColumnLayout?
-        while ContinuousClock.now < deadline {
+        var isSettled = false
+        while !isSettled && ContinuousClock.now < deadline {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(10))
             let current = columnLayout
-            if current == previous && (!untilFitted || isFitted) { return }
+            isSettled = current == previous && (!untilFitted || isFitted)
             previous = current
         }
+        try #require(isSettled, "The columns did not settle within a minute")
     }
 
     /// What `settle` compares from one turn to the next.

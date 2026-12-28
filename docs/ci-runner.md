@@ -31,7 +31,8 @@ used. Renaming the job needs the ruleset changed too.
 
 Hosted macOS runners are slow and sometimes start late. `scripts/run-mac-ci.sh` therefore starts the
 same checks in the private repository `mac-ci`, whose runner creates a fresh VM with macOS 15 and
-Xcode 16.4 for every run and deletes it afterwards. It tests the branch merged with `main`.
+Xcode 16.4 for every run and deletes it afterwards. It tests the branch merged with `main`,
+also when the pull request has another base. Branch names may contain only letters, digits and `._/-`.
 
 This happens only when all of these are true. Otherwise the three hosted jobs run:
 
@@ -46,10 +47,12 @@ cancel the run and start all of its jobs again:
 ```sh
 gh variable set USE_LOCAL_VM --body false
 gh run cancel <run-id>
+gh run watch <run-id>   # GitHub starts a run again only after it has ended
 gh run rerun <run-id>
 ```
 
 Do not add `--failed` here: it keeps the result of the `route` job, so the run waits for the Mac again.
+The request in `mac-ci` stays queued and runs when the Mac is back, unless you cancel it there too.
 
 The checks are listed twice: in `ci.yml` and in `projects/clipknot.sh` of `mac-ci`. Change both.
 

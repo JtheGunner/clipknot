@@ -124,9 +124,10 @@ public struct SecretDetector: Sendable {
         #"(?i)"# + credentialNamePattern + #"["']?\s{0,8}"# + assignmentOperatorPattern
         + #"\s{0,8}"#
     /// An identifier that names a credential. The parameter of a query that names the next page of
-    /// a list is none.
+    /// a list is none; its first letter is asked for first, because most words fail there and the
+    /// lookbehinds are slow.
     static let credentialNamePattern =
-        #"(?<![A-Za-z0-9_\-.])(?!(?:(?<=[?&])|(?<=&amp;))"# + pageTokenNamePattern + "=)"
+        #"(?<![A-Za-z0-9_\-.])(?!(?=[cnp])(?:(?<=[?&])|(?<=&amp;))"# + pageTokenNamePattern + "=)"
         + #"[A-Za-z0-9_\-.]{0,64}?(?:api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?)[A-Za-z0-9_\-.]{0,32}"#
     /// `:=`, `::=`, `==`, `===`, `:` or `=`.
     static let assignmentOperatorPattern = #"(?::{1,2}=|={1,3}|:)"#

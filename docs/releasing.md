@@ -12,14 +12,18 @@ merges it, so `brew upgrade` offers the new version without a manual step.
 
 1. Move the `[Unreleased]` entries in `CHANGELOG.md` under `## [x.y.z] - YYYY-MM-DD`, merge that
    change to `main`.
-2. Tag the merge commit and push the tag: `git tag -a vx.y.z -m vx.y.z && git push origin vx.y.z`.
-3. Watch the workflow run. It stops early if the tag is not on `main`, the changelog has no entry
+2. Check that the CI run of the merge commit on `main` passed. The Release workflow does not check
+   it. A newer commit can have cancelled the run (see [`ci-runner.md`](ci-runner.md)); then use the
+   newer commit once its run has passed.
+3. Tag that commit and push the tag:
+   `git tag -a vx.y.z -m vx.y.z <commit> && git push origin vx.y.z`.
+4. Watch the workflow run. It stops early if the tag is not on `main`, the changelog has no entry
    for the version, the metadata of the Shortcuts actions cannot be generated (see
    [`app-intents-spike.md`](app-intents-spike.md)), or the app is not signed with the expected
-   certificate. The tests are not run again: the CI workflow has tested the commit on `main`.
-4. Check that the workflow merged the cask pull request in `JtheGunner/homebrew-tap`. If the merge
+   certificate. It does not run the tests again, so do not skip step 2.
+5. Check that the workflow merged the cask pull request in `JtheGunner/homebrew-tap`. If the merge
    step failed (for example because the tap got a required review), merge the pull request by hand.
-5. Check the release: install it with `brew install --cask JtheGunner/tap/clipknot` and open the
+6. Check the release: install it with `brew install --cask JtheGunner/tap/clipknot` and open the
    app with right click → "Open".
 
 ## Secrets

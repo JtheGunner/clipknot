@@ -22,7 +22,8 @@ GitHub runs at most
 [five macOS jobs at once](https://docs.github.com/en/actions/reference/limits) for the whole
 account, so further jobs wait when several pull requests are active. A new push to a pull request
 cancels its previous run. A new commit on `main` does the same only when the local VM is used, so then
-the newest commit is tested and an older run can end as cancelled.
+the newest commit is tested and an older run can end as cancelled. Start only the newest run of `main`
+again: an older one would cancel it and then fail, because the VM accepts only the tip of a branch.
 
 The ruleset of `main` requires the check `build-test`, which is the name of the last job in
 `ci.yml`. It fails unless `local-vm` passed, or all three macOS jobs did when the local VM was not

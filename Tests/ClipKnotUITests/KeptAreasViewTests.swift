@@ -13,6 +13,8 @@ import Testing
     var showsToolbar: [AppArea: Bool] = [:]
     /// Called as an area is reported settled, within the update that settles it.
     @ObservationIgnored var settled: ((AppArea) -> Void)?
+    /// The areas whose fade `delayFade` took back, so a case can tell that the lag took effect.
+    @ObservationIgnored var fadeDelayedAreas: Set<String> = []
 }
 
 /// A text view standing in for an area's content, identified by the area.
@@ -141,12 +143,15 @@ private struct TabPress {
 
     /// Makes the window take the fade on `lag` after `area` is reported settled: the faded areas
     /// are opaque again from that moment until `lag` has passed. This is the state the CI failure
-    /// points to; see `theTabKeyNeverReachesAHiddenArea`.
+    /// points to; see `theTabKeyNeverReachesAHiddenArea`. The areas it made opaque are recorded in
+    /// `log.fadeDelayedAreas`; the test checks them, as the callback may run outside the test.
     func delayFade(by lag: Duration, onceSettledOn area: AppArea) {
         log.settled = { [log, window] settled in
             guard settled == area, let content = window.contentView else { return }
             log.settled = nil
-            let faded = Self.textViews(in: content).compactMap { view in
+            let fadedAreas = Self.textViews(in: content).filter { Self.isFadedOut($0) }
+            log.fadeDelayedAreas = Set(fadedAreas.compactMap(\.identifier?.rawValue))
+            let faded = fadedAreas.compactMap { view in
                 sequence(first: view as NSView, next: \.superview).first { $0.alphaValue == 0 }
             }
             for view in faded { view.alphaValue = 1 }
@@ -261,6 +266,12 @@ struct KeptAreasViewTests {
             hosted.delayFade(by: .milliseconds(fadeLagMilliseconds), onceSettledOn: .notes)
         }
         try await hosted.select(.notes)
+        if fadeLagMilliseconds > 0 {
+            // Without the lag taking effect this case would only repeat the one without it.
+            #expect(
+                hosted.log.fadeDelayedAreas
+                    == [AppArea.clipboard.rawValue, AppArea.templates.rawValue])
+        }
         let shown = try #require(hosted.textView(AppArea.notes.rawValue))
         hosted.window.recalculateKeyViewLoop()
         try #require(hosted.window.makeFirstResponder(shown))

@@ -57,6 +57,11 @@ enum SnippetLanguageSigns {
         #"use\h+(?:strict|warnings)\b"#,
         #"sub\h+\w+\h*\{$"#,
         #"package\h+[A-Z]\w*+(?:::\w+)*+;"#,
+        #"for(?:each)?\h+my\h+\$\w"#,
+        #"unless\h*\([^\n]{1,300}\{$"#,
+        #"(?:\}\h*)?(?:if|elsif|while)\h*\([^\n"']{0,200}?\$\w[^\n"']{0,100}?\h(?:eq|ne|=~)\h"#,
+        // PHP writes a variable or a string between these braces.
+        #"[^\n"']{0,300}?\$\w++->\{\w++\}"#,
         // Ruby also writes `@sum = (a + b) * 2`, but without a semicolon.
         #"[@%][A-Za-z_]\w*\h*=\h*\((?:$|[^\n]{0,400}[;,]$)"#,
         #"\}?\h*elsif\h*\([^\n]{1,300}\{$"#,
@@ -285,10 +290,53 @@ enum SnippetLanguageSigns {
     private static let kotlinModifiers =
         #"(?:(?:public|private|internal|protected|override|open|abstract|inline|operator|infix|suspend|const|lateinit)\h+){0,4}"#
 
+    /// How a statement, a call or an array element starts, so that a sentence is none.
+    private static let phpStart =
+        #"(?:(?:return|echo|yield|throw)\h+|(?:\}\h*)?(?:if|else\h?if|while|foreach|switch|match)\h*\(|\$\w++(?:[^\n=/]|/(?!/)){0,100}+=(?![=>])|(?:->|\\)?\w[\w\\]*+(?:::\w++)?\(|(?:'[^'\n]*+'|"[^"\n]*+")\h*+=>)"#
+
+    /// The code up to a sign. A string is skipped as a whole and a `//` comment is never entered,
+    /// because their text is no evidence.
+    private static let phpCode =
+        #"(?:[^\n"'`/]|/(?!/)|'(?:[^'\\\n]|\\.)*+'|"(?:[^"\\\n]|\\.)*+")*?"#
+
+    /// The rest of the line ends like code, apart from a comment.
+    private static let phpEnd = #"(?=[^\n]{0,500}[;,{(\[)](?:\h*//[^\n]*+)?$)"#
+
+    private static let phpStatementEnd = #"(?=[^\n]{0,500}[;{](?:\h*//[^\n]*+)?$)"#
+
+    private static let phpClass = #"\\?(?:\w++\\)*+[A-Z]\w*+"#
+
+    private static let phpArrowFunction =
+        #"\bfn\h*\((?:\h*|[^\n()]{0,100}?\$\w[^\n()]{0,200})\)(?:\h*:\h*[?\w\\|]++)?\h*=>"#
+
+    /// Perl calls the functions of its modules in the same way, but passes references and lists.
+    private static let perlCall =
+        #"(?:(?:POSIX|Carp|Cwd|Encode|Storable|Socket|Dumper)::|JSON::(?:encode|decode|from|to)_json\b|[^\n]{0,400}(?:[(,]\h*(?:\{|\\?[@%]\w|\\\$)|\hor\h+die\b|\hunless\h))"#
+
     private static let php = [
         #"\$this->\w"#,
-        // `$name = "demo";` and `function add($a, $b) {` are valid PowerShell as well.
-        #"\$[A-Za-z_]\w*->[A-Za-z_]"#,
+        phpStart + phpEnd + phpCode + #"(?:\$this->\w|\$\w++\?->\w|"# + phpArrowFunction + ")",
+        #"(?:static\h+)?"# + phpArrowFunction,
+        // JavaScript compares with `===` and has `$` in names, but neither `->` nor `::`. Perl
+        // has those, but no `===`.
+        phpStart + phpEnd + "(?=" + phpCode + "[!=]==)" + phpCode + #"\$\w++->\w"#,
+        // Ruby and Kotlin have both `===` and `::`, but no `$` variable in a line that ends with
+        // a semicolon or a brace.
+        phpStart + phpStatementEnd + "(?=" + phpCode + "[!=]==)(?=" + phpCode + #"\$\w)"#
+            + phpCode + #"\b(?:[A-Z]\w*+|self|static)::\w"#,
+        // A static call. Ruby has the same global variables, but no semicolon.
+        #"\$\w+\h*=\h*(?!"# + perlCall + ")" + phpClass
+            + #"::[a-z]\w*+\([^\n]{0,400}(?:[;(\[]$|$(?=\n\h*+->\w))"#,
+        // Kotlin has `User::class` too, but no `=>`, no `->` behind a call and no semicolon.
+        phpClass + #"::\w++\("# + phpCode + #"\w::class\b"#,
+        #"(?:return\h|\$\w++\h*=)(?=[^\n]{0,500};$)"# + phpCode + #"\w::class\b"#,
+        #"\w++\((?:[^\n"'/]|/(?!/)){0,200}?\w::class\)->\w"#,
+        phpClass + #"::class\h*=>"#,
+        #"(?:'[^'\n]*+'|"[^"\n]*+")\h*+=>\h*+"# + phpClass + #"::class\b"#,
+        #"\\?(?:\w++\\)++\w++::class\b"#,
+        // `$name = "demo";` and `function add($a, $b) {` are valid PowerShell as well. `$self` is
+        // the object of a Perl method.
+        #"\$(?!self->)[A-Za-z_]\w*->[A-Za-z_]"#,
         #"\$[A-Za-z_]\w*\h*=\h*array\("#,
         #"(?:(?:abstract|final)\h+)?(?:public|private|protected)\h+(?:static\h+)?function\h+\w+\("#,
         #"function\h+\w*\h*\(\h*(?:[?\w\\|]+\h+&?|&|\.{3})\$[A-Za-z_]"#,

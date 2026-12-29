@@ -22,6 +22,7 @@ struct SecretDocument {
         var fences = 0
         var tags = 0
         var checks = 0
+        var entries = 0
         var start = 0
         var looked = 0
         while start < bytes.count, looked < Self.longestLook {
@@ -29,6 +30,9 @@ struct SecretDocument {
             var end = start
             while end < bytes.count, bytes[end] != 0x0A { end += 1 }
             var line = bytes[start..<end].drop { $0 == 0x20 || $0 == 0x09 }
+            if let last = bytes[start..<end].last(where: { $0 > 0x20 }), ",;".utf8.contains(last) {
+                entries += 1
+            }
             start = end + 1
             // What someone typed at the prompt of Python.
             if line.starts(with: ">>> ".utf8) {
@@ -59,7 +63,22 @@ struct SecretDocument {
             return
         }
         isManual = fences >= 2
-        isCode = statements >= 4 && statements * 25 >= lines || tags * 2 > lines
+        isCode =
+            statements >= 4 && statements * 25 >= lines || tags * 2 > lines
+            // `export const names = [` and then nothing but entries, or a packed file. Data alone
+            // has no statement.
+            || statements >= 1 && entries * 2 > lines
+            || bytes.count > lines * 500 && Self.isPacked(bytes)
+    }
+
+    /// Whether a text of a few very long lines is a program. Data has no functions.
+    private static func isPacked(_ bytes: UnsafeBufferPointer<UInt8>) -> Bool {
+        let head = bytes.prefix(8_000)
+        let marks = ["function(", "function ", ")=>{", "import{", "return "].map { Array($0.utf8) }
+        return head.indices.contains { index in
+            "f)ir".utf8.contains(head[index])
+                && marks.contains { head[index...].starts(with: $0) }
+        }
     }
 
     private static let fences = [

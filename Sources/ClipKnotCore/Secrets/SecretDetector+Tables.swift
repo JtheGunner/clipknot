@@ -5,27 +5,52 @@ extension SecretDetector {
     static func withoutTables(
         _ matches: [SecretMatch], in text: String, document: SecretDocument
     ) -> [SecretMatch] {
-        guard matches.count >= rows, document.isLong else { return matches }
+        guard !matches.isEmpty, document.isLong else { return matches }
         return text.utf8.withContiguousStorageIfAvailable { bytes in
             var columns: [[UInt8]: Set<Substring>] = [:]
             var uses: [Substring: Int] = [:]
-            var numbered = 0
+            var numbered: SecretNumberedNames?
+            var named: [Substring: Int] = [:]
             let surroundings = SecretSurroundings(bytes: bytes)
             let findings = matches.map { match in
                 let value = text[match.range]
                 let start = text.utf8.distance(from: text.startIndex, to: match.range.lowerBound)
                 let isRun = match.kind == .highEntropyToken && match.confidence == .medium
-                let name = isRun ? surroundings.plainName(before: start) : []
-                let isNumbered = match.kind == .keyValueSecret && isNumberedName(value)
-                if isNamedColumn(name) { columns[name, default: []].insert(value) }
+                let length = text.utf8.distance(
+                    from: match.range.lowerBound, to: match.range.upperBound)
+                let bytes = bytes[start..<(start + length)]
+                let isNumbered =
+                    match.kind == .keyValueSecret && SecretNumberedNames.isNumbered(bytes)
+                let name =
+                    isRun || isNumbered ? surroundings.plainName(before: start) : []
+                if match.kind == .keyValueSecret, isWord(bytes) { named[value] = 0 }
+                if isRun, isNamedColumn(name) { columns[name, default: []].insert(value) }
                 if match.kind == .keyValueSecret { uses[value, default: 0] += 1 }
-                if isNumbered { numbered += 1 }
-                return (match: match, name: name, isNumbered: isNumbered)
+                return (
+                    match: match, name: name, isNumbered: isNumbered,
+                    isPlain: isNumbered && SecretNumberedNames.endsWithNumber(bytes)
+                )
             }
             let isSource = document.isCode || document.isManual
+            if findings.contains(where: \.isNumbered) { numbered = SecretNumberedNames(bytes) }
+            if !named.isEmpty { count(&named, in: text) }
             return findings.filter { finding in
-                if finding.isNumbered, isSource, numbered >= longList { return false }
-                if let values = columns[finding.name], values.count >= rows { return false }
+                let value = text[finding.match.range]
+                if finding.isNumbered, let numbered,
+                    isSource && numbered.isList && finding.isPlain
+                        || numbered.isList(behind: finding.name)
+                {
+                    return false
+                }
+                // The name of a database or a product stands in other places as well.
+                if let total = named[value], total - uses[value, default: 0] >= otherUses {
+                    return false
+                }
+                if finding.match.kind == .highEntropyToken, let values = columns[finding.name],
+                    values.count >= rows
+                {
+                    return false
+                }
                 return finding.match.kind != .keyValueSecret || !isSource
                     || uses[text[finding.match.range], default: 0] < rows
             }
@@ -35,8 +60,22 @@ extension SecretDetector {
 
     /// So many values under one name are a table.
     private static let rows = 4
-    /// So many names with a number at the end are a list of them.
-    private static let longList = 8
+    private static let otherUses = 2
+
+    /// A word, also with a small number behind it.
+    private static func isWord(_ value: SecretSurroundings.Value) -> Bool {
+        value.count >= 3 && value.count <= 24
+            && (value.allSatisfy(ASCIISet.letters.contains)
+                || SecretNumberedNames.isNumbered(value))
+    }
+
+    /// Counts how often each of the words stands in `text` on its own.
+    private static func count(_ words: inout [Substring: Int], in text: String) {
+        for word in text.utf8.split(whereSeparator: { !ASCIISet.word.contains($0) })
+        where word.count <= 24 {
+            if let count = words[Substring(word)] { words[Substring(word)] = count + 1 }
+        }
+    }
 
     /// Names that say nothing about the value, as in the variables of a deployment.
     private static let openNames = NameWords.set(
@@ -57,13 +96,4 @@ extension SecretDetector {
     ]
     .map { Array($0.utf8) }
 
-    /// `user1`, `token12`: up to 16 characters, letters and then a small number.
-    private static func isNumberedName(_ value: Substring) -> Bool {
-        let bytes = value.utf8
-        guard bytes.count <= 16 else { return false }
-        let name = bytes.prefix { ASCIISet.letters.contains($0) || $0 == 0x5F || $0 == 0x2D }
-        let number = bytes.count - name.count
-        return name.count >= 3 && 1...3 ~= number
-            && bytes.suffix(number).allSatisfy(ASCIISet.decimal.contains)
-    }
 }

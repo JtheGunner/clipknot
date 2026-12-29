@@ -41,6 +41,12 @@ extension SecretSurroundings {
         guard isAssigned else { return [] }
         var from = end
         while from > 0, end - from < 48, ASCIISet.url.contains(bytes[from - 1]) { from -= 1 }
+        // `accessToken.28=`
+        if from < end, bytes[from..<end].allSatisfy(ASCIISet.decimal.contains) {
+            while from > 0, end - from < 48, ASCIISet.dotted.contains(bytes[from - 1]) {
+                from -= 1
+            }
+        }
         return bytes[from..<end].filter { $0 != 0x5F && $0 != 0x2D }.map {
             (0x41...0x5A).contains($0) ? $0 | 0x20 : $0
         }
@@ -189,8 +195,12 @@ extension SecretSurroundings {
             && value.dropFirst(name.count).first == UInt8(ascii: "=")
             && NameWords(name).strength() == .none
             && value.dropFirst(name.count + 1).allSatisfy {
-                ASCIISet.dotted.contains($0) || $0 == UInt8(ascii: ":")
-            } && value.count < name.count + 24
+                ASCIISet.dotted.contains($0) || ":'\"".utf8.contains($0)
+            }
+            && (value.count < name.count + 24
+                // `anlaufstelle.settings.prod`; one long run may be random.
+                || value.contains(UInt8(ascii: "."))
+                    && Self.holdsOnlyNames(value.dropFirst(name.count + 1)))
     }
 
     private static let payments = ["EC-", "EC%2d", "PAY-", "PAYID-"].map { Array($0.utf8) }
@@ -240,8 +250,10 @@ extension SecretSurroundings {
             value.allSatisfy({ ASCIISet.dotted.contains($0) || $0 == UInt8(ascii: "/") })
         else { return false }
         let parts = value.split(separator: UInt8(ascii: "/"))
-        return parts.count >= 3 && Self.holdsOnlyNames(value)
-            && SecretRandomness(value).wordShare >= 0.6
+        return parts.count >= 3
+            && (!value.contains(where: ASCIISet.decimal.contains)
+                && value.allSatisfy { !(0x41...0x5A).contains($0) }
+                || Self.holdsOnlyNames(value) && SecretRandomness(value).wordShare >= 0.6)
     }
 
     private static let publicMark = Array("public".utf8)

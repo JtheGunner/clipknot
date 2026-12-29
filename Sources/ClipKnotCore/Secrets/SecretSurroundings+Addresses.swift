@@ -67,7 +67,7 @@ extension SecretSurroundings {
 
     func isPlaceholderInURL(_ url: URLPassword) -> Bool {
         let password = url.password.map { (0x41...0x5A).contains($0) ? $0 | 0x20 : $0 }
-        if Self.placeholders.contains(password) { return true }
+        if Self.placeholders.contains(password) || isConstant(url.password) { return true }
         if let first = password.first, let last = password.last,
             first == UInt8(ascii: "[") && last == UInt8(ascii: "]")
         {

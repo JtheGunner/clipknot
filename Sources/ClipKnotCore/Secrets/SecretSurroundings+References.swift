@@ -50,7 +50,8 @@ extension SecretSurroundings {
         if last == UInt8(ascii: "?"), (0x41...0x5A).contains(first) {
             let type = value.dropLast()
             let capitals = type.filter { (0x41...0x5A).contains($0) }.count
-            return capitals >= 2 && type.allSatisfy(ASCIISet.letters.contains)
+            return (capitals >= 2 || Self.optionals.contains(Array(type)))
+                && type.allSatisfy(ASCIISet.letters.contains)
                 && " ,)\n\r".utf8.contains(next) && Self.holdsOnlyNames(type)
         }
         if value.count <= 100, isExpression(value, at: range) { return true }
@@ -126,6 +127,8 @@ extension SecretSurroundings {
         range.upperBound < bytes.count ? bytes[range.upperBound] : nil
     }
 
+    private static let optionals = Set(
+        ["Boolean", "String", "Integer", "Double", "Instant", "Number"].map { Array($0.utf8) })
     private static let calls = ["setTimeout(", "Records[", "![", "!gh ", "!git "]
         .map { Array($0.utf8) }
 

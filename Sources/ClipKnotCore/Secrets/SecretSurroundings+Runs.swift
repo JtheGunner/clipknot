@@ -162,7 +162,8 @@ extension SecretSurroundings {
         if range.count == 40, front.last == UInt8(ascii: "*") {
             return bytes[range].allSatisfy(ASCIISet.hex.contains)
         }
-        return Self.isBehindPath(bytes[range]) || isRestOfDigest(range)
+        return Self.isBehindPath(bytes[range]) || Self.holdsDigest(bytes[range])
+            || isRestOfDigest(range)
             || Self.digests.contains { digest in
                 bytes[range].starts(with: digest)
                     || front.suffix(digest.count).elementsEqual(digest)
@@ -194,6 +195,17 @@ extension SecretSurroundings {
         return folders.contains { run[...slash].suffix($0.count).elementsEqual($0) }
     }
 
+    /// `4.12/2973d150…/junit-4`: a file in a cache that is sorted by the hash of what it holds.
+    private static func holdsDigest(_ run: Value) -> Bool {
+        guard run.count <= 400 else { return false }
+        let parts: [Value] = run.split(separator: UInt8(ascii: "/"))
+        let ids = [Array("ids".utf8), Array("id".utf8)]
+        return zip(parts, parts.dropFirst().dropLast()).contains { front, part in
+            ([40, 64].contains(part.count) || part.count == 32 && ids.contains(Array(front)))
+                && part.allSatisfy(ASCIISet.hex.contains)
+        }
+    }
+
     /// Addresses of chains (`0x` and 20 bytes, `cosmos1…`), pointers and constants (`0x` and at
     /// most 8 bytes), names a database gives (`FK_46C8B806DF9183C9`). A private key has 32 bytes.
     private func isAddress(_ run: Value) -> Bool {
@@ -203,7 +215,7 @@ extension SecretSurroundings {
                 && number.allSatisfy(ASCIISet.hex.contains)
         }
         return Self.constraints.contains {
-            run.starts(with: $0) && run.dropFirst($0.count).count == 16
+            run.starts(with: $0) && 16...40 ~= run.dropFirst($0.count).count
                 && run.dropFirst($0.count).allSatisfy(ASCIISet.hex.contains)
         }
     }

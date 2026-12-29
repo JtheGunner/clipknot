@@ -6,7 +6,7 @@ extension SecretSurroundings {
     func isSample(_ range: Range<Int>, in document: SecretDocument) -> Bool {
         var value = bytes[range]
         guard !value.isEmpty, value.count <= 512 else { return false }
-        if Self.isRowOfBytes(value) { return true }
+        if Self.isRowOfBytes(value) || Self.isPlaceOfOwn(value) { return true }
         // `?secret=base32secret3232&issuer=Example`: the rest of the link belongs to it.
         if let sign = value.firstIndex(of: UInt8(ascii: "&")), sign > value.startIndex,
             value[sign...].contains(UInt8(ascii: "="))
@@ -48,13 +48,20 @@ extension SecretSurroundings {
     private static let defaults = Set(
         ("root admin password 1234 12345 123456 12345678 123456789 test secret changeme changeit "
             + "postgres mysql guest user example foobar dummy default toor letmein qwerty hunter2 1q2w3e "
-            + "admin123 password123 secret123 test123 password1 passw0rd p@ssw0rd 1q2w3e4r demo")
+            + "admin123 password123 secret123 test123 password1 passw0rd p@ssw0rd p@ssword 1q2w3e4r "
+            + "1qaz2wsx 123qwe qwe123 qwe123qwe demo")
             .split(separator: " ").map { Array($0.utf8) })
 
     /// What images and tutorials use before someone sets a password.
     private static func isDefault(_ value: Value) -> Bool {
-        value.count <= 12
-            && defaults.contains(value.map { (0x41...0x5A).contains($0) ? $0 | 0x20 : $0 })
+        guard value.count <= 16 else { return false }
+        let small = value.map { (0x41...0x5A).contains($0) ? $0 | 0x20 : $0 }
+        if defaults.contains(small) { return true }
+        // `Admin123!`, `password0`: with the number everyone puts behind it.
+        let end = small.lastIndex { !"!0123456789".utf8.contains($0) } ?? -1
+        let number = small[(end + 1)...].filter { $0 != UInt8(ascii: "!") }
+        return end >= 3 && defaults.contains(Array(small[...end]))
+            && (number.count <= 1 || Array("123456789".utf8).starts(with: number))
     }
 
     private static let tests = NameWords.set(
@@ -79,7 +86,7 @@ extension SecretSurroundings {
 
     private static let descriptions = NameWords.set(
         "random string alphanumeric placeholder replace replaceme changeme fake dummy sample "
-            + "example insert here goes yours")
+            + "example insert here goes yours mock ignored fixture disposable")
 
     /// `long-and-random-string`, `fake-token-5f2a9c`: tells what belongs there or that it is none.
     private static func isDescription(_ value: Value) -> Bool {
@@ -90,6 +97,19 @@ extension SecretSurroundings {
         }
         return !value.contains(where: ASCIISet.decimal.contains)
             && NameWords(value).holds(any: descriptions) && holdsOnlyNames(value)
+    }
+
+    private static let owners = NameWords.set("your mock fake dummy example sample")
+
+    /// `your-smtp-password`, `mock-key` in a text of any length: small letters only.
+    private static func isPlaceOfOwn(_ value: Value) -> Bool {
+        let words = value.split { "-_".utf8.contains($0) }
+        guard words.count >= 2,
+            value.allSatisfy({ ASCIISet.lowercase.contains($0) || "-_".utf8.contains($0) })
+        else { return false }
+        // `change-me-in-production`
+        return words[0].elementsEqual("change".utf8) && words[1].elementsEqual("me".utf8)
+            || NameWords(words[0]).holds(any: owners) && NameWords(value).speakOfCredential
     }
 
     /// A salt lies next to the hash and is no secret.

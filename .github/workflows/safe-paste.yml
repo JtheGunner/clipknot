@@ -1,0 +1,32 @@
+name: Safe paste
+
+# Tests the feature branch before there is a pull request. GitHub-hosted runners only, see
+# docs/ci-runner.md. To be removed when the branch is merged: ci.yml covers main and pull requests.
+on:
+  push:
+    branches: ["claude/optimistic-ramanujan-qngy7p"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: safe-paste-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the portable engine
+        run: swift test --package-path portable
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: swift build
+      - name: Test
+        run: ./scripts/test.sh

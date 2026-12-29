@@ -21,7 +21,10 @@ extension SecretDetector {
         private func holds(_ literal: String) -> Bool {
             bytes.withUnsafeBytes { text in
                 Array(literal.utf8).withUnsafeBytes { wanted in
-                    memmem(text.baseAddress, text.count, wanted.baseAddress, wanted.count) != nil
+                    guard let start = text.baseAddress, let needle = wanted.baseAddress else {
+                        return wanted.isEmpty
+                    }
+                    return memmem(start, text.count, needle, wanted.count) != nil
                 }
             }
         }

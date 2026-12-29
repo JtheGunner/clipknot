@@ -144,7 +144,7 @@ public struct SnippetAnonymizer: Sendable {
 
     /// The whole match, except that a plausible `NAME=` before a high-entropy value is kept.
     /// Every doubtful case redacts the whole match, so no part of a secret can stay readable.
-    private static func redactedRange(of match: SecretMatch, in text: String)
+    static func redactedRange(of match: SecretMatch, in text: String)
         -> Range<String.Index>
     {
         guard match.kind == .highEntropyToken else { return match.range }

@@ -7,3 +7,5 @@ build/
 *.xcodeproj
 .worktrees/
 eval/local/
+portable/.build/
+.claude/

@@ -3,7 +3,7 @@
   "properties": {
     "policy": {
       "title": "Safe paste policy",
-      "description": "The whole policy file as one text, see docs/safe-paste-teams.md. The same file works for ClipKnot on macOS and Windows.",
+      "description": "The whole policy file as one text, see docs/safe-paste-teams.md. The same file works for ClipKnot on macOS.",
       "type": "string"
     }
   }

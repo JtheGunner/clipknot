@@ -1,7 +1,7 @@
 import Foundation
 
 /// The secrets that left as placeholders, so an answer can get them back. A plain value: whoever
-/// owns it decides where it is kept (Keychain, DPAPI, the memory of a browser).
+/// owns it decides where it is kept (Keychain, the memory of a browser).
 public struct SafePasteVault: Sendable, Codable, Equatable {
     public struct Entry: Sendable, Codable, Equatable {
         public let placeholder: SafePastePlaceholder

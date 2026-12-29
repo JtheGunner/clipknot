@@ -45,7 +45,7 @@ Only `version` is required. A field that is absent keeps the built-in behaviour.
 | `enabled` | Whether safe paste is on (default: on) |
 | `locked` | The user cannot switch it off or loosen anything (default: not locked) |
 | `targets` | `protect` or `allow` per target: `ai-chat`, `terminal`, `editor`, `login`, `other`; `paste` for an ordinary clip, `pasteAnswer` for an answer copied from an AI chat |
-| `extraTargets` | Places the built-in list does not know, or knows as something else: one of `app` (bundle identifier or name of the `.exe`), `host` (with everything below it, optionally with a port) or `process`, and a `class` |
+| `extraTargets` | Places the built-in list does not know, or knows as something else: one of `app` (bundle identifier), `host` (with everything below it, optionally with a port) or `process`, and a `class` |
 | `exempt` | Apps and hosts in which nothing is replaced. An exempt terminal stays exempt when an AI agent runs in it |
 | `patterns` | Your own secrets, such as customer numbers. The label becomes part of the placeholder, so the AI provider sees it |
 | `allowedValues` | SHA-256 of values that are no secrets, such as the key of a public test system. Never list a real secret: the hash of a short password can be guessed |
@@ -72,7 +72,6 @@ only reported, so look at the warnings once after each change: `"lockd": true` l
 | Where | File | Notes |
 | --- | --- | --- |
 | macOS | `/Library/Application Support/ClipKnot/safe-paste-policy.json` | Install it as a package or by script with Jamf, Kandji, Intune or Munki. Owner `root:wheel`, file `0644`, folder `0755` |
-| Windows | `%ProgramData%\ClipKnot\safe-paste-policy.json` | Install it with Intune or a group policy. Users may create files under `%ProgramData%`, so create the folder first and let only administrators write to it |
 | Browser | `chrome.storage.managed` | The same JSON as the value `policy`, set for the ID of the extension |
 
 ```bash
@@ -98,8 +97,7 @@ file is the same on all three:
 { "type": "object", "properties": { "policy": { "type": "string" } } }
 ```
 
-In Chrome and Edge it is set as `3rdparty` → `extensions` → *extension ID* → `policy`, on Windows
-under `Software\Policies\Google\Chrome\3rdparty\extensions\<extension ID>\policy`.
+In Chrome and Edge it is set as `3rdparty` → `extensions` → *extension ID* → `policy`.
 
 ## What counts as an AI chat
 

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The engine behind one JSON request and one JSON answer, for the hosts that are not written in
-/// Swift: the browser extension, the Windows guard and the test harness. One object per line.
+/// Swift: the browser extension and the test harness. One object per line.
 ///
 /// `protect`, `restore`, `load`, `export`, `import`, `forget`, and for all sessions together
 /// `configure`, `classify`, `audit`, `report`. Sessions do not see each other.

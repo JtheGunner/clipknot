@@ -9,13 +9,12 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: safe-paste-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   portable:
     runs-on: ubuntu-latest
+    concurrency:
+      group: safe-paste-portable-${{ github.ref }}
+      cancel-in-progress: true
     container: swift:6.1-noble
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +23,10 @@ jobs:
 
   macos:
     runs-on: macos-15
+    # A run that has a Mac finishes: they are scarce, and a newer push would start all over.
+    concurrency:
+      group: safe-paste-macos-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4

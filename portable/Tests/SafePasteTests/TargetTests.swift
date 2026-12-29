@@ -27,7 +27,9 @@ import Testing
         "http://llm.local/", "https://something.ai/chat/12", "http://localhost:11434/",
         "https://app.devin.ai/sessions/12", "https://jules.google.com/session/12",
         "https://replit.com/@someone/login", "https://chatgpt.com/g/login",
-        "view-source:https://claude.ai/", "https:\\\\claude.ai\\new",
+        "view-source:https://claude.ai/", "blob:https://claude.ai/1b2c", "https://claude%2eai/new",
+        "https://ｃｌａｕｄｅ.ai/", "https://claude。ai/", "https://github.com/./x/../copilot",
+        "https://github.com/%63opilot", "https:\\\\claude.ai\\new",
     ])
     func protectsAITools(_ url: String) {
         #expect(page(url) == .aiChat)
@@ -132,6 +134,11 @@ import Testing
         #expect(app("com.macpaw.site.Gemini2") == .other)
         #expect(app("com.example.app") == .other)
         #expect(app("com.apple.mail", title: "Claude") == .other)
+    }
+
+    @Test func readsTheTitleOfAFile() {
+        #expect(page("file:///srv/ui.html", title: "Rename a branch | Open WebUI") == .aiChat)
+        #expect(page("file:///srv/report.html", title: "Report") == .other)
     }
 
     @Test func namesTheTool() {

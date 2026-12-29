@@ -2,7 +2,7 @@
 import PackageDescription
 
 // Builds the part of ClipKnotCore that needs no macOS framework, from the same source files as the
-// app, for Linux, Windows and WebAssembly. `Sources/ClipKnotCore` is a symbolic link.
+// app, for Linux and WebAssembly. `Sources/ClipKnotCore` is a symbolic link.
 let package = Package(
     name: "ClipKnotPortable",
     products: [

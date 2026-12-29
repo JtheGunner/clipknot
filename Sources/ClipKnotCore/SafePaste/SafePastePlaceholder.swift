@@ -34,79 +34,151 @@ public struct SafePastePlaceholder: Sendable, Equatable, Hashable, Codable {
     struct Occurrence {
         let placeholder: SafePastePlaceholder
         let range: Range<String.Index>
+        /// The same as UTF-8 offsets.
+        let bytes: Range<Int>
         /// The letter, digit or `_` that touches it on each side, if any. `CK_…_K7QXR_OLD` is not
         /// the placeholder but a name made from it.
         let gluedBefore: Unicode.Scalar?
         let gluedAfter: Unicode.Scalar?
     }
 
-    private static let separator = #"(?:\\{0,4}_|-|%5[Ff])"#
-    private static let pattern = try! NSRegularExpression(
-        pattern: "(?i)CK" + separator + "([A-Z][A-Z0-9]{0,31}(?:" + separator
-            + "[A-Z0-9]{1,32}){0,7}?)" + separator + #"(\d{1,6})"# + separator + "(["
-            + String(tagAlphabet) + "]{5})")
-    private static let separators = try! NSRegularExpression(pattern: separator)
-
     /// The placeholders in `text`, in order. Text in front of a placeholder can read as the start of
     /// one, as in `CK-notes-CK_SECRET_1_K7QXR`, so a reading that `isKnown` refuses is dropped in
     /// favour of one that starts later in it.
+    ///
+    /// Read by bytes: what follows a placeholder, such as a combining mark, may join its last letter
+    /// to one character, and it has to be found all the same.
     static func occurrences(in text: String, isKnown: (Self) -> Bool) -> [Occurrence] {
-        guard mayHoldPlaceholder(text) else { return [] }
-        let scalars = text.unicodeScalars
-        var result: [Occurrence] = []
-        var cursor = text.startIndex
-        while let match = pattern.firstMatch(in: text, range: NSRange(cursor..., in: text)),
-            let found = occurrence(match, in: text, scalars: scalars)
-        {
-            if isKnown(found.placeholder) {
-                result.append(found)
-                cursor = found.range.upperBound
+        var text = text
+        return text.withUTF8 { bytes in
+            var found: [(placeholder: Self, range: Range<Int>)] = []
+            var cursor = 0
+            while let start = nextStart(in: bytes, from: cursor) {
+                guard let reading = reading(in: bytes, at: start) else {
+                    cursor = start + 1
+                    continue
+                }
+                if !isKnown(reading.placeholder) {
+                    var inner = start + 1
+                    while let next = nextStart(in: bytes, from: inner),
+                        next < reading.range.upperBound
+                    {
+                        if let nested = Self.reading(in: bytes, at: next),
+                            nested.range.upperBound <= reading.range.upperBound
+                        {
+                            break
+                        }
+                        inner = next + 1
+                    }
+                    if let next = nextStart(in: bytes, from: inner),
+                        next < reading.range.upperBound
+                    {
+                        cursor = next
+                        continue
+                    }
+                }
+                found.append(reading)
+                cursor = reading.range.upperBound
+            }
+            return found
+        }.map { found in
+            let start = text.utf8.index(text.startIndex, offsetBy: found.range.lowerBound)
+            let end = text.utf8.index(start, offsetBy: found.range.count)
+            return Occurrence(
+                placeholder: found.placeholder, range: start..<end, bytes: found.range,
+                gluedBefore: glue(before: start, in: text.unicodeScalars),
+                gluedAfter: glue(after: end, in: text.unicodeScalars))
+        }
+    }
+
+    private typealias Bytes = UnsafeBufferPointer<UInt8>
+
+    private static func nextStart(in bytes: Bytes, from start: Int) -> Int? {
+        var index = start
+        while index + 1 < bytes.count {
+            if bytes[index] | 0x20 == UInt8(ascii: "c"), bytes[index + 1] | 0x20 == UInt8(ascii: "k")
+            {
+                return index
+            }
+            index += 1
+        }
+        return nil
+    }
+
+    /// `CK`, up to eight words, a number of up to six digits and the tag, with a separator between.
+    private static func reading(in bytes: Bytes, at start: Int) -> (
+        placeholder: Self, range: Range<Int>
+    )? {
+        var words: [String] = []
+        var position = start + 2
+        while words.count <= 8, let begin = separatorEnd(in: bytes, at: position) {
+            var end = begin
+            while end < bytes.count, end - begin <= 32, isWord(bytes[end]) { end += 1 }
+            let word = bytes[begin..<end]
+            guard (1...32).contains(word.count) else { return nil }
+            if !words.isEmpty, word.count <= 6, word.allSatisfy({ (0x30...0x39).contains($0) }),
+                let tagStart = separatorEnd(in: bytes, at: end), tagStart + tagLength <= bytes.count
+            {
+                let tag = String(
+                    decoding: bytes[tagStart..<tagStart + tagLength], as: UTF8.self
+                ).uppercased()
+                if tag.utf8.allSatisfy(tagBytes.contains) {
+                    let number = word.reduce(0) { $0 * 10 + Int($1 - 0x30) }
+                    return (
+                        Self(label: words.joined(separator: "_"), number: number, tag: tag),
+                        start..<tagStart + tagLength
+                    )
+                }
+            }
+            if words.isEmpty, (0x30...0x39).contains(word[word.startIndex]) { return nil }
+            words.append(String(decoding: word, as: UTF8.self).uppercased())
+            position = end
+        }
+        return nil
+    }
+
+    private static let tagBytes = Set(String(tagAlphabet).utf8)
+
+    private static func isWord(_ byte: UInt8) -> Bool {
+        (0x30...0x39).contains(byte) || (0x61...0x7A).contains(byte | 0x20)
+    }
+
+    /// Where a separator that starts at `start` ends: `_`, escaped or not, `-` or `%5F`.
+    private static func separatorEnd(in bytes: Bytes, at start: Int) -> Int? {
+        guard start < bytes.count else { return nil }
+        if bytes[start] == UInt8(ascii: "-") { return start + 1 }
+        if bytes[start] == UInt8(ascii: "%") {
+            return start + 2 < bytes.count && bytes[start + 1] == UInt8(ascii: "5")
+                && bytes[start + 2] | 0x20 == UInt8(ascii: "f") ? start + 3 : nil
+        }
+        var index = start
+        while index < bytes.count, index - start < 4, bytes[index] == UInt8(ascii: "\\") {
+            index += 1
+        }
+        return index < bytes.count && bytes[index] == UInt8(ascii: "_") ? index + 1 : nil
+    }
+
+    /// Every stretch of five letters in a text that could be a tag, packed into a number, so a new
+    /// tag can avoid them all.
+    static func possibleTags(in text: String) -> Set<UInt64> {
+        var result: Set<UInt64> = []
+        var window: UInt64 = 0
+        var length = 0
+        for byte in text.utf8 {
+            let upper = (0x61...0x7A).contains(byte) ? byte & 0xDF : byte
+            guard tagBytes.contains(upper) else {
+                length = 0
                 continue
             }
-            let inner = NSRange(
-                scalars.index(found.range.lowerBound, offsetBy: 2)..<found.range.upperBound,
-                in: text)
-            if let match = pattern.firstMatch(in: text, range: inner),
-                let nested = occurrence(match, in: text, scalars: scalars)
-            {
-                cursor = nested.range.lowerBound
-            } else {
-                result.append(found)
-                cursor = found.range.upperBound
-            }
+            window = (window << 8 | UInt64(upper)) & 0xFF_FFFF_FFFF
+            length += 1
+            if length >= tagLength { result.insert(window) }
         }
         return result
     }
 
-    private static func occurrence(
-        _ match: NSTextCheckingResult, in text: String, scalars: String.UnicodeScalarView
-    ) -> Occurrence? {
-        guard let range = Range(match.range, in: text),
-            let label = Range(match.range(at: 1), in: text),
-            let digits = Range(match.range(at: 2), in: text), let number = Int(text[digits]),
-            let tag = Range(match.range(at: 3), in: text)
-        else { return nil }
-        let name = String(text[label])
-        return Occurrence(
-            placeholder: SafePastePlaceholder(
-                label: separators.stringByReplacingMatches(
-                    in: name, range: NSRange(name.startIndex..., in: name), withTemplate: "_"
-                ).uppercased(),
-                number: number, tag: text[tag].uppercased()),
-            range: range,
-            gluedBefore: glue(before: range.lowerBound, in: scalars),
-            gluedAfter: glue(after: range.upperBound, in: scalars))
-    }
-
-    /// Most text holds no `CK` at all; the pattern is not run on it.
-    private static func mayHoldPlaceholder(_ text: String) -> Bool {
-        var previousWasC = false
-        for byte in text.utf8 {
-            let lower = byte | 0x20
-            if previousWasC, lower == UInt8(ascii: "k") { return true }
-            previousWasC = lower == UInt8(ascii: "c")
-        }
-        return false
+    static func packed(_ tag: String) -> UInt64 {
+        tag.utf8.reduce(0) { $0 << 8 | UInt64($1) }
     }
 
     static func glue(before index: String.Index, in scalars: String.UnicodeScalarView)

@@ -123,4 +123,38 @@ private enum Sample {
         #expect(vault.isEmpty)
         #expect(engine.protect(Sample.github2, vault: &vault).placeholders[0].number == 2)
     }
+
+    @Test func aHostIsKnownWhereASecretWasSentToIt() {
+        var vault = SafePasteVault()
+        let text = """
+            curl -H "Authorization: Bearer \(Sample.github)" https://api.corp.io/v1
+            DOCS=https://docs.other.io/
+            """
+        let name = engine.protect(text, vault: &vault).placeholders[0].text
+        #expect(engine.restore("https://api.corp.io/?k=\(name)", vault: vault).restored == 1)
+        #expect(engine.restore("https://docs.other.io/?k=\(name)", vault: vault).restored == 0)
+    }
+
+    @Test func aTokenSignsInAtItsProviderAndNowhereElse() {
+        var vault = SafePasteVault()
+        let name = engine.protect(Sample.github, vault: &vault).text
+        #expect(engine.restore("https://x:\(name)@github.com/a/b", vault: vault).restored == 1)
+        #expect(engine.restore("https://github.com/a/b/x?k=\(name)", vault: vault).restored == 0)
+        #expect(engine.restore("https://x:\(name)@evil.io/a", vault: vault).restored == 0)
+    }
+
+    @Test func aRefusedTextLeavesTheVaultAsItWas() {
+        var vault = SafePasteVault()
+        let text = (0...SafePasteVault.maximumEntries)
+            .map { "ghp" + "_" + String(format: "%036dX", $0 * 7_919) }.joined(separator: "\n")
+        #expect(engine.protect(text, vault: &vault).isBlocked)
+        #expect(vault == SafePasteVault())
+    }
+
+    @Test func refusesAVaultWithNumbersNoPlaceholderCanHold() {
+        let stored = Data(#"{"entries":[],"hosts":[],"counters":{"SECRET":9223372036854775807}}"#.utf8)
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(SafePasteVault.self, from: stored)
+        }
+    }
 }

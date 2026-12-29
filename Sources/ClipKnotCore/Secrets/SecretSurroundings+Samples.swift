@@ -48,7 +48,7 @@ extension SecretSurroundings {
     private static let defaults = Set(
         ("root admin password 1234 12345 123456 12345678 123456789 test secret changeme changeit "
             + "postgres mysql guest user example foobar dummy default toor letmein qwerty hunter2 1q2w3e "
-            + "admin123 password123 secret123 test123 password1 passw0rd p@ssw0rd 1q2w3e4r demo")
+            + "admin123 password123 secret123 test123 password1 passw0rd p@ssw0rd p@ssword 1q2w3e4r 1qaz2wsx 123qwe qwe123 qwe123qwe demo")
             .split(separator: " ").map { Array($0.utf8) })
 
     /// What images and tutorials use before someone sets a password.

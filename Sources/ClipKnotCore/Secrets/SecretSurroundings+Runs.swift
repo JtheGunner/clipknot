@@ -213,7 +213,7 @@ extension SecretSurroundings {
                 && number.allSatisfy(ASCIISet.hex.contains)
         }
         return Self.constraints.contains {
-            run.starts(with: $0) && run.dropFirst($0.count).count == 16
+            run.starts(with: $0) && 16...40 ~= run.dropFirst($0.count).count
                 && run.dropFirst($0.count).allSatisfy(ASCIISet.hex.contains)
         }
     }

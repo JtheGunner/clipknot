@@ -6,6 +6,8 @@ extension SecretSurroundings {
         guard !value.isEmpty, value.count <= 256 else { return false }
         if isNextEntry(range) || isNameOfUser(range) || isBehindVerb(range)
             || isVariableOfShell(range) || isMarkedName(value) || isFileName(value)
+            || isNumber(value) || isNameAgain(range) || isMemberOfObject(value)
+            || isCommand(range) || isLabel(range)
             || isProofOfDomain(range) || isRequirement(value) || isPlaceInList(range)
             || isOtherSetting(range) || isStartOfRecord(value) || isBehindKeyType(range)
             || isPlaceOfRecord(value)
@@ -83,14 +85,17 @@ extension SecretSurroundings {
     private static let fileEndings = [
         ".key", ".txt", ".json", ".pem", ".crt", ".cer", ".yaml", ".yml", ".conf", ".cfg", ".ini",
         ".toml", ".env", ".pub", ".gpg", ".asc", ".enc", ".zip", ".png", ".svg", ".html", ".xml",
-        ".pfx", ".p12", ".jks", ".csv", ".log", ".md", ".sh", ".ts", ".js", ".py", ".go",
+        ".exe", ".msi", ".dmg", ".tar", ".tgz", ".gz", ".nupkg", ".sha512", ".sha256", ".pfx",
+        ".p12", ".jks", ".csv", ".log", ".md", ".sh", ".ts", ".js", ".py", ".go",
     ]
     .map { Array($0.utf8) }
 
     /// `c:\\run\\aes.key`, `Data.Key.RSA.Encrypted.txt`: where the credential lies.
     private func isFileName(_ value: Value) -> Bool {
-        guard value.count > 5, value.count <= 200,
-            let end = Self.fileEndings.first(where: { value.suffix($0.count).elementsEqual($0) })
+        guard value.count > 5, value.count <= 200 else { return false }
+        // `icon.png?v8`
+        let value = value.prefix { $0 != UInt8(ascii: "?") }
+        guard let end = Self.fileEndings.first(where: { value.suffix($0.count).elementsEqual($0) })
         else { return false }
         let name = value.dropLast(end.count)
         return name.allSatisfy { ASCIISet.dotted.contains($0) || "/\\:~".utf8.contains($0) }
@@ -125,6 +130,75 @@ extension SecretSurroundings {
             }
     }
 
+    /// `1.25e-07`
+    private func isNumber(_ value: Value) -> Bool {
+        let digits = value.first.map { "+-".utf8.contains($0) } ?? false ? value.dropFirst() : value
+        guard let first = digits.first, ASCIISet.decimal.contains(first), digits.count <= 32 else {
+            return false
+        }
+        let whole = digits.drop(while: ASCIISet.decimal.contains)
+        let rest =
+            whole.first == UInt8(ascii: ".")
+            ? whole.dropFirst().drop(while: ASCIISet.decimal.contains) : whole
+        if rest.isEmpty { return !whole.isEmpty }
+        guard rest.first.map({ $0 | 0x20 }) == UInt8(ascii: "e") else { return false }
+        let power = rest.dropFirst()
+        let exponent =
+            power.first.map { "+-".utf8.contains($0) } ?? false ? power.dropFirst() : power
+        // `12345678e9` may be the start of a hash.
+        return 1...3 ~= exponent.count && exponent.allSatisfy(ASCIISet.decimal.contains)
+            && (exponent.count < power.count || whole.count > rest.count)
+    }
+
+    /// `KEYSTORE_PASSWORD="KeystorePassword1"`: the name again, with at most a small number.
+    private func isNameAgain(_ range: Range<Int>) -> Bool {
+        let value = bytes[range]
+        guard value.count >= 8, value.count <= 48 else { return false }
+        let word = value.reversed().drop { ASCIISet.decimal.contains($0) || $0 == 0x21 }.reversed()
+        guard value.count - word.count <= 3 else { return false }
+        let plain = word.filter { !"_-".utf8.contains($0) }.map {
+            (0x41...0x5A).contains($0) ? $0 | 0x20 : $0
+        }
+        return plain.count >= 8 && plain == plainName(before: range.lowerBound)
+    }
+
+    /// `$wpdb->dbpassword`
+    private func isMemberOfObject(_ value: Value) -> Bool {
+        guard value.first == UInt8(ascii: "$"), Self.holds(value, [Array("->".utf8)]) else {
+            return false
+        }
+        let name = value.dropFirst()
+        return name.first.map(ASCIISet.letters.contains) ?? false
+            && name.allSatisfy { ASCIISet.word.contains($0) || "->".utf8.contains($0) }
+    }
+
+    /// `$password = Read-Host "Password"`: a command of PowerShell and its arguments.
+    private func isCommand(_ range: Range<Int>) -> Bool {
+        let parts = bytes[range].split(separator: UInt8(ascii: "-"))
+        guard parts.count == 2, byte(at: range.upperBound) == 0x20,
+            byte(at: range.upperBound + 1).map({ "\"'-$(".utf8.contains($0) }) ?? false
+        else { return false }
+        return parts.allSatisfy { part in
+            part.allSatisfy(ASCIISet.letters.contains) && part.count > 2
+                && (0x41...0x5A).contains(part[part.startIndex]) && Self.isCodeName(part)
+        }
+    }
+
+    /// `"settings.messenger.password": "Palavra-passe"`: what a program shows next to a field.
+    private func isLabel(_ range: Range<Int>) -> Bool {
+        guard range.lowerBound > 4, bytes[range.lowerBound - 1] == UInt8(ascii: "\""),
+            byte(at: range.upperBound) == UInt8(ascii: "\""),
+            bytes[range].allSatisfy({
+                $0 >= 0x80 || ASCIISet.letters.contains($0) || "-' ".utf8.contains($0)
+            })
+        else { return false }
+        var end = range.lowerBound - 1
+        while end > 0, range.lowerBound - end < 5, " :".utf8.contains(bytes[end - 1]) { end -= 1 }
+        guard end > 0, bytes[end - 1] == UInt8(ascii: "\"") else { return false }
+        let name = bytes[..<(end - 1)].suffix(96).reversed().prefix { ASCIISet.dotted.contains($0) }
+        return name.filter { $0 == UInt8(ascii: ".") }.count >= 2
+    }
+
     private static let proofs = ["verification", "verify=", "-code:"].map { Array($0.utf8) }
 
     /// `google-site-verification=…` in the records of a domain, where everyone can read it.
@@ -149,7 +223,7 @@ extension SecretSurroundings {
     /// `mlflow[auth]>=3.16.0`: a package and the versions that will do.
     private func isRequirement(_ value: Value) -> Bool {
         guard let sign = value.firstIndex(where: { "<>=~!".utf8.contains($0) }),
-            sign > value.startIndex, value.count <= 80
+            value.count <= 80
         else { return false }
         let version = value[sign...].drop { "<>=~!".utf8.contains($0) }
         guard version.startIndex - sign == 2, let first = version.first,
@@ -195,10 +269,11 @@ extension SecretSurroundings {
 
     /// `3:a.shiftKey?2:4`, cut out of a longer choice.
     private func isChoice(_ value: Value) -> Bool {
-        guard value.contains(UInt8(ascii: "?")), value.contains(UInt8(ascii: ":")),
-            value.contains(UInt8(ascii: ".")), value.count <= 60
+        guard value.contains(UInt8(ascii: ":")), value.count <= 60,
+            value.contains(UInt8(ascii: "?")) && value.contains(UInt8(ascii: "."))
+                || value.filter({ $0 == UInt8(ascii: ".") }).count > 1
         else { return false }
-        return value.allSatisfy { ASCIISet.word.contains($0) || "?:.!=()".utf8.contains($0) }
+        return value.allSatisfy { ASCIISet.word.contains($0) || "?:.!=()+".utf8.contains($0) }
             && Self.parts(value).contains { $0.count > 3 && Self.isCodeName($0) }
     }
 
@@ -273,7 +348,7 @@ extension SecretSurroundings {
     }
 
     private static let marks = [
-        "){", ")return", "}{", "?o.", "=function", "=>", "&&", "||", "===", "!==",
+        "){", ")return", "}{", "?o.", "=function", "=>", "{content:", "&&", "||", "===", "!==",
     ]
     .map { Array($0.utf8) }
 
@@ -282,6 +357,9 @@ extension SecretSurroundings {
         guard value.count <= 100 else { return false }
         if value.starts(with: "this.".utf8) || value.starts(with: "self.".utf8) {
             return value.allSatisfy { ASCIISet.word.contains($0) || $0 == UInt8(ascii: ".") }
+        }
+        if value.first == UInt8(ascii: "~"), value.contains(UInt8(ascii: ".")) {
+            return Self.holdsOnlyNames(value)
         }
         if value.starts(with: ":$".utf8) { return Self.holdsOnlyNames(value.dropFirst(2)) }
         if Self.holds(value, Self.marks), value.contains(where: ASCIISet.letters.contains),

@@ -187,10 +187,22 @@ struct SecretDetectorTableTests {
         }
     }
 
-    @Test func keepsAPasswordThatNamesOne() {
-        let password = "Pass" + "wort12"
-        let found = detector.detect(in: "Das Passwort ist \(password), danke")
-        #expect(found.count == 1)
+    /// The examples of docs/secret-detection.md: `#` stands for the word, which names a credential.
+    @Test(arguments: [
+        ("pw: #12", true), ("pw: #12, danke", true), ("Das Passwort ist #12", true),
+        ("Das Passwort ist #12, danke", true), ("pw: #1", true), ("pw: #1, danke", false),
+        ("Passwort: #12", true), ("Passwort: #12, danke", true), ("Passwort: #1!", true),
+        ("Passwort: #", false),
+    ])
+    func judgesAPasswordThatNamesOne(form: String, isFound: Bool) {
+        let text = form.replacingOccurrences(of: "#", with: "Pass" + "wort")
+        #expect(detector.detect(in: text).count == (isFound ? 1 : 0))
+    }
+
+    @Test func leavesOutTheNameAgainInAFileOfCode() {
+        let line = "let password = \"Pass" + "word12\""
+        #expect(detector.detect(in: source(with: [line])).isEmpty)
+        #expect(detector.detect(in: line).count == 1)
     }
 
     /// The same places with the name of a variable.

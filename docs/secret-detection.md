@@ -47,8 +47,8 @@ to look like a password or key.
 | A value no word announces; a password named before in the same short text is enough | `try Ab3xyz9q instead` | nothing says that it is a credential |
 | A short password behind `login` | `login: River61!` | it may be the name of the user |
 | A password of plain letters that could be a word or a name in code | `Passwort: Sommerregen` | reads like prose; letters no language spells count from 8 on |
-| A password without quotes that reads as code, as it holds brackets or words joined by a `.`, when `,`, `;` or `)` follows it | `password: Hallo.Welt!, please keep it`, `password: Geheim[Welt7], …` | at the end of the line, in quotes, or with a digit and no mark but the `.`: `password: tiger.Regen12, …` |
-| A password that names a credential itself, when `,`, `;` or `)` follows it or the text uses it again | `Passwort: Passwort12, …`, `password: refreshToken2, …` | at the end of the line |
+| A password without quotes that reads as code, as it holds brackets or words joined by a `.`, when `,`, `;` or `)` follows it | `password: Hallo.Welt!, please keep it`, `password: Geheim[Welt7], …` | at the end of the line, in quotes, or with a number of two to four digits at its end and no mark but the `.`: `password: tiger.Regen12, …` |
+| A password that names a credential itself, in several words or with a single digit, when `,`, `;` or `)` follows it or the text uses it again | `password: refreshToken2, …`, `pw: Passwort1, …` | at the end of the line |
 | The answer to a question that is not on one of the next three lines | | it may answer something else |
 
 ## Long texts and source files
@@ -59,6 +59,7 @@ characters that are no secret, and of passwords somebody made up for an example.
 | Not reported | Example | Recognised instead |
 | --- | --- | --- |
 | A weak or made-up password in source code or a manual, even if it is a real one | `let password = "welcome123"` | a password that looks generated; the same line in a short text |
+| A value that only repeats the name in front of it, with up to three digits or `!` behind it | `password: Password123` | in a shorter text; behind another label |
 | A random run that no word around it calls a credential | `open("<id>")` | with such a word on its line or the line before |
 | A random run without a name that stands in the text three times or more | an ID each entry repeats | behind the name of a credential, however often: `ENCRYPTION_KEY=<value>` |
 | Four or more random values under the same name, if that does not speak of a credential | `"vector": "<value>"` | behind the name of a credential |

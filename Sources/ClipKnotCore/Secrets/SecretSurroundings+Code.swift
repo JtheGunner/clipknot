@@ -6,7 +6,7 @@ extension SecretSurroundings {
         guard !value.isEmpty, value.count <= 256 else { return false }
         if isNextEntry(range) || isNameOfUser(range) || isBehindVerb(range)
             || isVariableOfShell(range) || isMarkedName(value) || isFileName(value)
-            || isNumber(value) || isNameAgain(range) || isMemberOfObject(value)
+            || isNumber(value) || isNameAgain(range, in: document) || isMemberOfObject(value)
             || isCommand(range) || isLabel(range) || isScript(range) || isBudget(range)
             || isProofOfDomain(range) || isRequirement(value)
             || isOtherSetting(range) || isStartOfRecord(value) || isBehindKeyType(range)
@@ -152,7 +152,8 @@ extension SecretSurroundings {
     }
 
     /// `KEYSTORE_PASSWORD="KeystorePassword1"`: the name again, with at most a small number.
-    private func isNameAgain(_ range: Range<Int>) -> Bool {
+    /// `Passwort: Passwort12` in a note is a password all the same.
+    private func isNameAgain(_ range: Range<Int>, in document: SecretDocument) -> Bool {
         let value = bytes[range]
         guard value.count >= 8, value.count <= 48 else { return false }
         let word = value.reversed().drop { ASCIISet.decimal.contains($0) || $0 == 0x21 }.reversed()
@@ -165,6 +166,9 @@ extension SecretSurroundings {
         guard plain.count >= 8 else { return false }
         // `APEX_LISTENER_PASSWORD="ApexPassword1"` leaves a word out.
         let words = NameWords(value.prefix(word.count))
+        if words.count == 1, word.count < value.count, !document.isLong, !document.isCode {
+            return false
+        }
         return plain == plainName(before: range.lowerBound)
             || words.count > 1 && words.speakOfCredential
                 && words.areAll(in: name(before: range.lowerBound))

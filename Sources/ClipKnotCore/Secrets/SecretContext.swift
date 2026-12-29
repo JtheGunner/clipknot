@@ -94,8 +94,24 @@ struct SecretContext {
     /// Whether the line in front of the run or behind it holds another long one, as in an encoded
     /// file or key that is wrapped: `…ab\n…cd`, `'…ab' .` and `'…cd'`.
     private func isPartOfBlock(_ range: Range<Int>) -> Bool {
+        if Self.isListOfKeys(range, in: bytes) { return false }
         guard range.count >= 40 else { return hasNeighbour(before: range, minimum: 56) }
         return hasNeighbour(before: range, minimum: 40) || hasNeighbour(behind: range, minimum: 40)
+    }
+
+    /// Whether the run and the lines next to it are keys someone wrote below each other. Wrapped
+    /// Base64 of that length holds a `+` or `/` in nearly every pair of lines, a dump only
+    /// hexadecimal digits.
+    static func isListOfKeys(_ range: Range<Int>, in bytes: UnsafeBufferPointer<UInt8>) -> Bool {
+        guard range.count <= 128 else { return false }
+        let reach = max(0, range.lowerBound - 160)..<min(bytes.count, range.upperBound + 160)
+        // Each stands alone on its line.
+        guard range.lowerBound == 0 || bytes[range.lowerBound - 1] == 0x0A,
+            range.upperBound == bytes.count || "\r\n".utf8.contains(bytes[range.upperBound])
+        else { return false }
+        return !bytes[reach].contains { "+/=".utf8.contains($0) }
+            && !bytes[range].allSatisfy(ASCIISet.hex.contains)
+            && bytes[range].contains(where: ASCIISet.decimal.contains)
     }
 
     private static let blockGap = 24

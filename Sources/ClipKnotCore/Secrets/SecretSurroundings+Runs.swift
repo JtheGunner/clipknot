@@ -383,6 +383,7 @@ extension SecretSurroundings {
         {
             return true
         }
+        if SecretContext.isListOfKeys(start..<end, in: bytes) { return false }
         let isLong = end - start >= 40
         return hasLine(before: start, first: bytes[start], minimum: isLong ? 40 : 56)
             || isLong && !isNamed

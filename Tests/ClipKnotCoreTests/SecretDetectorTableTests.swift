@@ -102,6 +102,13 @@ struct SecretDetectorTableTests {
         #expect(detector.detect(in: text).count == 4)
     }
 
+    @Test(arguments: [32, 40, 48, 64])
+    func keepsKeysBelowEachOther(count: Int) {
+        let keys = (1...3).map { random(count, seed: $0) + "7" }
+        let text = keys.joined(separator: "\n")
+        #expect(detector.detect(in: text).map { String(text[$0.range]) } == keys)
+    }
+
     @Test(arguments: ["let x = \"", "x = \"", "var n=\""])
     func aVariableOfOneLetterIsNoPartOfAPublicKey(front: String) {
         #expect(!detector.detect(in: front + random(40, seed: 93) + "\"").isEmpty)

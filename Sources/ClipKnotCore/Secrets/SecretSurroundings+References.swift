@@ -15,6 +15,8 @@ extension SecretSurroundings {
         let value = bytes[range]
         let marks = ["...", "\u{2026}"].map { Array($0.utf8) }
         if marks.contains(where: { value.suffix($0.count).elementsEqual($0) }) { return true }
+        // `9078907....adg9087`
+        if Self.holds(value, [Array("....".utf8)]) { return true }
         return value.starts(with: "eyJ".utf8) && !value.contains(UInt8(ascii: "."))
             && marks.contains(where: bytes[range.upperBound...].starts)
     }
@@ -50,6 +52,15 @@ extension SecretSurroundings {
             let capitals = type.filter { (0x41...0x5A).contains($0) }.count
             return capitals >= 2 && type.allSatisfy(ASCIISet.letters.contains)
                 && " ,)\n\r".utf8.contains(next) && Self.holdsOnlyNames(type)
+        }
+        // `inertiaDeceleration:3400,` in packed code
+        if value.count <= 48, next == UInt8(ascii: ","),
+            let colon = value.firstIndex(of: UInt8(ascii: ":")), colon - value.startIndex > 5,
+            value.endIndex - colon > 1, value[(colon + 1)...].allSatisfy(ASCIISet.decimal.contains),
+            value[..<colon].allSatisfy(ASCIISet.letters.contains),
+            value[..<colon].contains(where: { $0 < 0x61 }), Self.isCodeName(value[..<colon])
+        {
+            return true
         }
         // `e.keyCode+32`
         if value.count <= 48, value.contains(UInt8(ascii: ".")) {

@@ -84,7 +84,9 @@ extension SecretSurroundings {
     private static func isDescription(_ value: Value) -> Bool {
         guard value.contains(where: { "-_ ".utf8.contains($0) }) else { return false }
         let first = NameWords(value.prefix { ASCIISet.letters.contains($0) })
-        if first.holds(any: tests) { return true }
+        if first.holds(any: tests) || NameWords(value).holds(any: tests) && isWeak(value) {
+            return true
+        }
         return !value.contains(where: ASCIISet.decimal.contains)
             && NameWords(value).holds(any: descriptions) && holdsOnlyNames(value)
     }
@@ -120,7 +122,9 @@ extension SecretSurroundings {
             || Self.holds(bytes[..<(range.lowerBound - front.count)].suffix(1_000), [front])
     }
 
-    private static let placesToFill = ["/T00000000/", "/REPLACE", "/YOUR", "<YOUR", "/XXX"].map {
+    private static let placesToFill = [
+        "-YOUR", "-xxx", "_YOUR", "/T00000000/", "/REPLACE", "/YOUR", "<YOUR", "/XXX",
+    ].map {
         Array($0.utf8)
     }
 
@@ -128,7 +132,7 @@ extension SecretSurroundings {
     /// not alone.
     func isDocumentedKey(_ range: Range<Int>, in document: SecretDocument) -> Bool {
         (document.isLong || document.isCode)
-            && (bytes[range].suffix(7).elementsEqual("EXAMPLE".utf8)
+            && (Self.isMarkedAsExample(bytes[range]) || Self.isRow(bytes[range])
                 || Self.holds(bytes[range], Self.placesToFill))
     }
 

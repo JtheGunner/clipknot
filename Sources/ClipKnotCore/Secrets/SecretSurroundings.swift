@@ -490,7 +490,8 @@ struct SecretSurroundings {
     private func isForeignWord(_ value: Value) -> Bool {
         let value = value.last == UInt8(ascii: ":") ? value.dropLast() : value
         let foreign = value.filter { $0 >= 0x80 }.count
-        if foreign * 2 > value.count, !value.contains(where: ASCIISet.decimal.contains) {
+        // A sentence may hold a small number: `6到20个字符`.
+        if foreign * 2 > value.count, value.filter(ASCIISet.decimal.contains).count <= 3 {
             return true
         }
         return foreign > 0

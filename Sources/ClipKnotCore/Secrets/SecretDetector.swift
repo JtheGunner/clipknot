@@ -295,7 +295,9 @@ public struct SecretDetector: Sendable {
             }
             if match.kind == .highEntropyToken {
                 // `#/components/schemas/…` is a place in the same document.
-                if $0[range].starts(with: "#/".utf8) { return true }
+                if $0[range].starts(with: "#/".utf8) || surroundings.isPublicPage(range) {
+                    return true
+                }
                 guard match.confidence == .medium else { return false }
                 if surroundings.isPublished(range) { return true }
             }

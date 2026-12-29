@@ -8,7 +8,7 @@ extension SecretSurroundings {
         if Self.isPrintedInSpecification(value) || isBadgeImage(range) || isAction(range) {
             return true
         }
-        if isUnfinished(value) { return true }
+        if isUnfinished(value) || isDrawing(value) || isNumberedType(value) { return true }
         if Self.isPasswordHash(value) || isTemplate(value) { return true }
         let name = plainName(before: range.lowerBound)
         if Self.identifiers.contains(name) { return true }
@@ -45,7 +45,7 @@ extension SecretSurroundings {
             + "sha512 md5 commit revision digest checksum integrity etag nonce state issuer "
             + "audience cursor fileid roletoassume xhubsignature passwordhash passwordhashed "
             + "hashedpassword tokenhash minisignkey publickey pubkey sshkey hostkey sitekey "
-            + "integritysha contenthash filehash")
+            + "integritysha contenthash filehash uses secure")
 
     private static let endings = [
         "id", "ids", "uuid", "guid", "arn", "signature", "fingerprint", "digest", "checksum",
@@ -73,6 +73,16 @@ extension SecretSurroundings {
     }
 
     // MARK: - Around the value
+
+    private static let publicPages = ["/blob/", "/tree/", "/commit/", "/shared_invite/"]
+        .map { Array($0.utf8) }
+
+    /// The address of a file or commit on a site that shows code, or an invitation.
+    func isPublicPage(_ range: Range<Int>) -> Bool {
+        let value = bytes[range]
+        return (value.starts(with: "http".utf8) || value.starts(with: "com/".utf8))
+            && Self.holds(value.prefix(200), Self.publicPages)
+    }
 
     private static let imageMarks = [".svg?", "/badge", "badge.", "shield"].map { Array($0.utf8) }
 
@@ -142,6 +152,32 @@ extension SecretSurroundings {
             && rest.allSatisfy(ASCIISet.letters.contains) && Self.isCodeName(rest)
     }
 
+    private static let pen = Set("MmLlHhVvCcSsQqTtAaZz0123456789.-, ".utf8)
+
+    /// `9v3H9v1h1v6H5v-6h1v-1H5V9c0-2.21`: the outline of an icon.
+    private func isDrawing(_ value: Value) -> Bool {
+        value.count >= 16 && value.allSatisfy(Self.pen.contains)
+            && value.contains(where: ASCIISet.letters.contains)
+            // Hexadecimal digits hold some of the letters as well.
+            && value.filter({ ".-".utf8.contains($0) }).count > 1
+            && value.filter(ASCIISet.letters.contains).count * 3 < value.count * 2
+            && !zip(value, value.dropFirst()).contains {
+                ASCIISet.letters.contains($0) && ASCIISet.letters.contains($1) && $0 | 0x20 != 0x7A
+            }
+    }
+
+    /// `SparkNotebookCredentialV2`
+    private func isNumberedType(_ value: Value) -> Bool {
+        guard value.count >= 16, let first = value.first, (0x41...0x5A).contains(first) else {
+            return false
+        }
+        let name = value.reversed().drop(while: ASCIISet.decimal.contains).reversed()
+        return value.count - name.count == 1 && name.last == UInt8(ascii: "V")
+            && name.allSatisfy(ASCIISet.letters.contains)
+            && Self.isCodeName(value.prefix(name.count - 1))
+            && SecretRandomness(value.prefix(name.count - 1)).wordShare >= 0.65
+    }
+
     /// `@ROOT_PASSWORD@`, `client-credential-${id}`, `<~/.config/credentials.json`.
     private func isTemplate(_ value: Value) -> Bool {
         guard let first = value.first, let last = value.last else { return false }
@@ -151,6 +187,8 @@ extension SecretSurroundings {
             }
         }
         if value.starts(with: "<~/".utf8) { return true }
+        // `sp=0x%016llx`
+        if Self.holds(value, [Array("0x%".utf8)]) { return true }
         let marks = ["${", "$("].map { Array($0.utf8) }
         guard
             let open = value.indices.first(where: { index in

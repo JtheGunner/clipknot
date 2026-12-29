@@ -22,7 +22,8 @@ extension SecretSurroundings {
     }
 
     private static let extensions = [
-        ".js", ".css", ".chunk.", ".json", ".map", ".png", ".svg", ".html", ".min.",
+        ".js", ".css", ".chunk.", ".tar", ".tgz", ".zip", ".gz", ".trig", ".bin",
+        ".mobileprovision", ".json", ".map", ".png", ".svg", ".html", ".min.",
     ]
     .map { Array($0.utf8) }
 
@@ -161,11 +162,25 @@ extension SecretSurroundings {
         if range.count == 40, front.last == UInt8(ascii: "*") {
             return bytes[range].allSatisfy(ASCIISet.hex.contains)
         }
-        return Self.isBehindPath(bytes[range])
+        return Self.isBehindPath(bytes[range]) || isRestOfDigest(range)
             || Self.digests.contains { digest in
                 bytes[range].starts(with: digest)
                     || front.suffix(digest.count).elementsEqual(digest)
             }
+    }
+
+    /// The part behind a `+` or `/` of `sha512-…+…==`.
+    private func isRestOfDigest(_ range: Range<Int>) -> Bool {
+        guard range.lowerBound > 0, "+/".utf8.contains(bytes[range.lowerBound - 1]) else {
+            return false
+        }
+        var start = range.lowerBound
+        while start > 0, range.lowerBound - start < 100, ASCIISet.base64.contains(bytes[start - 1])
+        {
+            start -= 1
+        }
+        let front = bytes[max(0, start - 7)..<start]
+        return Self.digests.contains { front.suffix($0.count).elementsEqual($0) }
     }
 
     private static let folders = ["/commit/", "/commits/", "/avatar/", "/blob/", "/tree/"]

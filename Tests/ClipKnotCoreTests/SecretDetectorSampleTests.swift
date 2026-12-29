@@ -37,6 +37,8 @@ private let samples = [
     "\"secret\": \"000102030405" + "060708090a0b0c0d0e0f\"",
     "let id = \"AKIA" + "IOSFODNN7EXAMPLE\"",
     "Authorization: Basic " + "dGVzdDp0ZXN0",
+    "secret: \"bXkgc2Vj" + "cmV0\"",
+    "password: \"T0pS3" + "cr3t\"",
     "\"hashed_password\": \"$2a$10$" + random(53) + "\"",
 ]
 
@@ -48,6 +50,9 @@ private let references = [
     "\"$ref\": \"#/components/schemas/io.k8s.api.core.v1.SecretKeySelector\"",
     "  db-password:",
     "var tokenUrl: URLConvertible? = nil",
+    "keyid:DF:D3:E9:CF:56:24:11:96:F9:A8:D8:E9:28:55:A2:C6:2E:18",
+    "token = %OAuth2.AccessToken{",
+    "src=\"/packs/application-e55f2aae30c07fb6d82a.chunk.js\"",
     "state->usedKeyStream = 64*in_batch;",
     "'jwt_bearer' => 'OAuth2\\Storage\\JWTBearerInterface',",
     "token: eyJ" + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",

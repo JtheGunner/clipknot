@@ -16,14 +16,15 @@ extension SecretSurroundings {
         return randomness.digits == 0 || randomness.bits < 40
     }
 
-    private static let badge = Array("codecov.io/".utf8)
+    private static let badges = ["codecov.io/", "logo=codecov"].map { Array($0.utf8) }
 
     /// The token in the address of a coverage badge, which only shows the badge.
     func isBadge(_ range: Range<Int>) -> Bool {
-        guard range.count <= 12, byte(at: range.lowerBound - 1) == UInt8(ascii: "=") else {
+        let token = bytes[range].prefix { $0 != UInt8(ascii: "&") }
+        guard token.count <= 12, byte(at: range.lowerBound - 1) == UInt8(ascii: "=") else {
             return false
         }
-        return Self.holds(bytes[max(0, range.lowerBound - 160)..<range.lowerBound], [Self.badge])
+        return Self.holds(bytes[max(0, range.lowerBound - 160)..<range.lowerBound], Self.badges)
     }
 
     struct URLPassword {

@@ -4,19 +4,27 @@
 extension SecretSurroundings {
     /// Whether the value at `range` is one that an example shows. `document` is the text around it.
     func isSample(_ range: Range<Int>, in document: SecretDocument) -> Bool {
-        let value = bytes[range]
+        var value = bytes[range]
         guard !value.isEmpty, value.count <= 512 else { return false }
+        // `?secret=base32secret3232&issuer=Example`: the rest of the link belongs to it.
+        if let sign = value.firstIndex(of: UInt8(ascii: "&")), sign > value.startIndex,
+            value[sign...].contains(UInt8(ascii: "="))
+        {
+            value = value[..<sign]
+        }
         guard document.isLong || document.isCode else { return false }
         if Self.isMarkedAsExample(value) || Self.isRow(value) || isSentence(range)
             || isListKey(range) || Self.isDefault(value) || Self.saysTest(value)
+            || Self.isNameOfCredential(value) || isSalt(range)
         {
             return true
         }
         if document.isCode, !isInTable(range) {
-            return Self.isWeak(value) || isWeakLogin(value) || Self.isHash(value)
+            return Self.isWeak(value) || isWeakText(value) || Self.isHash(value)
         }
         // A manual may be a page of notes as well, so the value has to say that it is made up.
-        return document.isManual && (Self.isMadeUp(value) || Self.isHash(value))
+        return document.isManual
+            && (Self.isMadeUp(value) || isWeakText(value) || Self.isHash(value))
     }
 
     private static let examples = [
@@ -57,20 +65,33 @@ extension SecretSurroundings {
         return words.count > 1 && words.holds(any: tests) && words.speakOfCredential
     }
 
+    /// `smtp-password` in the settings of a chart: the name of the entry that holds it.
+    private static func isNameOfCredential(_ value: Value) -> Bool {
+        value.contains { "-_".utf8.contains($0) }
+            && value.allSatisfy {
+                ASCIISet.lowercase.contains($0) || "-_".utf8.contains($0)
+            } && NameWords(value).speakOfCredential && holdsOnlyNames(value)
+    }
+
+    /// A salt lies next to the hash and is no secret.
+    private func isSalt(_ range: Range<Int>) -> Bool {
+        range.count <= 32
+            && name(before: range.lowerBound).ends(in: [Array("salt".utf8)])
+    }
+
     private static let madeUp = [
         "pass", "pw", "secret", "test", "example", "demo", "foo", "bar", "change", "token", "your",
-        "my", "admin", "user", "guess", "strong", "fake", "dummy", "sample", "123",
+        "my", "admin", "user", "guess", "strong", "fake", "dummy", "sample", "root",
     ]
     .map { Array($0.utf8) }
 
     /// `mysecretpassword`, `StrongP@ss1` and `Shopware123!`, but not two words of their own.
     private static func isMadeUp(_ value: Value) -> Bool {
         guard isWeak(value) else { return false }
-        let plain = value.map { byte -> UInt8 in
-            if let letter = leet[byte], !ASCIISet.decimal.contains(byte) { return letter }
-            return (0x41...0x5A).contains(byte) ? byte | 0x20 : byte
-        }
-        return plain.withUnsafeBufferPointer { holds($0[...], madeUp) }
+        // `T0pS3cr3t` says it as well.
+        let read = words(in: withoutEscapes(value)).text.filter { $0 != 0x20 }.map { $0 | 0x20 }
+        return Self.holds(value, [Array("123".utf8)])
+            || read.withUnsafeBufferPointer { holds($0[...], madeUp) }
     }
 
     /// The entries of a list that are named by `"key": "0198f4be-…"`, one after the other.
@@ -83,10 +104,14 @@ extension SecretSurroundings {
             || Self.holds(bytes[..<(range.lowerBound - front.count)].suffix(1_000), [front])
     }
 
-    /// The key that AWS prints in its own manual, in a file and not alone.
+    private static let placesToFill = ["/REPLACE", "/YOUR", "<YOUR", "/XXX"].map { Array($0.utf8) }
+
+    /// The key that AWS prints in its own manual, or `…/services/YOUR/WEBHOOK/URL`, in a file and
+    /// not alone.
     func isDocumentedKey(_ range: Range<Int>, in document: SecretDocument) -> Bool {
         (document.isLong || document.isCode)
-            && bytes[range].suffix(7).elementsEqual("EXAMPLE".utf8)
+            && (bytes[range].suffix(7).elementsEqual("EXAMPLE".utf8)
+                || Self.holds(bytes[range], Self.placesToFill))
     }
 
     // MARK: - Rows
@@ -155,7 +180,7 @@ extension SecretSurroundings {
         if plain.filter({ ASCIISet.alphanumeric.contains($0) || $0 >= 0x80 }).count < 8 {
             return true
         }
-        let (text, digits, numbers, replaced) = words(in: plain)
+        let (text, digits, numbers, replaced, series) = words(in: plain)
         var letters = 0
         var pairs = 0
         var common = 0
@@ -175,23 +200,24 @@ extension SecretSurroundings {
         }
         if letters == 0 { return digits <= 10 }
         let loose = text.split(separator: 0x20).filter { $0.count < 3 }.map(\.count).reduce(0, +)
-        guard numbers <= 2, loose * 5 <= letters, digits * 2 <= letters || digits <= 4 else {
+        guard numbers <= 2, loose * 4 <= letters, digits * 2 <= letters || digits <= 4 else {
             return false
         }
         // The more is read into it, the clearer the words have to be.
-        return pairs >= 4 && replaced * 3 <= letters
+        return pairs >= (series > 0 ? 3 : 4) && replaced * 3 <= letters
             && Double(common) >= (replaced > 0 ? 0.75 : 0.65) * Double(pairs)
     }
 
     /// The words of `plain` with blanks between them, and how many digits in how many numbers stand
     /// there. A digit between two letters is read as the letter it stands for.
     private static func words(in plain: [UInt8]) -> (
-        text: [UInt8], digits: Int, numbers: Int, replaced: Int
+        text: [UInt8], digits: Int, numbers: Int, replaced: Int, series: Int
     ) {
         var text: [UInt8] = []
         var digits = 0
         var numbers = 0
         var replaced = 0
+        var series = 0
         var index = 0
         while index < plain.count {
             let byte = plain[index]
@@ -208,8 +234,11 @@ extension SecretSurroundings {
                     replaced += run.count
                 } else {
                     text.append(0x20)
-                    digits += run.count
                     numbers += 1
+                    // `1234` is as good as a word.
+                    let isSeries =
+                        run.count > 2 && zip(run, run.dropFirst()).allSatisfy { $1 == $0 + 1 }
+                    if isSeries { series += 1 } else { digits += run.count }
                 }
                 index = end
                 continue
@@ -229,7 +258,7 @@ extension SecretSurroundings {
             }
             index += 1
         }
-        return (text, digits, numbers, replaced)
+        return (text, digits, numbers, replaced, series)
     }
 
     private static let leet: [UInt8: UInt8] = Dictionary(
@@ -258,13 +287,13 @@ extension SecretSurroundings {
         return plain
     }
 
-    /// Base64 of `user:pass`, as the header of a test shows it.
-    private func isWeakLogin(_ value: Value) -> Bool {
-        let text = Self.decoded(value)
-        guard text.count >= 3, text.allSatisfy({ (0x20..<0x7F).contains($0) }),
-            let colon = text.firstIndex(of: UInt8(ascii: ":"))
-        else { return false }
-        return text[(colon + 1)...].withUnsafeBufferPointer { Self.isWeak($0[...]) }
+    /// Base64 of `user:pass` or `my secret`, as a test shows it.
+    private func isWeakText(_ value: Value) -> Bool {
+        var text = Self.decoded(value)
+        if text.last == 0x0A { text.removeLast() }
+        guard text.count >= 5, text.allSatisfy({ (0x20..<0x7F).contains($0) }) else { return false }
+        let start = text.firstIndex(of: UInt8(ascii: ":")).map { $0 + 1 } ?? 0
+        return text[start...].withUnsafeBufferPointer { Self.isWeak($0[...]) }
     }
 
     private static let hashes = [

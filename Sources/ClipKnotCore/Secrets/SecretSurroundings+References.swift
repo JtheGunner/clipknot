@@ -40,6 +40,7 @@ extension SecretSurroundings {
     /// the end of a string.
     private func isExpression(_ range: Range<Int>) -> Bool {
         let value = bytes[range]
+        if isStartOfCode(value) { return true }
         guard let first = value.first, let last = value.last, value.count <= 96 else {
             return false
         }
@@ -67,6 +68,45 @@ extension SecretSurroundings {
                 $0.first.map { (0x41...0x5A).contains($0) } ?? false
                     && $0.allSatisfy(ASCIISet.alphanumeric.contains)
             }
+    }
+
+    private static let calls = ["setTimeout(", "Records[", "![", "!gh ", "!git "]
+        .map { Array($0.utf8) }
+
+    /// `%OAuth2.AccessToken{`, `[127]bool{`, `{block:{open:"/*"`, `#{prefix}#{code}`,
+    /// `jwa.A128GCM`: the start of a list, a record or a call.
+    private func isStartOfCode(_ value: Value) -> Bool {
+        if Self.calls.contains(where: value.starts) { return true }
+        if value.starts(with: "#{".utf8), value.last == UInt8(ascii: "}") { return true }
+        if value.first == UInt8(ascii: "%"), value.contains(UInt8(ascii: "{")) {
+            let name = value.dropFirst().prefix { ASCIISet.dotted.contains($0) }
+            return name.count > 2 && Self.holdsOnlyNames(name)
+        }
+        if value.first == UInt8(ascii: "[") {
+            let type = value.dropFirst().drop { ASCIISet.decimal.contains($0) }
+            return type.first == UInt8(ascii: "]") && type.last == UInt8(ascii: "{")
+        }
+        if value.first == UInt8(ascii: "{") {
+            let name = value.dropFirst().prefix { ASCIISet.letters.contains($0) }
+            let rest = value.dropFirst(name.count + 1)
+            return name.count > 2 && rest.first == UInt8(ascii: ":") && Self.isCodeName(name)
+                && rest.dropFirst().first.map {
+                    ASCIISet.letters.contains($0) || $0 == UInt8(ascii: "{")
+                } ?? false
+        }
+        // The names of algorithms are no words, but the part in front of them is.
+        let parts = value.split(separator: UInt8(ascii: "."), omittingEmptySubsequences: false)
+        return parts.count == 2 && Self.isAlgorithm(parts[1])
+            && parts[0].allSatisfy(ASCIISet.letters.contains) && Self.isCodeName(parts[0])
+    }
+
+    private static let modes = ["GCM", "GCMKW", "CBC", "KW", "CTR"].map { Array($0.utf8) }
+
+    /// `A128GCM`
+    private static func isAlgorithm(_ value: Value) -> Bool {
+        let rest = value.dropFirst().drop { ASCIISet.decimal.contains($0) }
+        return value.first == UInt8(ascii: "A") && value.count - rest.count == 4
+            && modes.contains(Array(rest))
     }
 
     /// `Your$tr0ngP@ss!`, `xoxb-1234-1243`

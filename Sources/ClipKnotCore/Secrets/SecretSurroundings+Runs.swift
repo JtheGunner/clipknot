@@ -9,8 +9,42 @@ extension SecretSurroundings {
             return true
         }
         return Self.isPublicKey(run) || isPasswordHash(range) || isDigest(range) || isFile(run)
-            || isText(run) || isPublicParameter(range) || isLineOfBlock(range)
+            || isText(run) || isFingerprint(run) || isNameOfFile(range)
+            || isPublicParameter(range) || isLineOfBlock(range)
             || isInPublicBlock(range)
+    }
+
+    /// `3B:C0:D1:D2:…`, also with `keyid:` in front.
+    func isFingerprint(_ run: Value) -> Bool {
+        let bytes = run.split(separator: UInt8(ascii: ":"))
+        let pairs = bytes.filter { $0.count == 2 && $0.allSatisfy(ASCIISet.hex.contains) }
+        return pairs.count >= 8 && bytes.count - pairs.count <= 1
+    }
+
+    private static let extensions = [
+        ".js", ".css", ".chunk.", ".json", ".map", ".png", ".svg", ".html", ".min.",
+    ]
+    .map { Array($0.utf8) }
+
+    /// `packs/application-e55f2aae30c07fb6d82a.js`: the file that a build or a cache wrote.
+    private func isNameOfFile(_ range: Range<Int>) -> Bool {
+        let rest = bytes[range.upperBound...]
+        guard range.count <= 80,
+            Self.extensions.contains(where: {
+                rest.starts(with: $0)
+                    && ($0.last == UInt8(ascii: ".")
+                        || rest.dropFirst($0.count).first.map {
+                            !ASCIISet.alphanumeric.contains($0)
+                        } ?? true)
+            })
+        else { return false }
+        var start = range.lowerBound
+        while start > 0, range.lowerBound - start < 80, bytes[start - 1] > 0x20,
+            !"\"'`(".utf8.contains(bytes[start - 1])
+        {
+            start -= 1
+        }
+        return bytes[start..<range.upperBound].contains(UInt8(ascii: "/"))
     }
 
     /// The header of a private key without the key, as code writes it to look for one.

@@ -162,7 +162,8 @@ extension SecretSurroundings {
         if range.count == 40, front.last == UInt8(ascii: "*") {
             return bytes[range].allSatisfy(ASCIISet.hex.contains)
         }
-        return Self.isBehindPath(bytes[range]) || isRestOfDigest(range)
+        return Self.isBehindPath(bytes[range]) || Self.holdsDigest(bytes[range])
+            || isRestOfDigest(range)
             || Self.digests.contains { digest in
                 bytes[range].starts(with: digest)
                     || front.suffix(digest.count).elementsEqual(digest)
@@ -192,6 +193,15 @@ extension SecretSurroundings {
             run[(slash + 1)...].allSatisfy(ASCIISet.hex.contains)
         else { return false }
         return folders.contains { run[...slash].suffix($0.count).elementsEqual($0) }
+    }
+
+    /// `4.12/2973d150…/junit-4`: a file in a cache that is sorted by the hash of what it holds.
+    private static func holdsDigest(_ run: Value) -> Bool {
+        guard run.count <= 400 else { return false }
+        let parts: [Value] = run.split(separator: UInt8(ascii: "/"))
+        return parts.dropFirst().dropLast().contains {
+            [40, 64].contains($0.count) && $0.allSatisfy(ASCIISet.hex.contains)
+        }
     }
 
     /// Addresses of chains (`0x` and 20 bytes, `cosmos1…`), pointers and constants (`0x` and at

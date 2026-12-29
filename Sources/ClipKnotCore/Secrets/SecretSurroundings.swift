@@ -85,7 +85,7 @@ struct SecretSurroundings {
     /// Numbers that belong to the name of an algorithm, a type or a standard.
     private static let technicalNumbers = Set(
         ("1 2 3 4 8 16 20 32 64 128 160 192 224 256 384 448 512 521 1024 1305 2048 4096 25519 "
-            + "509 2022 2019")
+            + "509 2022 2019 3339 8601")
             .split(separator: " ").map { Array($0.utf8) })
 
     /// Whether letters and digits read as a name in code: words, with at most a small number or

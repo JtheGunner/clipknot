@@ -6,14 +6,17 @@ extension SecretSurroundings {
         guard !value.isEmpty, value.count <= 256 else { return false }
         if isNextEntry(range) || isNameOfUser(range) || isBehindVerb(range)
             || isVariableOfShell(range) || isMarkedName(value) || isFileName(value)
-            || isStartOfRecord(value) || isBehindKeyType(range) || isPlaceOfRecord(value)
+            || isProofOfDomain(range) || isRequirement(value) || isPlaceInList(range)
+            || isOtherSetting(range) || isStartOfRecord(value) || isBehindKeyType(range)
+            || isPlaceOfRecord(value)
             || Self.isAlgorithmName(value)
         {
             return true
         }
         guard document.isLong, document.isCode || document.isManual else { return false }
         return isNumberedConstant(value) || isPieceOfProgram(value) || isNameWithNumber(value)
-            || isShortText(value) || Self.holds(value, Self.emphasis)
+            || isShortText(value) || Self.isCounted(value) || isChoice(value)
+            || Self.holds(value, Self.emphasis)
     }
 
     /// The name on the line below an empty one: `password:` and then `host: ""`, or a comment.
@@ -120,6 +123,83 @@ extension SecretSurroundings {
             && parts.allSatisfy {
                 Self.isUUID($0) || $0.allSatisfy(ASCIISet.decimal.contains) || Self.isCodeName($0)
             }
+    }
+
+    private static let proofs = ["verification", "verify=", "-code:"].map { Array($0.utf8) }
+
+    /// `google-site-verification=…` in the records of a domain, where everyone can read it.
+    private func isProofOfDomain(_ range: Range<Int>) -> Bool {
+        var start = range.lowerBound
+        while start > 0, range.lowerBound - start < 80, bytes[start - 1] > 0x20,
+            !"\"'`".utf8.contains(bytes[start - 1])
+        {
+            start -= 1
+        }
+        let head = bytes[range].prefix(40).prefix {
+            ASCIISet.alphanumeric.contains($0) || "-_=:".utf8.contains($0)
+        }
+        let sign = head.firstIndex { "=:".utf8.contains($0) } ?? range.lowerBound
+        guard start < range.lowerBound || sign > range.lowerBound else { return false }
+        let front = bytes[start..<max(sign + (sign > range.lowerBound ? 1 : 0), range.lowerBound)]
+        guard front.contains(UInt8(ascii: "-")), front.contains(where: { "=:".utf8.contains($0) })
+        else { return false }
+        return Self.holds(front, Self.proofs)
+    }
+
+    /// `mlflow[auth]>=3.16.0`: a package and the versions that will do.
+    private func isRequirement(_ value: Value) -> Bool {
+        guard let sign = value.firstIndex(where: { "<>=~!".utf8.contains($0) }),
+            sign > value.startIndex, value.count <= 80
+        else { return false }
+        let version = value[sign...].drop { "<>=~!".utf8.contains($0) }
+        guard version.startIndex - sign == 2, let first = version.first,
+            ASCIISet.decimal.contains(first), version.contains(UInt8(ascii: "."))
+        else { return false }
+        return version.allSatisfy { ASCIISet.dotted.contains($0) || "*,<>=".utf8.contains($0) }
+            && value[..<sign].allSatisfy {
+                ASCIISet.dotted.contains($0) || "[],".utf8.contains($0)
+            }
+    }
+
+    /// `"nextPageToken": "…"` marks a place in a list.
+    private func isPlaceInList(_ range: Range<Int>) -> Bool {
+        name(before: range.lowerBound).isPageToken
+    }
+
+    /// `routers.credentials-http.middlewares=redirect-to-https`: the last part of the name says
+    /// what the value is, and that is no credential.
+    private func isOtherSetting(_ range: Range<Int>) -> Bool {
+        guard range.lowerBound > 0, "=:".utf8.contains(bytes[range.lowerBound - 1]),
+            !bytes[range].contains(where: ASCIISet.decimal.contains),
+            bytes[range].allSatisfy({ ASCIISet.letters.contains($0) || "-_".utf8.contains($0) }),
+            Self.holdsOnlyNames(bytes[range])
+        else { return false }
+        let end = range.lowerBound - 1
+        var start = end
+        while start > 0, end - start < 80, bytes[start - 1] != UInt8(ascii: "."),
+            ASCIISet.dotted.contains(bytes[start - 1])
+        {
+            start -= 1
+        }
+        guard start > 0, bytes[start - 1] == UInt8(ascii: ".") else { return false }
+        let last = NameWords(bytes[start..<end])
+        return last.count > 0 && last.strength() == .none
+    }
+
+    private static let count = [Array("1234567890".utf8), Array("abcdefghij".utf8)]
+
+    /// `acme_1234567890`: nobody generates such a row.
+    private static func isCounted(_ value: Value) -> Bool {
+        value.count <= 40 && holds(value, count)
+    }
+
+    /// `3:a.shiftKey?2:4`, cut out of a longer choice.
+    private func isChoice(_ value: Value) -> Bool {
+        guard value.contains(UInt8(ascii: "?")), value.contains(UInt8(ascii: ":")),
+            value.contains(UInt8(ascii: ".")), value.count <= 60
+        else { return false }
+        return value.allSatisfy { ASCIISet.word.contains($0) || "?:.!=()".utf8.contains($0) }
+            && Self.parts(value).contains { $0.count > 3 && Self.isCodeName($0) }
     }
 
     private static let algorithmWords = NameWords.set(

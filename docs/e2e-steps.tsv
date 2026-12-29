@@ -275,7 +275,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 6b-3	5e0311fed5	auto	high	sandbox	once	any	Pasteboards off	Compare the filter, the menu and the palette search; switch on and compare the data.	
 6b-4	678bb1ae14	auto	high	sandbox	once	any	Snippets off	Copy code while off and on; compare the snippets.	
 6b-5	dc4eb391b9	auto	high	sandbox	once	any	All modules off and restart	Restart; compare switches and data.	
-6b-6	a4a756440e	auto	high	sandbox	lang	any	Export in three formats	Export each; compare file names, contents and the result line; Finder shows the file.	
+6b-6	28c778cbb8	auto	high	sandbox	lang	any	Export in three formats	Export each; compare file names, permissions, contents and the result line; Finder shows the file.	
 6b-7	db7d81756a	auto	high	sandbox	once	any	No secrets in exports	Search all files for the made-up secrets; the exception is included.	
 6b-11	58630d5ad9	auto	high	sandbox	lang	any	Question before exporting secrets	Put a made-up key in a note, a template and a pasteboard name; for each format compare the numbers in the question, that no file exists before the answer or after "Cancel" and Esc, and the texts in the file; export without a key; Finder shows the file.	
 6b-8	35a036a712	auto	high	sandbox	lang	any	Import a backup	Import twice and into a fresh sandbox; compare all data; try JSON and CSV.	

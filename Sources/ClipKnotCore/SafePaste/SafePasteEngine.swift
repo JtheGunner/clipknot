@@ -40,9 +40,12 @@ public struct SafePasteEngine: Sendable {
         case placeholder(String)
     }
 
-    public func protect(_ original: String, vault: inout SafePasteVault, now: Date = Date())
-        -> Protection
-    {
+    /// - Parameter trustsHosts: false for a text the user did not write, such as an answer: a host
+    ///   named in it must not become one that may receive a secret.
+    public func protect(
+        _ original: String, vault: inout SafePasteVault, now: Date = Date(),
+        trustsHosts: Bool = true
+    ) -> Protection {
         var text = original
         text.makeContiguousUTF8()
         var pieces = Self.pieces(of: text, vault: vault)
@@ -68,12 +71,15 @@ public struct SafePasteEngine: Sendable {
             vault.note(glueOf: occurrence)
         }
         guard !issued.isEmpty else { return .init(text: original, placeholders: [], isBlocked: false) }
-        vault.note(hosts: SafePasteLinks.hosts(in: result))
-        // As the engine reads them: a value may reach over the host of its address.
-        vault.note(hosts: SafePasteLinks.addresses(in: result).map(\.host))
-        // The way back is checked before anything leaves.
-        let back = restore(result, vault: vault).text
-        guard back.utf8.elementsEqual(restore(text, vault: vault).text.utf8)
+        if trustsHosts {
+            vault.note(hosts: SafePasteLinks.hosts(in: result))
+            // As the engine reads them: a value may reach over the host of its address.
+            vault.note(hosts: SafePasteLinks.addresses(in: result).map(\.host))
+        }
+        // The way back is checked before anything leaves. A host that is not trusted would keep the
+        // values out of its links there, which says nothing about the text.
+        let back = restore(result, vault: vault, checksLinks: trustsHosts).text
+        guard back.utf8.elementsEqual(restore(text, vault: vault, checksLinks: trustsHosts).text.utf8)
         else { return blocked }
         return .init(text: result, placeholders: issued, isBlocked: false)
     }

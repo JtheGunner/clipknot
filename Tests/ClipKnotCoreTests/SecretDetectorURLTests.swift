@@ -271,7 +271,8 @@ private let surroundings: [@Sendable (String) -> String] = [
     }
 
     /// Compares each text with one four times its size: linear work takes about four times as
-    /// long, quadratic work sixteen times.
+    /// long, quadratic work sixteen times. Measures the processor time of its own thread, as the
+    /// other tests run at the same time, and both sizes in turn, as the load changes.
     @Test(arguments: [
         "https://example.com/\(Random.id)?id=\(Random.id) ",
         "https://example.com/?",
@@ -288,14 +289,14 @@ private let surroundings: [@Sendable (String) -> String] = [
     func scanStaysLinear(_ unit: String) {
         func seconds(_ count: Int) -> Double {
             let text = "https://example.com/?a=1" + String(repeating: unit, count: count)
-            let clock = ContinuousClock()
-            return (0..<3).map { _ in
-                let duration = clock.measure { _ = detector.detect(in: text) }
-                return Double(duration.components.seconds)
-                    + Double(duration.components.attoseconds) / 1e18
-            }.min()!
+            let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+            _ = detector.detect(in: text)
+            return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e9
         }
         let count = 40_000 / unit.count
-        #expect(seconds(count * 4) < max(seconds(count), 0.005) * 10)
+        let rounds = (0..<3).map { _ in (short: seconds(count), long: seconds(count * 4)) }
+        let short = rounds.map(\.short).min()!
+        let long = rounds.map(\.long).min()!
+        #expect(long < max(short, 0.005) * 10)
     }
 }

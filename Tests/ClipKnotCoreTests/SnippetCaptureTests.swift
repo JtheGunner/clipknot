@@ -172,12 +172,13 @@ private final class ErrorCounter: @unchecked Sendable {
         #expect(fixture.counter.errors == 1)
     }
 
+    /// The secret detection leaves a plain word alone, so the anonymiser would keep it.
     @Test(arguments: [
-        "<?php\n\nreturn ['password' => 'Ab3xyz9q'];",
+        "<?php\n\nreturn ['password' => 'geheim'];",
         "<?php\n\ndefine('DB_PASSWORD', 'geheim');",
-        "import SwiftUI\n\nstruct Card: View {\n    let password: String = \"Ab3xyz9q\"\n}",
+        "import SwiftUI\n\nstruct Card: View {\n    let password: String = \"geheim\"\n}",
         // A recognised secret next to one that is not.
-        secretPHP + "\n$options = ['api_key' => 'Ab3xyz9q'];",
+        secretPHP + "\n$options = ['api_key' => 'geheim'];",
     ])
     func codeWithAnUnrecognisedCredentialIsNotCaptured(text: String) throws {
         let fixture = try Fixture()
@@ -186,6 +187,25 @@ private final class ErrorCounter: @unchecked Sendable {
         _ = try fixture.copy(text)
 
         #expect(try fixture.snippets.count() == 0)
+        #expect(fixture.counter.errors == 0)
+    }
+
+    @Test(arguments: [
+        "<?php\n\nreturn ['password' => 'Ab3xyz9q'];",
+        "import SwiftUI\n\nstruct Card: View {\n    let password: String = \"Ab3xyz9q\"\n}",
+        secretPHP + "\n$options = ['api_key' => 'Ab3xyz9q'];",
+    ])
+    func aCredentialBehindAnyOperatorIsStoredAnonymised(text: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+
+        #expect(try fixture.copy(text) == .skipped(.secret))
+
+        let stored = try fixture.snippets.list(limit: 10)
+        #expect(stored.count == 1)
+        #expect(stored.first?.text.contains("<VALUE>") == true)
+        #expect(stored.first?.text.contains("Ab3xyz9q") == false)
+        #expect(stored.first?.text.contains("hunter2") == false)
         #expect(fixture.counter.errors == 0)
     }
 

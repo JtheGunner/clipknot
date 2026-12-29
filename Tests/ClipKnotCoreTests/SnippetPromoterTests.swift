@@ -308,7 +308,7 @@ import Testing
     @Test func codeWithAnUnrecognisedCredentialIsOnlyStoredOnPurpose() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
-        let code = "<?php\n\nreturn ['password' => 'Ab3xyz9q'];"
+        let code = "<?php\n\nreturn ['password' => 'geheim'];"
         let id = try fixture.record(code, at: base)
         _ = try fixture.record(
             "<?php\n\n$password = 'hunter2hunter2';\ndefine('API_KEY', 'geheim');",
@@ -320,6 +320,17 @@ import Testing
 
         _ = try fixture.promoter.promote(contentID: id, language: .php)
         #expect(try fixture.snippets.list(limit: 10).map(\.text) == [code])
+    }
+
+    @Test func backfillStoresARecognisedCredentialAnonymised() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.record("<?php\n\nreturn ['password' => 'Ab3xyz9q'];", at: base)
+
+        #expect(try fixture.promoter.backfill() == BackfillReport(examined: 1, added: 1))
+        let text = try #require(try fixture.snippets.list(limit: 10).first?.text)
+        #expect(text.contains("<VALUE>"))
+        #expect(!text.contains("Ab3xyz9q"))
     }
 
     @Test func backfillDoesNotBringBackDeletedPHP() throws {

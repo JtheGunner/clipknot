@@ -158,7 +158,8 @@ struct SecretValueReader {
         let randomness = SecretRandomness(slice)
         guard randomness.digits > 0 || slice.count >= 24, randomness.bits >= 60,
             randomness.bitsPerCharacter >= 3.1, randomness.longestRepeat < 6,
-            !Self.isHashOrIdentifier(slice, randomness)
+            !Self.isHashOrIdentifier(slice, randomness),
+            !SecretContext(bytes: bytes).isRepeated(slice)
         else { return false }
         if isAlone(range) { return randomness.symbols < 8 }
         return false

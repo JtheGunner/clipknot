@@ -60,14 +60,17 @@ struct SecretDetectorProseTests {
         #expect(values(text) == [Self.marked])
     }
 
-    @Test(arguments: [
+    // Typed on its own: inside `@Test` the compiler of Xcode 27.3 gives up on the expression.
+    private static let labelledShortValues: [(template: String, value: String)] = [
         ("Passwort: %", "Test" + "123"), ("Password: %", "Sommer" + "24"), ("pw: %", "hund" + "77"),
         ("Kennwort = %", "Ab" + "12"), ("Das Passwort ist %.", "Hund" + "77"),
         ("| Gerät | Passwort |\n|---|---|\n| NAS | % |", "Ab" + "12"),
         ("PIN: %", "48" + "21"), ("PUK: %", "12345" + "678"), ("Die PIN ist %", "48" + "21"),
         ("| Gerät | PIN |\n|---|---|\n| Tür | % |", "48" + "21"),
         ("Your verification code is %", "4829" + "13"), ("Sicherheitscode: %", "4829" + "13"),
-    ])
+    ]
+
+    @Test(arguments: labelledShortValues)
     func findsAShortValueBehindAClearLabel(template: String, value: String) {
         #expect(values(template.replacingOccurrences(of: "%", with: value)) == [value])
     }

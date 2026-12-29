@@ -82,13 +82,16 @@ import Testing
 
     // MARK: - Heredocs
 
-    @Test(arguments: [
+    // Typed on its own: inside `@Test` the compiler of Xcode 27.3 gives up on the expression.
+    private static let heredocs: [String] = [
         "cat > app.yaml <<EOF\n" + nestedYAML + "\nEOF",
         "set -e\ncat > app.yaml <<EOF\n" + nestedYAML + "\nEOF",
         "mycli <<EOF\n" + nestedYAML + "\nEOF",
         "mycli <<eof\nimport os\neof",
         "mycli load <<'my-end'\nimport os\nmy-end",
-    ])
+    ]
+
+    @Test(arguments: heredocs)
     func theBodyOfAHeredocIsNoEvidence(text: String) {
         #expect(SnippetLanguageDetector.suggestion(for: text) == .plaintext)
     }

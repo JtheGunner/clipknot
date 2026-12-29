@@ -42,10 +42,11 @@ to look like a password or key.
 
 | Not reported | Example | Why |
 | --- | --- | --- |
-| A short value or PIN with parentheses around it or in markup, as for longer values | `(PIN: 4821)`, `<b>Ab12</b>` | reads as a call or a label |
+| A short value or PIN in a call or in markup, as for longer values; brackets around label and value, as in `Karte (PIN: 4821)`, do not matter | `login(pin: 4821)`, `<b>Ab12</b>` | reads as code |
 | A short value glued to its name | `pass=hund77` | code writes arguments that way |
-| A value no word announces | `try Ab3xyz9q instead` | nothing says that it is a credential |
-| A password of plain letters that could be a word | `Passwort: Sommerregen` | reads like prose |
+| A value no word announces; a password named before in the same short text is enough | `try Ab3xyz9q instead` | nothing says that it is a credential |
+| A short password behind `login` | `login: River61!` | it may be the name of the user |
+| A password of plain letters that could be a word or a name in code | `Passwort: Sommerregen` | reads like prose; letters no language spells count from 8 on |
 | The answer to a question that is not on one of the next three lines | | it may answer something else |
 
 ## Command lines

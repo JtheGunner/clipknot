@@ -185,48 +185,28 @@ the same. Not every message is replaced: a value with parentheses reads as code,
 ## Anonymised snippets
 
 - The anonymiser shares the limits above, so it leaves the value in `'password' => 'Ab3xyz9q'`
-  unchanged. Code in a programming language that still gives a literal value to a credential name is
-  therefore not captured automatically and not adopted from the clipboard history. "Save as snippet"
-  asks for the language of such code and then stores it as it is.
-  - This covers `=>`, `=`, `:=` and `:`, types (`password: String = "…"`, `const password string = "…"`),
-    keys in brackets (`$config['password'] = '…'`), `#define`, C++ braces, PowerShell parameters
-    (`-Password '…'`) and calls such as `define('DB_PASSWORD', '…')` or `env('DB_PASSWORD', '…')`.
-    Short values and plain words count as well, and so do names such as `pwd`, `DB_PASS`,
-    `passphrase` and `private_key`.
-  - Properties count too: C# with an initial value (`Password { get; set; } = "…"`) and bodies that
-    only return a value (`Password { get => "…"; }`, `var password: String { "…" }`,
-    `by lazy { "…" }`, `val password: String get() = "…"`).
-  - So do values to fall back to or to choose from: `process.env.DB_PASSWORD || '…'`,
-    `$password ?? '…'`, `getenv('DB_PASSWORD') ?: '…'`, `os.environ.get("DB_PASSWORD") or "…"`,
-    `os.environ.get("DB_PASSWORD", "…")`, `ENV.fetch('DB_PASSWORD', '…')`, `.unwrap_or("…")`,
-    `$password = $isLocal ? '…' : $given` and Python's `password = given if given else "…"`. The
-    default of a Swift subscript counts as well: `environment["DB_PASSWORD", default: "…"]`. Either
-    the key of the lookup or the variable it is assigned to has to name the credential.
-  - Both branches of an `if` expression count, with or without braces and on lines of their own:
-    `val password = if (isLocal) "…" else given`, `let password = if isLocal { "…" } else { given }`
-    and Ruby's `password = if local then "…" else given end`.
-  - Such an expression is read up to the end of the statement or argument, at most 256 parts.
-    Outside an `if` expression it goes on in the next line only next to an operator.
-  - A whole number of four or more digits without quotes counts when the name ends in `password`,
-    `passwd`, `pwd`, `passphrase`, `passwort` or `kennwort`: `$password = 123456;`. Other names with
-    a number do not count: `TOKEN_LENGTH = 2048`, `$passwordExpiry = 86400`, `$pass = 123456`.
-  - Empty values, placeholders, variables, types and validation rules (`'required|string|min:8'`,
-    `'hashed'`) and a value that only repeats its name (`accessToken = "access_token"`) do not count.
-  - Not covered are values handed over by other calls (`setPassword("…")`, `Hash::make('…')`,
-    `config.get("password", "…")`), methods that return one (`getPassword() { return "…"; }`),
-    attributes in front of the name (`[DefaultValue("…")]`), Go types other than `string`
-    (`const password Text = "…"`) and a choice written without blanks (`password = a?b:"…"`,
-    `password = a?"…":b`).
-  - Not covered among values to fall back to or to choose from are:
-    - `when`, `match` and `switch` expressions (`password = match a { 1 => "…", _ => given }`),
-    - an `if` expression in Ruby over several lines without `then`, one whose condition holds
-      braces or goes over several lines, a branch with other statements in front of the value
-      (`if a { log(); "…" }`), and what follows a branch in braces of more than about 256
-      characters or the sixth branch in braces,
-    - a choice inside the body of a property (`var password: String { given ?? "…" }`,
-      `by lazy { given ?: "…" }`),
-    - a lookup whose key is a variable (`os.environ.get(KEY, "…")`), and a block behind a lookup
-      when only the variable names the credential (`password = ENV.fetch('DB') { '…' }`).
+  unchanged. Code in a programming language is therefore not captured automatically and not adopted
+  from the clipboard history when the name of a credential stands near a literal value. "Save as
+  snippet" asks for the language of such code and then stores it as it is.
+  - Near means a string on the same line, in front of the name or behind it, or one that starts on
+    one of the next five lines; blank lines do not count. How the two belong together does not
+    matter, and the length of a line does not either. This leaves out harmless code as well, for
+    example a view name below `$password = …` or a message such as `"Invalid password"`.
+  - Names are those of the secret detection and others such as `pwd`, `DB_PASS`, `passphrase` and
+    `private_key`. They count in strings and comments too.
+  - A whole number of four or more digits counts behind the name on the same line, and only when the
+    name ends in `password`, `passwd`, `pwd`, `passphrase`, `passwort` or `kennwort`:
+    `$password = 123456;`, but not `TOKEN_LENGTH = 2048` or `$passwordExpiry = 86400`.
+  - A string does not count when it
+    - is empty or has no letter or digit,
+    - is a placeholder, a mask or made of references only (`"$password"`),
+    - is a type or validation rule (`'required|string|min:8'`, `'hashed'`),
+    - repeats the name (`accessToken = "access_token"`) or is only the name of a credential without
+      digits, blanks or hyphens (`'remember_token'`, and therefore also `'secret'`),
+    - is only a key: `'name' => …`, `$row['name']` or `{ 'name': … }`.
+  - Not covered are a value more than five lines below the name, one above it on another line
+    (`[DefaultValue("…")]` over a property), values without quotes, and names that do not speak of a
+    credential.
   - Shell, SQL and YAML are captured as before, also with such a value.
 - What is glued to the closing quote of a value goes with it, because it may be the rest of a
   password. This also takes code: `password="Ab3xyz9q"?b:c` becomes `password="<VALUE>"`. When the

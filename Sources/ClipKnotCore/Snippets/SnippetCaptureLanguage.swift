@@ -18,7 +18,7 @@ enum SnippetCaptureLanguage {
         guard hasEnoughLines(text), let language = SnippetLanguageDetector.detect(text),
             detectedLanguages.contains(language),
             // The anonymiser does not know every form in which code assigns a value.
-            !CodeCredentialCheck.holdsLiteralValue(text)
+            !CodeCredentialCheck.holdsLiteralValue(text, language: language)
         else { return nil }
         return language
     }

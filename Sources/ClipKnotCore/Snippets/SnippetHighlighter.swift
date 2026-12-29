@@ -42,6 +42,7 @@ public enum SnippetHighlighter {
     static func scan(_ text: String, language: SnippetLanguage) -> [SnippetToken] {
         let units = Array(text.utf16)
         guard !units.isEmpty else { return [] }
+        if let syntax = CodeSyntax.syntax(of: language) { return CodeLexer.tokens(units, syntax) }
         switch language {
         case .shell:
             var lexer = ShellLexer(units)
@@ -52,23 +53,6 @@ public enum SnippetHighlighter {
         case .yaml:
             var lexer = YAMLLexer(units)
             return lexer.run()
-        case .c: return CodeLexer.tokens(units, .c)
-        case .cpp: return CodeLexer.tokens(units, .cpp)
-        case .csharp: return CodeLexer.tokens(units, .csharp)
-        case .go: return CodeLexer.tokens(units, .go)
-        case .hcl: return CodeLexer.tokens(units, .hcl)
-        case .java: return CodeLexer.tokens(units, .java)
-        case .javascript: return CodeLexer.tokens(units, .javascript)
-        case .json: return CodeLexer.tokens(units, .json)
-        case .kotlin: return CodeLexer.tokens(units, .kotlin)
-        case .php: return CodeLexer.tokens(units, .php)
-        case .powershell: return CodeLexer.tokens(units, .powershell)
-        case .python: return CodeLexer.tokens(units, .python)
-        case .ruby: return CodeLexer.tokens(units, .ruby)
-        case .rust: return CodeLexer.tokens(units, .rust)
-        case .swift: return CodeLexer.tokens(units, .swift)
-        case .toml: return CodeLexer.tokens(units, .toml)
-        case .typescript: return CodeLexer.tokens(units, .typescript)
         case .css, .scss:
             var lexer = StylesheetLexer(units, allowsLineComments: language == .scss)
             return lexer.run()
@@ -84,7 +68,7 @@ public enum SnippetHighlighter {
         case .markdown:
             var lexer = MarkdownLexer(units)
             return lexer.run()
-        case .plaintext:
+        default:
             return []
         }
     }

@@ -11,6 +11,8 @@ import Testing
         let language: SnippetLanguage
         let before: String
         let after: String
+        /// Whether a text besides the value stands near the name, so the code is never captured.
+        private(set) var isBesideText = false
 
         /// - Parameter code: holds `§` where the value goes.
         init(_ language: SnippetLanguage, _ code: String) {
@@ -18,6 +20,12 @@ import Testing
             let parts = code.components(separatedBy: "§")
             before = parts[0]
             after = parts[1]
+        }
+
+        var besideText: Form {
+            var form = self
+            form.isBesideText = true
+            return form
         }
 
         func holding(_ value: String) -> String { before + value + after }
@@ -28,7 +36,7 @@ import Testing
         Form(.php, "<?php\nreturn ['password' => '§'];"),
         Form(.php, "<?php\nreturn [\n    \"api_key\" => \"§\",\n];"),
         Form(.php, "<?php\nreturn [\n    'mail_password'              =>\n        '§',\n];"),
-        Form(.php, "<?php\n$form = ['label' => \"Don't\", 'Passwort' => '§'];"),
+        Form(.php, "<?php\n$form = ['label' => \"Don't\", 'Passwort' => '§'];").besideText,
         Form(.ruby, "items.each do |item|\n  connect(:password => '§')\nend"),
     ]
 
@@ -119,10 +127,10 @@ import Testing
         javascript("const password = process.env.DB_PASSWORD ?? '§';"),
         javascript("const password =\n  process.env.DB_PASSWORD ||\n  '§';"),
         javascript("const password = process.env.DB_PW2 || '§';"),
-        javascript("const password = settings.read('db', true)\n  || '§';"),
+        javascript("const password = settings.read('db', true)\n  || '§';").besideText,
         javascript("const password = isLocal ? '§' : settings.value;"),
         javascript("const password = isLocal ? '' : '§';"),
-        javascript("connect({ user: 'a', password: options.db ?? '§' });"),
+        javascript("connect({ user: 'a', password: options.db ?? '§' });").besideText,
         Form(.php, "<?php\n$password = getenv('DB_PASSWORD') ?: '§';"),
         Form(.php, "<?php\nreturn ['password' => $_ENV['DB_PASSWORD'] ?? '§'];"),
         Form(.php, "<?php\nreturn ['password' => $settings['db'] ?? '§'];"),
@@ -133,13 +141,13 @@ import Testing
         python("connect(os.environ.get(\"DB_PASSWORD\", \"§\"))"),
         python("password = os.getenv(\"DB_PASSWORD\", \"§\")"),
         python("password = env(\"DB_PASSWORD\", default=\"§\")"),
-        python("password = os.environ.get(\"DB\", None) or \"§\""),
+        python("password = os.environ.get(\"DB\", None) or \"§\"").besideText,
         python("password = given if given else \"§\""),
         ruby("password = ENV['DB_PASSWORD'] || '§'"),
         ruby("connect(ENV.fetch('DB_PASSWORD', '§'))"),
         ruby("connect(ENV.fetch('DB_PASSWORD') { '§' })"),
         kotlin("val password = System.getenv(\"DB_PASSWORD\") ?: \"§\""),
-        kotlin("val password: String = settings.read(\"db\") ?: \"§\""),
+        kotlin("val password: String = settings.read(\"db\") ?: \"§\"").besideText,
         Form(
             .swift,
             "import SwiftUI\n\nstruct Card: View {\n"
@@ -166,13 +174,13 @@ import Testing
         swift("let value = config[\"password\", default: \"§\"]"),
         swift("let value = config[.password, default: \"§\"]"),
         swift("let value = config[\n    \"password\",\n    default: \"§\"\n  ]"),
-        swift("let password = config[\"db\", default: \"§\"]"),
-        python("password = os.environ.get(\"DB\", \"§\")"),
-        python("password = env(\"DB\", default=\"§\")"),
-        ruby("password = ENV.fetch('DB', '§')"),
-        rust("let password = env::var(\"DB\").unwrap_or(\"§\".to_string());"),
-        rust("let password = env::var(\"DB\").unwrap_or_else(|_| \"§\".to_string());"),
-        Form(.php, "<?php\nreturn ['password' => env('DB', '§')];"),
+        swift("let password = config[\"db\", default: \"§\"]").besideText,
+        python("password = os.environ.get(\"DB\", \"§\")").besideText,
+        python("password = env(\"DB\", default=\"§\")").besideText,
+        ruby("password = ENV.fetch('DB', '§')").besideText,
+        rust("let password = env::var(\"DB\").unwrap_or(\"§\".to_string());").besideText,
+        rust("let password = env::var(\"DB\").unwrap_or_else(|_| \"§\".to_string());").besideText,
+        Form(.php, "<?php\nreturn ['password' => env('DB', '§')];").besideText,
     ]
 
     /// `if` as an expression, with the value in either branch.
@@ -181,7 +189,8 @@ import Testing
         kotlin("val password = if (isLocal) given else \"§\""),
         kotlin("val password = if (isLocal) \"\" else \"§\""),
         kotlin("val password = if (isLocal) \"§\" else { \"\" }"),
-        kotlin("val password: String = if (mode.of(\"db\") == \"local\") \"§\" else given"),
+        kotlin("val password: String = if (mode.of(\"db\") == \"local\") \"§\" else given")
+            .besideText,
         kotlin("val password =\n    if (isLocal)\n        \"§\"\n    else\n        given"),
         kotlin("val password = if (isLocal)\n    given\nelse\n    \"§\""),
         kotlin("val password = if (isLocal) { \"§\" } else { given }"),
@@ -191,7 +200,8 @@ import Testing
         rust("let password: &str = if is_local { \"\" } else { \"§\" };"),
         rust("let password = if is_local {\n        \"§\"\n    } else {\n        given\n    };"),
         rust("let password = if (a || b) && c { \"§\".to_string() } else { given };"),
-        rust("let password = if a { given } else if b == \"x\" { \"§\" } else { other };"),
+        rust("let password = if a { given } else if b == \"x\" { \"§\" } else { other };")
+            .besideText,
         swift("let password = if isLocal { \"§\" } else { given }"),
         swift("let password: String = if let given { given } else { \"§\" }"),
         swift("let password = if isLocal {\n    \"§\"\n  } else {\n    given\n  }"),
@@ -202,6 +212,55 @@ import Testing
             "$items = Get-Process\nforeach ($i in $items) { }\n"
                 + "$Password = if ($isLocal) { '§' } else { $given }"),
     ]
+
+    /// The value is handed to a call, returned or chosen; no assignment leads straight to it.
+    static let distant: [Form] = [
+        Form(.php, "<?php\n$user->setPassword('§');"),
+        Form(.php, "<?php\n$user->password = Hash::make('§');"),
+        Form(.php, "<?php\nreturn ['password' => Hash::make('§')];"),
+        Form(.php, "<?php\n$password = match ($mode) {\n    1 => '§',\n    default => $given,\n};"),
+        Form(.php, "<?php\n$password = <<<EOT\n§\nEOT;"),
+        Form(.php, "<?php\n$password = \"\n§\n\";"),
+        python("value = config.get(\"password\", \"§\")"),
+        python("password = \"\"\"\n§\n\"\"\""),
+        python("password = a if b else (\n    c\n    or\n    \"§\"\n)"),
+        ruby("password = ENV.fetch('DB_PASSWORD') { '§' }"),
+        ruby("password = ENV.fetch('DB') { '§' }").besideText,
+        ruby("password = <<~EOT\n    §\n  EOT"),
+        Form(
+            .java,
+            "import java.util.List;\n\nclass A {\n  String getPassword() { return \"§\"; }\n}"),
+        kotlin("val password = when (mode) {\n    1 -> \"§\"\n    else -> given\n}"),
+        kotlin("val password: String\n    get() { return \"§\" }"),
+        kotlin("val password: String\n    get() {\n        return \"§\"\n    }"),
+        rust("let password = match a { 1 => \"§\", _ => given };"),
+        swift("var password: String { given ?? \"§\" }"),
+        swift("let password = switch mode {\n  case 1: \"§\"\n  default: given\n  }"),
+        property("{ get; set; } = mode switch { 1 => \"§\", _ => given };"),
+        property("\n    {\n        get\n        {\n            return \"§\";\n        }\n    }"),
+        Form(
+            .csharp,
+            "using System;\n\nnamespace Demo.App\n{\n    public class Options\n    {\n"
+                + "        public string Password\n        {\n            get\n            {\n"
+                + "                return \"§\";\n            }\n        }\n    }\n}"),
+        Form(
+            .csharp,
+            "using System;\n\nnamespace Demo.App;\n\npublic class Options\n{\n"
+                + "    [DefaultValue(\"§\")] public string Password { get; set; }\n}"),
+        powershell("$Password = if ($a) { $b } elseif ($c) { '§' } else { $d }"),
+        powershell("$Password = if ($a) {\n    $b\n}\nelseif ($c) {\n    '§'\n}"),
+        powershell("$Password = @\"\n§\n\"@"),
+        javascript("const password = `\n§\n`;"),
+        javascript("const password = a?b:\"§\";"),
+        javascript("const password = a?\"§\":b;"),
+        javascript("const password = ['§'][0];"),
+        javascript("login('§', password);"),
+        Form(.go, "package main\n\nimport \"fmt\"\n\nconst password Text = \"§\""),
+    ]
+
+    private static func powershell(_ line: String) -> Form {
+        Form(.powershell, "$items = Get-Process\nforeach ($i in $items) { }\n" + line)
+    }
 
     private static func swift(_ line: String) -> Form {
         Form(.swift, "import SwiftUI\n\nstruct Card: View {\n  \(line)\n}")
@@ -237,6 +296,7 @@ import Testing
     static let forms: [Form] = {
         let groups: [[Form]] = [
             arrow, calls, typed, plain, declarations, fallbacks, lookups, conditionals,
+            distant,
         ]
         return groups.flatMap { $0 }
     }()
@@ -244,8 +304,10 @@ import Testing
     @Test(arguments: forms)
     func aLiteralValueOfACredentialIsNotCaptured(form: Form) {
         // The same code without a value is captured, so it is the value that decides.
-        #expect(SnippetCaptureLanguage.evaluate(form.holding("")) == form.language)
-        #expect(SnippetCaptureLanguage.evaluate(form.holding("<VALUE>")) == form.language)
+        let withoutValue = form.isBesideText ? nil : form.language
+        #expect(SnippetLanguageDetector.detect(form.holding("")) == form.language)
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("")) == withoutValue)
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("<VALUE>")) == withoutValue)
         for value in ["Ab3xyz9q", "geheim", "correct horse battery"] {
             #expect(SnippetCaptureLanguage.evaluate(form.holding(value)) == nil, "\(value)")
         }
@@ -277,25 +339,18 @@ import Testing
         "'api_token' => 'encrypted:array'", "'password' => 'string'",
         "'password' => 'required_with:email|same:password'",
         "'access_token' => 'accessToken'", "'Authorization' => 'Bearer ' . $token",
-        "'Authorization' => \"Bearer $token\"", "'fields' => ['username', 'password', 'email']",
+        "'Authorization' => \"Bearer $token\"",
         "'label' => str_replace('password', 'secret', $text)",
-        "'sql' => \"UPDATE users SET password = '\" . $hash . \"' WHERE id = 1\"",
-        "'sql' => \"UPDATE users SET password = '\" . $hash",
-        "'sql' => \"UPDATE users SET password = '$hash' WHERE id = 1\"",
-        "'url' => 'https://example.com/?token=' . $token",
         "'text' => 'Token: ' . $token",
         "'defined' => defined('DB_PASSWORD')",
         "'password' => $password ?? null", "'password' => $password ?? ''",
         "'password' => getenv('DB_PASSWORD') ?: ''", "'password' => $_ENV['DB_PASSWORD'] ?? ''",
         "'password' => $isNew ? 'required|min:8' : 'nullable|min:8'",
-        "'password' => $input, 'title' => $title ?? 'Unknown'",
-        "'class' => $token == $current ? 'active' : 'inactive'",
         "'type' => $showPassword ? 'text' : 'password'",
-        "'text' => 'Token: ' . ($isValid ? 'valid' : 'invalid')",
     ])
     func harmlessPHPIsCaptured(entry: String) {
         #expect(
-            SnippetCaptureLanguage.evaluate("<?php\nreturn [\n    \(entry),\n    'a' => 'b',\n];")
+            SnippetCaptureLanguage.evaluate("<?php\nreturn [\n    'a' => 'b',\n    \(entry),\n];")
                 == .php)
     }
 
@@ -327,10 +382,7 @@ import Testing
     }
 
     @Test(arguments: [
-        LanguageExample(
-            .python, "from flask import Flask\nname = input(\"Password: \")\nprint(\"done\")"),
         LanguageExample(.python, "from flask import Flask\npassword = os.environ[\"PASSWORD\"]"),
-        LanguageExample(.python, "from flask import Flask\ndef login(password: str, name=\"a\"):"),
         LanguageExample(
             .javascript,
             "import fs from 'fs';\nfetch(url, { credentials: 'same-origin' });"),
@@ -341,9 +393,44 @@ import Testing
             .swift,
             "import SwiftUI\n\nstruct Card: View {\n"
                 + "  enum Keys: String { case accessToken = \"access_token\" }\n}"),
-        LanguageExample(.c, "#include <stdio.h>\n#define TOKEN_LENGTH 20\nputs(\"a\");"),
         LanguageExample(
             .typescript, "interface User {\n  password: string;\n  name: string;\n}"),
+        LanguageExample(
+            .swift,
+            "import SwiftUI\n\nstruct Card: View {\n"
+                + "  var password: String { fields[\"text\"] }\n}"),
+    ])
+    func harmlessCodeInOtherLanguagesIsCaptured(example: LanguageExample) {
+        #expect(SnippetCaptureLanguage.evaluate(example.text) == example.language)
+    }
+
+    /// Harmless code that is left out as well, because another text stands near the name.
+    @Test(arguments: [
+        LanguageExample(
+            .php, "<?php\nreturn [\n    'fields' => ['username', 'password', 'email'],\n];"),
+        LanguageExample(
+            .php,
+            "<?php\nreturn [\n    'sql' => \"UPDATE users SET password = '\" . $hash . \"' WHERE id = 1\",\n];"
+        ),
+        LanguageExample(
+            .php, "<?php\nreturn [\n    'sql' => \"UPDATE users SET password = '\" . $hash,\n];"),
+        LanguageExample(
+            .php,
+            "<?php\nreturn [\n    'sql' => \"UPDATE users SET password = '$hash' WHERE id = 1\",\n];"
+        ),
+        LanguageExample(
+            .php, "<?php\nreturn [\n    'url' => 'https://example.com/?token=' . $token,\n];"),
+        LanguageExample(
+            .php, "<?php\nreturn [\n    'password' => $input, 'title' => $title ?? 'Unknown',\n];"),
+        LanguageExample(
+            .php, "<?php\nreturn [\n    'class' => $token == $current ? 'active' : 'inactive',\n];"),
+        LanguageExample(
+            .php, "<?php\nreturn [\n    'text' => 'Token: ' . ($isValid ? 'valid' : 'invalid'),\n];"
+        ),
+        LanguageExample(
+            .python, "from flask import Flask\nname = input(\"Password: \")\nprint(\"done\")"),
+        LanguageExample(.python, "from flask import Flask\ndef login(password: str, name=\"a\"):"),
+        LanguageExample(.c, "#include <stdio.h>\n#define TOKEN_LENGTH 20\nputs(\"a\");"),
         LanguageExample(
             .csharp,
             "using System;\n\nnamespace Demo.App;\n\npublic class Options\n{\n"
@@ -354,10 +441,6 @@ import Testing
             .swift,
             "import SwiftUI\n\nstruct Card: View {\n  var token: String?\n"
                 + "  var title: String = name ?? \"Unknown\"\n}"),
-        LanguageExample(
-            .swift,
-            "import SwiftUI\n\nstruct Card: View {\n"
-                + "  var password: String { fields[\"text\"] }\n}"),
         LanguageExample(
             .python,
             "from flask import Flask\nif not token:\n    name = given or \"unknown\""),
@@ -387,8 +470,151 @@ import Testing
                 + "    let token = if is_new { given } else { stored };\n"
                 + "    if x > 1 { \"many\" } else { \"one\" };\n}"),
     ])
-    func harmlessCodeInOtherLanguagesIsCaptured(example: LanguageExample) {
+    func anotherTextNearTheNameCounts(example: LanguageExample) {
+        #expect(SnippetLanguageDetector.detect(example.text) == example.language)
+        #expect(SnippetCaptureLanguage.evaluate(example.text) == nil)
+    }
+
+    @Test(arguments: [
+        LanguageExample(.php, "<?php\n$password = $request->input('password');"),
+        LanguageExample(.php, "<?php\n$password = env('DB_PASSWORD');"),
+        LanguageExample(
+            .php,
+            """
+            class User extends Authenticatable
+            {
+                protected $fillable = [
+                    'name',
+                    'email',
+                    'password',
+                ];
+
+                protected $hidden = ['password', 'remember_token'];
+
+                protected function casts(): array
+                {
+                    return [
+                        'email_verified_at' => 'datetime',
+                        'password' => 'hashed',
+                    ];
+                }
+
+                public function name() { return $this->name; }
+            }
+            """),
+        LanguageExample(
+            .php,
+            """
+            <?php
+            $data = $request->validate([
+                'email' => 'required|email',
+                'password' => 'required|string|min:8|max:1024',
+                'name' => 'required|string',
+            ]);
+            """),
+        LanguageExample(
+            .csharp,
+            """
+            using System;
+
+            namespace Demo.App;
+
+            public class Options
+            {
+                public string Name { get; set; }
+                public string Password { get; set; }
+            }
+            """),
+        // Keys and indexes around the name.
+        LanguageExample(.php, "<?php\n$token = $row['name'] . $rows[0]['id'] . $list['a'];"),
+        LanguageExample(.php, "<?php\n$token = $row[ 'name' ];\nreturn ['user' => $user];"),
+        LanguageExample(
+            .python,
+            "from flask import Flask\ndata = {\n    \"name\": name,\n    \"password\": password,\n"
+                + "    \"active\": True,\n    \"age\": age,\n}"),
+        LanguageExample(
+            .javascript,
+            "import fs from 'fs';\nsend({ 'name': name, 'token': token, 'age': age });"),
+        // Apostrophes and lifetimes open no string.
+        LanguageExample(
+            .php, "<?php\n/**\n * Don't keep the user's password, nor the users' tokens.\n */"),
+        LanguageExample(
+            .rust,
+            "fn main() {\n    let mut x = 5;\n}\nfn login<'a>(password: &'a str, b: &'a str) {}"),
+        LanguageExample(.java, "import java.util.List;\n\nclass A {\n  // the user's token\n}"),
+        // An escape is no letter.
+        LanguageExample(.python, "from flask import Flask\nprint(password + \"\\n\")"),
+    ])
+    func ordinaryCodeWithACredentialNameIsCaptured(example: LanguageExample) {
         #expect(SnippetCaptureLanguage.evaluate(example.text) == example.language)
+    }
+
+    /// The value looks like a key, an index or a name at first sight.
+    @Test(arguments: [
+        LanguageExample(.php, "<?php\n$password = $isLocal ? 'geheim' : $given;"),
+        LanguageExample(.php, "<?php\n$passwords = ['geheim'];"),
+        LanguageExample(.php, "<?php\nfunction password() {\n    return['geheim'];\n}"),
+        LanguageExample(
+            .swift,
+            "import SwiftUI\n\nstruct Card: View {\n"
+                + "  let value = environment[\"DB_PASSWORD\", default: \"geheim\"]\n}"),
+        LanguageExample(
+            .swift,
+            "import SwiftUI\n\nstruct Card: View {\n  func a() {\n    switch password {\n"
+                + "    case given, \"geheim\": open()\n    }\n  }\n}"),
+        LanguageExample(.php, "<?php\n$password = 'Password123';"),
+        LanguageExample(
+            .php, "<?php\n$password = 'Password123';\n$passwordAgain = 'Password123';"),
+        LanguageExample(.php, "<?php\n$password = 'supersecret';"),
+        LanguageExample(.php, "<?php\n$password = 'my-secret-token';"),
+        LanguageExample(.php, "<?php\n$password = \"{$prefix}geheim\";"),
+        LanguageExample(.php, "<?php\n$password = 12_345_678;"),
+        LanguageExample(.java, "import java.util.List;\n\nclass A {\n  def password = 'geheim'\n}"),
+        LanguageExample(.python, "from flask import Flask\npassword = b'geheim'"),
+    ])
+    func aValueIsNotTakenForAKeyOrName(example: LanguageExample) {
+        #expect(SnippetLanguageDetector.detect(example.text) == example.language)
+        #expect(SnippetCaptureLanguage.evaluate(example.text) == nil)
+    }
+
+    /// A stray quote turns strings and code around, but only on its own line.
+    @Test(arguments: [
+        "// a 5\" screen", "// it's the users' choice", "/* ' */", "# \"",
+        "?>\n<p>Don't \" worry</p>\n<?php",
+    ])
+    func aStrayQuoteDoesNotHideAValue(line: String) {
+        let start = "<?php\n\(line)\n$a = $b;\n"
+        #expect(SnippetCaptureLanguage.evaluate(start + "$name = $given;") == .php)
+        #expect(SnippetCaptureLanguage.evaluate(start + "$password = 'geheim';") == nil)
+        #expect(SnippetCaptureLanguage.evaluate(start + "$password = \"geheim\";") == nil)
+    }
+
+    /// The value counts up to the fifth line behind the name; blank lines are left out.
+    @Test(arguments: ["\n", "\n\n", "\n  \t\n\n", "\r\n", "\r\n\r\n"])
+    func aValueCountsUpToTheFifthLineBehindTheName(lineBreak: String) {
+        func code(linesBetween count: Int) -> String {
+            let lines =
+                ["<?php", "$password = f("] + (0..<count).map { "    $a\($0)," }
+                + ["    'geheim');"]
+            return lines.joined(separator: lineBreak)
+        }
+        #expect(SnippetCaptureLanguage.evaluate(code(linesBetween: 4)) == nil)
+        #expect(SnippetCaptureLanguage.evaluate(code(linesBetween: 5)) == .php)
+    }
+
+    @Test func aValueInFrontOfTheNameCountsOnTheSameLineOnly() {
+        #expect(SnippetCaptureLanguage.evaluate("<?php\nlogin('geheim', $password);") == nil)
+        #expect(SnippetCaptureLanguage.evaluate("<?php\nlogin('geheim',\n    $password);") == .php)
+        #expect(SnippetCaptureLanguage.evaluate("<?php\nf(1234, $password);") == .php)
+        #expect(SnippetCaptureLanguage.evaluate("<?php\n$password = f(\n    123456);") == .php)
+    }
+
+    /// The distance on a line does not matter.
+    @Test func aValueAtTheEndOfALongLineCounts() {
+        let filler = String(repeating: "$a, ", count: 5_000)
+        let line = "<?php\n$b = 1;\nlogin($password, \(filler)"
+        #expect(SnippetCaptureLanguage.evaluate(line + "$c);") == .php)
+        #expect(SnippetCaptureLanguage.evaluate(line + "'geheim');") == nil)
     }
 
     /// The quote behind a prompt closes a string; what follows it must still be read.
@@ -408,26 +634,17 @@ import Testing
         #expect(SnippetCaptureLanguage.evaluate(text) == SnippetFilter.evaluate(text))
     }
 
-    /// Near misses: names without a value, open quotes and brackets, blanks and harmless values.
-    static let nearMisses: [String] = [
-        "'password' => ", "'password' => 'hashed', ", "password: String ", "password = \"",
-        "define('DB_PASSWORD', ", "$config['password'", "\"Password: \" ", "api_key_",
-        "#define ", "pass", "-", "(",
-        "Password { get; set; } = ", "Password { get; ", "password {", "password: String { return ",
-        "password: Annotated[str, ", "password: a[b[c[", "password: Map<String, ", "password: a, ",
-        "$password ?? ", "$password ?? '' ", "password = x || ", "password = x ?? '' ",
-        "password = f(a(b(", "password = (x ? '' : ", "password: x ? ", "password = x\n || ",
-        "getenv('DB_PASSWORD') ?: ", "os.environ.get('DB_PASSWORD', ", "password)))",
-        "password = [",
-        "password = 1234_ ",
-        "config['password', default: ", "config['password', default: '' ", "password, ",
-        "password = a.unwrap_or(", "password = c['a', default: ",
-        "password = env('DB', ", "password = env(",
-        "password = if ", "if ", "password = if (", "password = if (a) ", "password = if (a) '' ",
-        "password = if a { ", "password = if a { '' } else { ", "password = if a { b } else ",
-        "password = if a { {b} ", "password = if a then ",
-        "password: String = if a {{ ", "password = if a {}\n",
-        "password = if (a)\n", "password = if a\nelse\n", "{ if ", "else ",
+    /// Many names, quotes and keys, and strings and brackets without an end.
+    static let units: [String] = [
+        "password ", "$password = ", "'password' => ", "'password' => 'hashed', ", "api_key_",
+        "password = \"", "password = '", "password\n\"", "password\n'\n", "password \"\\\" ",
+        "password \\\"", "\"\\n\" password ", "'$a' password ", "\"$a$b\" password ", "'<a> ",
+        "password '<' ", "password \"${\" ", "password = \"'\" ", "don't ", "password don't' ",
+        "password\n", "password\n\n\n", "'a'\n", "\"\"\"", "'''", "password \"\"\"\n", "#\"", "@\"",
+        "password ['a'", "password $a['password']", "password a[\"b\"][", "password return[''] ",
+        "{ 'token': ", "password: a, 'token': b, ", "password , '': ", "a:a:a:password,'token':",
+        "password = 1234_ ", "password_length = 12345 ", "123'456'", "1'",
+        "password <<<EOT ", "<<<A\nA\n", "<<A", "<< ", "-", "(", "pass", " ", "\\", "\"", "'",
     ]
 
     /// Long runs of one character around a name.
@@ -435,25 +652,22 @@ import Testing
         let blanks = String(repeating: " ", count: 80)
         let backslashes = String(repeating: "\\", count: 80)
         let digits = String(repeating: "1", count: 80)
+        let word = String(repeating: "a", count: 80)
         return [
             "password\(blanks)", "'token' => '\(backslashes)", "password = \(digits)x ",
-            "password = x\(blanks)?", "password: a\(blanks)",
-            "password = if (a)\(blanks)", "password = if a {\(blanks)",
-            "password = if " + String(repeating: "if ", count: 80),
-            "password = if " + String(repeating: "(if ", count: 80),
-            "password = if " + String(repeating: "{ if a ", count: 80),
-            "password = if a { " + String(repeating: "if b ", count: 80) + "} ",
+            "password\n'token'\(blanks)", "password 'token'\n\(blanks)", "\(word)password",
+            "password , \(word): , 'token': ", "password \(word)['token']",
         ]
     }()
 
-    @Test(arguments: nearMisses + longRuns)
-    func theCheckIsLinear(unit: String) {
+    @Test(arguments: units + longRuns, [SnippetLanguage.php, .csharp])
+    func theCheckIsLinear(unit: String, language: SnippetLanguage) {
         func text(_ bytes: Int) -> String {
             String(repeating: unit, count: bytes / unit.utf8.count)
         }
         let size = SnippetFilter.Threshold.maximumBytes
         PerformanceBudget.expectLinearGrowth(from: text(size), to: text(2 * size)) {
-            _ = CodeCredentialCheck.holdsLiteralValue($0)
+            _ = CodeCredentialCheck.holdsLiteralValue($0, language: language)
         }
     }
 }

@@ -10,6 +10,22 @@ enum PrivateFiles {
         try build(target) { try create(data, at: $0) }
     }
 
+    /// Writes `data` into `directory` under the first of `names` that is free. Never replaces what
+    /// is already there.
+    static func write(
+        _ data: Data, to directory: URL, underFirstFreeOf names: some Sequence<String>
+    ) throws -> URL {
+        try withStagingFolder(for: directory.appendingPathComponent("export")) { staging in
+            let file = staging.appendingPathComponent("export")
+            try create(data, at: file)
+            for name in names {
+                let target = directory.appendingPathComponent(name)
+                if try moveWithoutReplacing(file, to: target) { return target }
+            }
+            throw POSIXError(.EEXIST)
+        }
+    }
+
     /// Creates a folder at `target` with what `fill` puts into the folder it is given.
     static func writeFolder(to target: URL, fill: (URL) throws -> Void) throws {
         try build(target) { folder in
@@ -28,16 +44,51 @@ enum PrivateFiles {
         try handle.close()
     }
 
+    /// For a volume that cannot move a file without replacing another: takes the name with an empty
+    /// file first and replaces that one. False if the name is taken.
+    static func moveReservingName(_ source: URL, to target: URL) throws -> Bool {
+        do {
+            try create(Data(), at: target)
+        } catch let error as POSIXError where error.code == .EEXIST {
+            return false
+        }
+        guard rename(source.path, target.path) == 0 else {
+            let error = lastError()
+            unlink(target.path)
+            throw error
+        }
+        return true
+    }
+
+    /// False if there is already something at `target`.
+    private static func moveWithoutReplacing(_ source: URL, to target: URL) throws -> Bool {
+        if renamex_np(source.path, target.path, UInt32(RENAME_EXCL)) == 0 { return true }
+        let error = lastError()
+        switch error.code {
+        case .EEXIST: return false
+        case .ENOTSUP, .EOPNOTSUPP: return try moveReservingName(source, to: target)
+        default: throw error
+        }
+    }
+
     private static func build(_ target: URL, _ make: (URL) throws -> Void) throws {
+        try withStagingFolder(for: target) { staging in
+            let item = staging.appendingPathComponent(target.lastPathComponent)
+            try make(item)
+            guard rename(item.path, target.path) == 0 else { throw lastError() }
+        }
+    }
+
+    private static func withStagingFolder<Result>(
+        for target: URL, _ body: (URL) throws -> Result
+    ) throws -> Result {
         // Not next to the target: whoever may write there could swap the folder in between.
         let staging = try FileManager.default.url(
             for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target,
             create: true)
         defer { try? FileManager.default.removeItem(at: staging) }
         try removeAccessList(fromFolder: staging)
-        let item = staging.appendingPathComponent(target.lastPathComponent)
-        try make(item)
-        guard rename(item.path, target.path) == 0 else { throw lastError() }
+        return try body(staging)
     }
 
     /// Drops the access list, whose entries would grant others access in spite of the mode. The

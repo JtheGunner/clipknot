@@ -171,4 +171,78 @@ import Testing
 
         #expect(try Data(contentsOf: file) == Data("before".utf8))
     }
+
+    // MARK: - Markdown
+
+    private let markdown = MarkdownDocument(
+        fileName: "day.md", text: "# new", entryCount: 1, withheldSecrets: 0)
+
+    @Test func aMarkdownExportTakesNoAccessListFromItsFolder() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let folder = try sharedFolder(in: temp)
+        try passOnReadAccess(from: folder)
+
+        let file = try MarkdownExporter.write(markdown, to: folder)
+
+        #expect(try !listing(file).contains("everyone"))
+        #expect(try mode(file) == 0o600)
+        #expect(try names(in: folder) == ["day.md"])
+    }
+
+    /// Whatever has the name already stays as it is: a file, a folder or a link to nothing.
+    @Test func aMarkdownExportTakesTheFirstFreeName() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let folder = try sharedFolder(in: temp)
+        let missing = folder.appendingPathComponent("missing")
+        try Data("before".utf8).write(to: folder.appendingPathComponent("day.md"))
+        try FileManager.default.createDirectory(
+            at: folder.appendingPathComponent("day-2.md"), withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(
+            at: folder.appendingPathComponent("day-3.md"), withDestinationURL: missing)
+
+        let file = try MarkdownExporter.write(markdown, to: folder)
+
+        #expect(file.lastPathComponent == "day-4.md")
+        #expect(try String(contentsOf: file, encoding: .utf8) == "# new")
+        let first = folder.appendingPathComponent("day.md")
+        #expect(try String(contentsOf: first, encoding: .utf8) == "before")
+        #expect(try names(in: folder).sorted() == ["day-2.md", "day-3.md", "day-4.md", "day.md"])
+        #expect(!FileManager.default.fileExists(atPath: missing.path))
+    }
+
+    @Test func aFailedMarkdownExportLeavesNothingBehind() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let folder = try sharedFolder(in: temp)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o555], ofItemAtPath: folder.path)
+
+        #expect(throws: (any Error).self) { try MarkdownExporter.write(markdown, to: folder) }
+
+        #expect(try names(in: folder).isEmpty)
+    }
+
+    /// The way for volumes such as exFAT, which cannot move a file without replacing another.
+    @Test func aReservedNameIsNeverOneThatIsTaken() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let folder = try sharedFolder(in: temp)
+        let source = temp.directory.appendingPathComponent("source")
+        let taken = folder.appendingPathComponent("taken")
+        let free = folder.appendingPathComponent("free")
+        try Data("new".utf8).write(to: source)
+        try Data("before".utf8).write(to: taken)
+
+        #expect(try !PrivateFiles.moveReservingName(source, to: taken))
+        #expect(try Data(contentsOf: taken) == Data("before".utf8))
+        #expect(try PrivateFiles.moveReservingName(source, to: free))
+        #expect(try Data(contentsOf: free) == Data("new".utf8))
+
+        #expect(throws: POSIXError.self) {
+            try PrivateFiles.moveReservingName(source, to: folder.appendingPathComponent("gone"))
+        }
+        #expect(try names(in: folder).sorted() == ["free", "taken"])
+    }
 }

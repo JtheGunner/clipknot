@@ -22,7 +22,7 @@ struct SecretProse {
         }
         add(
             "password passwords passwort pw pwd kennwort passphrase passcode passwd secret "
-                + "contrasena passe", .password)
+                + "contrasena passe pass", .password)
         add("credential credentials", .login)
         add("key token keys schluessel", .key)
         return nouns
@@ -47,8 +47,12 @@ struct SecretProse {
                 offset += 1
             }
             guard offset == noun.word.count else { continue }
-            // Two letters could end any word.
-            if noun.word.count == 2, range.count > 2, isLetter(bytes[start - 1]) { return nil }
+            // Two letters could end any word, and `pass` ends `bypass`.
+            if noun.word.count == 2 || noun.word.last == UInt8(ascii: "s") && noun.word.count == 4,
+                range.count > 2, isLetter(bytes[start - 1])
+            {
+                return nil
+            }
             if noun.cue == .key, NameWords(bytes[range]).holds(any: otherKeys) { return nil }
             return noun.cue
         }
@@ -59,11 +63,15 @@ struct SecretProse {
 
     private static let links =
         ("is was ist war lautet lautete isch wär heisst heißt est è es era sarà será sera ser be "
-            + "sein wäre → -> = reads nimm nimmst use verwende benutze")
+            + "sein wäre → -> = reads sei soit nimmst")
     /// `changed to …`, `auf … geändert`: a value may follow, but a place or purpose as well.
-    private static let weakLinks = ("to auf zu als as with mit con avec")
+    private static let weakLinks = ("to auf zu als as with mit con avec – — - nun today")
+    /// `try …`, `nimm mal …`: how people hand over what the message speaks of.
+    private static let handOvers =
+        ("try tried use using used enter type nimm nehmt nutze benutze verwende probier probiere "
+            + "probiert versuch versuche gib tippe essaie essayez utilise utilisez prova usa prueba")
     private static let fillers =
-        ("now jetzt jetz still noch nun neu neue new the a just simply einfach aktuell currently "
+        ("mal bitte please now jetzt jetz still noch nun neu neue new the a just simply einfach aktuell currently "
             + "temporarily vorläufig vorübergehend maintenant adesso ahora ora set gesetzt changed "
             + "probably again wieder weiterhin immer always folgendes folgende following also "
             + "actually eigentlich momentan im moment derzeit initially initial ab sofort sofort "
@@ -89,6 +97,7 @@ struct SecretProse {
         /// `pw`: from here on the sentence is read for that name.
         static let password = Role(rawValue: 128)
         static let login = Role(rawValue: 256)
+        static let handOver = Role(rawValue: 512)
     }
 
     private static let roles: [[UInt8]: Role] = {
@@ -96,8 +105,8 @@ struct SecretProse {
         let lists: [(String, Role)] = [
             (links, .link), (weakLinks, .weakLink), (fillers, .filler), (pairWords, .pair),
             (otherNouns, .otherNoun), (determiners, .determiner), ("as als", .comparison),
-            ("password passwort pw kennwort passphrase", .password),
-            ("login zugang", .login),
+            ("password passwort pw pass kennwort passphrase", .password),
+            ("login zugang", .login), (handOvers, .handOver),
         ]
         for (list, role) in lists {
             for word in list.split(separator: " ") {
@@ -137,9 +146,24 @@ struct SecretProse {
     }
 
     /// The value the sentence gives for the name that ends at `end`.
-    /// - Parameter allowsShort: whether a value may count that only its label gives away.
+    /// - Parameter allowsShort: whether the name is clear enough, and the text short enough to be
+    ///   one message, for a value that only its label or its place in the message gives away.
     func value(behind end: Int, cue: Shape.Cue, allowsShort: Bool) -> Range<Int>? {
+        // `Subject: your new password` and the value on a line below.
+        if cue == .password, allowsShort, end < bytes.count, "\r\n".utf8.contains(bytes[end]) {
+            return handOver(from: end)
+        }
         guard mayGoOn(at: end) else { return nil }
+        if let value = sentence(from: end, cue: cue, allowsShort: allowsShort) { return value }
+        return allowsShort && cue == .password && !isBracketed(at: end) ? handOver(from: end) : nil
+    }
+
+    /// `An example hash (of "password") is …` speaks of something else.
+    private func isBracketed(at end: Int) -> Bool {
+        bytes[end...].prefix(4).first { !"\"'`*".utf8.contains($0) } == UInt8(ascii: ")")
+    }
+
+    private func sentence(from end: Int, cue: Shape.Cue, allowsShort: Bool) -> Range<Int>? {
         let asks = bytes[end] == UInt8(ascii: "?")
         if asks || cue == .login {
             // `Zugangsdaten:` and then a line for each.
@@ -148,9 +172,7 @@ struct SecretProse {
                 || bytes[end...].starts(with: ":\r\n".utf8)
             return partner(from: end, afterQuestion: asks || isList, isList: isList)
         }
-        // `An example hash (of "password") is …` speaks of something else.
-        let behind = bytes[end...].prefix(4).first { !"\"'`*".utf8.contains($0) }
-        if behind == UInt8(ascii: ")") { return nil }
+        if isBracketed(at: end) { return nil }
         let limit = min(bytes.count, end + Self.reach)
         var index = end
         var count = 0
@@ -173,13 +195,17 @@ struct SecretProse {
                 isLinked = true
             } else if !isLinked, role.contains(.otherNoun) {
                 return nil
-            } else if role.contains(.weakLink) {
+            } else if !role.isDisjoint(with: [.weakLink, .handOver]) {
                 isWeaklyLinked = true
                 isLinked = false
             } else if isLinked || isWeaklyLinked || count == 0 {
                 let value = trimmed(word.range)
                 let needed = isWeaklyLinked && !isLinked && cue == .password ? .login : cue
-                if Shape.fits(bytes[value], needed) { return value }
+                // `key: ?9ae…`: the rest of a pattern, which only a password could be.
+                let isTorn =
+                    cue == .key && value.lowerBound > 0
+                    && bytes[value.lowerBound - 1] == UInt8(ascii: "?")
+                if !isTorn, Shape.fits(bytes[value], needed) { return value }
                 if allowsShort, cue == .password, isLinked || count == 0,
                     isLabelled(value, isLinked: isLinked, nameEnd: end)
                 {
@@ -190,6 +216,11 @@ struct SecretProse {
                     // What is linked is no value: `the password is required`.
                     if isLinked { return nil }
                 }
+            } else if cue == .password {
+                // `Passwort NAS …`, `the same password as before, …`: nothing links the two, but
+                // no other word of a sentence looks like this.
+                let value = trimmed(word.range)
+                if Shape.isUnmistakable(bytes[value]) { return value }
             }
             count += 1
             if word.asksQuestion { return partner(from: index, afterQuestion: true) }
@@ -225,7 +256,7 @@ struct SecretProse {
             index = word.range.upperBound
             let role = role(of: word.range)
             if role.contains(.login) { return nil }
-            if word.isColon || !role.isDisjoint(with: [.pair, .link]) {
+            if word.isColon || !role.isDisjoint(with: [.pair, .link, .handOver]) {
                 isPaired = true
                 continue
             }
@@ -247,6 +278,41 @@ struct SecretProse {
             }
         }
         return nil
+    }
+
+    /// `The password is wrong? Try …`, `Subject: your password` and a line with nothing but the
+    /// value: what a message goes on with behind the sentence that names the credential.
+    private func handOver(from start: Int) -> Range<Int>? {
+        let limit = min(bytes.count, start + Self.reach)
+        var index = start
+        var isHandedOver = false
+        while let word = nextWord(from: index, limit: limit, lineBreaks: 3) {
+            index = word.range.upperBound
+            let role = role(of: word.range)
+            if role.contains(.password) { return nil }
+            if word.isColon || !role.isDisjoint(with: [.handOver, .link]) {
+                isHandedOver = true
+            } else if word.range.count >= 8, isHandedOver || isAlone(word.range) {
+                let value = trimmed(word.range)
+                if isHandedOver && Shape.fits(bytes[value], .login)
+                    || Shape.isUnmistakable(bytes[value])
+                {
+                    return value
+                }
+                isHandedOver = false
+            } else if !role.contains(.filler) {
+                isHandedOver = false
+            }
+        }
+        return nil
+    }
+
+    /// Whether the word has its line for itself, perhaps behind the `>` of a quoted message.
+    private func isAlone(_ word: Range<Int>) -> Bool {
+        var start = word.lowerBound
+        while start > 0, " \t>".utf8.contains(bytes[start - 1]) { start -= 1 }
+        guard start == 0 || bytes[start - 1] == 0x0A else { return false }
+        return word.upperBound == bytes.count || "\r\n".utf8.contains(bytes[word.upperBound])
     }
 
     /// `… is the password`, `… als Passwort`: the value in front of the name.
@@ -320,6 +386,12 @@ struct SecretProse {
                 continue
             }
             let kind = starts[Int(byte)]
+            // `password -> …`
+            if byte == UInt8(ascii: "-") || byte == UInt8(ascii: "="), index + 1 < limit,
+                bytes[index + 1] == UInt8(ascii: ">")
+            {
+                return Word(range: index..<index + 2, isColon: true)
+            }
             if kind == 0 { break }
             if kind & 4 != 0, let length = mark(in: Self.colons, at: index) {
                 return Word(range: index..<index + length, isColon: true)

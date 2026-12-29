@@ -517,6 +517,9 @@ struct SecretScan {
         if isSignature || SecretValueReader.isCredential(value, in: bytes, name: strength)
             || strength == .strong
                 && SecretPosition(bytes: bytes).isPassword(value, name: nameStart..<nameEnd)
+            || strength == .strong && name.namesPassword
+                && (value.isAssigned || name.count == 1 && bytes[nameStart] == UInt8(ascii: "-"))
+                && SecretPasswordShape.isUnspellable(bytes[value.range], inCode: true)
             || name.speaksOfPair && value.isAssigned
                 && SecretPosition(bytes: bytes).isEncodedPair(value.range)
         {

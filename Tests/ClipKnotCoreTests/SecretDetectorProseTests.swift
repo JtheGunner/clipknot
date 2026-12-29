@@ -16,6 +16,8 @@ struct SecretDetectorProseTests {
     private static let marked = "Saddle#" + "Orbit2959!"
     private static let random = "xK9m" + "Pq2LwTz4"
     private static let chain = "garden-stone" + "-rocket-93"
+    private static let letters = "Sy" + "LAWDMyK"
+    private static let symbols = "G=K_2" + "iEnkRDD2$x"
     private static let hex = "9acf34ff1e738bcd" + "6d5daf102a8cfcb8"
 
     @Test(arguments: [
@@ -88,6 +90,47 @@ struct SecretDetectorProseTests {
         "password_length: 1234", "code: 4000", "Error code: 1045", "PIN: 2024-01",
     ])
     func leavesWordsOfProseAlone(text: String) {
+        #expect(values(text) == [])
+    }
+
+    /// So far from any word that neither a digit nor a known form is needed.
+    @Test(arguments: [
+        ("Feb  7 18:22:41 web-2 app[71]: login ok user=anna pass=% ip=10.0.3.7", letters),
+        ("Passwort: %", letters), ("pass = %", symbols), ("Passwort – %", symbols),
+        ("| Umgebung | Passwort |\n|---|---|\n| Abnahme | % |", symbols),
+        ("password -> %", symbols), ("The password is %", "P@ss!" + "word9"),
+    ])
+    func findsWhatNoLanguageSpells(template: String, value: String) {
+        #expect(values(template.replacingOccurrences(of: "%", with: value)) == [value])
+    }
+
+    @Test(arguments: [
+        ("The password has expired, try % instead, that one has write access", random),
+        ("Altes Passwort geht nicht mehr. Nimm mal %", marked),
+        ("Subject: your new password\n\nHi Anna,\n%\nBest, IT", symbols),
+        ("password?\n\n> %", symbols), ("Passwort NAS %", marked),
+    ])
+    func findsWhatAMessageHandsOver(template: String, value: String) {
+        #expect(values(template.replacingOccurrences(of: "%", with: value)) == [value])
+    }
+
+    @Test(arguments: [
+        ("Karte vom Tor (PIN: %)", "48" + "21"), ("Tresor (PIN %)", "48" + "21"),
+        ("Gast-WLAN (Passwort: %)", "Test" + "123"), ("pwd = %", "tiger." + "Regen12"),
+    ])
+    func findsAShortValueInARemark(template: String, value: String) {
+        #expect(values(template.replacingOccurrences(of: "%", with: value)) == [value])
+    }
+
+    @Test(arguments: [
+        "try xK9mPq2LwTz4 instead, that one has write access",
+        "password rejected again, does VPN-Gateway2 work for you?", "if (pin: 4821) {",
+        "password: XMLHttpRequest", "password: GraphQLSchema", "Passwort: Kaltwasserpumpe",
+        "MYSQL_PASSWORD=password\nMYSQL_DB=mysql", "Password: $VPN_PASSWORD",
+        "passwd: dbpasswd", "u.passwd = pwd[:pw_passwd]", "bypass: tiger.Regen12",
+        "verifies a password using the `pbkdf2_sha256` algorithm",
+    ])
+    func leavesNamesAndAbbreviationsAlone(text: String) {
         #expect(values(text) == [])
     }
 

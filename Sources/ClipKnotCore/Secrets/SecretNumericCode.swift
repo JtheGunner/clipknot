@@ -35,7 +35,12 @@ struct SecretNumericCode {
                 isLinked = true
                 index += 1
             } else if ASCIISet.decimal.contains(byte) {
-                guard isLinked, let number = number(at: index),
+                // `Tresor (PIN 4821)`: the brackets tie the two together.
+                let isRemark =
+                    isUpper(label) && label.lowerBound > 0
+                    && bytes[label.lowerBound - 1] == UInt8(ascii: "(")
+                guard isLinked || isRemark && index == label.upperBound + 1,
+                    let number = number(at: index),
                     !SecretPasswordShape.isInCode(number, behind: label.upperBound, in: bytes)
                 else { return nil }
                 return number

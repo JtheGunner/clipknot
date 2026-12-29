@@ -19,6 +19,14 @@ struct NameWords {
         if !word.isEmpty { words.append(word) }
     }
 
+    /// `DB_PASS`, `mysqlPassword`, not `passwordHasher` or `API_TOKEN`.
+    var namesPassword: Bool {
+        guard let last = words.last else { return false }
+        return ["pass", "passwd", "password", "passwort", "kennwort", "pw", "pwd"].contains {
+            last.count >= $0.utf8.count && last.suffix($0.utf8.count).elementsEqual($0.utf8)
+        }
+    }
+
     var count: Int { words.count }
 
     static func set(_ words: String) -> Set<[UInt8]> {

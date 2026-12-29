@@ -29,18 +29,24 @@ public struct SafePasteTargetRule: Sendable, Equatable {
     public var protectsClips: Bool
     /// An answer copied from an AI chat arrives with placeholders as well.
     public var protectsAnswers: Bool
-    /// What is copied here is an answer.
+    /// What is copied here is an answer. In another place that keeps answers with placeholders,
+    /// such as an editor with an AI chat in it, only a text with known placeholders is one.
     public var isAIChat: Bool
+    /// For the log: the app, and the host of the page in a browser.
+    public var app: String?
+    public var host: String?
 
     public init(
         kind: String, tool: String? = nil, protectsClips: Bool, protectsAnswers: Bool,
-        isAIChat: Bool
+        isAIChat: Bool, app: String? = nil, host: String? = nil
     ) {
         self.kind = kind
         self.tool = tool
         self.protectsClips = protectsClips
         self.protectsAnswers = protectsAnswers
         self.isAIChat = isAIChat
+        self.app = app
+        self.host = host
     }
 
     /// For a target that cannot be told: nothing real gets there.

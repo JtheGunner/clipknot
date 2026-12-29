@@ -98,9 +98,9 @@ public final class SafePasteClipboard {
     private static let concealedMarker = "org.nspasteboard.ConcealedType"
 
     private let board: any SafePasteBoard
-    private let forms: SafePasteForms
+    private var forms: SafePasteForms
     private let now: () -> TimeInterval
-    private let vaultLifetime: TimeInterval
+    private var vaultLifetime: TimeInterval
     /// Called before the pasteboard loses a clip for the first time, for the clipboard history to
     /// read it: its next look at the pasteboard would come too late.
     private let willReplace: () -> Void
@@ -165,7 +165,9 @@ public final class SafePasteClipboard {
     }
 
     /// The next paste into this target gets the real values. Stands until it had time to arrive.
-    public func makeException(for target: SafePasteTargetRule) -> Status {
+    public func makeException(
+        for target: SafePasteTargetRule, lasting: TimeInterval = readingTime
+    ) -> Status {
         noteCopy(source: lastTarget ?? .other, isFromPasswordManager: false)
         lastTarget = target
         let isAnswer = clip?.isAnswer == true
@@ -173,7 +175,7 @@ public final class SafePasteClipboard {
         let form: Form = isAnswer ? .restoredWithLinks : .original
         exception = (form, .infinity)
         let status = bringAbout(for: target)
-        exception = (form, now() + (status.readyIn ?? 0) + Self.readingTime)
+        exception = (form, now() + (status.readyIn ?? 0) + lasting)
         return status
     }
 
@@ -302,6 +304,29 @@ public final class SafePasteClipboard {
         vault.removeAll()
     }
 
+    /// Takes over other patterns or another lifetime; the clip is looked at again.
+    public func configure(forms: SafePasteForms, vaultLifetime: TimeInterval) {
+        self.forms = forms
+        self.vaultLifetime = vaultLifetime
+        clip?.protection = nil
+        clip?.restoration = nil
+        vault.expire(lifetime: vaultLifetime)
+    }
+
+    /// How many secrets of each kind the clip holds, such as `GITHUB_TOKEN`.
+    public var labels: [String: Int] {
+        var content = clip?.original
+        if case .changed(let safe, _, _) = clip?.protection?.result { content = safe }
+        var found: [String: Set<String>] = [:]
+        for text in content?.items.compactMap(\.text) ?? [] {
+            let known = SafePastePlaceholder.occurrences(in: text) { vault.entry(for: $0) != nil }
+            for placeholder in known.map(\.placeholder) {
+                found[placeholder.label, default: []].insert(placeholder.text)
+            }
+        }
+        return found.mapValues(\.count)
+    }
+
     // MARK: - Deciding
 
     private func makeClip(isAnswer: Bool, isFromPasswordManager: Bool) -> Clip {
@@ -317,7 +342,16 @@ public final class SafePasteClipboard {
         knownCount = count
         form = .original
         exception = nil
-        clip = makeClip(isAnswer: source.isAIChat, isFromPasswordManager: isFromPasswordManager)
+        clip = makeClip(
+            isAnswer: source.isAIChat || source.protectsAnswers && holdsKnownPlaceholders,
+            isFromPasswordManager: isFromPasswordManager)
+    }
+
+    private var holdsKnownPlaceholders: Bool {
+        guard !vault.isEmpty, case .content(let content) = board.read(at: knownCount) else {
+            return false
+        }
+        return forms.restore(content, vault: vault, checksLinks: false).restored > 0
     }
 
     private func forgetOldPassword() {

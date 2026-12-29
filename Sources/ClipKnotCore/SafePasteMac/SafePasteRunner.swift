@@ -9,6 +9,8 @@ public enum SafePasteNotice: Sendable, Equatable {
     case unreadable
     /// Another app came to the front while the paste was being prepared, or it took too long.
     case notPasted
+    /// The organisation does not let the original into a protected place.
+    case originalForbidden
     /// An answer names placeholders that stand for nothing, and values kept out of links.
     case answer(unresolved: Int, withheld: Int)
 }
@@ -24,6 +26,19 @@ public struct SafePasteEvent: Sendable, Equatable {
     public let action: Action
     public let target: SafePasteTargetRule
     public let status: SafePasteClipboard.Status
+    /// How many secrets of each kind.
+    public let labels: [String: Int]
+    public let reason: SafePasteAudit.Reason?
+}
+
+/// What became of the wish to paste the original.
+public enum SafePasteOriginalOutcome: Sendable, Equatable {
+    /// The paste may follow.
+    case ready
+    /// The user was told why not.
+    case refused
+    /// The organisation wants to know a reason first.
+    case needsReason
 }
 
 /// What the menu bar shows.
@@ -176,6 +191,15 @@ public final class SafePasteRunner: @unchecked Sendable {
         queue.async { [self] in announcesSwaps = value }
     }
 
+    /// Takes over the patterns and the lifetime of another policy.
+    public func configure(forms: SafePasteForms, vaultLifetime: TimeInterval) {
+        queue.async { [self] in
+            clipboard.configure(forms: forms, vaultLifetime: vaultLifetime)
+            reader.reset()
+            advance()
+        }
+    }
+
     /// Forgets every secret behind a placeholder.
     public func forgetAll() {
         queue.async { [self] in
@@ -226,9 +250,15 @@ public final class SafePasteRunner: @unchecked Sendable {
 
     private func announce(
         _ status: SafePasteClipboard.Status, _ rule: SafePasteTargetRule,
-        action: SafePasteEvent.Action
+        action: SafePasteEvent.Action, reason: SafePasteAudit.Reason? = nil
     ) {
-        hooks.onEvent(SafePasteEvent(action: action, target: rule, status: status))
+        let touched = status.replaced + status.restored + status.unresolved + status.withheld
+        guard action == .original || touched > 0 || status.form != .original else { return }
+        hooks.onEvent(
+            SafePasteEvent(
+                action: action, target: rule, status: status, labels: clipboard.labels,
+                reason: reason))
+        guard action == .paste else { return }
         switch status.form {
         case .protected where status.replaced > 0: hooks.onNotice(.replaced(status.replaced))
         case .nothing: hooks.onNotice(.keptOut)
@@ -277,23 +307,38 @@ public final class SafePasteRunner: @unchecked Sendable {
         }
     }
 
-    /// Puts the real values on the pasteboard for one paste into the app in front. Calls back with
-    /// whether the paste may follow.
-    public func prepareOriginal(_ done: @escaping @Sendable (Bool) -> Void) {
+    /// Puts the real values on the pasteboard for one paste into the app in front.
+    ///
+    /// - Parameters:
+    ///   - permission: what the policy says about originals in a protected place.
+    ///   - lasting: how long the values stay, for a paste the user has to make on their own.
+    public func prepareOriginal(
+        permission: SafePastePolicy.Original = .allowed, reason: SafePasteAudit.Reason? = nil,
+        lasting: TimeInterval = SafePasteClipboard.readingTime,
+        _ done: @escaping @Sendable (SafePasteOriginalOutcome) -> Void
+    ) {
         queue.async { [self] in
-            guard isActive else { return done(false) }
+            guard isActive else { return done(.ready) }
+            advance()
+            let isProtected = clipboard.isShowingPlaceholders
+            if isProtected, permission == .forbidden {
+                hooks.onNotice(.originalForbidden)
+                return done(.refused)
+            }
+            if isProtected, permission == .reason, reason == nil { return done(.needsReason) }
             whenReady({ [self] in
-                advance()
                 let rule = reader.current(forPaste: true)
-                return (clipboard.makeException(for: rule), rule)
+                return (clipboard.makeException(for: rule, lasting: lasting), rule)
             }) { [self] result in
                 guard let (status, rule) = result else {
                     hooks.onNotice(.notPasted)
-                    return done(false)
+                    return done(.refused)
                 }
                 publish()
-                hooks.onEvent(SafePasteEvent(action: .original, target: rule, status: status))
-                done(true)
+                if isProtected || status.form == .restoredWithLinks {
+                    announce(status, rule, action: .original, reason: reason)
+                }
+                done(.ready)
             }
         }
     }

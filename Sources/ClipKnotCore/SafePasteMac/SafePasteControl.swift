@@ -17,15 +17,6 @@ public final class SafePasteControl: @unchecked Sendable {
             self.terminals = terminals
             self.protectsEditors = protectsEditors
         }
-
-        /// The rule with the user's choices applied. An AI chat stays protected in any case.
-        public func applied(to rule: SafePasteTargetRule) -> SafePasteTargetRule {
-            guard !rule.isAIChat else { return rule }
-            var result = rule
-            if rule.kind == "terminal", terminals == .withAITool { result.protectsClips = false }
-            if rule.kind == "editor", !protectsEditors { result.protectsClips = false }
-            return result
-        }
     }
 
     private static let enabledKey = "safePaste.enabled"
@@ -34,14 +25,14 @@ public final class SafePasteControl: @unchecked Sendable {
 
     private let settings: SettingsStore?
     private let lock = NSLock()
-    private var enabled: Bool
+    private var enabled: Bool?
     private var chosen: Choices
     private var observers: [@Sendable () -> Void] = []
 
     /// Loads the saved choices. A value that cannot be read throws.
     public init(settings: SettingsStore) throws {
         self.settings = settings
-        enabled = try Self.flag(Self.enabledKey, in: settings) ?? false
+        enabled = try Self.flag(Self.enabledKey, in: settings)
         chosen = Choices(protectsEditors: try Self.flag(Self.editorsKey, in: settings) ?? true)
         if let saved = try settings.string(Self.terminalsKey) {
             guard let terminals = Terminals(rawValue: saved) else {
@@ -52,7 +43,7 @@ public final class SafePasteControl: @unchecked Sendable {
     }
 
     /// In-memory control without persistence, for tests and previews.
-    public init(isEnabled: Bool = false, choices: Choices = Choices()) {
+    public init(isEnabled: Bool? = nil, choices: Choices = Choices()) {
         settings = nil
         enabled = isEnabled
         chosen = choices
@@ -74,7 +65,11 @@ public final class SafePasteControl: @unchecked Sendable {
     private init(fallbackFor settings: SettingsStore) {
         self.settings = settings
         // A switch in an unknown state counts as on: the user may rely on it.
-        enabled = (try? Self.flag(Self.enabledKey, in: settings) ?? false) ?? true
+        do {
+            enabled = try Self.flag(Self.enabledKey, in: settings)
+        } catch {
+            enabled = true
+        }
         chosen = Choices()
     }
 
@@ -87,7 +82,9 @@ public final class SafePasteControl: @unchecked Sendable {
         }
     }
 
-    public var isEnabled: Bool { lock.withLock { enabled } }
+    /// What the user decided; nil as long as they did not. Whether safe paste runs depends on the
+    /// policy too, see `SafePasteRules`.
+    public var isSwitchedOn: Bool? { lock.withLock { enabled } }
     public var choices: Choices { lock.withLock { chosen } }
 
     /// Saves the choice first; if saving fails the current state stays and the error is thrown.

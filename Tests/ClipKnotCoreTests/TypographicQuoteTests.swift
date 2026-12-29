@@ -82,6 +82,24 @@ import Testing
         #expect(found(in: "“{\"password\": \"Ab3xyz9q!\"}”") == ["Ab3xyz9q!"])
     }
 
+    /// Reading typographic quotes must not hide what straight ones in the same text show.
+    @Test(arguments: [
+        "bash -c “export DB_PASSWORD=\"Fake0 pass phrase\"; echo 'hi'”",
+        "x=“export DB_PASSWORD=\"Fake0 pass phrase\"; echo 'hi'”",
+        "ssh -t “DB_PASSWORD='Fake0 pass phrase' \"run\"”",
+        "echo 'x=“abc password=„Fake0 pass phrase“ y'",
+        "echo 'x=“abc' DB_PASSWORD=\"Fake0 pass phrase\" „y“",
+        "echo \"x=“it's\" DB_PASSWORD='Fake0 pass phrase'",
+    ])
+    func straightQuotesNextToTypographicOnesAreStillRead(text: String) {
+        #expect(!found(in: text).isEmpty)
+        let result = SnippetAnonymizer().anonymize(text)
+        for part in ["Fake0", "pass", "phrase"] {
+            #expect(!result.replacing("password", with: "").contains(part), "\(result)")
+        }
+        #expect(SnippetAnonymizer().anonymize(result) == result)
+    }
+
     @Test func aBridgedTextGivesRangesOfItsOwn() {
         let text = NSString(string: "ü DB_PASSWORD=“Fake0 pass phrase” x") as String
         #expect(found(in: text) == ["Fake0 pass phrase"])

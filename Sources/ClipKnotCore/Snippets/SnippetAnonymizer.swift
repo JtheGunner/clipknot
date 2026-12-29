@@ -43,13 +43,17 @@ public struct SnippetAnonymizer: Sendable {
 
     private func redacted(_ text: String) -> String {
         guard let straightened = StraightenedText(text) else {
-            return Self.applying(redactions(in: text), to: text)
+            return Self.applying(redactions(in: text, matches: detector.detect(in: text)), to: text)
         }
-        return Self.applying(redactions(in: straightened.text), of: straightened, to: text)
+        let read = redactions(
+            in: straightened.text, matches: detector.detectLiterally(in: straightened.text))
+        return Self.applying(read, of: straightened, to: text) {
+            redactions(in: $0, matches: detector.detectLiterally(in: $0))
+        }
     }
 
-    private func redactions(in text: String) -> [Redaction] {
-        let matches = detector.detect(in: text).map {
+    private func redactions(in text: String, matches: [SecretMatch]) -> [Redaction] {
+        let matches = matches.map {
             Redaction(
                 range: Self.redactedRange(of: $0, in: text),
                 placeholder: Self.placeholder(for: $0.kind), isKeyValue: $0.kind == .keyValueSecret)
@@ -80,11 +84,12 @@ public struct SnippetAnonymizer: Sendable {
             guard let straightened = StraightenedText(current) else {
                 return Self.applying(remainders(in: current), to: current)
             }
-            let quoted = redactions(in: straightened.text).filter {
-                straightened.touchesQuoted($0.range)
-            }
+            let quoted = redactions(
+                in: straightened.text, matches: detector.detectLiterally(in: straightened.text)
+            ).filter { straightened.touchesQuoted($0.range) }
             return Self.applying(
-                remainders(in: straightened.text) + quoted, of: straightened, to: current)
+                remainders(in: straightened.text) + quoted, of: straightened, to: current,
+                literal: remainders)
         }
     }
 
@@ -124,13 +129,15 @@ public struct SnippetAnonymizer: Sendable {
         }
     }
 
-    /// Applies what was found in the straightened text to the text it stands for.
+    /// Applies what was found in the straightened text to the text it stands for, together with
+    /// what `literal` finds in the text itself, if the straightened quotes may have hidden that.
     private static func applying(
-        _ redactions: [Redaction], of straightened: StraightenedText, to text: String
+        _ redactions: [Redaction], of straightened: StraightenedText, to text: String,
+        literal: (String) -> [Redaction]
     ) -> String {
         var text = text
         text.makeContiguousUTF8()
-        let mapped = redactions.map { redaction in
+        let read = redactions.map { redaction in
             var mapped = redaction
             mapped.range = straightened.originalRange(of: redaction.range)
             mapped.closing = redaction.closing.map {
@@ -140,7 +147,35 @@ public struct SnippetAnonymizer: Sendable {
             }
             return mapped
         }
-        return applying(mapped, to: text)
+        guard straightened.isAmbiguous else { return applying(read, to: text) }
+        let hidden = uncovered(literal(text), by: read, in: text)
+        return applying(read + hidden, to: text)
+    }
+
+    /// The redactions that hold more than those in `others` do, besides typographic quotes at
+    /// their ends.
+    private static func uncovered(
+        _ redactions: [Redaction], by others: [Redaction], in text: String
+    ) -> [Redaction] {
+        var covered: [Range<String.Index>] = []
+        for range in others.map(\.range).sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if let last = covered.last, range.lowerBound <= last.upperBound {
+                covered[covered.count - 1] =
+                    last.lowerBound..<max(last.upperBound, range.upperBound)
+            } else {
+                covered.append(range)
+            }
+        }
+        var index = 0
+        return redactions.sorted { $0.range.lowerBound < $1.range.lowerBound }.filter {
+            let value = StraightenedText.trimmingQuotes($0.range, in: text)
+            while index < covered.count, covered[index].upperBound <= $0.range.lowerBound {
+                index += 1
+            }
+            if placeholders.contains(String(text[value])) { return false }
+            return !covered[index...].prefix { $0.lowerBound <= value.lowerBound }
+                .contains { $0.upperBound >= value.upperBound }
+        }
     }
 
     /// Overlapping redactions become one. It gets a detector match's own placeholder when that
@@ -195,6 +230,8 @@ public struct SnippetAnonymizer: Sendable {
         else { return match.range }
         return value.startIndex..<match.range.upperBound
     }
+
+    static let placeholders = Set(SecretKind.allCases.map(placeholder))
 
     static func placeholder(for kind: SecretKind) -> String {
         switch kind {

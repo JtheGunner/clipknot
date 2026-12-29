@@ -6,6 +6,10 @@
 struct StraightenedText {
     let text: String
 
+    /// Whether straight quotes stand in or around a pair, or a pair is not closed. The quotes of
+    /// `text` can then hide what the original text shows, so that has to be read as well.
+    let isAmbiguous: Bool
+
     private let original: String
     /// The straightened quotes by position, as byte offsets in both texts.
     private var quotes: [Quote] = []
@@ -63,6 +67,7 @@ struct StraightenedText {
             }
         }
         straight.append(contentsOf: source[cursor...])
+        isAmbiguous = pairs.contains(where: \.isAmbiguous)
         text = String(decoding: straight, as: UTF8.self)
         self.original = original
     }
@@ -94,6 +99,24 @@ struct StraightenedText {
         return before > 0 && contents[before - 1].upperBound > lower
     }
 
+    /// `range` of the original text without typographic quotes at its ends, which a reader that
+    /// does not know them takes for a part of a value.
+    static func trimmingQuotes(
+        _ range: Range<String.Index>, in original: String
+    ) -> Range<String.Index> {
+        let scalars = original.unicodeScalars
+        var (lower, upper) = (range.lowerBound, range.upperBound)
+        while lower < upper, "“”„‘’‚«»‹›".unicodeScalars.contains(scalars[lower]) {
+            lower = scalars.index(after: lower)
+        }
+        while lower < upper {
+            let last = scalars.index(before: upper)
+            guard "“”„‘’‚«»‹›".unicodeScalars.contains(scalars[last]) else { break }
+            upper = last
+        }
+        return lower..<upper
+    }
+
     /// How many elements at the front of a sorted list satisfy `condition`.
     private static func count<Element>(
         of sorted: [Element], where condition: (Element) -> Bool
@@ -120,6 +143,8 @@ private struct QuotePairs {
         let quote: UInt8
         /// Whether the content holds that quote itself, which must not end the value.
         var masksQuote = false
+        /// Whether straight quotes stand in or around the pair, or the quote is not closed.
+        let isAmbiguous: Bool
     }
 
     private static let double = UInt8(ascii: "\"")
@@ -191,12 +216,14 @@ private struct QuotePairs {
             let usable: [UInt8] = [Self.double, Self.single].filter { $0 != openQuote }
             if let free = usable.first(where: { !holds.contains($0) }) {
                 pairs.append(
-                    Pair(opening: index..<start, closing: end..<next, contentEnd: end, quote: free))
+                    Pair(
+                        opening: index..<start, closing: end..<next, contentEnd: end, quote: free,
+                        isAmbiguous: openQuote != nil || !holds.isEmpty))
             } else if isValue(at: index) {
                 pairs.append(
                     Pair(
                         opening: index..<start, closing: end..<next, contentEnd: end,
-                        quote: usable[0], masksQuote: true))
+                        quote: usable[0], masksQuote: true, isAmbiguous: true))
             }
             return next
         }
@@ -207,7 +234,10 @@ private struct QuotePairs {
         guard followsAssignment(index) else { return start }
         // Later pairs on the line are read too: they stand inside this value.
         let quote = openQuote == Self.double ? Self.single : Self.double
-        pairs.append(Pair(opening: index..<start, closing: nil, contentEnd: lineEnd, quote: quote))
+        pairs.append(
+            Pair(
+                opening: index..<start, closing: nil, contentEnd: lineEnd, quote: quote,
+                isAmbiguous: true))
         openQuote = openQuote ?? quote
         return start
     }

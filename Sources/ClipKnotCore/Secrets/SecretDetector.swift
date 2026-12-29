@@ -189,13 +189,33 @@ public struct SecretDetector: Sendable {
         guard let straightened = StraightenedText(text) else {
             return detect(inStraight: text, includingEntropyTokens: includingEntropyTokens)
         }
-        return detect(
+        let read: [SecretMatch] = detect(
             inStraight: straightened.text, includingEntropyTokens: includingEntropyTokens
         ).compactMap {
             let range = straightened.originalRange(of: $0.range)
             guard !isAllowed(text[range]), !isAllowedWithQuotes(range, in: text) else { return nil }
             return SecretMatch(kind: $0.kind, confidence: $0.confidence, range: range)
         }
+        guard straightened.isAmbiguous else { return read }
+        // Both are ordered by position; of two that overlap, the one read with the quotes stays.
+        var index = 0
+        let literal = detect(inStraight: text, includingEntropyTokens: includingEntropyTokens)
+            .filter { match in
+                while index < read.count, read[index].range.upperBound <= match.range.lowerBound {
+                    index += 1
+                }
+                let overlaps =
+                    index < read.count && read[index].range.lowerBound < match.range.upperBound
+                let value = StraightenedText.trimmingQuotes(match.range, in: text)
+                return !overlaps && !SnippetAnonymizer.placeholders.contains(String(text[value]))
+            }
+        return (read + literal).sorted { $0.range.lowerBound < $1.range.lowerBound }
+    }
+
+    /// What is found when typographic quotes are characters like any other. `text` has contiguous
+    /// bytes.
+    func detectLiterally(in text: String) -> [SecretMatch] {
+        detect(inStraight: text, includingEntropyTokens: true)
     }
 
     /// Whether the user marked the value together with the typographic quotes around it, which

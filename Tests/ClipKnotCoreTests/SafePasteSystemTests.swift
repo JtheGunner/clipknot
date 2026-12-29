@@ -7,7 +7,7 @@ import Testing
 /// Safe paste together with the real pasteboard, the clipboard history, the Keychain and the
 /// settings. Pasteboard, Keychain item and database are of the test's own.
 @MainActor
-@Suite(.timeLimit(.minutes(1))) struct SafePasteSystemTests {
+@Suite(.timeLimit(SafePasteTests.timeLimit)) struct SafePasteSystemTests {
     private struct EditorSource: SourceAppProviding {
         func sources(from start: Date, to end: Date) -> [CopyContext] {
             [CopyContext(appBundleID: "com.example.editor")]
@@ -225,7 +225,7 @@ private final class PastingSystem: PasteSystem {
 
 /// ClipKnot's own pastes with safe paste switched on.
 @MainActor
-@Suite(.timeLimit(.minutes(1))) struct SafePasteCoordinatorTests {
+@Suite(.timeLimit(SafePasteTests.timeLimit)) struct SafePasteCoordinatorTests {
     private let rig = RunnerRig()
     private let system: PastingSystem
     private let coordinator: PasteCoordinator

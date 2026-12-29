@@ -62,7 +62,7 @@ final class RunnerRig: @unchecked Sendable {
     }
 }
 
-@Suite(.timeLimit(.minutes(1))) struct SafePasteRunnerTests {
+@Suite(.timeLimit(SafePasteTests.timeLimit)) struct SafePasteRunnerTests {
     private struct BrokenStore: SafePasteVaultStore {
         struct Failure: Error {}
         func load() throws -> SafePasteVault? { throw Failure() }

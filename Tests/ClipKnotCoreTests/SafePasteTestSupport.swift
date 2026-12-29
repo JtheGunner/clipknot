@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Testing
 
 @testable import ClipKnotCore
 
@@ -29,4 +30,11 @@ final class TestBoard: Sendable {
     }
 
     static let forms = SafePasteForms.standard()
+}
+
+enum SafePasteTests {
+    /// Ends a test that waits for ever. The time a test spends in the queue counts: on a small
+    /// runner, where the whole test run needs more than ten minutes, a test that takes milliseconds
+    /// was seen to end after nine.
+    static let timeLimit = TimeLimitTrait.Duration.minutes(20)
 }

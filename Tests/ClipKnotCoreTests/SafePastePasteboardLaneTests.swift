@@ -6,7 +6,7 @@ import Testing
 
 /// The pasteboard with everybody at it at once, as in the running app. A mistake here is no failed
 /// expectation: AppKit ends the process.
-@Suite(.timeLimit(.minutes(1))) struct SafePastePasteboardLaneTests {
+@Suite(.timeLimit(SafePasteTests.timeLimit)) struct SafePastePasteboardLaneTests {
     private final class Results<T: Sendable>: @unchecked Sendable {
         private let lock = NSLock()
         private var values: [T] = []

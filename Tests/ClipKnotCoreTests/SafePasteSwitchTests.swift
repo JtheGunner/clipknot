@@ -5,7 +5,7 @@ import Testing
 
 /// The switch in Settings, from the saved choice to the clipboard.
 @MainActor
-@Suite(.timeLimit(.minutes(1))) struct SafePasteSwitchTests {
+@Suite(.timeLimit(SafePasteTests.timeLimit)) struct SafePasteSwitchTests {
     private final class FakeTap: SafePasteKeyTapping {
         private(set) var isRunning = false
         private(set) var starts = 0

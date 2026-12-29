@@ -19,17 +19,48 @@ final class ManualClock: @unchecked Sendable {
     func advance(_ seconds: TimeInterval) { lock.withLock { value += seconds } }
 }
 
-extension TestBoard {
+/// A pasteboard in memory, for tests that take hundreds of steps within milliseconds. Under so many
+/// calls the pasteboard server of macOS 15 was seen to leave one without an answer: it was idle, and
+/// the test waited for ever.
+final class MemoryBoard: SafePasteBoard, @unchecked Sendable {
+    private let lock = NSLock()
+    private var clip = SafePasteClip()
+    private var count = 1
+
+    var changeCount: Int { lock.withLock { count } }
+
+    func read(at changeCount: Int) -> SafePasteReading {
+        lock.withLock { changeCount == count ? .content(clip) : .changed }
+    }
+
+    func write(_ clip: SafePasteClip) -> Int {
+        lock.withLock {
+            self.clip = SafePasteClip(items: clip.items.filter { !$0.flavours.isEmpty })
+            count += 1
+            return count
+        }
+    }
+
+    /// The two steps of a copy, for a look in between.
+    func empty() { _ = write(SafePasteClip()) }
+    func fill(_ text: String) { lock.withLock { clip = SafePasteClip(text: text) } }
+}
+
+extension TestBoard: UserPasteboard {}
+extension MemoryBoard: UserPasteboard {
+    var board: MemoryBoard { self }
+}
+
+/// What a test does with a pasteboard in the place of the user.
+protocol UserPasteboard {
+    associatedtype Board: SafePasteBoard
+    var board: Board { get }
+}
+
+extension UserPasteboard {
     /// What a copy in another app does.
     func copy(_ clip: SafePasteClip) { _ = board.write(clip) }
     func copy(_ text: String) { copy(SafePasteClip(text: text)) }
-    /// The two steps of a copy, for a look in between.
-    func empty() {
-        PasteboardLane.shared.onMain { [self] in _ = pasteboard.clearContents() }
-    }
-    func fill(_ text: String) {
-        PasteboardLane.shared.onMain { [self] in _ = pasteboard.setString(text, forType: .string) }
-    }
 
     var contents: SafePasteClip {
         guard case .content(let clip) = board.read(at: board.changeCount) else { return .init() }

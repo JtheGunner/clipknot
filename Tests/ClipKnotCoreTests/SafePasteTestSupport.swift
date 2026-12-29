@@ -4,7 +4,8 @@ import Testing
 
 @testable import ClipKnotCore
 
-/// A pasteboard of its own per test, never the one of the user.
+/// A pasteboard of its own per test, never the one of the user. For what macOS has a part in; what
+/// only follows the rules of ClipKnot uses `MemoryBoard`.
 final class TestBoard: Sendable {
     let board: SystemSafePasteBoard
     nonisolated(unsafe) let pasteboard: NSPasteboard

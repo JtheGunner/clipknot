@@ -5,7 +5,7 @@ import Testing
 
 /// A pasteboard, its state machine and what a user does with them.
 private final class Scene {
-    let test = TestBoard()
+    let test = MemoryBoard()
     let clock = ManualClock()
     let clipboard: SafePasteClipboard
     /// What the clipboard history could read before a clip was replaced.

@@ -19,12 +19,16 @@ extension SafePasteForms {
                     MarkupText.removingTags(decoded, separator: " "),
                 ]
             },
-            imageText: recognizer.map { recognizer in
-                { data in
-                    guard let image = PasteboardImage(detecting: data) else { return nil }
-                    // An image that cannot be read shows nothing that could be recognised.
-                    return try? recognizer.recognizeLines(in: image).joined(separator: "\n")
-                }
-            })
+            imageText: recognizer.map(reading))
+    }
+
+    private static func reading(
+        _ recognizer: any TextRecognizing
+    ) -> @Sendable (Data) -> String? {
+        { data in
+            guard let image = PasteboardImage(detecting: data) else { return nil }
+            // An image that cannot be read shows nothing that could be recognised.
+            return try? recognizer.recognizeLines(in: image).joined(separator: "\n")
+        }
     }
 }

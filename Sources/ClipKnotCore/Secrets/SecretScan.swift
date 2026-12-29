@@ -22,6 +22,8 @@ struct SecretScan {
     let isDocument: Bool
 
     private let bytes: Bytes
+    /// The end of the last word judged by its parts.
+    private var structuredUpTo = 0
     private var valuesUpTo = 0
     private var tokensUpTo = 0
     /// Up to here the entries of a Kubernetes secret are read.
@@ -501,6 +503,7 @@ struct SecretScan {
         }
         let isParameter = nameStart > 0 && "?&;".utf8.contains(bytes[nameStart - 1])
         if isParameter, name.isPageToken { return }
+        if name.namesIssuedKey, isTornKey(behind: nameEnd) { return }
         if strength == .strong, mayBeAssigned(behind: nameEnd) {
             addRegion(around: index, before: 0, after: 2)
         }
@@ -523,6 +526,26 @@ struct SecretScan {
                     range: value.range, kind: isLong ? .highEntropyToken : .keyValueSecret,
                     confidence: .medium))
             valuesUpTo = value.range.upperBound
+        }
+    }
+
+    /// `key=9fK2…[x7Q…`, `token - 'ab3…?9d…'`: a pattern or the rest of one, not what a service
+    /// hands out.
+    private func isTornKey(behind end: Int) -> Bool {
+        guard let value = SecretValueReader(bytes: bytes).value(behind: end) else { return false }
+        var last = value.range.lowerBound
+        while last < bytes.count, last - value.range.lowerBound < 256, bytes[last] > 0x20,
+            !"\"'`<>,;)&".utf8.contains(bytes[last])
+        {
+            last += 1
+        }
+        let word = value.range.lowerBound..<last
+        guard word.count >= 16, word.count < 256 else { return false }
+        // `=` only fills up the end of Base64.
+        if "=?#^[*".utf8.contains(bytes[word.lowerBound]), value.isQuoted { return true }
+        return word.dropFirst().dropLast().contains { index in
+            "?#^[]*".utf8.contains(bytes[index])
+                && ASCIISet.alphanumeric.contains(bytes[index - 1])
         }
     }
 
@@ -731,6 +754,18 @@ struct SecretScan {
             longRuns.append(run)
         }
         guard value.count <= 4_096 else { return }
+        if value.lowerBound >= structuredUpTo {
+            let word = SecretStructuredToken(bytes: bytes, isDocument: isDocument).key(
+                around: value)
+            structuredUpTo = word.end
+            if let key = word.key, key.lowerBound >= max(tokensUpTo, valuesUpTo),
+                !SecretContext(bytes: bytes).isData(value)
+            {
+                values.append(Finding(range: key, kind: .highEntropyToken, confidence: .medium))
+                valuesUpTo = key.upperBound
+                return
+            }
+        }
         if value.lowerBound >= max(tokensUpTo, valuesUpTo), let key = joinedKey(value) {
             values.append(Finding(range: key, kind: .highEntropyToken, confidence: .medium))
             valuesUpTo = key.upperBound

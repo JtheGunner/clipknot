@@ -19,19 +19,44 @@ struct SecretNamedRun {
         }
         guard digits > 1 || upper > 2, run.count <= 512 else { return nil }
         if isWord(run), SecretPrefixedKey.isKey(slice, isDocument: isDocument) { return run }
-        guard isWord(run), isRandom(slice), let name = name(before: run.lowerBound) else {
-            return nil
+        guard isWord(run), isRandom(slice) else { return nil }
+        guard let name = name(before: run.lowerBound) else {
+            return isCued(run) ? run : nil
         }
+        if isCued(run), !name.last.isHarmless { return run }
         return isKeyName(name, value: slice) && !SecretContext(bytes: bytes).isData(run) ? run : nil
     }
 
     /// Whether the run is all of the word it stands in, not a part of an address or a file name.
     private func isWord(_ run: Range<Int>) -> Bool {
-        if run.lowerBound > 0, "/.@#%$~".utf8.contains(bytes[run.lowerBound - 1]) { return false }
+        if run.lowerBound > 0, "/.@#%$~?^".utf8.contains(bytes[run.lowerBound - 1]) { return false }
         guard run.upperBound + 1 < bytes.count else { return true }
         let next = bytes[run.upperBound]
+        // `9fK2…?x7Q…`: a piece of something that is no key as a whole.
+        let isTorn = "?#^[$*(".utf8
+        if isTorn.contains(next), ASCIISet.alphanumeric.contains(bytes[run.upperBound + 1]),
+            run.lowerBound > 0, "\"' =".utf8.contains(bytes[run.lowerBound - 1])
+        {
+            return false
+        }
         let isFollowed = ASCIISet.alphanumeric.contains(bytes[run.upperBound + 1])
         return !(next == UInt8(ascii: ".") && isFollowed) && next != UInt8(ascii: "@")
+    }
+
+    /// Whether the line speaks of a credential somewhere in front of the run, as in
+    /// `<secret>{x 3f0a…}` and `token for staging (new): 3f0a…`. Only for what no word, number or
+    /// digest of a file looks like by itself, and only in a short text.
+    private func isCued(_ run: Range<Int>) -> Bool {
+        guard !isDocument, run.count >= 20 else { return false }
+        let before = run.lowerBound == 0 ? 0x20 : bytes[run.lowerBound - 1]
+        let next = run.upperBound == bytes.count ? 0x20 : bytes[run.upperBound]
+        guard before <= 0x20 || "\"'`{(".utf8.contains(before),
+            next <= 0x20 || "\"'`}),;<.".utf8.contains(next)
+        else { return false }
+        let context = SecretContext(bytes: bytes)
+        let words = context.namesInFront(of: run.lowerBound)
+        return words.speakOfCredential && !words.namesHash && !context.isData(run)
+            && !SecretAddressKeys(bytes: bytes).isWithin(run.lowerBound)
     }
 
     private func isRandom(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
@@ -64,12 +89,15 @@ struct SecretNamedRun {
         /// The last of them, up to a blank: `customer.io_key`.
         let last: NameWords
         let isAssigned: Bool
+        /// Whether `OAuth` or another scheme stands right in front of the value.
+        let isScheme: Bool
         /// `API-Schlüssel`, `Zugangsschlüssel`, but not the bare word.
         let isGermanKey: Bool
         /// Whether the value is the first argument of what the name calls.
         let isArgument: Bool
     }
 
+    private static let schemes = NameWords.set("oauth bearer")
     private static let verbs = NameWords.set("is ist lautet are was")
     private static let longestGap = 24
     private static let fillers = NameWords.set(
@@ -82,6 +110,7 @@ struct SecretNamedRun {
         var breaks = 0
         // `the key is …` says as much as `key: …`.
         var isSentence = false
+        var isScheme = false
         while index > limit {
             let byte = bytes[index - 1]
             if ASCIISet.alphanumeric.contains(byte) || byte == UInt8(ascii: "_") {
@@ -97,6 +126,7 @@ struct SecretNamedRun {
                 guard ":=>".utf8.contains(before) || ASCIISet.alphanumeric.contains(before) else {
                     break
                 }
+                if Self.schemes.contains(bytes[word..<index].map { $0 | 0x20 }) { isScheme = true }
                 if Self.verbs.contains(bytes[word..<index].map { $0 | 0x20 }) { isSentence = true }
                 index = word
                 continue
@@ -140,7 +170,8 @@ struct SecretNamedRun {
         if breaks > 0, !isAssigned, index > 0, bytes[index - 1] != 0x0A { return nil }
         return Name(
             phrase: NameWords(bytes[index..<end]), last: NameWords(bytes[last..<end]),
-            isAssigned: isAssigned || isSentence, isGermanKey: Self.isGermanKey(bytes[last..<end]),
+            isAssigned: isAssigned || isSentence, isScheme: isScheme,
+            isGermanKey: Self.isGermanKey(bytes[last..<end]),
             isArgument: end + 2 == start && bytes[end] == UInt8(ascii: "("))
     }
 
@@ -159,6 +190,12 @@ struct SecretNamedRun {
             return true
         }
         if name.isGermanKey { return true }
+        // `OAuth 3f0a…`, `sonar.login=3f0a…`, `my_session=3f0a…`.
+        if !isDocument, name.isScheme || name.isAssigned && name.last.namesLogin,
+            !SecretAddressKeys(bytes: bytes).isWithin(value.startIndex)
+        {
+            return true
+        }
         guard !name.last.isHarmless, !name.phrase.namesHash, !name.last.isPageToken else {
             return false
         }

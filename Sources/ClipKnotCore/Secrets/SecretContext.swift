@@ -53,6 +53,9 @@ struct SecretContext {
             run.endIndex - separator >= 30, separator - run.startIndex >= 2,
             separator - run.startIndex <= 24
         else { return false }
+        // The name consists of letters; an invoice puts its amount and one more letter behind.
+        let rest = run[..<separator].drop { !ASCIISet.decimal.contains($0) }
+        guard rest.drop(while: ASCIISet.decimal.contains).count < 2 else { return false }
         return run[(separator + 1)...].allSatisfy {
             ASCIISet.decimal.contains($0) || $0 >= 0x61 && $0 <= 0x7A && !"bio".utf8.contains($0)
         }

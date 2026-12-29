@@ -176,6 +176,10 @@ enum SecretPasswordShape {
 
     /// `Garden=Regen#423` as a value a name is assigned to in code or a file, where a call, an
     /// option or a link may stand just as well.
+    static func isMarkedPassword(_ value: Value) -> Bool {
+        isMarkedPassword(value, SecretRandomness(value))
+    }
+
     static func isMarkedPassword(_ value: Value, _ randomness: SecretRandomness) -> Bool {
         guard value.count >= 8, isWordsWithSymbols(value, randomness), hasSymbolWithin(value),
             !value.contains(where: { "/:,;(){}[]".utf8.contains($0) })

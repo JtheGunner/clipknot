@@ -184,7 +184,7 @@ struct SecretValueReader {
                 && randomness.digits > 1 && !isHashOrIdentifier(slice, randomness)
         }
         if randomness.isHex, randomness.digits > 0 {
-            return slice.count >= 16 && randomness.bits >= 40
+            return slice.count >= (value.isQuoted ? 14 : 16) && randomness.bits >= 40
         }
         if randomness.digits == 0 {
             return randomness.bitsPerCharacter >= 3.5 && randomness.bits >= 45
@@ -204,8 +204,12 @@ struct SecretValueReader {
             return false
         }
         let randomness = SecretRandomness(value)
-        return randomness.symbols >= 4 && randomness.digits >= 4 && randomness.bits >= 90
-            && randomness.bitsPerCharacter >= 3 && randomness.digitChanges >= 4
+        // So long a value may have drawn few digits.
+        let isMixed =
+            randomness.digits >= 4 && randomness.digitChanges >= 4
+            || randomness.digits >= 2 && randomness.symbols >= 6 && randomness.bits >= 160
+        return isMixed && randomness.symbols >= 4 && randomness.bits >= 90
+            && randomness.bitsPerCharacter >= 3
             && !value.contains(where: { "{}<>\"'\\".utf8.contains($0) })
             && value.split(whereSeparator: { !ASCIISet.alphanumeric.contains($0) })
                 .filter({ part in

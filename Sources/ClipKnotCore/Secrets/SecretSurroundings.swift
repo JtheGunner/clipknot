@@ -403,12 +403,26 @@ struct SecretSurroundings {
             guard start != range.lowerBound,
                 bytes[start..<(start + name.count)].elementsEqual(name)
             else { continue }
+            // `password2: …` repeats a password and uses no name.
+            if isRepeatedValue(start..<(start + name.count)) { continue }
             let isWord =
                 byte(at: start - 1).map { !ASCIISet.word.contains($0) } ?? true
                 && byte(at: start + name.count).map { !ASCIISet.word.contains($0) } ?? true
             if isWord { return true }
         }
         return false
+    }
+
+    /// Whether the value stands alone behind another name of a credential, as whoever sets a
+    /// password writes it twice. The name of a variable has a credential in it or few digits.
+    private func isRepeatedValue(_ range: Range<Int>) -> Bool {
+        let value = bytes[range]
+        guard value.count >= 8, value.contains(where: ASCIISet.decimal.contains),
+            !NameWords(value).speakOfCredential,
+            byte(at: range.upperBound).map({ $0 <= 0x20 || "\"',".utf8.contains($0) }) ?? true
+        else { return false }
+        return SecretRandomness(value).digitChanges > 1
+            && name(before: range.lowerBound).endsWithPassword
     }
 
     /// How far around a name its other uses are looked for.

@@ -18,15 +18,19 @@ struct SecretPosition {
         if isSetting(name, value) || isConnectionString(name, value) {
             return isOwnValue(slice, isStrict: false)
         }
+        // `--master-user-password 'Gr33n!…' \\`
+        if bytes[name.lowerBound] == UInt8(ascii: "-"), !value.isAssigned { return isMixed(slice) }
         // `machine host login user password …` in a .netrc.
         if !value.isAssigned, value.range.lowerBound == name.upperBound + 1 {
             let before = max(0, name.lowerBound - 200)..<name.lowerBound
             return holds(Self.netrcLogin, in: before) && holds(Self.netrcMachine, in: before)
                 && isOwnValue(slice, isStrict: false)
         }
+        if isFormField(name, value) { return isOwnValue(slice, isStrict: true) }
         if isSettingLine(name, value) { return true }
         guard value.isQuoted, value.isAssigned else { return false }
-        return isMixed(slice) || isArgument(name) && isOwnValue(slice, isStrict: false)
+        return isMixed(slice) || isPassphrase(slice)
+            || isArgument(name) && isOwnValue(slice, isStrict: false)
     }
 
     /// `sudo_pass=winter2024!`, `pass: hunter2x`: a line that only sets the password. What reads
@@ -58,7 +62,7 @@ struct SecretPosition {
     }
 
     /// `Secr3t@123`: letters, digits and a character no name holds.
-    private func isMixed(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+    func isMixed(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
         guard value.count >= 8, value.count <= 40, let first = value.first,
             !"$%/@.&#*:".utf8.contains(first),
             !value.contains(where: { $0 <= 0x20 || "(){}[]<>=/|\\:".utf8.contains($0) }),
@@ -68,6 +72,15 @@ struct SecretPosition {
         let marks = value.filter { "!@#$%^&*+;,?~".utf8.contains($0) }.count
         return marks > 0 && randomness.digits > 0 && randomness.letters > 1
             && randomness.bits >= 24 && randomness.longestRepeat < 5
+    }
+
+    /// `MyGardenGrowsEverGreen`: a sentence of at least five words, which names nothing in code.
+    private func isPassphrase(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        value.count >= 16 && value.count <= 64
+            && value.allSatisfy { $0 | 0x20 >= 0x61 && $0 | 0x20 <= 0x7A }
+            && value.count(where: { $0 < 0x61 }) >= 5
+            && zip(value, value.dropFirst()).allSatisfy { $0 >= 0x61 || $1 >= 0x61 }
+            && !NameWords(value).speakOfCredential
     }
 
     private static let standIns = NameWords.set(
@@ -134,6 +147,15 @@ struct SecretPosition {
         let line = lineStart(name.lowerBound, reach: 256)
         guard bytes[line..<name.lowerBound].contains(UInt8(ascii: ";")) else { return false }
         return Self.connectionNames.isAny(in: bytes[line..<name.lowerBound])
+    }
+
+    /// `username=…&password=…`, what a form sends.
+    private func isFormField(_ name: Range<Int>, _ value: SecretValueReader.Value) -> Bool {
+        guard name.lowerBound > 0, bytes[name.lowerBound - 1] == UInt8(ascii: "&"),
+            bytes[name.upperBound] == UInt8(ascii: "="), value.range.count >= 6
+        else { return false }
+        let start = lineStart(name.lowerBound, reach: 128)
+        return Self.connectionNames.isAny(in: bytes[start..<name.lowerBound])
     }
 
     private static let connects = SecretEndings([

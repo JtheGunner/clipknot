@@ -1,3 +1,6 @@
+import AppKit
+import Testing
+
 /// A wait in a UI test that checks its condition once per turn of the main actor.
 ///
 /// It gives up only once its deadline has passed and it has checked the condition at least
@@ -49,5 +52,37 @@ struct TurnWait: CustomStringConvertible {
                 return TurnWait(holds: holds, turns: turns, elapsed: elapsed)
             }
         }
+    }
+
+    /// Waits until `condition` holds, laying `window` out in every turn if there is one. Fails the
+    /// test if the wait gives up first, saying that it waited for `expectation`.
+    @MainActor static func require(
+        _ expectation: String, layingOut window: NSWindow? = nil,
+        deadline: Duration = deadline, minimumTurns: Int = minimumTurns,
+        sourceLocation: SourceLocation = #_sourceLocation,
+        until condition: () throws -> Bool
+    ) async throws {
+        let wait = try await run(deadline: deadline, minimumTurns: minimumTurns) {
+            window?.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+            return try condition()
+        }
+        try #require(
+            wait.holds, "Gave up waiting for \(expectation) after \(wait)",
+            sourceLocation: sourceLocation)
+    }
+
+    /// Lays the window out for at least the given time and the minimum number of turns, for
+    /// updates that no condition shows. A single sleep is one turn only: on a loaded runner it can
+    /// end before the work that the main queue still has to do.
+    @MainActor static func settle(
+        _ window: NSWindow, for duration: Duration, minimumTurns: Int = minimumTurns
+    ) async throws {
+        _ = try await run(deadline: duration, minimumTurns: minimumTurns) {
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+            return false
+        }
+        window.layoutIfNeeded()
     }
 }

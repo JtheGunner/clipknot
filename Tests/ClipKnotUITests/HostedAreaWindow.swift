@@ -50,9 +50,7 @@ private final class UnshownWindow: NSWindow {
     var requestedDialogs: Int { window.requestedSheets.count }
 
     func settle() async throws {
-        window.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(300))
-        window.layoutIfNeeded()
+        try await TurnWait.settle(window, for: .milliseconds(300))
     }
 
     /// Selects a row of the area's list as a click does, with the list as first responder.

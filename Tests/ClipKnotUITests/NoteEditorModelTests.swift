@@ -53,13 +53,10 @@ import Testing
     @Test func editsAreWrittenAfterTheDelay() async throws {
         let fixture = try Fixture(saveDelay: .milliseconds(20))
         fixture.type("später")
-        var text: String?
-        for _ in 0..<100 where text != "später" {
-            try await Task.sleep(for: .milliseconds(50))
-            text =
-                NSAttributedString(rtf: try fixture.stored().rtf, documentAttributes: nil)?.string
+        try await TurnWait.require("the typed text to be stored") {
+            let rtf = try fixture.stored().rtf
+            return NSAttributedString(rtf: rtf, documentAttributes: nil)?.string == "später"
         }
-        #expect(text == "später")
     }
 
     @Test func theFrameIsWrittenWhenItChanged() throws {

@@ -32,9 +32,7 @@ import Testing
         host = hosting
         window.contentView = hosting
         window.setContentSize(size)
-        window.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(300))
-        window.layoutIfNeeded()
+        try await TurnWait.settle(window, for: .milliseconds(300))
     }
 
     /// The rows of the filter list on the left: the built-in group's heading and its filters.

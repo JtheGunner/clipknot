@@ -12,7 +12,7 @@ struct SecretScan {
 
     /// Keys of a known format, in order and without overlap.
     private(set) var tokens: [Finding] = []
-    /// Where values start that a sentence or a table calls a password.
+    /// Where values start that a sentence calls a password or a table lists as a credential.
     private(set) var passwords: Set<Int> = []
     /// Values their name or their look gives away, in order of the place that found them.
     private(set) var values: [Finding] = []

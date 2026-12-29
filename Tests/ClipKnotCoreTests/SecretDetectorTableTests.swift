@@ -169,7 +169,7 @@ struct SecretDetectorTableTests {
     /// A word with a number is a password behind its label, whatever follows it or uses it again.
     @Test(arguments: [
         "gar" + "ten42", "Gar" + "ten42", "Gar" + "ten7", "haus" + "_42", "tas" + "se21",
-        "Ab" + "12", "hu" + "nd7",
+        "Ab" + "12", "hu" + "nd7", "tiger.Re" + "gen12",
     ])
     func keepsAWordWithANumberInASentence(password: String) {
         for form in [
@@ -185,6 +185,12 @@ struct SecretDetectorTableTests {
             let found = detector.detect(in: text).map { String(text[$0.range]) }
             #expect(found == [password], "\(form)")
         }
+    }
+
+    @Test func keepsAPasswordThatNamesOne() {
+        let password = "Pass" + "wort12"
+        let found = detector.detect(in: "Das Passwort ist \(password), danke")
+        #expect(found.count == 1)
     }
 
     /// The same places with the name of a variable.

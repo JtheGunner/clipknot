@@ -322,19 +322,19 @@ struct SecretSurroundings {
             Self.holdsOnlyNames(value)
         else { return false }
         if isConstant(value) { return true }
-        if isWordWithNumber(value),
+        let isLabelled =
             isPassword || value.count >= 6 && name(before: range.lowerBound).namesPassword
-        {
-            return false
-        }
+        if isLabelled, isWordWithNumber(value) { return false }
         return isStatement(range) || isUsedElsewhere(range)
     }
 
     /// `garten42`: what people choose for a password. The name of a variable speaks of the
-    /// credential it holds: `token2`, `dbPassword12`.
+    /// credential it holds: `token2`, `dbPassword12`. `Passwort12` is a password itself.
     private func isWordWithNumber(_ value: Value) -> Bool {
-        value.contains(where: ASCIISet.decimal.contains)
-            && !value.contains(UInt8(ascii: ".")) && !NameWords(value).speakOfCredential
+        let digits = value.lazy.filter(ASCIISet.decimal.contains).count
+        guard digits > 0 else { return false }
+        let words = NameWords(value)
+        return !words.speakOfCredential || digits > 1 && words.count == 1
     }
 
     /// `CONCEPT2_CLIENT_SECRET`

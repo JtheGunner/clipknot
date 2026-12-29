@@ -47,6 +47,8 @@ to look like a password or key.
 | A value no word announces; a password named before in the same short text is enough | `try Ab3xyz9q instead` | nothing says that it is a credential |
 | A short password behind `login` | `login: River61!` | it may be the name of the user |
 | A password of plain letters that could be a word or a name in code | `Passwort: Sommerregen` | reads like prose; letters no language spells count from 8 on |
+| A password without quotes that reads as code, as it holds brackets or words joined by a `.`, when `,`, `;` or `)` follows it | `password: Hallo.Welt!, please keep it`, `password: Geheim[Welt7], …` | at the end of the line, in quotes, or with a digit and no mark but the `.`: `password: tiger.Regen12, …` |
+| A password that names a credential itself, when `,`, `;` or `)` follows it or the text uses it again | `Passwort: Passwort12, …`, `password: refreshToken2, …` | at the end of the line |
 | The answer to a question that is not on one of the next three lines | | it may answer something else |
 
 ## Long texts and source files

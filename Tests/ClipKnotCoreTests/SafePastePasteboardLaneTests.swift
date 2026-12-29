@@ -190,4 +190,13 @@ import Testing
         }
         #expect(steps.all == ["read", "claimed"])
     }
+
+    /// A lane that is gone must leave nothing on the main queue: a key made later can get the same
+    /// address, and its owner would take the main thread for a queue of its own.
+    @MainActor
+    @Test func aLaneThatIsGoneLeavesNoMarkOnTheMainQueue() {
+        for _ in 0..<200 { _ = PasteboardLane() }
+        let keys = (0..<2000).map { _ in DispatchSpecificKey<Void>() }
+        #expect(keys.allSatisfy { DispatchQueue.main.getSpecific(key: $0) == nil })
+    }
 }

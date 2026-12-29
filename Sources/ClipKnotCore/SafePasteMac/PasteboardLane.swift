@@ -13,7 +13,13 @@ import Foundation
 public final class PasteboardLane: @unchecked Sendable {
     public static let shared = PasteboardLane()
 
-    private let mainQueue = DispatchSpecificKey<Bool>()
+    /// One key for all lanes, never freed: the main queue keeps the value under the address of the
+    /// key, and another key that gets the address later would find it.
+    private static let mainQueue: DispatchSpecificKey<Bool> = {
+        let key = DispatchSpecificKey<Bool>()
+        DispatchQueue.main.setSpecific(key: key, value: true)
+        return key
+    }()
 
     /// Guards everything below, and wakes who waits for a change of it.
     private let condition = NSCondition()
@@ -21,12 +27,8 @@ public final class PasteboardLane: @unchecked Sendable {
     private var claims = 0
     private var directAccesses = 0
 
-    init() {
-        DispatchQueue.main.setSpecific(key: mainQueue, value: true)
-    }
-
     private var isOnMain: Bool {
-        Thread.isMainThread || DispatchQueue.getSpecific(key: mainQueue) == true
+        Thread.isMainThread || DispatchQueue.getSpecific(key: Self.mainQueue) == true
     }
 
     // MARK: - Access

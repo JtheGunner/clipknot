@@ -19,6 +19,12 @@ struct SecretArguments {
         case literalBefore
         /// `echo … | sudo -S`.
         case echoBefore
+        /// The name of a file of keys, behind which its passphrase is the next argument.
+        case keyFile
+        /// An address, behind which a user and a password follow.
+        case address
+        /// An item of a list, behind which `user:password` is the next one.
+        case listedUser
     }
 
     /// In lower case, matched in any letter case.
@@ -39,7 +45,12 @@ struct SecretArguments {
         ("getconnection(", .argument(3)), ("new pdo(", .argument(3)), ("login(", .argument(2)),
         ("basicauth(", .argument(2)), ("basic_auth(", .argument(2)), ("auth=(", .argument(2)),
         ("networkcredential(", .argument(2)), ("-asplaintext", .literalBefore),
-        ("| sudo -s", .echoBefore), ("| passwd", .echoBefore), ("| chpasswd", .echoBefore),
+        (".pfx\"", .keyFile), (".pfx'", .keyFile), (".p12\"", .keyFile), (".p12'", .keyFile),
+        (".jks\"", .keyFile), (".jks'", .keyFile), (".keystore\"", .keyFile),
+        ("(\"http", .address), ("('http", .address),
+        ("--user\n", .listedUser), ("--user\"", .listedUser), ("--user'", .listedUser),
+        ("\"-u\"", .listedUser), ("'-u'", .listedUser), ("| sudo -s", .echoBefore),
+        ("| passwd", .echoBefore), ("| chpasswd", .echoBefore),
         ("| docker login", .echoBefore), ("| podman login", .echoBefore),
     ]
 
@@ -58,13 +69,24 @@ struct SecretArguments {
             case .argument(let number): argument(number, from: end)
             case .literalBefore: literal(before: index)
             case .echoBefore: echoed(before: index)
+            case .listedUser: nil
+            case .keyFile: argument(2, from: end - 1, isOpen: true)
+            case .address:
+                argument(3, from: index + 1).flatMap {
+                    SecretPasswordShape.fits(bytes[$0], .login) ? $0 : nil
+                }
             }
-        guard let range, range.count >= 6, isPassword(bytes[range]) else { return nil }
-        return range
+        guard let range, range.count >= 6 else { return nil }
+        if isPassword(bytes[range]) { return range }
+        // What becomes a secure string may do without a digit.
+        if case .literalBefore = form, SecretPasswordShape.isMarkedPassword(bytes[range]) {
+            return range
+        }
+        return nil
     }
 
     /// Not a variable, a placeholder, a path or a plain word.
-    private func isPassword(_ value: Slice<Bytes>) -> Bool {
+    func isPassword(_ value: Slice<Bytes>) -> Bool {
         guard let first = value.first, !"$<%-({[/.@&*".utf8.contains(first),
             !SecretValueReader.holdsPlaceholder(value),
             !value.contains(where: { $0 <= 0x20 || "{}()<>".utf8.contains($0) })
@@ -132,9 +154,17 @@ struct SecretArguments {
 
     /// Every argument up to the password has to be a literal: a variable among them says that the
     /// text is code which gets its values elsewhere.
-    private func argument(_ number: Int, from start: Int) -> Range<Int>? {
+    ///
+    /// With `isOpen`, `start` is the quote that ends the first one.
+    private func argument(_ number: Int, from start: Int, isOpen: Bool = false) -> Range<Int>? {
         var index = start
-        for current in 1...number {
+        if isOpen {
+            guard index + 1 < bytes.count, bytes[index + 1] == UInt8(ascii: ",") else {
+                return nil
+            }
+            index += 2
+        }
+        for current in (isOpen ? 2 : 1)...number {
             while index < bytes.count, bytes[index] <= 0x20, index - start < 512 { index += 1 }
             guard index < bytes.count, "\"'".utf8.contains(bytes[index]),
                 let literal = literal(at: index)

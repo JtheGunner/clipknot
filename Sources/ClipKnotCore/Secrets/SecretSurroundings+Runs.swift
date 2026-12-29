@@ -362,6 +362,10 @@ extension SecretSurroundings {
 
     /// Whether the run goes on in the line in front or behind, as an encoded file does.
     private func isLineOfBlock(_ range: Range<Int>) -> Bool {
+        // A signed token broken into lines starts with its header and a dot, which no file does.
+        if bytes[range].starts(with: "eyJ".utf8), bytes[range].contains(UInt8(ascii: ".")) {
+            return false
+        }
         var start = range.lowerBound
         while start > 0, ASCIISet.base64.contains(bytes[start - 1]), range.lowerBound - start < 800
         {

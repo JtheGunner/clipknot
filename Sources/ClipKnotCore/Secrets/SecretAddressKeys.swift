@@ -21,11 +21,12 @@ struct SecretAddressKeys {
         let host = mark + 3
         var hostEnd = host
         var at: Int?
-        while hostEnd < bytes.count, hostEnd - host < 256, !Self.ends(bytes[hostEnd]),
+        while hostEnd < bytes.count, hostEnd - host < 256,
+            !Self.ends(bytes[hostEnd]) || endOfSlot(at: hostEnd) != nil,
             !"/?#".utf8.contains(bytes[hostEnd])
         {
             if bytes[hostEnd] == UInt8(ascii: "@") { at = hostEnd }
-            hostEnd += 1
+            hostEnd = endOfSlot(at: hostEnd) ?? hostEnd + 1
         }
         if let at {
             return user(host..<at).map {
@@ -52,6 +53,25 @@ struct SecretAddressKeys {
         case .version(let key):
             return versionedKey(key..<end).map { Key(range: $0, kind: .highEntropyToken) }
         }
+    }
+
+    /// The end of `${DOMAIN}`, `{{ host }}` or `<your-host>` in the place of a host: the rest of
+    /// the address may be real all the same.
+    private func endOfSlot(at index: Int) -> Int? {
+        guard "${<".utf8.contains(bytes[index]) else { return nil }
+        var end = index
+        while end < bytes.count, "${<".utf8.contains(bytes[end]) { end += 1 }
+        let start = end
+        while end < bytes.count, end - start < 64,
+            ASCIISet.dotted.contains(bytes[end]) || bytes[end] == 0x20
+        {
+            end += 1
+        }
+        guard end > start, end < bytes.count else { return nil }
+        if end - 1 > index, start == index + 1, bytes[index] == UInt8(ascii: "$") { return end }
+        guard "}>".utf8.contains(bytes[end]) else { return nil }
+        while end < bytes.count, "}>".utf8.contains(bytes[end]) { end += 1 }
+        return end
     }
 
     private static func ends(_ byte: UInt8) -> Bool {
@@ -115,11 +135,33 @@ struct SecretAddressKeys {
 
     /// The parameter that lets its holder in, such as the code of an invitation: `…?code=<random>`.
     func opener(namedAt name: Int, end: Int) -> Range<Int>? {
-        guard name > 0, "?&#;".utf8.contains(bytes[name - 1]),
-            let part = opener(at: end), isWithin(name)
+        guard name > 0, "?&#;".utf8.contains(bytes[name - 1]) else { return nil }
+        guard let part = opener(at: end) ?? exchangeCode(namedAt: name, end: end), isWithin(name)
         else { return nil }
         return part
     }
+
+    /// `…/callback?code=…&state=…`: what a login hands over to be exchanged for a token may be
+    /// shorter, as the rest of the address says what it is.
+    private func exchangeCode(namedAt name: Int, end: Int) -> Range<Int>? {
+        var stop = end
+        while stop < bytes.count, stop - end < 256, ASCIISet.url.contains(bytes[stop]) { stop += 1 }
+        guard (12...255).contains(stop - end), bytes[name] | 0x20 == UInt8(ascii: "c") else {
+            return nil
+        }
+        let randomness = SecretRandomness(bytes[end..<stop])
+        guard randomness.digits > 2, randomness.letters > 2, randomness.digitChanges > 3,
+            randomness.bits >= 40, randomness.longestRepeat < 5,
+            !SecretCodeShape.isSequence(bytes[end..<stop])
+        else { return nil }
+        let path = bytes[max(0, name - 48)..<name]
+        return bytes[stop...].starts(with: "&state=".utf8)
+            || Self.exchanges.contains { word in
+                path.indices.contains { path[$0...].starts(with: word) }
+            } ? end..<stop : nil
+    }
+
+    private static let exchanges = list("callback oauth /cb? redirect state= /auth")
 
     /// The random word at `index`, if it is as long as something nobody may guess.
     private func opener(at index: Int) -> Range<Int>? {

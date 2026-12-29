@@ -63,7 +63,7 @@ struct SecretProse {
 
     private static let links =
         ("is was ist war lautet lautete isch wär heisst heißt est è es era sarà será sera ser be "
-            + "sein wäre → -> = reads sei soit nimmst")
+            + "sein wäre → -> = reads sei soit nimmst 是 为 為 は 는 은")
     /// `changed to …`, `auf … geändert`: a value may follow, but a place or purpose as well.
     private static let weakLinks = ("to auf zu als as with mit con avec – — - nun today")
     /// `try …`, `nimm mal …`: how people hand over what the message speaks of.
@@ -199,6 +199,7 @@ struct SecretProse {
                 isWeaklyLinked = true
                 isLinked = false
             } else if isLinked || isWeaklyLinked || count == 0 {
+                if cue == .password, let value = password(ofAccount: word.range) { return value }
                 let value = trimmed(word.range)
                 let needed = isWeaklyLinked && !isLinked && cue == .password ? .login : cue
                 // `key: ?9ae…`: the rest of a pattern, which only a password could be.
@@ -278,6 +279,19 @@ struct SecretProse {
             }
         }
         return nil
+    }
+
+    private static let accounts = NameWords.set(
+        "admin root user sa postgres guest administrator demo default test")
+
+    /// `the password is admin/…`: the usual account in front, then nothing but the password.
+    private func password(ofAccount word: Range<Int>) -> Range<Int>? {
+        guard let split = bytes[word].firstIndex(where: { $0 == 0x2F || $0 == 0x3A }),
+            Self.accounts.contains(bytes[word.lowerBound..<split].map { $0 | 0x20 })
+        else { return nil }
+        let value = trimmed(split + 1..<word.upperBound)
+        return value.count >= 6 && !bytes[value].contains(0x2F)
+            && SecretArguments(bytes: bytes).isPassword(bytes[value]) ? value : nil
     }
 
     /// `The password is wrong? Try …`, `Subject: your password` and a line with nothing but the
@@ -369,6 +383,24 @@ struct SecretProse {
         return byte == 0x20 || byte >= 0x80 || ":?)/`*\"'>".utf8.contains(byte)
     }
 
+    /// The end of `<code>`, `</em>` and their like, which only say how a word looks.
+    private func endOfInlineTag(at index: Int) -> Int? {
+        var end = index + 1
+        if end < bytes.count, bytes[end] == UInt8(ascii: "/") { end += 1 }
+        let start = end
+        while end < bytes.count, end - start < 7, bytes[end] | 0x20 >= 0x61,
+            bytes[end] | 0x20 <= 0x7A
+        {
+            end += 1
+        }
+        guard end > start, end < bytes.count, bytes[end] == UInt8(ascii: ">"),
+            Self.inlineTags.contains(bytes[start..<end].map { $0 | 0x20 })
+        else { return nil }
+        return end + 1
+    }
+
+    private static let inlineTags = NameWords.set("em strong b i code tt kbd samp span u mark")
+
     private func nextWord(from start: Int, limit: Int, lineBreaks: Int) -> Word? {
         let starts = Self.markStarts
         var index = start
@@ -381,8 +413,20 @@ struct SecretProse {
                 index += 1
                 continue
             }
+            // A quote within a string.
+            if byte == UInt8(ascii: "\\"), index + 1 < limit,
+                "\"'".utf8.contains(bytes[index + 1])
+            {
+                index += 2
+                continue
+            }
             if byte <= 0x20 || "?,;.)]>".utf8.contains(byte) {
                 index += 1
+                continue
+            }
+            // `password <em>…</em>`, `password: <code>…</code>`
+            if byte == UInt8(ascii: "<"), let end = endOfInlineTag(at: index), end < limit {
+                index = end
                 continue
             }
             let kind = starts[Int(byte)]
@@ -407,6 +451,7 @@ struct SecretProse {
         guard index < limit else { return nil }
         var end = index
         while end < bytes.count, end - index < 256, bytes[end] > 0x20 {
+            if bytes[end] == UInt8(ascii: "<"), endOfInlineTag(at: end) != nil { break }
             let kind = starts[Int(bytes[end])]
             if kind & 2 != 0,
                 bytes[end] < 0x80 || mark(in: Self.closers, at: end) != nil

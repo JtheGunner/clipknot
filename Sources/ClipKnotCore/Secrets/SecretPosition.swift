@@ -25,6 +25,8 @@ struct SecretPosition {
                 && isOwnValue(slice, isStrict: false)
         }
         if isSettingLine(name, value) { return true }
+        // `--master-user-password 'Gr33n!…' \\`
+        if bytes[name.lowerBound] == UInt8(ascii: "-"), !value.isAssigned { return isMixed(slice) }
         guard value.isQuoted, value.isAssigned else { return false }
         return isMixed(slice) || isArgument(name) && isOwnValue(slice, isStrict: false)
     }
@@ -58,7 +60,7 @@ struct SecretPosition {
     }
 
     /// `Secr3t@123`: letters, digits and a character no name holds.
-    private func isMixed(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+    func isMixed(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
         guard value.count >= 8, value.count <= 40, let first = value.first,
             !"$%/@.&#*:".utf8.contains(first),
             !value.contains(where: { $0 <= 0x20 || "(){}[]<>=/|\\:".utf8.contains($0) }),

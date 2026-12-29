@@ -45,7 +45,7 @@ struct NameWords {
             + "cred creds skey serverkey secretaccesskey projectkey writekey licencekey apptoken "
             + "psk wpapsk sudopass sshpass bindpw rootpw senha contrasena clave motdepasse otp totp "
             + "mdp wachtwoord haslo parola lozinka "
-            + "apipassword rootpassword adminpassword")
+            + "privkey seckey presharedkey apipassword rootpassword adminpassword")
     /// These only count next to one of the words that follow.
     private static let weakWords = set("key auth keys signature dsn sig authentication")
     private static let keyCompanions = set(

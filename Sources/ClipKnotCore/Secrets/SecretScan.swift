@@ -155,7 +155,9 @@ struct SecretScan {
             ("mysql", .command), ("mariadb", .command), ("sshpass", .command),
             ("--password", .command), ("-----begin", .privateKey), ("eyj", .jwt),
             ("pw", .spoken(.password)), ("contraseña", .spoken(.password)),
-            ("mot de passe", .spoken(.password)), ("parola d'ordine", .spoken(.password)),
+            ("mot de passe", .spoken(.password)),
+            ("pre-shared key", .spoken(.password)), ("preshared key", .spoken(.password)),
+            ("parola d'ordine", .spoken(.password)),
             ("schlüssel", .spoken(.key)), ("login", .spoken(.login)),
             ("log in", .spoken(.login)), ("logged in", .spoken(.login)),
             ("sign in", .spoken(.login)), ("melde dich", .spoken(.login)),
@@ -175,9 +177,11 @@ struct SecretScan {
         return triggers
     }()
 
-    /// 1 for a character of a random run, 2 for a line break.
+    /// 1 for a character of a random run, 2 for a line break, 3 for the start of a label outside
+    /// ASCII.
     private static let runClass: [UInt8] = (0..<256).map { value in
         let byte = UInt8(value)
+        if SecretPlaces.labelStarts.contains(byte) { return 3 }
         return ASCIISet.base64URL.contains(byte) ? 1 : byte == 0x0A ? 2 : 0
     }
 
@@ -222,6 +226,7 @@ struct SecretScan {
                     runStart = -1
                 }
                 if kind == 2 { endLine(at: index) }
+                if kind == 3 { readForeignLabel(at: index) }
             }
             if index + 1 < count, (byte | bytes[index + 1]) < 0x80 {
                 let list = table[Int(byte) << 7 | Int(bytes[index + 1])]
@@ -254,6 +259,14 @@ struct SecretScan {
             matchFormat(Self.formats[format], at: index)
         case .composite(let anchor):
             matchComposite(anchor, at: index)
+        case .argument(.listedUser):
+            let places = SecretPlaces(bytes: bytes)
+            if let pair = places.item(behindOption: end - 1),
+                let range = places.password(ofPair: pair),
+                SecretArguments(bytes: bytes).isPassword(bytes[range])
+            {
+                appendValue(range)
+            }
         case .argument(let form):
             let arguments = SecretArguments(bytes: bytes)
             if let range = arguments.password(form, from: index, end: end) { appendValue(range) }
@@ -550,6 +563,11 @@ struct SecretScan {
         let isParameter = nameStart > 0 && "?&;".utf8.contains(bytes[nameStart - 1])
         if isParameter, name.isPageToken { return }
         if name.namesIssuedKey, isTornKey(behind: nameEnd) { return }
+        if let secret = SecretPlaces(bytes: bytes).secretOfRole(behind: nameStart..<nameEnd) {
+            appendValue(secret)
+            return
+        }
+        if strength == .strong, readNeighbours(of: nameStart..<nameEnd, name) { return }
         if strength == .strong, mayBeAssigned(behind: nameEnd) {
             addRegion(around: index, before: 0, after: 2)
         }
@@ -584,6 +602,33 @@ struct SecretScan {
                     confidence: .medium))
             valuesUpTo = value.range.upperBound
         }
+    }
+
+    /// What stands in the next line, item or argument instead of right behind the name.
+    private mutating func readNeighbours(of range: Range<Int>, _ name: NameWords) -> Bool {
+        let places = SecretPlaces(bytes: bytes)
+        if let answer = places.answer(toCommandAt: lineStarts.last ?? 0, behind: range.upperBound) {
+            appendValue(answer)
+            return true
+        }
+        if name.endsWithPassword,
+            let answer = places.answer(toPromptAt: lineStarts.last ?? 0, behind: range.upperBound),
+            SecretArguments(bytes: bytes).isPassword(bytes[answer])
+        {
+            appendValue(answer)
+            return true
+        }
+        if bytes[range.lowerBound] == UInt8(ascii: "-"),
+            let item = places.item(behindOption: range.upperBound),
+            SecretArguments(bytes: bytes).isPassword(bytes[item])
+        {
+            appendValue(item)
+            return true
+        }
+        if name.endsWithPassword {
+            for literal in places.literals(inCallAt: range.upperBound) { appendValue(literal) }
+        }
+        return false
     }
 
     /// A value that is no credential, with what else decided about it.
@@ -666,6 +711,12 @@ struct SecretScan {
         readSentence(around: index..<end, cue: cue)
     }
 
+    /// `密码：…`, `пароль: …`
+    private mutating func readForeignLabel(at index: Int) {
+        guard let label = SecretPlaces(bytes: bytes).label(at: index) else { return }
+        readSentence(around: index..<(index + label.count), cue: label.cue)
+    }
+
     private mutating func readSentence(around name: Range<Int>, cue: SecretPasswordShape.Cue) {
         let prose = SecretProse(bytes: bytes)
         // A public key may be told in the same words.
@@ -675,7 +726,10 @@ struct SecretScan {
             allowsShort: !isDocument && prose.isPasswordLabel(name))
         if let value {
             append(spoken: value)
-        } else if cue == .password, let value = prose.value(before: name.lowerBound) {
+        } else if cue == .password,
+            let value = prose.value(before: name.lowerBound)
+                ?? SecretPlaces(bytes: bytes).standard(behind: name.upperBound)
+        {
             append(spoken: value)
         }
     }

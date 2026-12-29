@@ -32,7 +32,7 @@ extension SecretDetector {
         guard token.first != UInt8(ascii: "/"), !before.suffix(7).elementsEqual("base64,".utf8),
             !Self.isIntegrity(token), !Self.isHashOrIdentifier(token), !Self.isSlug(token),
             token.contains(where: ASCIISet.decimal.contains),
-            token.contains(where: Self.isLetter)
+            token.contains(where: ASCIISet.letters.contains)
         else { return false }
         return SecretRandomness(token).bitsPerCharacter >= Self.minimumBitsPerCharacter
             && Self.shannonEntropy(of: token) >= entropyThreshold
@@ -76,13 +76,9 @@ extension SecretDetector {
         for segment in token.split(whereSeparator: { "-_/".utf8.contains($0) }) {
             guard segment.count <= 14 else { return false }
             segments += 1
-            if segment.allSatisfy(isLetter) { words += 1 }
+            if segment.allSatisfy(ASCIISet.letters.contains) { words += 1 }
         }
         return segments >= 4 && Double(words) / Double(segments) >= 0.7
-    }
-
-    private static func isLetter(_ byte: UInt8) -> Bool {
-        byte | 0x20 >= 0x61 && byte | 0x20 <= 0x7A
     }
 
     static func shannonEntropy(_ value: String) -> Double { shannonEntropy(of: value.utf8) }

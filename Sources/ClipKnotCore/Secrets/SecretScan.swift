@@ -489,7 +489,8 @@ struct SecretScan {
             return
         }
         if let open, index - open.lastAnchor > Self.longestContext, index > open.reach {
-            closeRegion(at: open.lastAnchor + Self.longestContext)
+            // A private key on one line reaches further than what is asked of other anchors.
+            closeRegion(at: max(open.reach, open.lastAnchor + Self.longestContext))
         }
         if var current = open {
             current.linesLeft = max(current.linesLeft, after)
@@ -698,17 +699,17 @@ struct SecretScan {
     // MARK: - Sentences and tables
 
     private mutating func spokenName(at index: Int, end: Int, cue: SecretPasswordShape.Cue) {
+        // Not part of a longer word, a path or a member: `/login:…`.
+        if index > 0,
+            ASCIISet.word.contains(bytes[index - 1]) || "/.@?&".utf8.contains(bytes[index - 1])
+        {
+            return
+        }
         // `pw` is a word of its own, `Zugangsdaten` goes on.
         var end = end
         while end < bytes.count, ASCIISet.alphanumeric.contains(bytes[end]) {
             if cue == .password { return }
             end += 1
-        }
-        // Nor is it part of a longer word, a path or a member: `/login:…`.
-        if index > 0,
-            ASCIISet.word.contains(bytes[index - 1]) || "/.@?&".utf8.contains(bytes[index - 1])
-        {
-            return
         }
         readTable()
         readSentence(around: index..<end, cue: cue)
@@ -835,7 +836,7 @@ struct SecretScan {
         return value != run && SecretValueReader.isHashOrIdentifier(slice, SecretRandomness(slice))
     }
 
-    /// `715268876851676:V-ffw…`, `1477036645700765|wRPf…`: the number of an account in front of a
+    /// `482910573628401:K-tbq…`, `9031728465019382|hJXd…`: the number of an account in front of a
     /// random value belongs to the key.
     private func joinedKey(_ value: Range<Int>) -> Range<Int>? {
         guard value.lowerBound > 1, value.count >= 20, value.count <= 256 else { return nil }
@@ -860,7 +861,7 @@ struct SecretScan {
         return start..<value.upperBound
     }
 
-    /// `XnLAIs3k.8lUSGw…`, `s2s.jtyj4us.bl62fb…`: an ID, perhaps behind a short word, and the
+    /// `Bq4TzW9e.3kVNRd…`, `s2s.w7mrk2p.hc51xg…`: an ID, perhaps behind a short word, and the
     /// secret. Names tied by dots are code or a host.
     private func dottedKey(_ value: Range<Int>) -> Range<Int>? {
         guard !isDocument,

@@ -254,7 +254,7 @@ private let distantAddresses = [
 
 private let harmlessNeighbours = [
     "$ cat release.sha\n" + Key.hex(40) + "\n",
-    "secret-id: 1696536f-1976-73b1-b241-0b4213908d39",
+    "secret-id: " + Key.uuid,
     "args:\n  - --auth-options\n  - ttl=86400\n",
     "https://example.com/feed/latest-news-of-the-week.xml",
     "https://example.com/calendar/2024/11/05/meeting",
@@ -368,6 +368,44 @@ private let harmlessNeighbours = [
         let gap = String(repeating: "of the user is kept in a safe place ", count: 5).prefix(151)
         for text in ["password \(gap): Bob7!", "password \(gap.prefix(140)): Bob7!"] {
             #expect(SecretDetector().detect(in: text).isEmpty)
+        }
+    }
+
+    @Test func aValueAtTheStartOfATextHasNothingInFrontOfIt() {
+        let value = "xKqZ" + "vWjQpT7"
+        for text in [":\(value) is the password", "=\(value) is the password"] {
+            #expect(SecretDetector().detect(in: text).count == 1)
+        }
+    }
+
+    @Test func aPrivateKeyOnOneLongLineIsReadToItsEnd() throws {
+        let key =
+            "-----BEGIN PRIVATE" + " KEY-----\\n"
+            + Key.base64(String(repeating: "k9Tr3vBq", count: 300))
+            + "\\n-----END PRIVATE" + " KEY-----"
+        let filler = String(repeating: "a b ", count: 5_000)
+        let text = "{\"key\":\"\(key)\",\"x\":\"\(filler)\",\"u\":\"https://example.com\"}"
+        let match = try #require(SecretDetector().detect(in: text).first)
+        #expect(text[match.range] == key)
+    }
+
+    @Test func anAddressEndsWhereTheSentenceGoesOn() throws {
+        let address = "https://webhook" + ".site/" + Key.uuid
+        for rest in ["，请不要转发", "/?q=" + String(repeating: "é", count: 600)] {
+            let text = address + rest
+            let match = try #require(SecretDetector().detect(in: text).first)
+            #expect(text[match.range].hasPrefix(address))
+            #expect(!text[match.range].contains { !$0.isASCII })
+        }
+    }
+
+    @Test(arguments: 0..<3)
+    func aLongValueEndsBetweenCharacters(shift: Int) {
+        let text =
+            "password: " + String(repeating: "x", count: shift) + "K9#"
+            + String(repeating: "ü€", count: 600)
+        for match in SecretDetector().detect(in: text) {
+            #expect(match.range.upperBound.samePosition(in: text.unicodeScalars) != nil)
         }
     }
 }

@@ -25,7 +25,7 @@ enum SecretPasswordShape {
         return hasShape(value, randomness, cue) && !isOrdinary(value)
     }
 
-    /// `G=K_2iEnkRDD2$x`, `SyLAWDMyK`: so far from any word that it does not matter which code it
+    /// `R=T_7uWqkZBB4$m`, `TqRGWBNzJ`: so far from any word that it does not matter which code it
     /// would be. Only what holds a random part for good reason is left out.
     static func isUnspellable(_ value: Value, inCode: Bool) -> Bool {
         let randomness = SecretRandomness(value)
@@ -62,7 +62,7 @@ enum SecretPasswordShape {
         let parts = value.split(omittingEmptySubsequences: false) { "-_.".utf8.contains($0) }
         return parts.count > 1
             && parts.allSatisfy { part in
-                let name = part.prefix(while: isLetter)
+                let name = part.prefix(while: ASCIISet.letters.contains)
                 guard part[name.endIndex...].allSatisfy(ASCIISet.decimal.contains) else {
                     return false
                 }
@@ -106,7 +106,7 @@ enum SecretPasswordShape {
         var previous: UInt8 = 0
         for byte in value {
             if byte == UInt8(ascii: "{") || byte == UInt8(ascii: "("),
-                "$#%{(\\?!".utf8.contains(previous) || Self.isLetter(previous)
+                "$#%{(\\?!".utf8.contains(previous) || ASCIISet.letters.contains(previous)
             {
                 return true
             }
@@ -147,7 +147,7 @@ enum SecretPasswordShape {
             && randomness.bitsPerCharacter >= 3.1
     }
 
-    /// `xVg7SqD9sB8x`, `YPzMkGJJEMoQ`: nothing a language would spell.
+    /// `kTd4WzF6hR3v`, `WXbNtHGGQZuK`: nothing a language would spell.
     private static func isRandom(_ randomness: SecretRandomness) -> Bool {
         if randomness.digits == 0 {
             let isMixed = randomness.upper > 1 && randomness.lower > 1
@@ -216,10 +216,11 @@ enum SecretPasswordShape {
     /// `tiger.Regen12`: a member of a variable has no number of two digits at its end.
     private static func isTwoWordsWithNumber(_ value: Value) -> Bool {
         let parts = value.split(omittingEmptySubsequences: false) { "-_.".utf8.contains($0) }
-        guard parts.count == 2, parts[0].count > 2, parts[0].allSatisfy(isLetter) else {
+        guard parts.count == 2, parts[0].count > 2, parts[0].allSatisfy(ASCIISet.letters.contains)
+        else {
             return false
         }
-        let word = parts[1].prefix(while: isLetter)
+        let word = parts[1].prefix(while: ASCIISet.letters.contains)
         let number = parts[1][word.endIndex...]
         return word.count > 2 && (2...4).contains(number.count) && isNumber(number)
             && !NameWords(value).speakOfCredential
@@ -289,7 +290,7 @@ enum SecretPasswordShape {
             return false
         }
         return parts.contains { part in
-            let stem = part.prefix(while: isLetter)
+            let stem = part.prefix(while: ASCIISet.letters.contains)
             if !stem.isEmpty {
                 let rest = part.dropFirst(stem.count)
                 // `k0ala` is not the letter of a unit with a number.
@@ -313,7 +314,9 @@ enum SecretPasswordShape {
         guard parts.count >= 4, let last = parts.last, last.count >= 2,
             last.allSatisfy(ASCIISet.decimal.contains)
         else { return false }
-        return parts.dropLast().allSatisfy { $0.count >= 4 && $0.allSatisfy(isLetter) }
+        return parts.dropLast().allSatisfy {
+            $0.count >= 4 && $0.allSatisfy(ASCIISet.letters.contains)
+        }
     }
 
     // MARK: - What it does not look like
@@ -413,10 +416,6 @@ enum SecretPasswordShape {
             domain.allSatisfy(ASCIISet.dotted.contains)
         else { return false }
         let ending = domain[(dot + 1)...]
-        return ending.count >= 2 && ending.allSatisfy(isLetter)
-    }
-
-    private static func isLetter(_ byte: UInt8) -> Bool {
-        byte | 0x20 >= 0x61 && byte | 0x20 <= 0x7A
+        return ending.count >= 2 && ending.allSatisfy(ASCIISet.letters.contains)
     }
 }

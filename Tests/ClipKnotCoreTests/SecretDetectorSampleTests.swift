@@ -45,7 +45,7 @@ private let samples = [
 /// The same in a text of any length.
 private let references = [
     "secretName: grafana-config",
-    "\"api_key_uid\": \"" + "6062abda-a5aa-4414-ac91-ecd7944c0f8d\"",
+    "\"api_key_uid\": \"" + "6d15f0c2-83be-4a97-" + "b0c4-27ea9f3158d6\"",
     "'encryption.A256GCM', A256GCM::class",
     "\"$ref\": \"#/components/schemas/io.k8s.api.core.v1.SecretKeySelector\"",
     "  db-password:",

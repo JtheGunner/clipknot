@@ -255,9 +255,10 @@ struct SecretCompositeKeys {
         } else {
             return nil
         }
-        let end = end(from: body, .dotted)
-        guard end - body >= 60, isRandom(body..<end) else { return nil }
-        return start..<end
+        // The start may repeat within what follows, so only a sample of that is judged.
+        let sample = end(from: body, .dotted, atMost: 256)
+        guard sample - body >= 60, isRandom(body..<sample) else { return nil }
+        return start..<end(from: sample, .dotted)
     }
 
     /// `jdbc:oracle:thin:<user>/<password>@<host>`: user, password and host are not kept apart as

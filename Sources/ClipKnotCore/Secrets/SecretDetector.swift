@@ -169,13 +169,19 @@ public struct SecretDetector: Sendable {
         // those of the copy that has.
         var copy = text
         copy.makeContiguousUTF8()
+        // Each step goes on from the last match, as every one from the start reads the text again.
+        var (seen, reached) = (copy.startIndex, text.startIndex)
+        func index(_ next: String.Index) -> String.Index {
+            let distance = copy.utf8.distance(from: seen, to: next)
+            reached = text.utf8.index(reached, offsetBy: distance)
+            seen = next
+            return reached
+        }
         return detect(inContiguous: copy, includingEntropyTokens: includingEntropyTokens).map {
-            let start = copy.utf8.distance(from: copy.startIndex, to: $0.range.lowerBound)
-            let length = copy.utf8.distance(from: $0.range.lowerBound, to: $0.range.upperBound)
-            let lower = text.utf8.index(text.startIndex, offsetBy: start)
+            let lower = index($0.range.lowerBound)
             return SecretMatch(
                 kind: $0.kind, confidence: $0.confidence,
-                range: lower..<text.utf8.index(lower, offsetBy: length))
+                range: lower..<index($0.range.upperBound))
         }
     }
 

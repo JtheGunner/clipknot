@@ -244,7 +244,6 @@ enum SecretServiceFormats {
         phs_ 40-64 alnum PostHog
         phr_ 40-64 alnum PostHog
         pha_ 40-64 alnum PostHog
-        sk-lf- 36-36 url Langfuse
         spsk_ 40-64 alnum Speakeasy
         p.eyJ 60-300 dotted Tinybird
          Data

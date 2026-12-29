@@ -55,6 +55,8 @@ private let wideRow =
 /// closes it.
 private let largeInputs: [LargeInput] = [
     LargeInput("éPIN", count: 60_000),
+    LargeInput("v4.local.-", count: 12_000),
+    LargeInput("login", count: 12_000),
     LargeInput(wideRow, count: 40, after: String(repeating: "password  ", count: 99) + "\n"),
     LargeInput("curl ", count: 40_000),
     LargeInput("curl -s url ", count: 15_000),

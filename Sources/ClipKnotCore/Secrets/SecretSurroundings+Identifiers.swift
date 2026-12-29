@@ -198,7 +198,7 @@ extension SecretSurroundings {
                 ASCIISet.dotted.contains($0) || ":'\"".utf8.contains($0)
             }
             && (value.count < name.count + 24
-                // `anlaufstelle.settings.prod`; one long run may be random.
+                // `myproject.settings.prod`; one long run may be random.
                 || value.contains(UInt8(ascii: "."))
                     && Self.holdsOnlyNames(value.dropFirst(name.count + 1)))
     }

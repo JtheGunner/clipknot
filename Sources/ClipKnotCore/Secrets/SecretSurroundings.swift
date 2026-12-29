@@ -184,7 +184,7 @@ struct SecretSurroundings {
         let first = value[value.startIndex]
         // The second colon of `Token::Name`, or a symbol of Ruby: `:tLBRACK`.
         if first == UInt8(ascii: ":"), isPath(value.dropFirst()),
-            bytes[range.lowerBound - 1] == first
+            range.lowerBound > 0, bytes[range.lowerBound - 1] == first
         {
             return true
         }

@@ -11,6 +11,10 @@ struct ASCIISet: Sendable {
         byte < 64 ? low >> UInt64(byte) & 1 == 1 : byte < 128 && high >> UInt64(byte - 64) & 1 == 1
     }
 
+    static func lowercased(_ byte: UInt8) -> UInt8 {
+        byte >= 0x41 && byte <= 0x5A ? byte | 0x20 : byte
+    }
+
     private mutating func insert(_ byte: UInt8) {
         if byte < 64 {
             low |= 1 << UInt64(byte)
@@ -192,7 +196,6 @@ struct SecretTokenFormat: Sendable {
         .init("xai-", .alphanumeric, 60...100, random: true),
         .init("r8_", .alphanumeric, 37...40, random: true),
         .init("tvly-", .url, 20...64, random: true),
-        .init("nvapi-", .url, 50...80, random: true),
         .init("lsv2_", .word, 40...60, random: true),
         .init("sbp_", .hex, 40...40),
         .init("sb_secret_", .word, 20...64, random: true),

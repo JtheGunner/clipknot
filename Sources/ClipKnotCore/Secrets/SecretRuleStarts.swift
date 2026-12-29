@@ -118,7 +118,7 @@ struct SecretRuleStarts {
             words[Int(bytes[index])].contains { word in
                 guard index + word.count <= bytes.count else { return false }
                 for offset in 1..<word.count
-                where SecretRuleStarts.lowercased(bytes[index + offset]) != word[offset] {
+                where ASCIISet.lowercased(bytes[index + offset]) != word[offset] {
                     return false
                 }
                 return true
@@ -139,10 +139,6 @@ struct SecretRuleStarts {
         return kind
     }
 
-    private static func lowercased(_ byte: UInt8) -> UInt8 {
-        byte >= 0x41 && byte <= 0x5A ? byte | 0x20 : byte
-    }
-
     private static func uppercased(_ byte: UInt8) -> UInt8 {
         byte >= 0x61 && byte <= 0x7A ? byte & 0xDF : byte
     }
@@ -152,7 +148,7 @@ struct SecretRuleStarts {
         guard index + word.utf8CodeUnitCount <= bytes.count else { return false }
         let start = word.utf8Start
         for offset in 0..<word.utf8CodeUnitCount
-        where Self.lowercased(bytes[index + offset]) != start[offset] { return false }
+        where ASCIISet.lowercased(bytes[index + offset]) != start[offset] { return false }
         return true
     }
 

@@ -49,7 +49,7 @@ struct SecretProse {
             guard offset == noun.word.count else { continue }
             // Two letters could end any word, and `pass` ends `bypass`.
             if noun.word.count == 2 || noun.word.last == UInt8(ascii: "s") && noun.word.count == 4,
-                start > range.lowerBound, isLetter(bytes[start - 1])
+                start > range.lowerBound, ASCIISet.letters.contains(bytes[start - 1])
             {
                 return nil
             }
@@ -119,7 +119,7 @@ struct SecretProse {
 
     private func role(of range: Range<Int>) -> Role {
         guard range.count <= Self.longestRole else { return [] }
-        return Self.roles[bytes[range].map(Self.lowercased)] ?? []
+        return Self.roles[bytes[range].map(ASCIISet.lowercased)] ?? []
     }
 
     private static func marks(_ list: String) -> [[UInt8]] {
@@ -505,13 +505,5 @@ struct SecretProse {
             end -= 1
         }
         return range.lowerBound..<end
-    }
-
-    private static func lowercased(_ byte: UInt8) -> UInt8 {
-        byte >= 0x41 && byte <= 0x5A ? byte | 0x20 : byte
-    }
-
-    private static func isLetter(_ byte: UInt8) -> Bool {
-        byte | 0x20 >= 0x61 && byte | 0x20 <= 0x7A
     }
 }

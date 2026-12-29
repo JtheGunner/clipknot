@@ -77,7 +77,7 @@ private let copiedAlone = [
     }
 
     @Test(arguments: [
-        "password: {Summer2024}!", "password: Hallo.Welt!", "password=$ecret123!",
+        "password: {Summer" + "2024}!", "password: Hallo." + "Welt!", "password=$ecr" + "et123!",
         "postgres://app:Qx7" + "KpMmZw@localhost/app",
     ])
     func aPasswordThatLooksLikeCodeStaysAFinding(_ text: String) {

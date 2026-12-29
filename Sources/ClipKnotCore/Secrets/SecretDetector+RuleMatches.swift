@@ -52,7 +52,10 @@ extension SecretDetector {
     static func indices(ofBytes offsets: Range<Int>, in text: String) -> Range<String.Index> {
         let bytes = text.utf8
         let lower = bytes.index(bytes.startIndex, offsetBy: offsets.lowerBound)
-        return lower..<bytes.index(lower, offsetBy: offsets.count)
+        var upper = bytes.index(lower, offsetBy: offsets.count)
+        // The longest value a rule reads may end within a character.
+        while upper < bytes.endIndex, bytes[upper] & 0xC0 == 0x80 { bytes.formIndex(after: &upper) }
+        return lower..<upper
     }
 
     /// The part of a text an expression reads when it is tried at one place. A copy, because the

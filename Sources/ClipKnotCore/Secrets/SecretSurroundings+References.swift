@@ -54,7 +54,7 @@ extension SecretSurroundings {
                 && type.allSatisfy(ASCIISet.letters.contains)
                 && " ,)\n\r".utf8.contains(next) && Self.holdsOnlyNames(type)
         }
-        if value.count <= 100, isExpression(value, at: range) { return true }
+        if isExpression(value, at: range) { return true }
         // `inertiaDeceleration:3400,` in packed code
         if value.count <= 48, next == UInt8(ascii: ","),
             let colon = value.firstIndex(of: UInt8(ascii: ":")), colon - value.startIndex > 5,

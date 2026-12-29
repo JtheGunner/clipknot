@@ -110,7 +110,8 @@ struct SecretPosition {
     }
 
     private func isElementValue(_ value: Range<Int>) -> Bool {
-        value.upperBound + 1 < bytes.count && bytes[value.lowerBound - 1] == UInt8(ascii: ">")
+        value.lowerBound > 0 && value.upperBound + 1 < bytes.count
+            && bytes[value.lowerBound - 1] == UInt8(ascii: ">")
             && bytes[value.upperBound] == UInt8(ascii: "<")
             && bytes[value.upperBound + 1] == UInt8(ascii: "/")
     }

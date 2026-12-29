@@ -1,6 +1,6 @@
 /// How surprising the letters of a value are to someone who knows words of German, English, French,
 /// Italian and Spanish and the names in code. `SecretRandomness` only knows common pairs and rare
-/// ones, which is too coarse for ten letters without a digit: `SyLAWDMyK`, `uxohrdreqbz`.
+/// ones, which is too coarse for ten letters without a digit: `TqRGWBNzJ`, `uxohrdreqbz`.
 struct SecretSpelling {
     typealias Value = Slice<UnsafeBufferPointer<UInt8>>
 
@@ -60,7 +60,7 @@ struct SecretSpelling {
             for index in value.indices {
                 let byte = value[index]
                 defer { previous = byte }
-                guard Self.isLetter(byte) else {
+                guard ASCIISet.letters.contains(byte) else {
                     if ASCIISet.decimal.contains(byte) {
                         digits += 1
                     } else if Self.passwordSymbols.contains(byte) {
@@ -72,7 +72,7 @@ struct SecretSpelling {
                 let isUpper = byte < 0x61
                 if isUpper { upper += 1 }
                 var row = 0
-                if Self.isLetter(previous) {
+                if ASCIISet.letters.contains(previous) {
                     // `getURLFor` holds three words: a capital starts one, and so does the last
                     // capital in front of a small letter.
                     let next = index + 1 < value.endIndex ? value[index + 1] : 0
@@ -122,9 +122,5 @@ struct SecretSpelling {
         if digits == 0 { return letters + symbols > 8 && surprise >= 5.2 + extra }
         guard symbols > 0 || upper > 0 && lower > 0 else { return false }
         return surprise >= (letters < 8 ? 5 : 4.7) + extra
-    }
-
-    private static func isLetter(_ byte: UInt8) -> Bool {
-        byte | 0x20 >= 0x61 && byte | 0x20 <= 0x7A
     }
 }

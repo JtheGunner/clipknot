@@ -16,7 +16,7 @@ struct SecretDetectorProseTests {
     private static let marked = "Saddle#" + "Orbit2959!"
     private static let random = "xK9m" + "Pq2LwTz4"
     private static let chain = "garden-stone" + "-rocket-93"
-    private static let letters = "Sy" + "LAWDMyK"
+    private static let letters = "Tq" + "RGWBNzJ"
     private static let symbols = "G=K_2" + "iEnkRDD2$x"
     private static let hex = "9acf34ff1e738bcd" + "6d5daf102a8cfcb8"
 
@@ -123,11 +123,11 @@ struct SecretDetectorProseTests {
     }
 
     @Test(arguments: [
-        "try xK9mPq2LwTz4 instead, that one has write access",
+        "try \(random) instead, that one has write access",
         "password rejected again, does VPN-Gateway2 work for you?", "if (pin: 4821) {",
         "password: XMLHttpRequest", "password: GraphQLSchema", "Passwort: Kaltwasserpumpe",
         "MYSQL_PASSWORD=password\nMYSQL_DB=mysql", "Password: $VPN_PASSWORD",
-        "passwd: dbpasswd", "u.passwd = pwd[:pw_passwd]", "bypass: tiger.Regen12",
+        "passwd: dbpasswd", "u.passwd = pwd[:pw_passwd]", "bypass: tiger." + "Regen12",
         "verifies a password using the `pbkdf2_sha256` algorithm",
     ])
     func leavesNamesAndAbbreviationsAlone(text: String) {

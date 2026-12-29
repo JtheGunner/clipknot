@@ -36,8 +36,13 @@ struct SecretAddressKeys {
         guard hostEnd < bytes.count, bytes[hostEnd] == UInt8(ascii: "/") else { return nil }
         // Nearly every address ends here, so the rest of it is only read when it may matter.
         guard let form = form(host: host..<hostEnd, path: hostEnd + 1) else { return nil }
+        // An address is copied with its other letters encoded; `，请…` is the sentence around it.
         var end = hostEnd
-        while end < bytes.count, end - start < Self.longest, !Self.ends(bytes[end]) { end += 1 }
+        while end < bytes.count, end - start < Self.longest, bytes[end] < 0x80,
+            !Self.ends(bytes[end])
+        {
+            end += 1
+        }
         while end > hostEnd, ".:!?*_~".utf8.contains(bytes[end - 1]) { end -= 1 }
         switch form {
         case .slack:

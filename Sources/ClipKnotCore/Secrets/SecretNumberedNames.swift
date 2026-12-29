@@ -91,7 +91,7 @@ struct SecretNumberedNames {
         else { return false }
         let words = value.split { !ASCIISet.letters.contains($0) }
         guard words.count == 1 || words.allSatisfy({ $0.count >= 3 }) else { return false }
-        // `VkaGWyMYhJgKM6` and `qzvxkwtjh4` come from a generator.
+        // `TzbHWxNYkQgRD4` and `qzvxkwtjh4` come from a generator.
         return words.allSatisfy { word in
             let capitals = word.filter { (0x41...0x5A).contains($0) }.count
             return (capitals * 3 <= word.count || capitals == word.count || word.count <= 3)

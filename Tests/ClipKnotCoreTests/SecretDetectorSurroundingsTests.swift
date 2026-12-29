@@ -84,6 +84,16 @@ private let copiedAlone = [
         #expect(detector.containsSecret(in: text))
     }
 
+    /// The alphabet of an encoder in another order holds every character once, but so does a key.
+    @Test func onlyAnAlphabetIsNoKeyForItsDifferentCharacters() {
+        let key = "Zq8vN2mXk4Lp9RtW" + "b7YcD3fGh6JsA1eU"
+        #expect(detector.detect(in: key).count == 1)
+        #expect(detector.detect(in: "<!-- " + key + " -->").count == 1)
+        #expect(detector.detect(in: "ybndrfg8ejkmcpqx" + "ot1uwisza345h769").isEmpty)
+        let long = "ZYXABCDEFGHIJKLMNOPQRSTUVW" + "zyxabcdefghijklmnopqrstuvw" + "0192837465-_"
+        #expect(detector.detect(in: long).isEmpty)
+    }
+
     @Test func linesOfAnEncodedFileAreNoFindings() {
         let lines = (1...12).map { "    '" + random(76, seed: UInt32($0)) + "' +" }
         #expect(detector.detect(in: lines.joined(separator: "\n")).isEmpty)

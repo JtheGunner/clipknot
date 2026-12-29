@@ -74,9 +74,15 @@ extension SecretSurroundings {
         return publicKeys.contains(where: key.starts)
     }
 
-    /// Every character only once: the alphabet of an encoder in any order.
+    /// Every character only once: the alphabet of an encoder in any order. Those of 32 characters
+    /// know one case only; a shorter mix of both cases is a key without a repeated character.
     private func isDistinct(_ run: Value) -> Bool {
         guard run.count >= 32 else { return false }
+        if run.count < 50, run.contains(where: ASCIISet.lowercase.contains),
+            run.contains(where: { (0x41...0x5A).contains($0) })
+        {
+            return false
+        }
         var seen: Set<UInt8> = []
         return run.allSatisfy { seen.insert($0).inserted }
     }

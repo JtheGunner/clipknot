@@ -19,6 +19,8 @@ extension SecretSurroundings {
         {
             return true
         }
+        // `"BLENDER_HYPER3D_API_KEY",` in a list of the variables that code reads.
+        if isConstant(value), value.filter({ $0 == UInt8(ascii: "_") }).count > 1 { return true }
         if document.isCode, !isInTable(range) {
             return Self.isWeak(value) || isWeakText(value) || Self.isHash(value)
         }

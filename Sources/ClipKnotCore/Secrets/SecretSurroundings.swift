@@ -151,7 +151,7 @@ struct SecretSurroundings {
         return bytes[start..<range.upperBound].starts(with: Self.resourceName)
     }
 
-    private static func parts(_ value: Value) -> [Value] {
+    static func parts(_ value: Value) -> [Value] {
         value.split(whereSeparator: { !ASCIISet.alphanumeric.contains($0) })
     }
 
@@ -322,7 +322,7 @@ struct SecretSurroundings {
     }
 
     /// `CONCEPT2_CLIENT_SECRET`
-    private func isConstant(_ value: Value) -> Bool {
+    func isConstant(_ value: Value) -> Bool {
         value.contains(UInt8(ascii: "_")) && !value.contains(where: ASCIISet.lowercase.contains)
             && NameWords(value).speakOfCredential
     }

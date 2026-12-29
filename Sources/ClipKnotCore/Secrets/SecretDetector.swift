@@ -258,8 +258,23 @@ public struct SecretDetector: Sendable {
             result = Self.merge(
                 result, adding: credentials(randomTokens(scan, in: text, bytes: bytes)))
         }
-        return result.compactMap(\.match)
+        return Self.withoutRepeated(result.compactMap(\.match), in: text)
     }
+
+    /// Drops random runs that stand in the text again and again. A key stands in one place, or in
+    /// two; what each of many entries repeats identifies something.
+    private static func withoutRepeated(_ matches: [SecretMatch], in text: String) -> [SecretMatch]
+    {
+        func isRun(_ match: SecretMatch) -> Bool {
+            match.kind == .highEntropyToken && match.confidence == .medium
+        }
+        guard matches.lazy.filter(isRun).count >= mostUses else { return matches }
+        var uses: [Substring: Int] = [:]
+        for match in matches where isRun(match) { uses[text[match.range], default: 0] += 1 }
+        return matches.filter { !isRun($0) || uses[text[$0.range], default: 0] < mostUses }
+    }
+
+    private static let mostUses = 3
 
     /// Whether what stands around a finding shows that it is no credential. `text` has contiguous
     /// bytes. Known formats speak for themselves, except for a header without its key.
@@ -285,6 +300,7 @@ public struct SecretDetector: Sendable {
                 if surroundings.isPublished(range) { return true }
             }
             return surroundings.isHarmless(range) || surroundings.isSample(range, in: kind)
+                || surroundings.isIdentifier(range, in: kind)
         } ?? false
     }
 

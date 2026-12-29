@@ -716,6 +716,10 @@ import Testing
         ruby("# a 5\" screen\n  password = \"\n§\n\""),
         powershell("# a 5\" screen\n$Password = @\"\n§\n\"@"),
         javascript("// a ` sign\nconst password = `\n§\n`;"),
+        rust("// a 5\" screen\n    let password = r#\"\n§\n\"#;"),
+        powershell("# a 5\" screen\nConnect-Demo -Password @\"\n§\n\"@"),
+        powershell("# a 5\" screen\nif ($Password -eq \"\n§\n\") { }"),
+        ruby("# a 5\" screen\n  password_is \"\n§\n\""),
         javascript("// a ` sign\nconst password = \"§"),
     ])
     func aStrayQuoteDoesNotHideAStringWithoutAnEnd(form: Form) {

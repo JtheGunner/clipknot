@@ -26,7 +26,6 @@ struct CodeLiteralScanner {
     private static let minimumDigits = 4
     /// `_usize` in Rust.
     private static let longestSuffix = 6
-    private static let operators = Set("=([{,:?|&+.>".utf16)
     /// How deep interpolations in the strings of interpolations are read.
     private static let nestingLimit = 4
     /// What may stand glued to the quote of a string: `b'…'`, `rf'…'`.
@@ -75,14 +74,14 @@ struct CodeLiteralScanner {
         let end: Int?
     }
 
-    /// A string without an end on its line. It goes on behind the line only if the quote can open
-    /// one there, because the quote may as well close a string that started further up.
+    /// A string without an end on its line. It goes on behind the line unless its quote is the first
+    /// character there: that one mostly closes a string that started further up.
     private func unclosedText(
         _ index: Int, kind: Int, line: Range<Int>, closing known: inout Closing?
     ) -> Text {
         let quote = quotes[kind]
         let start = min(index + quote.open.count, line.upperBound)
-        guard quote.spansLines, standsBehindOperator(index) else {
+        guard quote.spansLines, !startsLine(index, of: line) else {
             return Text(range: index..<line.upperBound, content: start..<line.upperBound)
         }
         // All quotes up to the end that was found have the same one.
@@ -94,18 +93,8 @@ struct CodeLiteralScanner {
             range: index..<min(end + quote.close.count, units.count), content: start..<end)
     }
 
-    /// Whether an operator, an opening bracket or a keyword such as `return` stands in front.
-    private func standsBehindOperator(_ index: Int) -> Bool {
-        var start = index
-        if let word = word(endingAt: start), Self.stringPrefixes.contains(word.text.lowercased()) {
-            start = word.start
-        }
-        while start > 0, [Char.dollar, Char.at, Char.hash].contains(units[start - 1]) {
-            start -= 1
-        }
-        guard let last = lastFilled(before: start) else { return false }
-        return Self.operators.contains(units[last])
-            || word(endingAt: last + 1).map { isKeyword($0.text) } ?? false
+    private func startsLine(_ index: Int, of line: Range<Int>) -> Bool {
+        units[line.lowerBound..<index].allSatisfy(Char.isBlank)
     }
 
     /// The last unit in front of `end` that is no blank and no line break.

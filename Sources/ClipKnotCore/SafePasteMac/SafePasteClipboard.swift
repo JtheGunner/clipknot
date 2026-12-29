@@ -124,6 +124,9 @@ public final class SafePasteClipboard {
     private var writtenAt: TimeInterval = -.infinity
     /// What the pasteboard held before the last change, as long as that may turn out to be an echo.
     private var before: (clip: Clip, form: Form, until: TimeInterval)?
+    /// The versions of the clip written lately. An echo can come after the next version was written,
+    /// such as that of the placeholders of a single paste after the original is back.
+    private var written: [(text: String, form: Form, until: TimeInterval)] = []
     /// The user asked for the values, or for the placeholders, once.
     private var exception: (form: Form, until: TimeInterval)?
 
@@ -281,6 +284,7 @@ public final class SafePasteClipboard {
         new.original = content
         new.wasReplaced = true
         clip = new
+        written = []
         // The pasteboard holds the content of somebody else now, which no form stands for.
         let needed = neededForm(for: target)
         write(remainingHold == nil ? needed : safeForm(orElse: needed))
@@ -340,40 +344,52 @@ public final class SafePasteClipboard {
 
     private func noteCopy(source: SafePasteTargetRule, isFromPasswordManager: Bool) {
         let count = board.changeCount
-        guard count != knownCount else { return recogniseEcho() }
+        guard count != knownCount else {
+            recogniseEcho()
+            return
+        }
         knownCount = count
         // Of several changes in a row, the first tells what the user copied.
         if before == nil || before!.until <= now() {
             before = clip.map { ($0, form, max($0.copiedAt, writtenAt) + Self.echoTime) }
         }
         form = .original
+        let wish = exception
         exception = nil
         clip = makeClip(
             isAnswer: source.isAIChat || source.protectsAnswers && holdsKnownPlaceholders,
             isFromPasswordManager: isFromPasswordManager)
-        recogniseEcho()
+        // What the user asked for still stands then.
+        if recogniseEcho() { exception = wish }
     }
 
     /// Another program wrote back what was on the pasteboard. That is no new clip: taken for one, it
     /// would make placeholders the original, and the values would never come back.
-    private func recogniseEcho() {
-        guard let before else { return }
+    @discardableResult
+    private func recogniseEcho() -> Bool {
+        guard let before else { return false }
         guard before.until > now(), form == .original, clip?.wasReplaced == false else {
             self.before = nil
-            return
+            written = []
+            return false
         }
-        guard case .content(let content) = board.read(at: knownCount) else { return }
+        guard case .content(let content) = board.read(at: knownCount) else { return false }
         // Emptied first and filled a little later, both with the same change count.
-        guard let text = Self.plainText(of: content), !text.isEmpty else { return }
+        guard let text = Self.plainText(of: content), !text.isEmpty else { return false }
         self.before = nil
         // The same text with formatting may carry a secret in that, so it is looked at anew.
         guard Self.isOnlyPlainText(content),
-            text == Self.plainText(of: Self.content(of: before.clip, as: before.form)),
+            let echoed = text == Self.plainText(of: Self.content(of: before.clip, as: before.form))
+                ? before.form : written.last(where: { $0.text == text && $0.until > now() })?.form,
             // Whether it is an answer decides who gets the values.
-            before.form != .original || clip?.isAnswer == before.clip.isAnswer
-        else { return }
+            echoed != .original || clip?.isAnswer == before.clip.isAnswer
+        else {
+            written = []
+            return false
+        }
         clip = before.clip
-        form = before.form
+        form = echoed
+        return true
     }
 
     private static func content(of clip: Clip, as form: Form) -> SafePasteClip? {
@@ -586,6 +602,10 @@ public final class SafePasteClipboard {
         knownCount = board.write(content)
         writtenAt = now()
         before = nil
+        written.removeAll { $0.until <= writtenAt }
+        if let text = Self.plainText(of: content), !text.isEmpty {
+            written.append((text, new, writtenAt + Self.echoTime))
+        }
         self.clip?.wasReplaced = true
         form = new
         return true

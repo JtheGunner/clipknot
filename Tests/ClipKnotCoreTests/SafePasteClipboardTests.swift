@@ -107,6 +107,56 @@ private final class Scene {
         }
     }
 
+    /// The placeholders are there for a second only, and their echo comes after that.
+    @Test func aLateEchoOfPlaceholdersAskedForOnceIsNoNewClip() throws {
+        let scene = Scene()
+        scene.test.copy(config)
+        let id = scene.goTo(.other).clipID
+        for _ in 0..<3 {
+            _ = scene.clipboard.makePlaceholders(for: .other)
+            let placeholders = try #require(scene.test.text)
+            #expect(!placeholders.contains(SafePasteFixture.password))
+            scene.clock.advance(1)
+            scene.goTo(.other)
+            #expect(scene.test.text == config)
+            scene.clock.advance(0.2)
+            scene.test.copy(placeholders)
+            #expect(scene.paste(into: .other).clipID == id)
+            #expect(scene.test.text == config)
+        }
+    }
+
+    /// The same the other way round, in a terminal.
+    @Test func aLateEchoOfTheOriginalAskedForOnceIsNoNewClip() {
+        let scene = Scene()
+        scene.test.copy(config)
+        let id = scene.goTo(.terminal).clipID
+        _ = scene.clipboard.makeException(for: .terminal)
+        #expect(scene.test.text == config)
+        scene.clock.advance(1)
+        scene.goTo(.terminal)
+        scene.clock.advance(0.2)
+        scene.test.copy(config)
+        #expect(scene.goTo(.terminal).clipID == id)
+        #expect(!scene.test.holds(SafePasteFixture.password))
+    }
+
+    /// An echo while the wish stands does not take it away.
+    @Test func anEchoDoesNotEndAnException() throws {
+        let scene = Scene()
+        scene.test.copy(config)
+        scene.goTo(.terminal)
+        let placeholders = try #require(scene.test.text)
+        _ = scene.clipboard.makeException(for: .terminal)
+        scene.clock.advance(0.3)
+        scene.test.copy(placeholders)
+        scene.goTo(.terminal)
+        #expect(scene.test.text == config)
+        scene.clock.advance(1)
+        scene.goTo(.terminal)
+        #expect(!scene.test.holds(SafePasteFixture.password))
+    }
+
     /// Between emptying the pasteboard and filling it, a look finds nothing.
     @Test func anEchoIsRecognisedWhenItsTextComesLater() throws {
         let scene = Scene()

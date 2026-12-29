@@ -56,9 +56,10 @@ enum CodeLiteralJudgement {
         guard value.utf8.count <= SecretDetector.maximumValueLength else { return false }
         let content = withoutScheme(trimmed(value, of: \.isWhitespace))
         if isFieldDescription(content) { return true }
-        // In front of the placeholders, because `password` and `Password!` are among them.
+        // In front of the placeholders, because `password` and `Password!` are among them. The
+        // punctuation behind a name may only make it a value: `'Secret!'` is no reference.
         let word = trimmed(content, of: SecretDetector.trailingPunctuation.contains)
-        if isCredentialName(word) { return isReference }
+        if isCredentialName(word) { return isReference && isCredentialName(content) }
         return !holdsLetterOrDigit(content) || SecretDetector.isPlaceholder(content)
             || SecretDetector.isComposedOfReferences(content) || SecretDetector.isMask(content)
     }
@@ -107,11 +108,11 @@ enum CodeLiteralJudgement {
     private static func isCredentialName(_ value: Substring) -> Bool {
         let name = trimmed(value, of: isAroundName)
         return name.allSatisfy { $0.isASCII && $0.isLetter || $0 == "_" || $0 == "." }
-            && SecretDetector.matches(separateWord, name)
+            && name.last != "." && SecretDetector.matches(separateWord, name)
     }
 
     private static func isAroundName(_ character: Character) -> Bool {
-        character.isWhitespace || character == ":" || character == "="
+        character.isWhitespace || character == ":"
     }
 
     private static func trimmed(

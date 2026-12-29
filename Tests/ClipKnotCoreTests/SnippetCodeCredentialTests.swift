@@ -676,6 +676,16 @@ import Testing
         #expect(SnippetCaptureLanguage.evaluate(form.holding("remember_token")) == form.language)
     }
 
+    /// Punctuation makes a name a possible password; only the colon of a label does not.
+    @Test(arguments: [
+        "env('DB_PASSWORD', 'Secret!')", "Hash::make('MyPassword!')", "Hash::make('Password?')",
+        "f(['Secret.'])", "f('(secret)')",
+    ])
+    func aNameWithPunctuationIsNotExcused(call: String) {
+        #expect(SnippetCaptureLanguage.evaluate("<?php\n$password = \(call);") == nil)
+        #expect(SnippetCaptureLanguage.evaluate("<?php\n$password = ask('Password: ');") == .php)
+    }
+
     /// A string without an end on its line: cut off, or continued with a backslash.
     @Test(arguments: [
         javascript("const password = \"§"), javascript("const password = \"§\\\nabc\";"),

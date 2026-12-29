@@ -206,10 +206,10 @@ the same. Not every message is replaced: a value with parentheses reads as code,
     - is a placeholder, a mask or made of references only (`"$password"`),
     - is a type or validation rule (`'required|string|min:8'`, `'hashed'`),
     - repeats a name that stands nearby outside strings (`accessToken = "access_token"`),
-    - is only the name of a credential, without digits, blanks or hyphens, and stands by itself as an
-      argument, list element or index: `input('password')`, `['password', 'remember_token']`,
-      `row["token"]`. Anywhere else it counts: `'password' => 'secret'`, `$given ?? 'secret'`,
-      `{ "secret" }`, also in `setPassword('secret')`,
+    - is only the name of a credential, without digits, blanks, hyphens or punctuation other than the
+      colon of a label, and stands by itself as an argument, list element or index:
+      `input('password')`, `['password', 'remember_token']`, `row["token"]`. Anywhere else it
+      counts: `'password' => 'secret'`, `$given ?? 'secret'`, `{ "secret" }`, also in `setPassword('secret')`,
     - is only a key: `$row['name']`, `{ 'name': … }` or, in arrays and hashes of PHP and Ruby,
       `'name' => …`. In a `match` or `switch` the string in front of `=>` counts.
   - Not covered are

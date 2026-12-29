@@ -39,7 +39,9 @@ jobs:
         run: swift build --build-tests
       - name: Test safe paste
         run: ./scripts/test.sh --filter SafePaste
+      # Also when the step above failed, so that one run on a Mac shows everything.
       - name: Test
+        if: "!cancelled()"
         run: ./scripts/test.sh
       - name: Install swift-format
         if: "!cancelled()"

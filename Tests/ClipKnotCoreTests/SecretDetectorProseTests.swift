@@ -82,6 +82,8 @@ struct SecretDetectorProseTests {
         "The password is stored in /etc/app/config.yml", "See secrets-v2.yaml for the password",
         "fixes the login in owner/project#2119", "get '/password' => 'user_passwords#edit'",
         "username, password\nfoo, bar", "| Option | Type |\n|---|---|\n| password | string |",
+        "password: required|min8", "login(password: Ab12)", "password: <b>Ab12</b>",
+        "login(pin: 4821)", "password: Ab12)",
         "pin: 13", "PIN 4", "pin_count = 1024", "GPIO pin 1024", "pin==1024", "tan: 1234",
         "password_length: 1234", "code: 4000", "Error code: 1045", "PIN: 2024-01",
     ])

@@ -8,6 +8,7 @@ struct SecretCodeShape {
         guard let first = value.first else { return true }
         if isPlainAddress(value) || isMaskedOut(value) || isSequence(value) { return true }
         if isNumberLiteral(value) || isPlaceholderPhrase(value) { return true }
+        if isListOfRules(value) { return true }
         if isQuoted { return isDottedName(value) }
         // `Token::Name`: the first colon was read as the operator.
         if first == UInt8(ascii: ":"), value.count > 1 {
@@ -20,6 +21,18 @@ struct SecretCodeShape {
         let isMarked = "&*~\\@[".utf8.contains(first)
         let body = isMarked ? value.dropFirst() : value
         return isChain(body, isMarked: isMarked)
+    }
+
+    /// `required|min8`, `string|null`: rules or types to choose from, in small letters.
+    private static func isListOfRules(_ value: Value) -> Bool {
+        let parts = value.split(separator: UInt8(ascii: "|"), omittingEmptySubsequences: false)
+        return parts.count > 1
+            && parts.allSatisfy { part in
+                !part.isEmpty && isName(part)
+                    && part.allSatisfy {
+                        $0 >= 0x61 && $0 <= 0x7A || ASCIISet.decimal.contains($0) || $0 == 0x3A
+                    }
+            }
     }
 
     /// Characters code uses to connect or close names.

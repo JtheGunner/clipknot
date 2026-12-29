@@ -359,7 +359,10 @@ struct SecretScan {
         while nameEnd < bytes.count, nameEnd - wordEnd < 48, Self.isNameByte(bytes[nameEnd]) {
             nameEnd += 1
         }
-        let strength = Self.strength(of: bytes[nameStart..<nameEnd])
+        // Longer than the names people give, or a value itself.
+        guard nameEnd - nameStart <= 100 else { return }
+        let name = NameWords(bytes[nameStart..<nameEnd])
+        let strength = name.strength()
         guard strength > .none else { return }
         // A longer name may hold two of the words; the last one speaks for it.
         if bytes[nameStart] != UInt8(ascii: "-"),
@@ -369,7 +372,6 @@ struct SecretScan {
             readSentence(around: nameStart..<nameEnd, cue: cue)
         }
         let isParameter = nameStart > 0 && "?&;".utf8.contains(bytes[nameStart - 1])
-        let name = NameWords(bytes[nameStart..<nameEnd])
         if isParameter, name.isPageToken { return }
         if strength == .strong, mayBeAssigned(behind: nameEnd) {
             addRegion(around: index, before: 0, after: 2)

@@ -17,9 +17,16 @@ enum SecretPasswordShape {
 
     static func fits(_ value: Value, _ cue: Cue) -> Bool {
         if cue == .code { return (4...8).contains(value.count) && isNumber(value) }
-        guard value.count >= 8, value.count <= 256, !isOrdinary(value) else { return false }
+        guard value.count >= 8, value.count <= 256 else { return false }
         let randomness = SecretRandomness(value)
         guard randomness.longestRepeat < 6, randomness.letters > 0 else { return false }
+        // What the word looks like is read faster than what else it could be.
+        return hasShape(value, randomness, cue) && !isOrdinary(value)
+    }
+
+    private static func hasShape(
+        _ value: Value, _ randomness: SecretRandomness, _ cue: Cue
+    ) -> Bool {
         switch cue {
         case .password:
             return isKey(value, randomness) || isWordsWithSymbols(value, randomness)
@@ -89,9 +96,8 @@ enum SecretPasswordShape {
     /// `Test123`, `Ab12`, `4821`: too short to tell from a word by its look, so a clear label
     /// has to stand in front of it.
     static func isLabelled(_ value: Value) -> Bool {
-        guard value.count >= 4, value.count <= 64, !isOrdinary(value) || isNumber(value) else {
-            return false
-        }
+        guard value.count >= 4, value.count <= 64 else { return false }
+        if value.contains(UInt8(ascii: ")")) { return false }
         if isNumber(value) { return value.count <= 12 && !isYear(value) }
         // `type="password" data-value="…"`: the next attribute.
         if value.last == UInt8(ascii: "=") { return false }
@@ -100,9 +106,27 @@ enum SecretPasswordShape {
             return false
         }
         // `!vault` is a tag, `user?.name` code.
-        return randomness.digits > 0
+        let isStrong =
+            randomness.digits > 0
             || value.dropFirst().contains(where: { "!#$%^&*+=~@".utf8.contains($0) })
                 && hasSymbolWithin(value.dropFirst())
+        return isStrong && !isOrdinary(value)
+    }
+
+    /// Whether brackets around a short value make it code or markup, as for any value behind a
+    /// key: `login(password: Ab12)`, `<b>Ab12</b>`. The name itself may be the tag: `<Pass>Ab12`.
+    static func isInCode(
+        _ value: Range<Int>, behind nameEnd: Int, in bytes: UnsafeBufferPointer<UInt8>
+    ) -> Bool {
+        func isEnd(_ byte: UInt8) -> Bool { byte <= 0x20 || "\"',;".utf8.contains(byte) }
+        var start = value.lowerBound
+        while start > nameEnd, value.lowerBound - start < 64, !isEnd(bytes[start - 1]) {
+            start -= 1
+        }
+        var end = value.upperBound
+        while end < bytes.count, end - value.upperBound < 64, !isEnd(bytes[end]) { end += 1 }
+        return bytes[start] == UInt8(ascii: "<")
+            || bytes[start..<end].contains { $0 == UInt8(ascii: "(") || $0 == UInt8(ascii: ")") }
     }
 
     static func isNumber(_ value: Value) -> Bool { value.allSatisfy(ASCIISet.decimal.contains) }

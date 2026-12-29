@@ -71,6 +71,7 @@ struct NameWords {
     var endsWithPass: Bool { words.last == Self.pass }
     private static let pass = Array("pass".utf8)
 
+    /// How clearly the name speaks of a credential.
     func strength() -> SecretScan.NameStrength {
         guard let last = words.last else { return .none }
         if words.contains(where: Self.otherWords.contains) { return .none }

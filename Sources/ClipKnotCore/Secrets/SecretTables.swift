@@ -27,7 +27,8 @@ struct SecretTable {
     init?(_ bytes: Bytes, headerAt start: Int) {
         self.bytes = bytes
         end = start
-        guard let line = line(from: start, longest: Self.longestHeader),
+        // Code and assignments are left at their first bracket or operator.
+        guard let line = line(from: start, longest: Self.longestHeader, isHeader: true),
             line.upperBound < bytes.count
         else { return nil }
         let separator = Self.separators.first(where: bytes[line].contains)
@@ -39,9 +40,7 @@ struct SecretTable {
         guard header.count > 1 else { return nil }
         var columns: [Column] = []
         for (index, cell) in header.enumerated() {
-            guard cell.count <= 48, !bytes[cell].contains(where: "(){}=\\$".utf8.contains) else {
-                return nil
-            }
+            guard cell.count <= 48 else { return nil }
             if let cue = Self.cue(of: cell, in: bytes) {
                 columns.append(Column(index: index, place: place(of: cell, in: line), cue: cue))
             }
@@ -111,11 +110,16 @@ struct SecretTable {
 
     // MARK: - Lines and cells
 
-    private func line(from start: Int, longest: Int) -> Range<Int>? {
+    private static let codeMarks = ASCIISet("(){}=\\$")
+
+    private func line(from start: Int, longest: Int, isHeader: Bool = false) -> Range<Int>? {
         guard start < bytes.count else { return nil }
         let limit = min(bytes.count, start + longest)
         var end = start
-        while end < limit, bytes[end] != 0x0A { end += 1 }
+        while end < limit, bytes[end] != 0x0A {
+            if isHeader, Self.codeMarks.contains(bytes[end]) { return nil }
+            end += 1
+        }
         guard end == bytes.count || bytes[end] == 0x0A else { return nil }
         return start..<end
     }

@@ -35,7 +35,10 @@ struct SecretNumericCode {
                 isLinked = true
                 index += 1
             } else if ASCIISet.decimal.contains(byte) {
-                return isLinked ? number(at: index) : nil
+                guard isLinked, let number = number(at: index),
+                    !SecretPasswordShape.isInCode(number, behind: label.upperBound, in: bytes)
+                else { return nil }
+                return number
             } else {
                 var end = index
                 while end < bytes.count, bytes[end] >= 0x80 || ASCIISet.word.contains(bytes[end]) {

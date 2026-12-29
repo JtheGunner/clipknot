@@ -25,7 +25,7 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] The menu bar icon is the ClipKnot logo and reads well in a light and a dark menu bar (it is a template image, so macOS tints it).
 - [ ] `build/ClipKnot.app` shows the ClipKnot icon in Finder and Launchpad, and in the dialogs and notifications the app shows.
 - [ ] The first launch of a fresh install shows no Keychain prompt, because the app created the key itself. After a rebuild with a different signature the prompt appears once; "Always allow" stops it for that build.
-- [ ] The menu bar menu has exactly these entries, each with an icon: Open clipboard, Open snippets, New note, Show all notes, Pause capturing/Resume capturing, Settings, Quit ClipKnot. Status lines (a capture problem, the clipboard access hint) appear above the quit entry only while they apply.
+- [ ] The menu bar menu has exactly these entries, each with an icon: Open clipboard, Open snippets, New note, Show all notes, Pause capturing/Resume capturing, Safe paste, Settings, Quit ClipKnot. Status lines (a capture problem, the clipboard access hint) appear above the quit entry only while they apply.
 - [ ] Settings > General > "Launch at login" toggles; after a re-login the app starts.
 - [ ] Settings > General > System permissions > Window titles (Accessibility): "Allow …" shows the system prompt on the first click and opens Settings on later clicks. Afterwards the row reads "Allowed".
 - [ ] Settings > General > System permissions > Browser addresses (Automation) asks for each running browser; after a denial the button opens the Automation pane.
@@ -330,6 +330,60 @@ Run on a bundle with the real permission dialogs; a sandbox run reads no keys. S
 - [ ] "Pause capturing" does not stop the expansion.
 - [ ] After sleep and after locking the screen the expansion works again, and a half-typed abbreviation from before does not fire.
 - [ ] An abbreviation that equals, contains or is contained in an existing one is refused in the Snippets and Templates areas and the message names the owner.
+
+## 5f. Safe paste
+
+None of this can be tested without a real Mac: the key tap, the permissions, browsers and other
+people's apps. Use made-up values, for example `password = "tR4!vQ9z-Lm27pXs"` in a line of a
+configuration.
+
+Switch and permission:
+
+- [ ] After an update "Safe paste" under Settings > Clipboard is off, the menu bar entry has no check mark, and pasting is as before.
+- [ ] Switching it on asks for Accessibility if it is missing. After allowing it, the row says "Allowed" within a few seconds, without a restart. Taking the permission away in System Settings while ClipKnot runs does not block the keyboard, and the row offers "Allow …" again.
+- [ ] The menu bar entry switches it on and off. While a chat is in front and the clipboard holds a secret, it says "Safe paste: placeholders on the clipboard".
+- [ ] Typing fast, holding a key down, and shortcuts of other apps feel the same with the switch on and off. Activity Monitor shows no steady load.
+
+Pasting (each once with ⌘V):
+
+- [ ] Copy the line in TextEdit, paste it into the ChatGPT app, the Claude app, and claude.ai in Safari, Chrome, Edge, Brave, Arc: each time a placeholder arrives, a notice counts "1 secret replaced", and the rest of the text is unchanged.
+- [ ] Copy and paste as fast as you can (⌘C, ⌘Tab, ⌘V in one go), 20 times: never the secret.
+- [ ] In one browser window, switch with ⌃Tab from an ordinary page to claude.ai and paste at once, 20 times: never the secret.
+- [ ] A browser that may not be read (Automation refused, or Firefox) counts as a chat. A private window does too.
+- [ ] Open the floating window of ChatGPT (⌥Space) or Claude over another app and paste: a placeholder arrives.
+- [ ] Terminal, iTerm2, Warp, Ghostty: a placeholder arrives at the prompt and in `claude`, also inside `tmux`. With "only while an AI tool runs", the prompt gets the real value and `claude` the placeholder.
+- [ ] Xcode and VS Code give a placeholder; with "Editors" off the real value. Cursor gives a placeholder in both cases.
+- [ ] Right after pasting into a chat, switch to TextEdit and paste within a second: the paste waits a moment and gives the original with its formatting.
+- [ ] Paste into a chat with Edit > Paste and with the context menu, a second after switching to it: a placeholder arrives.
+- [ ] On a German, a French and a Dvorak keyboard ⌘V, ⇧⌘V and ⌥⇧⌘V are held back too.
+- [ ] Type right after ⌘V while a big image is on the clipboard: no letter is lost or in the wrong place.
+
+Answers:
+
+- [ ] Let the chat repeat the line, copy it with its copy button, paste it into TextEdit: the real value is back, character for character. Pasted back into the chat, the placeholder arrives.
+- [ ] Copy an answer in Cursor and paste it into Terminal: the real value arrives.
+- [ ] An answer with a made-up `CK_SECRET_9_ZZZZZ` keeps it, and a notice says so. An answer with a link to an unknown host and a placeholder in it keeps the placeholder; ⌃⌥O pastes the value.
+- [ ] Quit ClipKnot, start it, and copy an older answer: the values still come back. After "Forget all" they do not.
+
+Original, passwords and other content:
+
+- [ ] ⌃⌥O pastes the original into a chat once; the next ⌘V gives a placeholder again. Without Accessibility a notice says that the original is on the clipboard for 10 seconds.
+- [ ] Copy a short password from 1Password, Bitwarden and Apple Passwords and paste it into a chat: a placeholder arrives. In the login form of a website the password arrives. After the time the password manager gives, or a minute after a replacement, the clipboard is empty.
+- [ ] Copy a screenshot of the line and paste it into a chat: nothing is pasted, and a notice says why. Any other picture arrives.
+- [ ] Copy files in Finder and paste them into a chat: they arrive (their contents are not checked).
+- [ ] Copy a page with formatting and no secret and paste it into a chat: the formatting stays.
+
+Own pastes and history:
+
+- [ ] Paste a parked secret, a snippet, a queue entry and an abbreviation into a chat: placeholders arrive; into TextEdit: the real values. Afterwards the previous clipboard is back.
+- [ ] The clipboard area shows each copy once and no entry for a replacement. An answer is there with its placeholders.
+- [ ] A second clipboard manager (Maccy, Raycast) does not store the values that came back in an answer.
+
+End and policy:
+
+- [ ] Quit ClipKnot while a chat is in front: the clipboard holds the original. Kill it (`kill -9`) in the same state and start it again: outside the chat the text is back, without its formatting.
+- [ ] Install a policy as described in `docs/safe-paste-teams.md`, with `locked` and `audit`: within 15 seconds the settings say "Managed by …", the switches are grey, and the log fills up without any content. `"original": "reason"` asks for a reason, `"forbidden"` refuses. A typing mistake in the file shows which field is wrong and applies the strictest rules. After removing the file the user's own choices are back.
+- [ ] A policy file that belongs to the user, or that others may write to, is reported as not trusted.
 
 ## 6. Clipboard area
 

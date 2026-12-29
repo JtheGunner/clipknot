@@ -290,4 +290,15 @@ private let harmless = [
         #expect(SecretServiceFormats.all.count > 250)
         #expect(SecretTokenFormat.all.allSatisfy { $0.prefix.count > 1 })
     }
+
+    /// The name of a tool may be the name of a service, but its option says what follows.
+    @Test func theOptionOfAToolTellsWhatFollows() {
+        let id = "5b1a0318-679c-4c45" + "-a5c6-d1b9a9035d49"
+        for front in ["claude --resume ", "cd app && claude -r ", "heroku logs --trace "] {
+            #expect(SecretDetector().detect(in: front + id).isEmpty)
+        }
+        for front in ["heroku --api-key ", "heroku -k ", "postmark: "] {
+            #expect(SecretDetector().detect(in: front + id).count == 1)
+        }
+    }
 }

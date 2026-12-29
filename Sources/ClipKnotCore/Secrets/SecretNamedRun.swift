@@ -221,6 +221,23 @@ struct SecretNamedRun {
         if name.isAssigned, name.last.endsWithTokens { return true }
         // `new AcmeClient("…")`, `Bot("…")`.
         if name.isArgument, name.last.namesClient { return true }
-        return name.phrase.namesService || name.isAssigned && name.last.endsWithKey
+        if name.isAssigned, name.last.endsWithKey { return true }
+        return name.phrase.namesService && !isBehindPlainOption(value.startIndex)
+    }
+
+    /// `claude --resume <uuid>`: the option says what the value is, and it is no key. A short option
+    /// may stand for a key or token.
+    private func isBehindPlainOption(_ start: Int) -> Bool {
+        let limit = max(0, start - 48)
+        var end = start
+        while end > limit, " =\"'".utf8.contains(bytes[end - 1]) { end -= 1 }
+        var from = end
+        while from > limit, bytes[from - 1] > 0x20 { from -= 1 }
+        let option = bytes[from..<end]
+        let name = option.drop { $0 == UInt8(ascii: "-") }
+        guard option.first == UInt8(ascii: "-"), let first = name.first else { return false }
+        if name.count == 1 { return !"kKtT".utf8.contains(first) }
+        let words = NameWords(name)
+        return words.strength() == .none && !words.endsWithKey
     }
 }

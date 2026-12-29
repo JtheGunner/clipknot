@@ -491,7 +491,7 @@ struct SecretSurroundings {
         let value = value.last == UInt8(ascii: ":") ? value.dropLast() : value
         let foreign = value.filter { $0 >= 0x80 }.count
         // A sentence may hold a small number: `6到20个字符`.
-        if foreign * 2 > value.count, value.filter(ASCIISet.decimal.contains).count <= 3 {
+        if foreign * 2 > value.count, value.filter(ASCIISet.decimal.contains).count <= 6 {
             return true
         }
         return foreign > 0

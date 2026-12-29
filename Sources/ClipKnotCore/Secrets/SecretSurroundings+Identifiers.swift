@@ -8,6 +8,7 @@ extension SecretSurroundings {
         if Self.isPrintedInSpecification(value) || isBadgeImage(range) || isAction(range) {
             return true
         }
+        if value.starts(with: Self.certificate) || isNameOfVariable(value) { return true }
         if isSettingOfAnother(value) || isPublicForm(value) || isPath(range)
             || isBehindHost(range) || isOption(value)
         {
@@ -51,7 +52,7 @@ extension SecretSurroundings {
             + "audience cursor fileid roletoassume xhubsignature passwordhash passwordhashed "
             + "hashedpassword tokenhash minisignkey publickey pubkey sshkey hostkey sitekey "
             + "integritysha contenthash filehash uses secure "
-            + "publickeytoken oauthclientid xamzcredential")
+            + "tokenid themetoken formbuildid publickeytoken oauthclientid xamzcredential")
 
     private static let endings = [
         "id", "ids", "uuid", "guid", "arn", "signature", "fingerprint", "digest", "checksum",
@@ -159,6 +160,26 @@ extension SecretSurroundings {
     }
 
     // MARK: - Other things
+
+    /// `-----BEGIN CERTIFICATE` in Base64: what a server shows to everyone.
+    private static let certificate = Array("LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS".utf8)
+
+    /// `@CF_API_TOKEN` stands for a variable, `jwa.A128CBC_HS256` is a constant of a package.
+    private func isNameOfVariable(_ value: Value) -> Bool {
+        func isCapital(_ name: Value) -> Bool {
+            name.count > 4 && name.contains(0x5F)
+                && name.allSatisfy {
+                    (0x41...0x5A).contains($0) || $0 == 0x5F || ASCIISet.decimal.contains($0)
+                }
+        }
+        if value.first == UInt8(ascii: "@") {
+            return isCapital(value.dropFirst())
+                && !value.contains(where: ASCIISet.decimal.contains)
+        }
+        guard let dot = value.firstIndex(of: UInt8(ascii: ".")) else { return false }
+        return 2...12 ~= dot - value.startIndex && isCapital(value[(dot + 1)...])
+            && value[..<dot].allSatisfy(ASCIISet.lowercase.contains)
+    }
 
     /// `REDIS_HOST=127.0.0.1` in a list of variables: a setting whose name does not speak of a
     /// credential.

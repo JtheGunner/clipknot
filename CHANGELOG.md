@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Copied code in common programming languages is saved as a snippet automatically, no longer only Shell, SQL and YAML: C, C#, C++, Go, Java, JavaScript, Kotlin, PHP, PowerShell, Python, Ruby, Rust, Swift and TypeScript. It needs at least two lines and signs that belong to one language only; prose, URLs, logs and unclear code are left out. Secrets are replaced by placeholders first; code in which a literal value still stands near the name of a credential, such as `'password' => '…'` or a getter that returns a password, is left out, and "Save as snippet" asks for its language. Deleted snippets do not come back, and only the same text counts as another copy. "Adopt snippets from the clipboard …" collects the same languages, and "Save as snippet" no longer asks for them. CSS, SCSS, Dockerfile, HCL, JSON, Markdown, HTML, XML, INI and TOML are still added by hand only. The setting "Capture snippets automatically" covers all languages.
+
 ## [0.6.0] - 2026-12-29
 
 ### Added
@@ -15,9 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Copied code in common programming languages is saved as a snippet automatically, no longer only Shell, SQL and YAML: C, C#, C++, Go, Java, JavaScript, Kotlin, PHP, PowerShell, Python, Ruby, Rust, Swift and TypeScript. It needs at least two lines and signs that belong to one language only; prose, URLs, logs and unclear code are left out. Secrets are replaced by placeholders first; code in which a literal value still stands near the name of a credential, such as `'password' => '…'` or a getter that returns a password, is left out, and "Save as snippet" asks for its language. Deleted snippets do not come back, and only the same text counts as another copy. "Adopt snippets from the clipboard …" collects the same languages, and "Save as snippet" no longer asks for them. CSS, SCSS, Dockerfile, HCL, JSON, Markdown, HTML, XML, INI and TOML are still added by hand only. The setting "Capture snippets automatically" covers all languages.
 - Storing a copy takes less time when the history holds many texts, which mostly helps large imports: the search for similar texts reads fewer rows. When more than 2,000 texts share a part of the fingerprint, it only looks at the newest 2,000 of them, so it can link another, equally similar text or miss an older one.
-- The language of a snippet added by hand is suggested for all languages, not only for Shell, SQL and YAML. Only an unambiguous text gets a suggestion; everything else, such as prose, a URL or a short command like `ls`, starts as Plain text instead of Shell. When "Save as snippet" has to ask for the language, the suggestion is preselected.
+- The language of a snippet added by hand is suggested for all languages, not only for Shell, SQL and YAML. Only an unambiguous text gets a suggestion; everything else, such as prose, a URL or a short command like `ls`, starts as Plain text instead of Shell. "Save as snippet" still asks when the entry is not Shell, SQL or YAML, now with the suggestion preselected. Automatic capture and "Adopt snippets from the clipboard …" still collect Shell, SQL and YAML only.
 - Markdown exports of a topic are named `clipknot-topic-….md` (before: `clipknot-thema-….md`), independent of the language.
 - Topic reasons, session names and the default filter group are written in the language that is active when they are created; entries created before the change keep their German text.
 

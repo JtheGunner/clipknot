@@ -162,6 +162,30 @@ import Testing
         #expect(merged.decision(for: .init(url: "https://a.example.com/")).paste == .protect)
     }
 
+    @Test func aChatAddedByAUserNeverOpensALockedPlace() throws {
+        let managed = try policy(
+            """
+            {"version":1,"locked":true,"targets":{"ai-chat":{"paste":"allow","pasteAnswer":"allow"},
+             "terminal":{"pasteAnswer":"protect"}}}
+            """)
+        let user = try policy(
+            #"{"version":1,"extraTargets":[{"app":"com.apple.Terminal","class":"ai-chat"}]}"#)
+        let decision = managed.merged(with: user).decision(for: .init(app: "com.apple.Terminal"))
+        #expect(decision.paste == .protect)
+        #expect(decision.pasteAnswer == .protect)
+    }
+
+    @Test func aPortCountsAsWritten() throws {
+        let policy = try policy(
+            #"{"version":1,"extraTargets":[{"host":"b.example.com:443","class":"ai-chat"}]}"#)
+        for (url, action) in [
+            ("https://b.example.com:443/", SafePastePolicy.Action.protect),
+            ("https://b.example.com:8443/", .allow), ("http://b.example.com/", .allow),
+        ] {
+            #expect(policy.decision(for: .init(url: url)).paste == action, "\(url)")
+        }
+    }
+
     @Test func anOpenPolicyIsADefault() throws {
         let managed = try policy(#"{"version":1,"original":"reason","audit":{"enabled":true}}"#)
         let user = try policy(#"{"version":1,"enabled":false,"audit":{"enabled":false}}"#)

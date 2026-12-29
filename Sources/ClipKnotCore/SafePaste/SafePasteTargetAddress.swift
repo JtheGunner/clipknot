@@ -4,7 +4,7 @@ import Foundation
 /// browser opens, and its answers differ between platforms.
 struct SafePasteAddress: Sendable, Equatable {
     let scheme: String
-    /// Lower case, without user name, port and closing dot.
+    /// Lower case and in its ASCII form, without user name, port and closing dot.
     let host: String
     let port: Int?
     /// Lower case, each without its slashes.
@@ -18,7 +18,10 @@ struct SafePasteAddress: Sendable, Equatable {
             .filter { !$0.isNewline && $0 != "\t" }
         guard !text.isEmpty else { return nil }
         var rest = text[...]
-        while rest.hasPrefix("view-source:") { rest = rest.dropFirst("view-source:".count) }
+        // The page behind it is what counts; a `blob:` belongs to the site that made it.
+        while let wrapper = Self.wrappers.first(where: rest.hasPrefix) {
+            rest = rest.dropFirst(wrapper.count)
+        }
         if let colon = rest.firstIndex(of: ":"),
             rest[..<colon].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
             // `localhost:3000` is a host with a port.
@@ -45,8 +48,9 @@ struct SafePasteAddress: Sendable, Equatable {
             number = Int(name[name.index(after: colon)...])
             name = name[..<colon]
         }
-        while name.hasSuffix(".") { name.removeLast() }
-        host = String(name)
+        var ascii = SafePastePunycode.asciiHost(Self.decoded(name))
+        while ascii.hasSuffix(".") { ascii.removeLast() }
+        host = ascii
         port = number
         let hash = rest.firstIndex(of: "#")
         let fragment = hash.map { rest[$0...].dropFirst() } ?? ""
@@ -60,12 +64,28 @@ struct SafePasteAddress: Sendable, Equatable {
         if isWeb, host.isEmpty { return nil }
     }
 
-    private static func segments(_ path: Substring) -> [String] {
-        path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).map(String.init)
+    private static let wrappers = ["view-source:", "blob:", "filesystem:"]
+
+    private static func decoded(_ text: Substring) -> String {
+        text.contains("%")
+            ? text.removingPercentEncoding?.lowercased() ?? String(text) : String(text)
     }
 
+    /// `/a/./b/../c` is `/a/c`.
+    private static func segments(_ path: Substring) -> [String] {
+        path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).reduce(into: []) { result, part in
+            switch decoded(part) {
+            case ".": break
+            case "..": _ = result.popLast()
+            case let segment: result.append(segment)
+            }
+        }
+    }
+
+    /// Browsers leave out the usual port, people may write it.
+    var effectivePort: Int { port ?? (scheme == "http" ? 80 : 443) }
+
     var isWeb: Bool { scheme == "https" || scheme == "http" }
-    var isExtension: Bool { scheme.hasSuffix("-extension") }
     private var labels: [Substring] { host.split(separator: ".") }
 
     /// The host itself or one below it. `claude.ai.evil.com` and `notclaude.ai` are neither.

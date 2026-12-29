@@ -97,8 +97,8 @@ public struct SafePasteAudit: Sendable {
             previous: before?.hash
                 ?? (previous.isEmpty ? Self.start : ContentHashing.exactHash(previous)))
         record.target = event.target.flatMap(SafePasteTargetClass.init)?.rawValue
-        record.app = event.app.map(Self.appName)
-        record.host = policy.audit.namesHosts == true ? event.host.flatMap(Self.hostName) : nil
+        record.app = event.app.map(appName)
+        record.host = policy.audit.namesHosts == true ? event.host.map(hostName) : nil
         record.counts = event.counts.flatMap(counts)
         record.reason = event.reason.map { (Reason(rawValue: $0) ?? .other).rawValue }
         let encoder = JSONEncoder()
@@ -114,31 +114,47 @@ public struct SafePasteAudit: Sendable {
         date.formatted(.iso8601)
     }
 
-    /// The name of a known program as it is, any other only if it reads like one.
-    private static func appName(_ app: String) -> String {
+    /// Only names somebody listed. A name that merely looks harmless may be a password.
+    private func appName(_ app: String) -> String {
         let name = SafePasteTarget.appName(app)
         if SafePasteTargetDirectory.apps[name] != nil
             || SafePasteTargetDirectory.browsers.contains(name)
+            || namedPlaces.contains(.app(name))
         {
             return name
         }
-        return isHarmless(name, characters: "._- +") ? name : "unknown"
+        let webApp = SafePasteTargetDirectory.webAppPrefixes.first(where: name.hasPrefix)
+        return webApp.map { String($0.dropLast()) } ?? "unknown"
     }
 
-    private static func hostName(_ host: String) -> String? {
+    /// The listed site or the place of the policy, not the host below it, which can be anything.
+    /// A host that only looks like an AI tool is written as it is: finding those is what a team
+    /// lets the log name hosts for.
+    private func hostName(_ host: String) -> String {
         guard let address = SafePasteAddress(host.contains("://") ? host : "https://" + host),
-            address.isWeb, isHarmless(address.host, characters: ".-")
-        else { return nil }
-        return address.host
+            address.isWeb
+        else { return "unknown" }
+        for case .host(let name, let port) in namedPlaces
+        where SafePastePolicy.ExtraTarget.Place.host(name, port: port).matches(
+            app: "", address: address)
+        {
+            return name
+        }
+        if let known = SafePasteTargetDirectory.sites.first(where: { address.isPart(of: $0.site) })
+        {
+            return String(known.site.prefix { $0 != "/" })
+        }
+        let isHarmless =
+            address.host.utf8.count <= 100
+            && address.host.utf8.allSatisfy {
+                (0x61...0x7A).contains($0) || (0x30...0x39).contains($0) || $0 == 0x2D || $0 == 0x2E
+            }
+            && SafePasteScanner(detector: SecretDetector()).findings(in: address.host).isEmpty
+        return address.looksLikeAI && isHarmless ? address.host : "unknown"
     }
 
-    private static func isHarmless(_ name: String, characters: String) -> Bool {
-        name.utf8.count <= 100
-            && name.allSatisfy {
-                $0.isASCII && ($0.isLetter || $0.isNumber) || characters.contains($0)
-            }
-            && SafePasteScanner(detector: SecretDetector()).findings(in: name).isEmpty
-            && SafePastePlaceholder.occurrences(in: name) { _ in true }.isEmpty
+    private var namedPlaces: [SafePastePolicy.ExtraTarget.Place] {
+        policy.extraTargets.map(\.place) + policy.exempt
     }
 
     /// Labels the engine or the policy gives. Any other is counted, but not written.
@@ -179,8 +195,13 @@ public struct SafePasteAudit: Sendable {
         public var lastNumber: Int?
         /// Worth noting elsewhere: it proves everything up to here.
         public var lastHash: String?
-        /// Whether the noted hash is still there; nil if none was given.
+        /// Whether the noted hash is still there, or the first entry follows on it; nil if none
+        /// was given.
         public var holdsAnchor: Bool?
+
+        /// False if entries are missing at the beginning. That is normal once old files are
+        /// deleted, so by itself it is no damage: an anchor tells the two apart.
+        public var startsAtBeginning: Bool { firstNumber == nil || firstNumber == 1 }
 
         public var isIntact: Bool { damaged.isEmpty && gaps.isEmpty && holdsAnchor != false }
     }
@@ -216,6 +237,7 @@ public struct SafePasteAudit: Sendable {
                 result.gaps.append(result.lines)
             }
             expected = hash
+            if records.isEmpty, record.previous == anchor { result.holdsAnchor = true }
             records.append(record)
             result.firstNumber = result.firstNumber ?? record.n
             result.lastNumber = record.n

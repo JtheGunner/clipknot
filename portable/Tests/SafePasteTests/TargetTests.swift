@@ -27,7 +27,9 @@ import Testing
         "http://llm.local/", "https://something.ai/chat/12", "http://localhost:11434/",
         "https://app.devin.ai/sessions/12", "https://jules.google.com/session/12",
         "https://replit.com/@someone/login", "https://chatgpt.com/g/login",
-        "view-source:https://claude.ai/", "https:\\\\claude.ai\\new",
+        "view-source:https://claude.ai/", "blob:https://claude.ai/1b2c", "https://claude%2eai/new",
+        "https://ｃｌａｕｄｅ.ai/", "https://claude。ai/", "https://github.com/./x/../copilot",
+        "https://github.com/%63opilot", "https:\\\\claude.ai\\new",
     ])
     func protectsAITools(_ url: String) {
         #expect(page(url) == .aiChat)
@@ -132,6 +134,22 @@ import Testing
         #expect(app("com.macpaw.site.Gemini2") == .other)
         #expect(app("com.example.app") == .other)
         #expect(app("com.apple.mail", title: "Claude") == .other)
+    }
+
+    @Test func readsTheTitleOfAFile() {
+        #expect(page("file:///srv/ui.html", title: "Rename a branch | Open WebUI") == .aiChat)
+        #expect(page("file:///srv/report.html", title: "Report") == .other)
+    }
+
+    /// Examples of RFC 3492 and of registered names.
+    @Test(arguments: [
+        ("bücher.de", "xn--bcher-kva.de"), ("münchen.example", "xn--mnchen-3ya.example"),
+        ("他们为什么不说中文", "xn--ihqwcrb4cv8a8dqg056pqjye"),
+        ("3年b組金八先生", "xn--3b-ww4c5e180e575a65lsy2b"), ("例え.jp", "xn--r8jz45g.jp"),
+        ("ＡＩ.example", "ai.example"), ("claude.ai", "claude.ai"),
+    ])
+    func writesAHostAsABrowserDoes(_ host: String, _ expected: String) {
+        #expect(SafePastePunycode.asciiHost(host) == expected)
     }
 
     @Test func namesTheTool() {

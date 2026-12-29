@@ -59,6 +59,45 @@ import Testing
             try ask(["op": "classify", "exe": "Code.exe"])["pasteAnswer"] as? String == "allow")
     }
 
+    private func isStrict(after request: String) throws -> Bool {
+        _ = try ask(["op": "configure"])
+        _ = service.answer(Data(request.utf8))
+        return try ask(["op": "classify", "exe": "Code.exe"])["pasteAnswer"] as? String == "protect"
+    }
+
+    @Test(arguments: [
+        #"{"op":"configure","policy":{"version":1"#, #"{"policy":{"version":1},"op":"configure""#,
+        #"{"policy":{"version":1e999"#, #"{"\u006fp":"\u0063onfigure","policy":"\ud800"}"#,
+        #"{"op":"conf"#, #"{ "settings" : 1e999, "op" : "configure" }"#,
+    ])
+    func aBrokenConfigureIsStrict(_ request: String) throws {
+        #expect(try isStrict(after: request))
+    }
+
+    @Test(arguments: [
+        #"{"op":"protect","text":"\ud800"}"#, #"{"op":"protect","text":"\"op\":\"configure\""#,
+        #"{"op":"protect","text":"x" "op":"configure"}"#, #"{"text":"configure","op":"prot"#,
+        #"{"op":"protect","text":{"op":"configure","policy":1}"#, #"{"op":"import","vault":5}"#,
+        #"{"op":"","x"#, #"{"op":5}"#, "", "garbage", "[",
+        #"{"op":"load","entries":[{"policy":1e999"#,
+    ])
+    func anyOtherBrokenRequestLeavesThePolicy(_ request: String) throws {
+        #expect(try !isStrict(after: request))
+    }
+
+    @Test func aPolicyThatBreaksLaterKeepsItsPatterns() throws {
+        let policy: [String: Any] = [
+            "version": 1, "patterns": [["label": "CUSTOMER_ID", "pattern": "KD-[0-9]{8}"]],
+        ]
+        _ = try ask(["op": "configure", "policy": policy])
+        #expect(try ask(["op": "configure", "policy": "{"])["ok"] as? Bool == false)
+        let text = try ask(["op": "protect", "text": "KD-12345678"])["text"] as? String
+        #expect(text?.hasPrefix("CK_CUSTOMER_ID_") == true)
+        _ = try ask(["op": "configure"])
+        #expect(
+            try ask(["op": "protect", "text": "KD-87654321"])["text"] as? String == "KD-87654321")
+    }
+
     @Test func brokenSettingsKeepThePatternsOfTheOrganisation() throws {
         let policy: [String: Any] = [
             "version": 1, "enabled": false,

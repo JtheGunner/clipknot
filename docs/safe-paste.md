@@ -45,6 +45,7 @@ which returns address and length packed into 64 bits. Call `_initialize` once fi
 
 `ok: false` or `blocked: true` always means: hand out nothing. After a failed
 `configure` the strictest policy holds, so the engine can still be used; show `error` to the user.
+That includes a `configure` that is no valid JSON. Other broken requests leave the policy as it is.
 
 `hint` asks for one sentence that tells a model to copy names such as `CK_…` unchanged, because many
 models drop what nothing explains. The answer has it only if something was replaced, in English for

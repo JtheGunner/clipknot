@@ -30,6 +30,8 @@ public struct SafePasteAuditReport: Sendable, Codable, Equatable {
     public struct Device: Sendable, Codable, Equatable {
         public let device: String
         public let isIntact: Bool
+        /// See `SafePasteAudit.Verification.startsAtBeginning`.
+        public let startsAtBeginning: Bool
         public let integrity: SafePasteAudit.Verification
     }
 
@@ -41,9 +43,10 @@ public struct SafePasteAuditReport: Sendable, Codable, Equatable {
         struct Key: Hashable { let day, device, target, kind, label: String }
         var totals: [Key: (events: Int, secrets: Int)] = [:]
         devices = []
-        for (device, logs) in Dictionary(grouping: logs, by: \.device).sorted(by: {
-            $0.key < $1.key
-        }) {
+        // A device whose log is gone altogether is the one to ask about.
+        let missing = Dictionary(uniqueKeysWithValues: anchors.keys.map { ($0, [Log]()) })
+        let all = Dictionary(grouping: logs, by: \.device).merging(missing) { given, _ in given }
+        for (device, logs) in all.sorted(by: { $0.key < $1.key }) {
             // Files of one device in the order they were written. One that was collected twice
             // counts once.
             let files = Set(logs.map(\.text)).map(SafePasteAudit.lines).filter { !$0.isEmpty }
@@ -52,7 +55,9 @@ public struct SafePasteAuditReport: Sendable, Codable, Equatable {
             let (integrity, records) = SafePasteAudit.check(
                 files.flatMap(\.1), anchor: anchors[device])
             devices.append(
-                Device(device: device, isIntact: integrity.isIntact, integrity: integrity))
+                Device(
+                    device: device, isIntact: integrity.isIntact,
+                    startsAtBeginning: integrity.startsAtBeginning, integrity: integrity))
             for record in records {
                 let counts = record.counts ?? ["": 0]
                 for (label, count) in counts {
@@ -93,7 +98,7 @@ public struct SafePasteAuditReport: Sendable, Codable, Equatable {
         Self.table(
             [
                 "device", "intact", "lines", "damaged", "gaps", "first", "last", "last_hash",
-                "anchor_found",
+                "anchor_found", "from_beginning",
             ],
             devices.map { device in
                 let integrity = device.integrity
@@ -104,6 +109,7 @@ public struct SafePasteAuditReport: Sendable, Codable, Equatable {
                     integrity.firstNumber.map(String.init) ?? "",
                     integrity.lastNumber.map(String.init) ?? "", integrity.lastHash ?? "",
                     integrity.holdsAnchor.map(String.init) ?? "",
+                    "\(device.startsAtBeginning)",
                 ]
             })
     }

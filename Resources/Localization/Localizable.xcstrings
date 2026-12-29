@@ -761,6 +761,46 @@
         }
       }
     },
+    "%lld real values put back into the answer" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld echter Wert wieder in die Antwort eingesetzt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld echte Werte wieder in die Antwort eingesetzt"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld real value put back into the answer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld real values put back into the answer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld secrets replaced – %@ pastes the original" : {
       "localizations" : {
         "de" : {

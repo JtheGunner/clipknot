@@ -9,8 +9,9 @@ public enum SafePasteNotice: Sendable, Equatable {
     case unreadable
     /// Another app came to the front while the paste was being prepared, or it took too long.
     case notPasted
-    /// An answer names placeholders that stand for nothing, and values kept out of links.
-    case answer(unresolved: Int, withheld: Int)
+    /// What an answer got: real values in place of placeholders. It may also name placeholders that
+    /// stand for nothing, and values kept out of links.
+    case answer(restored: Int, unresolved: Int, withheld: Int)
 }
 
 /// Runs `SafePasteClipboard` on a queue of its own: follows the app in front and the pasteboard,
@@ -54,6 +55,7 @@ public final class SafePasteRunner: @unchecked Sendable {
     private var lastRule: SafePasteTargetRule?
     private var announcesSwaps = true
     private var lastAnnounced: (clip: Int, form: SafePasteClipboard.Form)?
+    private var lastAnswerAnnounced: Int?
     private var savedVault = SafePasteVault()
     private var isSaving = false
     private var isVaultVolatile = false
@@ -180,6 +182,11 @@ public final class SafePasteRunner: @unchecked Sendable {
         guard status.isChanged || status.withheld + status.unresolved > 0 else { return }
         if let last = lastAnnounced, last == (status.clipID, status.form) { return }
         lastAnnounced = (status.clipID, status.form)
+        // Going back and forth between the chat and another app is no news.
+        if status.form == .restored {
+            if lastAnswerAnnounced == status.clipID { return }
+            lastAnswerAnnounced = status.clipID
+        }
         announce(status)
     }
 
@@ -188,8 +195,12 @@ public final class SafePasteRunner: @unchecked Sendable {
         case .protected where status.replaced > 0: hooks.onNotice(.replaced(status.replaced))
         case .nothing: hooks.onNotice(.keptOut)
         default:
-            guard status.unresolved + status.withheld > 0 else { return }
-            hooks.onNotice(.answer(unresolved: status.unresolved, withheld: status.withheld))
+            // Only what is on the pasteboard now counts as put back.
+            let restored = status.form == .restored ? status.restored : 0
+            guard restored + status.unresolved + status.withheld > 0 else { return }
+            hooks.onNotice(
+                .answer(
+                    restored: restored, unresolved: status.unresolved, withheld: status.withheld))
         }
     }
 

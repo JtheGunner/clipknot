@@ -361,7 +361,7 @@ Pasting (each once with ⌘V):
 
 Answers:
 
-- [ ] Let the chat repeat the line, copy it with its copy button, paste it into TextEdit: the real value is back, character for character. Pasted back into the chat, the placeholder arrives.
+- [ ] Let the chat repeat the line, copy it with its copy button, paste it into TextEdit: the real value is back, character for character, and a notice says "1 real value put back into the answer". Pasted back into the chat, the placeholder arrives.
 - [ ] Copy an answer in Cursor and paste it into Terminal: the real value arrives.
 - [ ] An answer with a made-up `CK_SECRET_9_ZZZZZ` keeps it, and a notice says so. An answer with a link to an unknown host and a placeholder in it keeps the placeholder; ⌃⌥O pastes the value.
 - [ ] Quit ClipKnot, start it, and copy an older answer: the values still come back. After switching safe paste off and on they do not.

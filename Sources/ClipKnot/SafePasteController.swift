@@ -126,8 +126,11 @@ final class SafePasteController {
             return String(localized: "Not pasted: the clipboard could not be checked for secrets.")
         case .notPasted:
             return String(localized: "Not pasted: another app came to the front.")
-        case .answer(let unresolved, let withheld):
+        case .answer(let restored, let unresolved, let withheld):
             var parts: [String] = []
+            if restored > 0 {
+                parts.append(String(localized: "\(restored) real values put back into the answer"))
+            }
             if withheld > 0 {
                 parts.append(
                     String(

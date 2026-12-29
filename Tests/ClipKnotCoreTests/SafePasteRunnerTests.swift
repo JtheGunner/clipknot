@@ -80,6 +80,44 @@ final class RunnerRig: @unchecked Sendable {
         #expect(rig.seenByHistory == ["token: " + SafePasteFixture.token])
     }
 
+    /// Nobody should wonder why a terminal got the real password: an answer gives it, other text
+    /// does not.
+    @Test func aRealValueInAnAnswerIsAnnounced() async throws {
+        let rig = RunnerRig()
+        rig.start()
+        rig.test.copy("token: " + SafePasteFixture.token)
+        rig.front.showChat()
+        #expect(await rig.paste() == .ready)
+        rig.test.copy("Run this: " + (try #require(rig.test.text)))
+        rig.look()
+        rig.front.showTerminal()
+        #expect(await rig.paste() == .ready)
+        #expect(rig.test.holds(SafePasteFixture.token))
+        #expect(
+            rig.notices == [.replaced(1), .answer(restored: 1, unresolved: 0, withheld: 0)])
+    }
+
+    /// Without the key tap the clipboard changes with the app in front. That is told once per
+    /// answer, not with every change of the app.
+    @Test func withoutTheKeyTapARealValueIsAnnouncedOnce() async throws {
+        let rig = RunnerRig()
+        rig.runner.setAnnouncesSwaps(true)
+        rig.start()
+        rig.test.copy("token: " + SafePasteFixture.token)
+        rig.front.showChat()
+        rig.look()
+        rig.test.copy("Run this: " + (try #require(rig.test.text)))
+        rig.look()
+        for _ in 0..<3 {
+            rig.front.showTerminal()
+            rig.look()
+            rig.front.showChat()
+            rig.look()
+        }
+        #expect(
+            rig.notices == [.replaced(1), .answer(restored: 1, unresolved: 0, withheld: 0)])
+    }
+
     @Test func aHarmlessPasteTellsNothing() async {
         let rig = RunnerRig()
         rig.start()

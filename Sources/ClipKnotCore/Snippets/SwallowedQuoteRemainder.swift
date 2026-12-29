@@ -44,24 +44,36 @@ struct SwallowedQuoteRemainder {
                 placeholderEnd = nil
                 open = []
             } else if scalar == "<", let end = self.placeholderEnd(at: index, in: scalars) {
-                let isFollowedByBlank = end < scalars.endIndex && scalars[end] == " "
-                placeholderEnd = isFollowedByBlank ? end : nil
+                // One that stands alone is a part of the rest behind the one before.
+                let isPartOfRest = placeholderEnd != nil && previous == " "
+                if !isPartOfRest {
+                    let isFollowedByBlank = end < scalars.endIndex && scalars[end] == " "
+                    placeholderEnd = isFollowedByBlank ? end : nil
+                }
                 previous = ">"
                 index = end
                 continue
             } else if Self.marks.contains(scalar) {
-                if Self.opens(behind: previous) {
+                let following = next < scalars.endIndex ? scalars[next] : nil
+                let isGlued = following?.properties.isAlphabetic == true
+                if Self.opens(scalar, behind: previous, before: following) {
                     open.append(scalar)
                     placeholderEnd = nil
-                } else if next < scalars.endIndex, scalars[next].properties.isAlphabetic {
+                } else if isGlued, "’‘‚›‹".unicodeScalars.contains(scalar) {
                     // An apostrophe.
                 } else if let opener = open.last, Self.openers[scalar]?.contains(opener) == true {
                     open.removeLast()
                     placeholderEnd = nil
+                } else if isGlued, "“„«".unicodeScalars.contains(scalar) {
+                    open.append(scalar)
+                    placeholderEnd = nil
                 } else if let end = placeholderEnd, open.isEmpty, Self.openers[scalar] != nil {
                     result.append(contentsOf: scalars[copied..<end])
-                    copied = next
+                    copied = Self.wordEnd(from: next, in: scalars)
                     placeholderEnd = nil
+                    previous = scalar
+                    index = copied
+                    continue
                 }
             }
             previous = scalar
@@ -72,11 +84,27 @@ struct SwallowedQuoteRemainder {
         return String(result)
     }
 
-    /// Whether a quote behind `previous` opens something: at the start of a word or value.
-    private static func opens(behind previous: Scalar?) -> Bool {
+    /// Whether a quote opens something: at the start of a word or value, unless it can only close.
+    private static func opens(
+        _ mark: Scalar, behind previous: Scalar?, before following: Scalar?
+    ) -> Bool {
         guard let previous else { return true }
+        if following?.properties.isWhitespace ?? true {
+            if "”’»›".unicodeScalars.contains(mark) || ";,".unicodeScalars.contains(previous) {
+                return false
+            }
+        }
         return previous.properties.isWhitespace || "=:([{,;".unicodeScalars.contains(previous)
             || marks.contains(previous)
+    }
+
+    /// The end of what is glued to a closing quote; a shell reads it as a part of the value.
+    private static func wordEnd(
+        from start: String.Index, in scalars: String.UnicodeScalarView
+    ) -> String.Index {
+        scalars[start...].firstIndex {
+            $0.properties.isWhitespace || ";|&)".unicodeScalars.contains($0)
+        } ?? scalars.endIndex
     }
 
     private func placeholderEnd(

@@ -91,6 +91,17 @@ import Testing
         ("A=<VALUE> B=<TOKEN> pass phrase» db", "A=<VALUE> B=<TOKEN> db"),
         ("DB_PASSWORD=<VALUE> pass phrase” echo “x y”", "DB_PASSWORD=<VALUE> echo “x y”"),
         ("echo “a b”; DB_PASSWORD=<VALUE> pass phrase” ls", "echo “a b”; DB_PASSWORD=<VALUE> ls"),
+        // Another placeholder in the rest.
+        ("DB_PASSWORD=<VALUE> battery <TOKEN>” ls", "DB_PASSWORD=<VALUE> ls"),
+        ("DB_PASSWORD=<VALUE> battery <TOKEN> staple” ls", "DB_PASSWORD=<VALUE> ls"),
+        // What is glued to the closing quote belongs to the value.
+        ("DB_PASSWORD=<VALUE> pass phrase”tail ls", "DB_PASSWORD=<VALUE> ls"),
+        ("DB_PASSWORD=<VALUE> pass phrase”tail; ls", "DB_PASSWORD=<VALUE>; ls"),
+        // The value ends with a punctuation mark or a blank.
+        ("DB_PASSWORD=<VALUE> pass phrase;” ls", "DB_PASSWORD=<VALUE> ls"),
+        ("DB_PASSWORD=<VALUE> pass phrase=”", "DB_PASSWORD=<VALUE>"),
+        ("DB_PASSWORD=<VALUE> pass phrase ” ls", "DB_PASSWORD=<VALUE> ls"),
+        ("DB_PASSWORD=<VALUE> pass phrase,“ ls", "DB_PASSWORD=<VALUE> ls"),
     ])
     func theRestInFrontOfALoneClosingQuoteIsCleaned(text: String, expected: String) {
         #expect(SnippetAnonymizer().removingRemainders(from: text) == expected)
@@ -104,6 +115,9 @@ import Testing
         "say „DB_PASSWORD=<VALUE> ./run.sh“ now", "DB_PASSWORD=<VALUE> don’t",
         "DB_PASSWORD=<VALUE>\necho staple”", "DB_PASSWORD=“<VALUE>” ./run.sh", "echo staple”",
         "DB_PASSWORD=<VALUE> echo x=“y z”",
+        "DB_PASSWORD=<VALUE> echo “ y z”", "DB_PASSWORD=<VALUE> echo a“b c”",
+        "DB_PASSWORD=<VALUE> echo x=“ y”", "DB_PASSWORD=<VALUE> echo „a“b",
+        "DB_PASSWORD=<VALUE> echo ”y z”",
     ])
     func textBehindAPlaceholderStaysWithoutALoneClosingQuote(text: String) {
         #expect(SnippetAnonymizer().removingRemainders(from: text) == text)

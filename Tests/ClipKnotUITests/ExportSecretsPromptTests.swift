@@ -4,7 +4,7 @@ import Testing
 @testable import ClipKnotCore
 @testable import ClipKnotUI
 
-/// The warning before an export writes notes or templates that hold a secret.
+/// The warning before an export writes notes, templates or pasteboards that hold a secret.
 @MainActor
 @Suite struct ExportSecretsPromptTests {
     // Built at runtime so no secret-shaped literal sits in the source.
@@ -48,9 +48,9 @@ import Testing
     }
 
     @Test func thePromptNamesTheNumbersAndTheConsequence() {
-        let prompt = ExportSecretsPrompt(notes: 2, templates: 1)
+        let prompt = ExportSecretsPrompt(notes: 2, templates: 1, pasteboards: 3)
         #expect(prompt.title == "Export secrets as plain text?")
-        #expect(prompt.message.contains("notes (2) and templates (1)"))
+        #expect(prompt.message.contains("notes (2), templates (1) and pasteboards (3)"))
         #expect(prompt.message.contains("Anyone who can open the export can read them."))
     }
 
@@ -68,11 +68,23 @@ import Testing
         let fixture = try Fixture()
         try fixture.addTemplate(secret)
         await fixture.export(variant)
-        #expect(fixture.model.exportPrompt == ExportSecretsPrompt(notes: 0, templates: 1))
+        #expect(
+            fixture.model.exportPrompt
+                == ExportSecretsPrompt(notes: 0, templates: 1, pasteboards: 0))
         #expect(fixture.model.isWorking)
         #expect(fixture.model.note == "The export is waiting for your confirmation.")
         #expect(try fixture.files.isEmpty)
         #expect(fixture.exported.isEmpty)
+    }
+
+    @Test func aSecretInTheNameOfAPasteboardAsksToo() async throws {
+        let fixture = try Fixture()
+        _ = try PasteboardStore(database: fixture.database).create(name: secret)
+        await fixture.export(.json)
+        #expect(
+            fixture.model.exportPrompt
+                == ExportSecretsPrompt(notes: 0, templates: 0, pasteboards: 1))
+        #expect(try fixture.files.isEmpty)
     }
 
     @Test func cancellingWritesNothingAndFreesTheModel() async throws {

@@ -3009,18 +3009,18 @@
         }
       }
     },
-    "ClipKnot found possible secrets in notes (%lld) and templates (%lld). Anyone who can open the export can read them. To leave them out, cancel and remove them from the texts first." : {
+    "ClipKnot found possible secrets in notes (%lld), templates (%lld) and pasteboards (%lld). Anyone who can open the export can read them. To leave them out, cancel and remove them first. For a pasteboard, check its name and the shortcuts of its entries." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ClipKnot hat mögliche Secrets in Notizen (%lld) und Templates (%lld) gefunden. Wer den Export öffnen kann, kann sie lesen. Um sie wegzulassen, brich ab und entferne sie zuerst aus den Texten."
+            "value" : "ClipKnot hat mögliche Secrets in Notizen (%lld), Templates (%lld) und Pasteboards (%lld) gefunden. Wer den Export öffnen kann, kann sie lesen. Um sie wegzulassen, brich ab und entferne sie zuerst. Bei einem Pasteboard stehen sie im Namen oder in den Kürzeln seiner Einträge."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ClipKnot found possible secrets in notes (%lld) and templates (%lld). Anyone who can open the export can read them. To leave them out, cancel and remove them from the texts first."
+            "value" : "ClipKnot found possible secrets in notes (%lld), templates (%lld) and pasteboards (%lld). Anyone who can open the export can read them. To leave them out, cancel and remove them first. For a pasteboard, check its name and the shortcuts of its entries."
           }
         }
       }
@@ -4841,18 +4841,18 @@
         }
       }
     },
-    "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets from the clipboard and snippets are left out. If notes or templates contain secrets, ClipKnot asks first." : {
+    "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets from the clipboard and snippets are left out. If notes, templates or pasteboards contain secrets, ClipKnot asks first." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exportiert Zwischenablage, Snippets, Notizen, Pasteboards und Templates, auch wenn ein Modul ausgeschaltet ist. Secrets aus Zwischenablage und Snippets werden weggelassen. Enthalten Notizen oder Templates Secrets, fragt ClipKnot vorher nach."
+            "value" : "Exportiert Zwischenablage, Snippets, Notizen, Pasteboards und Templates, auch wenn ein Modul ausgeschaltet ist. Secrets aus Zwischenablage und Snippets werden weggelassen. Enthalten Notizen, Templates oder Pasteboards Secrets, fragt ClipKnot vorher nach."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets from the clipboard and snippets are left out. If notes or templates contain secrets, ClipKnot asks first."
+            "value" : "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets from the clipboard and snippets are left out. If notes, templates or pasteboards contain secrets, ClipKnot asks first."
           }
         }
       }

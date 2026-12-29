@@ -50,19 +50,24 @@ public struct ExportResult: Sendable, Equatable {
 public struct PreparedExport: Sendable {
     let variant: ExportVariant
     let document: ExportDocument
-    /// Notes and templates the detector flags. They are part of the export, so the user is asked
-    /// before it is written.
+    /// Notes, templates and pasteboards the detector flags. They are part of the export, so the
+    /// user is asked before it is written.
     public let notesWithSecrets: Int
     public let templatesWithSecrets: Int
+    /// Pasteboards with a secret in their name or in the shortcut of an entry.
+    public let pasteboardsWithSecrets: Int
 
-    public var containsSecrets: Bool { notesWithSecrets + templatesWithSecrets > 0 }
+    public var containsSecrets: Bool {
+        notesWithSecrets + templatesWithSecrets + pasteboardsWithSecrets > 0
+    }
 }
 
 /// Reads everything the user stored and writes it as a backup, JSON or CSV. Of the clipboard and
 /// the snippets no secret leaves the app: parked secrets, entries of the secret kind and any copied
-/// text or source the detector flags are left out and only counted. Notes and templates are written
-/// by the user and exported as they are, secrets included, so that a restored backup is complete;
-/// `prepare` counts those with a secret for a warning. Deleted entries are not exported.
+/// text or source the detector flags are left out and only counted. Notes, templates
+/// and the names and shortcuts of pasteboards are written by the user and exported as they are,
+/// secrets included, so that a restored backup is complete; `prepare` counts those with a secret
+/// for a warning. Deleted entries are not exported.
 public struct DataExporter: Sendable {
     private let database: Database
     private let detector: SecretDetector
@@ -99,14 +104,14 @@ public struct DataExporter: Sendable {
         ).withheld(withheld)
     }
 
-    /// Prepares and writes the export without asking about secrets in notes and templates.
+    /// Prepares and writes the export without asking about secrets the user wrote.
     public func export(
         _ variant: ExportVariant, to directory: URL, now: Date = Date()
     ) throws -> ExportResult {
         try write(prepare(variant, now: now), to: directory, now: now)
     }
 
-    /// Reads the data and counts the notes and templates that hold a secret. Writes nothing.
+    /// Reads the data and counts what the user wrote that holds a secret. Writes nothing.
     public func prepare(_ variant: ExportVariant, now: Date = Date()) throws -> PreparedExport {
         let document = try document(includesBinary: variant == .backup, now: now)
         return PreparedExport(
@@ -114,6 +119,10 @@ public struct DataExporter: Sendable {
             notesWithSecrets: document.notes.count(where: holdsSecret),
             templatesWithSecrets: document.templates.count {
                 writtenTextIsFlagged($0.name) || writtenTextIsFlagged($0.body)
+            },
+            pasteboardsWithSecrets: document.pasteboards.count {
+                // The CSV has a line per entry, so an empty pasteboard is not in it.
+                (variant != .csv || !$0.entries.isEmpty) && holdsSecret($0)
             })
     }
 
@@ -176,6 +185,11 @@ public struct DataExporter: Sendable {
             stop.pointee = ObjCBool(found)
         }
         return found
+    }
+
+    private func holdsSecret(_ pasteboard: ExportDocument.Pasteboard) -> Bool {
+        writtenTextIsFlagged(pasteboard.name)
+            || pasteboard.entries.contains { $0.shortcut.map(writtenTextIsFlagged) ?? false }
     }
 
     /// `flagged` for a text the user wrote. It can have surrounding whitespace that the exception

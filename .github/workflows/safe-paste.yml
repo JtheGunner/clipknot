@@ -23,11 +23,23 @@ jobs:
 
   macos:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 45
+    # The full run hangs on these runners. The variants tell whether the new tests are the reason
+    # and whether running one test at a time helps.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: parallel
+            flags: ""
+          - variant: serial
+            flags: "--no-parallel"
+          - variant: without-safe-paste
+            flags: "--skip SafePaste"
     # Every commit has a group of its own: Macs are scarce, and in a shared group a newer push
     # would replace the run that waits for one.
     concurrency:
-      group: safe-paste-macos-${{ github.sha }}
+      group: safe-paste-macos-${{ matrix.variant }}-${{ github.sha }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -44,8 +56,8 @@ jobs:
       # Also when the step above failed, so that one run on a Mac shows everything.
       - name: Test
         if: "!cancelled()"
-        timeout-minutes: 12
-        run: .github/scripts/run-with-watchdog.py 540 ./scripts/test.sh
+        timeout-minutes: 18
+        run: .github/scripts/run-with-watchdog.py 900 ./scripts/test.sh ${{ matrix.flags }}
       - name: Install swift-format
         if: "!cancelled()"
         run: brew install swift-format

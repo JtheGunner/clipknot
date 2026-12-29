@@ -31,8 +31,22 @@ def descendants(root):
     return found
 
 
+def pasteboard_server():
+    """The process every pasteboard call waits for."""
+    found = subprocess.run(["pgrep", "-x", "pboard"], capture_output=True, text=True).stdout
+    return [(int(pid), "pboard") for pid in found.split()]
+
+
+def show_log():
+    """What the pasteboard server logged lately. The tests use made-up values only."""
+    subprocess.run(
+        "sudo -n log show --last 6m --info --debug --style compact"
+        " --predicate 'process == \"pboard\"' | tail -150 | cut -c1-300",
+        shell=True, timeout=120)
+
+
 def show_stacks(root):
-    for pid, command in descendants(root):
+    for pid, command in pasteboard_server() + descendants(root):
         print(f"\n===== {pid} {command[:200]}", flush=True)
         # The test process is the last one; the others only wait for it.
         if not shutil.which("sample") or "swift-test" in command.split()[0]:
@@ -65,6 +79,7 @@ def main():
             processes = [child for child, _ in descendants(pid)] + [pid]
             try:
                 show_stacks(pid)
+                show_log()
             finally:
                 for process in processes:
                     try:

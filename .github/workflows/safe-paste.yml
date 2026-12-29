@@ -49,7 +49,12 @@ jobs:
         run: swift build --build-tests
       - name: Test safe paste
         timeout-minutes: 10
-        run: .github/scripts/run-with-watchdog.py 240 ./scripts/test.sh --filter SafePaste
+        # Several times: a call to the pasteboard server was seen to hang now and then.
+        run: |
+          for round in $(seq 15); do
+            echo "Round $round"
+            .github/scripts/run-with-watchdog.py 120 ./scripts/test.sh --filter SafePaste
+          done
       # Also when the step above failed, so that one run on a Mac shows everything.
       - name: Test
         if: "!cancelled()"

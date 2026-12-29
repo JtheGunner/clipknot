@@ -23,13 +23,20 @@ struct CodeLiteralScanner {
     /// The start of a heredoc with its label: `<<<EOT` in PHP, `<<~EOT` in Ruby.
     private static let heredoc = try! NSRegularExpression(
         pattern: #"<<(?:<[ \t]{0,8}|[~-]?)["'`]?([A-Za-z_][A-Za-z0-9_]*+)[^\r\n]*+"#)
+    /// The start of a raw string of C++ with its delimiter, and its end: `R"x(…)x"`.
+    private static let rawStart = try! NSRegularExpression(
+        pattern: #"R"([^()\\\s"]{0,16})\("#)
+    private static let rawEnd = try! NSRegularExpression(
+        pattern: #"\)([^()\\\s"]{0,16})""#)
     private static let minimumDigits = 4
     /// `_usize` in Rust.
     private static let longestSuffix = 6
     /// How deep interpolations in the strings of interpolations are read.
     private static let nestingLimit = 4
     /// What may stand glued to the quote of a string: `b'…'`, `rf'…'`.
-    static let stringPrefixes: Set<String> = ["b", "f", "r", "u", "br", "fr", "rb", "rf"]
+    static let stringPrefixes: Set<String> = [
+        "b", "f", "r", "t", "u", "br", "fr", "rb", "rf", "rt", "tr",
+    ]
 
     let units: [UInt16]
     private let syntax: CodeSyntax
@@ -37,6 +44,8 @@ struct CodeLiteralScanner {
     private let openers: Set<UInt16>
     private let hasLifetimes: Bool
     private let hasHeredocs: Bool
+    private let hasRawStrings: Bool
+    private let joinedEnds: [Int: Int]
 
     init(_ units: [UInt16], language: SnippetLanguage, syntax: CodeSyntax) {
         self.units = units
@@ -46,6 +55,8 @@ struct CodeLiteralScanner {
         openers = Set(quotes.compactMap(\.open.first))
         hasLifetimes = language == .rust
         hasHeredocs = language == .php || language == .ruby
+        hasRawStrings = language == .cpp || language == .c
+        joinedEnds = Self.joinedEnds(of: units)
     }
 
     /// The literals of each line, read as if nothing were open in front of it.
@@ -68,29 +79,57 @@ struct CodeLiteralScanner {
         }
     }
 
-    /// Where the search for the end of a string started, and the end if there is one.
+    /// Where the search for the end of a string started, and the end or how far it could go on.
     private struct Closing {
         let start: Int
-        let end: Int?
+        let end: Int
     }
 
-    /// A string without an end on its line. It goes on behind the line unless its quote is the first
-    /// character there: that one mostly closes a string that started further up.
+    /// A string without an end on its line. It goes on behind the line if a backslash ends that, or
+    /// if its quotes span lines, unless the quote is the first character there: that one mostly
+    /// closes a string that started further up.
     private func unclosedText(
         _ index: Int, kind: Int, line: Range<Int>, closing known: inout Closing?
     ) -> Text {
         let quote = quotes[kind]
         let start = min(index + quote.open.count, line.upperBound)
-        guard quote.spansLines, !startsLine(index, of: line) else {
+        let limit =
+            quote.spansLines
+            ? (startsLine(index, of: line) ? line.upperBound : units.count)
+            : lastEnd(of: quote, onLineEndingAt: line.upperBound)
+        guard limit > line.upperBound else {
             return Text(range: index..<line.upperBound, content: start..<line.upperBound)
         }
         // All quotes up to the end that was found have the same one.
-        if known.map({ start < $0.start || start > $0.end ?? .max }) ?? true {
-            known = Closing(start: start, end: closing(quote, from: start, limit: units.count))
+        if known.map({ start < $0.start || start > $0.end }) ?? true {
+            let end = closing(quote, from: start, limit: limit) ?? limit
+            known = Closing(start: start, end: end)
         }
         let end = known?.end ?? units.count
         return Text(
             range: index..<min(end + quote.close.count, units.count), content: start..<end)
+    }
+
+    /// Up to where a string goes on whose quotes do not span lines by themselves.
+    private func lastEnd(of quote: CodeSyntax.Quote, onLineEndingAt end: Int) -> Int {
+        quote.escape == Char.backslash ? joinedEnds[end] ?? end : end
+    }
+
+    /// The end of each line that a backslash joins to the next one, with the end of the last line
+    /// joined to it. Read from the end, so that no line is searched twice.
+    private static func joinedEnds(of units: [UInt16]) -> [Int: Int] {
+        var joined: [Int: Int] = [:]
+        var nextEnd = units.count
+        for end in units.indices.reversed() where Char.isLineBreak(units[end]) {
+            let isPairEnd =
+                units[end] == Char.newline && end > 0 && units[end - 1] == Char.carriageReturn
+            if isPairEnd { continue }
+            var start = end
+            while start > 0, units[start - 1] == Char.backslash { start -= 1 }
+            if (end - start) % 2 == 1 { joined[end] = joined[nextEnd] ?? nextEnd }
+            nextEnd = end
+        }
+        return joined
     }
 
     private func startsLine(_ index: Int, of line: Range<Int>) -> Bool {
@@ -135,8 +174,32 @@ struct CodeLiteralScanner {
     func texts(in text: String) -> [Text] {
         var search = Search(quotes: quotes.count)
         let strings = scan(units.indices, search: &search, keepsUnclosed: true).found.texts
-        guard hasHeredocs else { return strings }
-        return strings + heredocs(in: text)
+        if hasRawStrings { return strings + rawStrings(in: text) }
+        return hasHeredocs ? strings + heredocs(in: text) : strings
+    }
+
+    /// The raw strings of C++ with their whole content, up to the next end with their delimiter.
+    private func rawStrings(in text: String) -> [Text] {
+        let whole = NSRange(text.startIndex..., in: text)
+        let starts = Self.rawStart.matches(in: text, range: whole)
+        guard !starts.isEmpty else { return [] }
+        var closings = Self.rawEnd.matches(in: text, range: whole)
+        /// The nearest end behind the current start for each delimiter.
+        var ends: [ArraySlice<UInt16>: Range<Int>] = [:]
+        return starts.reversed().compactMap { match in
+            guard let range = Range(match.range), let delimiter = Range(match.range(at: 1))
+            else { return nil }
+            while let last = closings.last, last.range.location >= range.upperBound {
+                if let end = Range(last.range), let name = Range(last.range(at: 1)) {
+                    ends[units[name]] = end
+                }
+                closings.removeLast()
+            }
+            let end = ends[units[delimiter]] ?? units.count..<units.count
+            return Text(
+                range: range.lowerBound..<end.upperBound,
+                content: range.upperBound..<end.lowerBound)
+        }
     }
 
     /// The heredocs with their whole content, up to the next line that starts with the label.
@@ -212,8 +275,8 @@ struct CodeLiteralScanner {
             if index >= search.lineEnd { search.lineEnd = units.endOfLine(from: index) }
             for (kind, quote) in quotes.enumerated()
             where index >= search.unclosedUntil[kind] && opens(quote, at: index) {
-                let limit =
-                    quote.spansLines ? range.upperBound : min(search.lineEnd, range.upperBound)
+                let lineEnd = lastEnd(of: quote, onLineEndingAt: search.lineEnd)
+                let limit = quote.spansLines ? range.upperBound : min(lineEnd, range.upperBound)
                 let start = index + quote.open.count
                 if let close = closing(quote, from: start, limit: limit) {
                     let end = close + quote.close.count
@@ -281,10 +344,13 @@ struct CodeLiteralScanner {
     /// Whether the quote belongs to a word of a comment or of markup: `don't`, `the users' names`,
     /// `l'heure`. Behind a keyword (`or'…'`) or between two longer words it opens a string.
     private func isApostrophe(at index: Int) -> Bool {
-        if let word = word(endingAt: index)?.text,
-            isKeyword(word) || Self.stringPrefixes.contains(word.lowercased())
-        {
-            return false
+        if let (start, word) = word(endingAt: index) {
+            // `-eq'…'` in PowerShell.
+            let isOperator =
+                syntax.hasDashParameters && start > 0 && units[start - 1] == Char.minus
+            if isOperator || isKeyword(word) || Self.stringPrefixes.contains(word.lowercased()) {
+                return false
+            }
         }
         let longest = 3
         var start = index

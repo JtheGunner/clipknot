@@ -199,7 +199,8 @@ the same. Not every message is replaced: a value with parentheses reads as code,
   - Strings inside an interpolation are judged like any other, up to four levels deep:
     `"Bearer ${token ?? '…'}"` counts, `"Bearer ${token}"` does not.
   - A string over several lines counts with its whole content when quotes or, in PHP and Ruby, a
-    heredoc enclose it. A string that is cut off counts up to the end of its line.
+    heredoc enclose it, also as a raw string of C++ or with a backslash at the end of its lines. A
+    string that is cut off counts up to the end of its line.
   - A whole decimal number of four or more digits, also with a suffix such as `L` or `u64`, counts
     behind the name on the same line, or at the start of the next one when the line ends in an operator such as
     `=` or an opening bracket. The name has to end in `password`, `passwd`, `pwd`, `passphrase`,
@@ -211,10 +212,11 @@ the same. Not every message is replaced: a value with parentheses reads as code,
     - is a type or validation rule (`'required|string|min:8'`, `'hashed'`),
     - repeats a name that stands nearby outside strings (`accessToken = "access_token"`),
     - is only the name of a credential, without digits, blanks, hyphens or punctuation other than the
-      colon of a label, and stands by itself as an argument, list element or index:
-      `input('password')`, `['password', 'remember_token']`, `row["token"]`. Anywhere else it
-      counts unless another exception applies: `'password' => 'secret'`, `$given ?? 'secret'`,
-      `{ "secret" }`, also in `setPassword('secret')`,
+      colon of a label and dots inside the name (`config('mail.password')`), and stands by itself as
+      an argument, list element or index: `input('password')`, `['password', 'remember_token']`,
+      `row["token"]`. Anywhere else it counts unless another exception applies:
+      `'password' => 'secret'`, `$given ?? 'secret'`, `{ "secret" }`, also in
+      `setPassword('secret')`,
     - is only a key: `$row['name']`, `{ 'name': … }` or, in arrays and hashes of PHP and Ruby,
       `'name' => …`. In the braces of a `match` or `switch` the string in front of `=>`
       counts.

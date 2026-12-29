@@ -277,6 +277,10 @@ import Testing
                 + "    public string Password \(rest)\n}")
     }
 
+    private static func cpp(_ line: String) -> Form {
+        Form(.cpp, "#include <iostream>\n" + line)
+    }
+
     private static func javascript(_ line: String) -> Form {
         Form(.javascript, "import fs from 'fs';\n" + line)
     }
@@ -697,6 +701,46 @@ import Testing
         #expect(SnippetCaptureLanguage.evaluate(form.holding("geheim")) == nil)
     }
 
+    /// The value stands on a further line of a string whose quotes do not span lines by themselves:
+    /// behind a backslash at the end of the line, or in a raw string of C++.
+    @Test(arguments: [
+        javascript("const password = \"\\\n§\";"), javascript("const password = '\\\n§';"),
+        javascript("const password = \"\\\r\n§\";"),
+        javascript("const password = \"\\\n\\\n§\";"),
+        javascript("const password = \"\\\n§"),
+        javascript("// a 5\" screen\nconst password = \"\\\n§\";"),
+        Form(.typescript, "const port: number = 5;\nconst password: string = \"\\\n§\";"),
+        python("password = \"\\\n§\""),
+        Form(.c, "#include <stdio.h>\nchar *password = \"\\\n§\";"),
+        cpp("std::string password = \"\\\n§\";"),
+        cpp("std::string password = R\"(\n§\n)\";"),
+        cpp("std::string password = R\"(\n\n---\n§)\";"),
+        cpp("std::string password = u8R\"x-1(\n)\"\n§\n)x-1\";"),
+        cpp("std::string password = R\"(\n§"),
+        cpp("// a 5\" screen\nstd::string password = R\"(\n§\n)\";"),
+    ])
+    func aFurtherLineOfAStringCounts(form: Form) {
+        #expect(SnippetLanguageDetector.detect(form.holding("geheim")) == form.language)
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("geheim")) == nil)
+    }
+
+    @Test(arguments: [
+        LanguageExample(.cpp, "#include <iostream>\nstd::string password = R\"(\n)\";\nrun(name);"),
+        LanguageExample(.cpp, "#include <iostream>\nstd::string password = \"\\\n\";\nrun(name);"),
+    ])
+    func anEmptyStringOverSeveralLinesIsHarmless(example: LanguageExample) {
+        #expect(SnippetCaptureLanguage.evaluate(example.text) == example.language)
+    }
+
+    /// A quote glued to an operator or prefix opens a string.
+    @Test(arguments: [
+        powershell("if ($Password -eq'§') { }"), python("password = t'§'"),
+    ])
+    func aQuoteBehindAnOperatorOrPrefixCounts(form: Form) {
+        #expect(SnippetLanguageDetector.detect(form.holding("geheim")) == form.language)
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("geheim")) == nil)
+    }
+
     @Test(arguments: [
         rust("let password = §u64;"), rust("let password = §_usize;"),
         javascript("const password = §n;"), javascript("const password = `${x ?? §}`;"),
@@ -907,10 +951,11 @@ import Testing
             "password\(blanks)", "'token' => '\(backslashes)", "password = \(digits)x ",
             "password\n'token'\(blanks)", "password 'token'\n\(blanks)", "\(word)password",
             "password , \(word): , 'token': ", "password \(word)['token']",
+            "\"\\\n", "password\n\"\\\n", "'a' \"\\\n", "password\nR\"(\n", "R\"a(\n)b\"\n",
         ]
     }()
 
-    @Test(arguments: units + longRuns, [SnippetLanguage.php, .csharp])
+    @Test(arguments: units + longRuns, [SnippetLanguage.php, .csharp, .cpp])
     func theCheckIsLinear(unit: String, language: SnippetLanguage) {
         func text(_ bytes: Int) -> String {
             String(repeating: unit, count: bytes / unit.utf8.count)

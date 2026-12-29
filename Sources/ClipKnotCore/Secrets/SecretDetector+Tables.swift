@@ -64,7 +64,8 @@ extension SecretDetector {
         } ?? matches
     }
 
-    /// Whether a generator chose the value, and no person who likes digits for letters.
+    /// Whether the value looks random. `S3cr3tP4ssw0rd` has as many digits, but its letters still
+    /// follow each other as in words.
     private static func isGenerated(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
         guard value.count >= 12 else { return false }
         let randomness = SecretRandomness(value)

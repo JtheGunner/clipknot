@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import ClipKnotCore
@@ -163,6 +164,30 @@ struct SecretDetectorTableTests {
         }
         let letters = "Passwort ist Tq" + "RGWBNzJ (mit grossem Anfang)\n\n"
         #expect(detector.detect(in: String(repeating: letters, count: 3)).count == 3)
+    }
+
+    /// A word with a number is a password behind its label, whatever follows it or uses it again.
+    @Test(arguments: [
+        "gar" + "ten42", "Gar" + "ten42", "Gar" + "ten7", "haus" + "_42", "tas" + "se21",
+    ])
+    func keepsAWordWithANumberInASentence(password: String) {
+        for form in [
+            "Passwort: #, bitte nicht weitergeben", "Benutzer: anna, Passwort: #, Port: 22",
+            "Gast-WLAN (Passwort: #)", "Passwort: #; danke", "ssh #@nas\npassword: #",
+            "Passwort: #\n\nMit # kommst du auch ins WLAN.",
+        ] {
+            let text = form.replacingOccurrences(of: "#", with: password)
+            let found = detector.detect(in: text).map { String(text[$0.range]) }
+            #expect(found == [password], "\(form)")
+        }
+    }
+
+    /// The same places with the name of a variable.
+    @Test(arguments: [
+        "password: refreshToken2)", "password: userPassword12, user", "password = dbSecret21;",
+    ])
+    func leavesOutVariablesBehindAPassword(text: String) {
+        #expect(detector.detect(in: text).isEmpty)
     }
 
     @Test func keepsPasswordsInALongFileOfSettings() {

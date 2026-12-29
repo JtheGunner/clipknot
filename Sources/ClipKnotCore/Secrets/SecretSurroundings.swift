@@ -318,7 +318,16 @@ struct SecretSurroundings {
             value.allSatisfy({ ASCIISet.word.contains($0) || $0 == UInt8(ascii: ".") }),
             Self.holdsOnlyNames(value)
         else { return false }
-        return isStatement(range) || isConstant(value) || isUsedElsewhere(range)
+        if isConstant(value) { return true }
+        if isWordWithNumber(value), name(before: range.lowerBound).namesPassword { return false }
+        return isStatement(range) || isUsedElsewhere(range)
+    }
+
+    /// `garten42`: what people choose for a password. The name of a variable speaks of the
+    /// credential it holds: `token2`, `dbPassword12`.
+    private func isWordWithNumber(_ value: Value) -> Bool {
+        value.count >= 6 && value.contains(where: ASCIISet.decimal.contains)
+            && !value.contains(UInt8(ascii: ".")) && !NameWords(value).speakOfCredential
     }
 
     /// `CONCEPT2_CLIENT_SECRET`
@@ -401,15 +410,18 @@ struct SecretSurroundings {
         guard name.count > 3, from < limit,
             !SecretPasswordShape.isUnspellable(name, inCode: true)
         else { return false }
+        // What a person or a generator chose may stand there twice without being a name.
+        let mayRepeat =
+            name.contains(where: ASCIISet.decimal.contains) && !NameWords(name).speakOfCredential
+        let isMixed = mayRepeat && name.count >= 8 && SecretRandomness(name).digitChanges > 1
         for start in from...limit where bytes[start] == name[name.startIndex] {
             guard start != range.lowerBound,
                 bytes[start..<(start + name.count)].elementsEqual(name)
             else { continue }
-            // `password2: …` repeats a password and uses no name.
             let other = start..<(start + name.count)
-            if isRepeatedValue(other) || isSameLine(other, range) || isSetting(other, range) {
-                continue
-            }
+            if mayRepeat, isSameLine(other, range) || isSetting(other, range) { continue }
+            // `password2: …` repeats a password and uses no name.
+            if isMixed, isRepeatedValue(other) { continue }
             let isWord =
                 byte(at: start - 1).map { !ASCIISet.word.contains($0) } ?? true
                 && byte(at: start + name.count).map { !ASCIISet.word.contains($0) } ?? true
@@ -419,23 +431,16 @@ struct SecretSurroundings {
     }
 
     /// Whether the value stands alone behind another name of a credential, as whoever sets a
-    /// password writes it twice. The name of a variable has a credential in it or few digits.
+    /// password writes it twice.
     private func isRepeatedValue(_ range: Range<Int>) -> Bool {
-        let value = bytes[range]
-        guard value.count >= 8, value.contains(where: ASCIISet.decimal.contains),
-            !NameWords(value).speakOfCredential,
-            byte(at: range.upperBound).map({ $0 <= 0x20 || "\"',".utf8.contains($0) }) ?? true
-        else { return false }
-        return SecretRandomness(value).digitChanges > 1
+        (byte(at: range.upperBound).map { $0 <= 0x20 || "\"',".utf8.contains($0) } ?? true)
             && name(before: range.lowerBound).endsWithPassword
     }
 
     /// `DB_USER=garten42` above `DB_PASSWORD=garten42`: settings may share a value, and neither
-    /// uses the other. Code ends its statements with a mark and rarely assigns a numbered name.
+    /// uses the other.
     private func isSetting(_ other: Range<Int>, _ range: Range<Int>) -> Bool {
-        let value = bytes[range]
-        guard value.count >= 6, value.contains(where: ASCIISet.decimal.contains),
-            !NameWords(value).speakOfCredential,
+        guard range.count >= 6,
             byte(at: other.upperBound).map({ $0 <= 0x20 || "\"'".utf8.contains($0) }) ?? true
         else { return false }
         var index = other.lowerBound - 1
@@ -445,19 +450,13 @@ struct SecretSurroundings {
         return name.namesPassword || name.speakOfCredential
     }
 
-    /// Whether both values stand behind the same start of a line, as when a setting or a message was
-    /// copied twice. Code that sets a variable again does so with digits rarely mixed in.
+    /// Whether the same text stands in front of both values on their lines, as when a setting or a
+    /// message was copied twice.
     private func isSameLine(_ one: Range<Int>, _ other: Range<Int>) -> Bool {
-        let value = bytes[one]
-        guard SecretRandomness(value).digits > 0, !NameWords(value).speakOfCredential else {
-            return false
-        }
         var distance = 1
         while distance <= 80 {
-            let (first, second) = (
-                byte(at: one.lowerBound - distance), byte(at: other.lowerBound - distance)
-            )
-            guard first == second else { return false }
+            let first = byte(at: one.lowerBound - distance)
+            guard first == byte(at: other.lowerBound - distance) else { return false }
             if first == nil || first == 0x0A { return distance > 4 }
             distance += 1
         }

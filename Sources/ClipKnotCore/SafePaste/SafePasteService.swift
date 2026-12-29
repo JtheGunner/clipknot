@@ -32,7 +32,7 @@ public final class SafePasteService {
         var logs: [SafePasteAuditReport.Log]?
         var anchors: [String: String]?
 
-        /// The more telling of the two forms wins field by field.
+        /// The two forms as one; the object wins where both name a field.
         var place: SafePasteTarget {
             SafePasteTarget(
                 app: target?.app ?? bundleId ?? exe, url: target?.url ?? url,

@@ -43,7 +43,8 @@ which returns address and length packed into 64 bits. Call `_initialize` once fi
 | `audit` | `event`, `previous` (last line of the log) | `line` |
 | `report` | `logs: [{device, text}]`, `anchors: {device: hash}` | `report`, `csv`, `integrityCsv` |
 
-`ok: false` or `blocked: true` always means: hand out nothing.
+`ok: false` or `blocked: true` always means: hand out nothing. After a failed
+`configure` the strictest policy holds, so the engine can still be used; show `error` to the user.
 
 ## Where it applies
 
@@ -69,4 +70,4 @@ Rich flavours (RTF, HTML) and images that carry a secret are left out of the pro
 ## Teams
 
 A policy is a local file that device management installs. A log holds counts, never content. Neither
-needs a network connection.
+needs a network connection. See [safe paste for teams](safe-paste-teams.md).

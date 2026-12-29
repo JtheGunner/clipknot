@@ -1,0 +1,259 @@
+/// A text with its pairs of typographic quotes (`“…”`, `„…“`, `‘…’`, `«…»`) written as straight
+/// ones, so that the detection reads a value in them like any quoted value. macOS puts such quotes
+/// in place of typed straight ones; which pair depends on the region.
+///
+/// Only for reading: what is found is mapped back, and the text itself keeps its quotes.
+struct StraightenedText {
+    let text: String
+
+    private let original: String
+    /// The straightened quotes by position, as byte offsets in both texts.
+    private var quotes: [Quote] = []
+    /// What stands between the quotes of each pair, as byte offsets in `text`.
+    private var contents: [Range<Int>] = []
+
+    private struct Quote {
+        let offset: Int
+        let originalOffset: Int
+        let originalLength: Int
+    }
+
+    /// Nil when there is nothing to straighten, as in nearly every text.
+    init?(_ original: String) {
+        var original = original
+        original.makeContiguousUTF8()
+        let pairs =
+            original.utf8.withContiguousStorageIfAvailable { bytes -> [QuotePairs.Pair] in
+                var pairs = QuotePairs(bytes: bytes)
+                return pairs.read()
+            } ?? []
+        guard !pairs.isEmpty else { return nil }
+
+        var straight: [UInt8] = []
+        straight.reserveCapacity(original.utf8.count)
+        let source = Array(original.utf8)
+        var cursor = 0
+        func replace(_ mark: Range<Int>, with quote: UInt8, in quotes: inout [Quote]) {
+            straight.append(contentsOf: source[cursor..<mark.lowerBound])
+            quotes.append(
+                Quote(
+                    offset: straight.count, originalOffset: mark.lowerBound,
+                    originalLength: mark.count))
+            straight.append(quote)
+            cursor = mark.upperBound
+        }
+        for pair in pairs {
+            replace(pair.opening, with: pair.quote, in: &quotes)
+            let start = straight.count
+            if let closing = pair.closing {
+                replace(closing, with: pair.quote, in: &quotes)
+                contents.append(start..<straight.count - 1)
+            } else {
+                contents.append(start..<start + pair.contentEnd - pair.opening.upperBound)
+            }
+        }
+        straight.append(contentsOf: source[cursor...])
+        text = String(decoding: straight, as: UTF8.self)
+        self.original = original
+    }
+
+    /// Where `range` of `text` stands in the original text.
+    func originalRange(of range: Range<String.Index>) -> Range<String.Index> {
+        originalIndex(of: range.lowerBound)..<originalIndex(of: range.upperBound)
+    }
+
+    func originalIndex(of index: String.Index) -> String.Index {
+        let offset = text.utf8.distance(from: text.startIndex, to: index)
+        let before = Self.count(of: quotes) { $0.offset < offset }
+        var originalOffset = offset
+        if before > 0 {
+            let quote = quotes[before - 1]
+            originalOffset =
+                quote.originalOffset + quote.originalLength + offset - quote.offset - 1
+        }
+        return original.utf8.index(original.startIndex, offsetBy: originalOffset)
+    }
+
+    /// Whether `range` of `text` lies between two straightened quotes, or behind an unclosed one.
+    func isQuoted(_ range: Range<String.Index>) -> Bool {
+        let lower = text.utf8.distance(from: text.startIndex, to: range.lowerBound)
+        let upper = lower + text.utf8.distance(from: range.lowerBound, to: range.upperBound)
+        let before = Self.count(of: contents) { $0.lowerBound <= lower }
+        return before > 0 && upper <= contents[before - 1].upperBound
+    }
+
+    /// How many elements at the front of a sorted list satisfy `condition`.
+    private static func count<Element>(
+        of sorted: [Element], where condition: (Element) -> Bool
+    ) -> Int {
+        var range = 0..<sorted.count
+        while !range.isEmpty {
+            let middle = range.lowerBound + range.count / 2
+            range =
+                condition(sorted[middle])
+                ? middle + 1..<range.upperBound : range.lowerBound..<middle
+        }
+        return range.lowerBound
+    }
+}
+
+/// Finds the typographic quotes that belong together, in one pass over the lines of a text.
+private struct QuotePairs {
+    struct Pair {
+        let opening: Range<Int>
+        /// Nil when the quote is not closed on its line.
+        let closing: Range<Int>?
+        let contentEnd: Int
+        /// The straight quote that stands for both.
+        let quote: UInt8
+    }
+
+    private static let double = UInt8(ascii: "\"")
+    private static let single = UInt8(ascii: "'")
+
+    let bytes: UnsafeBufferPointer<UInt8>
+    /// The straight quote of a string that is open on this line.
+    private var openQuote: UInt8?
+    /// The opening quotes for which the rest of the line has no closing one.
+    private var unclosed: Set<Unicode.Scalar> = []
+
+    init(bytes: UnsafeBufferPointer<UInt8>) { self.bytes = bytes }
+
+    mutating func read() -> [Pair] {
+        var pairs: [Pair] = []
+        var index = 0
+        while index < bytes.count {
+            let byte = bytes[index]
+            if byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") {
+                openQuote = nil
+                unclosed.removeAll(keepingCapacity: true)
+            } else if byte == UInt8(ascii: "\\") {
+                // An escaped quote neither opens nor closes; an escaped line break ends the line.
+                if index + 1 < bytes.count, [Self.double, Self.single].contains(bytes[index + 1]) {
+                    index += 1
+                }
+            } else if byte == Self.double || byte == Self.single {
+                if openQuote == byte {
+                    openQuote = nil
+                } else if openQuote == nil, !followsWord(index) {
+                    openQuote = byte
+                }
+            } else if let mark = mark(at: index) {
+                index = readPair(from: index, mark, into: &pairs)
+                continue
+            }
+            index += 1
+        }
+        return pairs
+    }
+
+    /// Reads the pair that `mark` opens, if it opens one, and returns where to go on.
+    private mutating func readPair(
+        from index: Int, _ mark: Unicode.Scalar, into pairs: inout [Pair]
+    ) -> Int {
+        let start = index + Self.length(of: mark)
+        let closers = Self.closers(of: mark)
+        // `’` in a word is an apostrophe.
+        guard !closers.isEmpty, !Self.isSingle(mark) || !followsWord(index) else { return start }
+        var end = start
+        var holds: Set<UInt8> = []
+        while !unclosed.contains(mark), end < bytes.count {
+            let byte = bytes[end]
+            if byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") { break }
+            if byte == Self.double || byte == Self.single { holds.insert(byte) }
+            guard let other = self.mark(at: end) else {
+                end += 1
+                continue
+            }
+            let next = end + Self.length(of: other)
+            guard closers.contains(other), !Self.isSingle(other) || !isWord(at: next) else {
+                end = next
+                continue
+            }
+            // A quote the content holds would end the value early, and so would the one of a
+            // string around the pair.
+            let free = [Self.double, Self.single].first { $0 != openQuote && !holds.contains($0) }
+            if let free {
+                pairs.append(
+                    Pair(opening: index..<start, closing: end..<next, contentEnd: end, quote: free))
+            }
+            return next
+        }
+        guard !unclosed.contains(mark) else { return start }
+        unclosed.insert(mark)
+        guard followsAssignment(index), mark != "\u{2019}", mark != "\u{201D}" else { return start }
+        let quote = openQuote == Self.double ? Self.single : Self.double
+        pairs.append(Pair(opening: index..<start, closing: nil, contentEnd: end, quote: quote))
+        return end
+    }
+
+    // MARK: - Marks
+
+    private func mark(at index: Int) -> Unicode.Scalar? {
+        if bytes[index] == 0xC2, index + 1 < bytes.count {
+            switch bytes[index + 1] {
+            case 0xAB: return "«"
+            case 0xBB: return "»"
+            default: return nil
+            }
+        }
+        guard bytes[index] == 0xE2, index + 2 < bytes.count, bytes[index + 1] == 0x80 else {
+            return nil
+        }
+        switch bytes[index + 2] {
+        case 0x98...0x9A, 0x9C...0x9E, 0xB9, 0xBA:
+            return Unicode.Scalar(0x2000 + UInt32(bytes[index + 2] & 0x3F))
+        default: return nil
+        }
+    }
+
+    private static func length(of mark: Unicode.Scalar) -> Int { mark.value < 0x800 ? 2 : 3 }
+
+    private static func isSingle(_ mark: Unicode.Scalar) -> Bool {
+        mark == "‘" || mark == "’" || mark == "‚"
+    }
+
+    private static func closers(of mark: Unicode.Scalar) -> [Unicode.Scalar] {
+        switch mark {
+        case "“", "”": ["”"]
+        case "„": ["“", "”"]
+        case "‘", "’": ["’"]
+        case "‚": ["‘", "’"]
+        case "«": ["»"]
+        case "»": ["«"]
+        case "‹": ["›"]
+        case "›": ["‹"]
+        default: []
+        }
+    }
+
+    // MARK: - Surroundings
+
+    private func followsWord(_ index: Int) -> Bool {
+        guard index > 0 else { return false }
+        // The end of a typographic quote or dash is no letter.
+        if index >= 3, bytes[index - 3] == 0xE2, bytes[index - 2] == 0x80 { return false }
+        if index >= 2, bytes[index - 2] == 0xC2 { return false }
+        return Self.isWord(bytes[index - 1])
+    }
+
+    private func isWord(at index: Int) -> Bool {
+        index < bytes.count && mark(at: index) == nil && Self.isWord(bytes[index])
+    }
+
+    private static func isWord(_ byte: UInt8) -> Bool {
+        switch byte {
+        case UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "a")...UInt8(ascii: "z"),
+            UInt8(ascii: "A")...UInt8(ascii: "Z"), 0x80...:
+            true
+        default: false
+        }
+    }
+
+    private func followsAssignment(_ index: Int) -> Bool {
+        var before = index - 1
+        while before >= 0, bytes[before] == 0x20 || bytes[before] == 0x09 { before -= 1 }
+        return before >= 0
+            && (bytes[before] == UInt8(ascii: "=") || bytes[before] == UInt8(ascii: ":"))
+    }
+}

@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Code typed into a multi-line field ("Add snippet", the snippet editor and its comment, templates, the sample text of the filter editor) stays as typed. Before, macOS replaced `"`, `'` and `--` by typographic quotes and dashes, which broke the code, and a password in such quotes was stored in clear text.
+- A password in typographic quotes (`DB_PASSWORD=“…”`, also `„…“`, `‘…’` and `«…»`) is recognised like one in straight quotes, in the clipboard and in snippets. "Clean up password remnants …" finds such values behind a key in stored snippets and replaces them once you confirm; importing a backup does the same. Quotes and dashes that were already replaced in stored code stay as they are.
 - Exporting all data asks first when notes, templates or the names or shortcuts of pasteboards hold a detected secret, for the backup, JSON and CSV. Before, these texts went into the file without a word, although the app said that secrets are never exported. They are still exported if you confirm, so a restored backup is complete; secrets from the clipboard history and from snippets stay left out.
 
 ## [0.6.0] - 2026-12-29

@@ -283,6 +283,17 @@ the same. Not every message is replaced: a value with parentheses reads as code,
   `password="` followed by `$(token: "` again and again up to 128 KiB, the largest size of a
   snippet, takes about 3 to 4 seconds. In such text, a value may be left after the last round.
 
+## Typographic quotes
+
+Pairs of typographic quotes on one line (`“…”`, `„…“`, `‘…’`, `‚…‘`, `«…»`, `‹…›`) are read like
+straight ones, and the text keeps its own quotes: `DB_PASSWORD=“Ab3 pass phrase”` becomes
+`DB_PASSWORD=“<VALUE>”`. The limits of straight quotes apply too. Not read as quotes are
+
+- a pair whose content holds both `"` and `'`, or one of them inside a string in the other,
+- a quote without a partner on its line, except an opening one right behind `=` or `:`, whose value
+  ends with the line,
+- a pair of the same opening marks, such as `“…“`, unless it stands behind `=` or `:`.
+
 ## Variables in single quotes
 
 A `$name` in single quotes is taken literally, also behind `user:` or a header name. So

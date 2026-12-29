@@ -42,6 +42,13 @@ public struct SnippetAnonymizer: Sendable {
     }
 
     private func redacted(_ text: String) -> String {
+        guard let straightened = StraightenedText(text) else {
+            return Self.applying(redactions(in: text), to: text)
+        }
+        return Self.applying(redactions(in: straightened.text), of: straightened, to: text)
+    }
+
+    private func redactions(in text: String) -> [Redaction] {
         let matches = detector.detect(in: text).map {
             Redaction(
                 range: Self.redactedRange(of: $0, in: text),
@@ -52,27 +59,37 @@ public struct SnippetAnonymizer: Sendable {
         ).scan()
         // A value the user allowed stays whole, also where the key/value rule only saw its start.
         let kept = Self.removing(matches, inside: scan.allowedValues)
-        return Self.applying(kept + scan.values.map(Redaction.init), to: text)
+        return kept + scan.values.map(Redaction.init)
     }
 
     /// Cleans what an earlier version left behind: a placeholder followed by the rest of the
-    /// value it stood for (`<VALUE>;rest`). Nothing else is redacted.
+    /// value it stood for (`<VALUE>;rest`), and values in typographic quotes, which it did not
+    /// read. Nothing else is redacted.
     ///
     /// - Parameter ignoringPlaceholderCase: for topics, which are stored in lower case.
     public func removingRemainders(
         from text: String, ignoringPlaceholderCase: Bool = false
     ) -> String {
         Self.settled(text) { current in
-            let scan = AssignedValueScanner(
-                text: current, detector: detector, remaindersOnly: true,
-                ignoringPlaceholderCase: ignoringPlaceholderCase
-            ).scan()
-            return Self.applying(scan.values.map(Redaction.init), to: current)
+            func remainders(in text: String) -> [Redaction] {
+                AssignedValueScanner(
+                    text: text, detector: detector, remaindersOnly: true,
+                    ignoringPlaceholderCase: ignoringPlaceholderCase
+                ).scan().values.map(Redaction.init)
+            }
+            guard let straightened = StraightenedText(current) else {
+                return Self.applying(remainders(in: current), to: current)
+            }
+            let quoted = redactions(in: straightened.text).filter {
+                straightened.isQuoted($0.range)
+            }
+            return Self.applying(
+                remainders(in: straightened.text) + quoted, of: straightened, to: current)
         }
     }
 
     private struct Redaction {
-        let range: Range<String.Index>
+        var range: Range<String.Index>
         /// The specific placeholder of a detector match; nil for an assigned value.
         let placeholder: String?
         var isKeyValue = false
@@ -105,6 +122,25 @@ public struct SnippetAnonymizer: Sendable {
             return match.range.lowerBound < ranges[index].lowerBound
                 || match.range.upperBound > ranges[index].upperBound
         }
+    }
+
+    /// Applies what was found in the straightened text to the text it stands for.
+    private static func applying(
+        _ redactions: [Redaction], of straightened: StraightenedText, to text: String
+    ) -> String {
+        var text = text
+        text.makeContiguousUTF8()
+        let mapped = redactions.map { redaction in
+            var mapped = redaction
+            mapped.range = straightened.originalRange(of: redaction.range)
+            mapped.closing = redaction.closing.map {
+                let index = straightened.originalIndex(of: $0.index)
+                return AssignedValueScanner.ClosingQuote(
+                    index: index, quote: text.unicodeScalars[index])
+            }
+            return mapped
+        }
+        return applying(mapped, to: text)
     }
 
     /// Overlapping redactions become one. It gets a detector match's own placeholder when that

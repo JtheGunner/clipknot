@@ -139,6 +139,60 @@ private struct MouseDownArea: NSViewRepresentable {
     func updateNSView(_ view: Area, context: Context) { view.action = action }
 }
 
+/// Switches off every automatic replacement (quotes, dashes, text) in the `TextEditor` it is the
+/// background of, whatever the system settings say: the fields hold code, which has to stay as
+/// typed. SwiftUI has no modifier for this, so the text view behind the editor is looked up.
+private struct TextReplacementsOff: NSViewRepresentable {
+    /// Read so that SwiftUI updates this view when the field gains the focus: whatever happened to
+    /// the text view since, it is looked up again before anything is typed.
+    let isFocused: Bool
+
+    final class Marker: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            // The editor may join the window, or get its place, after this view.
+            AfterNextCommit.run { [weak self] in self?.switchOff() }
+        }
+
+        override func layout() {
+            super.layout()
+            AfterNextCommit.run { [weak self] in self?.switchOff() }
+        }
+
+        /// The editor is the text view this view lies behind. SwiftUI may put the views of
+        /// several fields side by side in one container, so the place decides, not the order.
+        func switchOff() {
+            guard window != nil else { return }
+            let place = convert(bounds, to: nil)
+            guard !place.isEmpty else { return }
+            let center = NSPoint(x: place.midX, y: place.midY)
+            var ancestor = superview
+            while let view = ancestor {
+                let editors = Self.textViews(in: view).filter {
+                    let frame = $0.enclosingScrollView ?? $0
+                    return frame.convert(frame.bounds, to: nil).contains(center)
+                }
+                if !editors.isEmpty {
+                    for editor in editors where editor.enabledTextCheckingTypes != 0 {
+                        editor.enabledTextCheckingTypes = 0
+                    }
+                    return
+                }
+                ancestor = view.superview
+            }
+        }
+
+        private static func textViews(in view: NSView) -> [NSTextView] {
+            if let textView = view as? NSTextView { return [textView] }
+            return view.subviews.flatMap(textViews)
+        }
+    }
+
+    func makeNSView(context: Context) -> Marker { Marker() }
+
+    func updateNSView(_ view: Marker, context: Context) { view.switchOff() }
+}
+
 /// The one multi-line text input of the app: monospaced text in a rounded field with a thin border
 /// and, while focused, the accent focus ring of the Apple system text fields.
 struct InputTextArea: View {
@@ -169,6 +223,7 @@ struct InputTextArea: View {
         TextEditor(text: $text)
             .font(AreaFont.code)
             .scrollContentBackground(.hidden)
+            .background(TextReplacementsOff(isFocused: isFocused))
             .focused($isFocused)
             .onChange(of: isFocused) { onFocusChange?(isFocused) }
             .onKeyPress(keys: [.return], phases: .down) { press in

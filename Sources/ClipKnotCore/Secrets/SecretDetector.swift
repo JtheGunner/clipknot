@@ -186,6 +186,30 @@ public struct SecretDetector: Sendable {
     }
 
     private func detect(inContiguous text: String, includingEntropyTokens: Bool) -> [SecretMatch] {
+        guard let straightened = StraightenedText(text) else {
+            return detect(inStraight: text, includingEntropyTokens: includingEntropyTokens)
+        }
+        return detect(
+            inStraight: straightened.text, includingEntropyTokens: includingEntropyTokens
+        ).compactMap {
+            let range = straightened.originalRange(of: $0.range)
+            guard !isAllowed(text[range]), !isAllowedWithQuotes(range, in: text) else { return nil }
+            return SecretMatch(kind: $0.kind, confidence: $0.confidence, range: range)
+        }
+    }
+
+    /// Whether the user marked the value together with the typographic quotes around it, which
+    /// earlier versions took for a part of it.
+    private func isAllowedWithQuotes(_ range: Range<String.Index>, in text: String) -> Bool {
+        guard !allowedHashes.isEmpty, range.lowerBound > text.startIndex,
+            range.upperBound < text.endIndex
+        else { return false }
+        let scalars = text.unicodeScalars
+        let start = scalars.index(before: range.lowerBound)
+        return isAllowed(text[start..<scalars.index(after: range.upperBound)])
+    }
+
+    private func detect(inStraight text: String, includingEntropyTokens: Bool) -> [SecretMatch] {
         text.utf8.withContiguousStorageIfAvailable {
             detect(in: text, bytes: $0, includingEntropyTokens: includingEntropyTokens)
         } ?? []

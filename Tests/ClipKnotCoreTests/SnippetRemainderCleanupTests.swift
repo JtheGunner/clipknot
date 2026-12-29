@@ -53,6 +53,32 @@ import Testing
         }
     }
 
+    /// macOS replaced typed quotes, and earlier versions did not read a password in those.
+    @Test func aValueInTypographicQuotesIsCleaned() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try fixture.store("DB_PASSWORD=“Fake0 pass phrase” ./run.sh")
+        try fixture.store("DB_PASSWORD=„<VALUE> pass phrase“ ./other --flag")
+        #expect(try fixture.affected() == 2)
+
+        #expect(try fixture.cleanUp() == SnippetRemainderReport(cleaned: 2, needingReview: 0))
+
+        let texts = try fixture.database.read { connection in
+            try connection.query("SELECT text FROM snippet_variants ORDER BY id") { $0.text(0) }
+        }
+        #expect(
+            texts == ["DB_PASSWORD=“<VALUE>” ./run.sh", "DB_PASSWORD=„<VALUE>“ ./other --flag"])
+        #expect(try fixture.affected() == 0)
+    }
+
+    @Test(arguments: [
+        "DB_PASSWORD=\"Fake0 pass phrase\" ./run.sh", "echo “hello world”",
+        "echo “x y”; DB_PASSWORD=Fake0passphrase",
+    ])
+    func cleaningLeavesValuesOutsideTypographicQuotes(text: String) {
+        #expect(SnippetAnonymizer().removingRemainders(from: text) == text)
+    }
+
     @Test func countingChangesNothing() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }

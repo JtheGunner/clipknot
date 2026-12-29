@@ -1,0 +1,103 @@
+import Foundation
+import Testing
+
+@testable import ClipKnotCore
+
+/// Passwords in the quotes macOS puts in place of typed straight ones.
+@Suite struct TypographicQuoteTests {
+    @Test(arguments: [
+        ("“", "”"), ("„", "“"), ("„", "”"), ("”", "”"), ("‘", "’"), ("‚", "‘"), ("’", "’"),
+        ("«", "»"), ("»", "«"), ("‹", "›"), ("›", "‹"),
+    ])
+    func aPassphraseInAnyPairIsReplacedAndTheQuotesStay(open: String, close: String) {
+        let text = "DB_PASSWORD=\(open)Fake0 pass phrase\(close) ./run.sh"
+        let expected = "DB_PASSWORD=\(open)<VALUE>\(close) ./run.sh"
+        #expect(SnippetAnonymizer().anonymize(text) == expected)
+        #expect(SnippetAnonymizer().anonymize(expected) == expected)
+        #expect(found(in: text) == ["Fake0 pass phrase"])
+    }
+
+    @Test(arguments: [
+        ("mysql -p“Fake0 pass phrase” db", "mysql -p“<VALUE>” db"),
+        ("tool --password “Fake0 pass phrase” x", "tool --password “<VALUE>” x"),
+        ("“password”: “Fake0 pass phrase”,", "“password”: “<VALUE>”,"),
+        // Text in front of the value takes more bytes than its straight form.
+        (
+            "echo „Grüsse“ „ä“; DB_PASSWORD=„Fäke0 pass phrase“",
+            "echo „Grüsse“ „ä“; DB_PASSWORD=„<VALUE>“"
+        ),
+        // An apostrophe closes nothing.
+        ("password=‘it’s Fake0 pass’ x", "password=‘<VALUE>’ x"),
+        ("password='it’s Fake0 pass' x", "password='<VALUE>' x"),
+        // Straight quotes in the value, and around it.
+        ("password=“Fake0 \"pass\" phrase” x", "password=“<VALUE>” x"),
+        ("echo \"password=“Fake0 pass phrase”\" x", "echo \"password=“<VALUE>”\" x"),
+        // Without a closing quote the value ends with its line.
+        ("DB_PASSWORD=“Fake0 pass phrase\nls", "DB_PASSWORD=“<VALUE>\nls"),
+    ])
+    func theWholeValueIsReplaced(text: String, expected: String) {
+        #expect(SnippetAnonymizer().anonymize(text) == expected)
+    }
+
+    @Test(arguments: [
+        "She said “the token is on the desk” and left.", "It’s John’s “password” field.",
+        "echo “hello world” ‘x y’", "“", "’’’ „ “ ”", "«»",
+    ])
+    func harmlessTextStaysUnchanged(text: String) {
+        #expect(found(in: text).isEmpty)
+        #expect(SnippetAnonymizer().anonymize(text) == text)
+    }
+
+    /// Typographic quotes read like straight ones, also where those have limits of their own.
+    @Test(arguments: [
+        "Das Passwort ist \"Fake0 pass phrase\".", "Das Passwort ist \"Fake0pass!\".",
+        "Authorization: \"Bearer abcd1234efgh5678\"", "{\"token\": \"$HOME is missing\"}",
+        "mysql -p\"${DB_PASS}\" db", "PASSWORD=\"Ab3xyz9q\"-old x",
+    ])
+    func theResultIsThatOfStraightQuotes(straight: String) {
+        var isOpen = false
+        let typographic = String(
+            straight.map { character -> Character in
+                guard character == "\"" else { return character }
+                isOpen.toggle()
+                return isOpen ? "“" : "”"
+            })
+        let result = SnippetAnonymizer().anonymize(typographic)
+            .replacing("“", with: "\"").replacing("”", with: "\"")
+        #expect(result == SnippetAnonymizer().anonymize(straight))
+    }
+
+    @Test func aSecretInsideQuotedCodeIsStillFound() {
+        #expect(found(in: "“{\"password\": \"Ab3xyz9q!\"}”") == ["Ab3xyz9q!"])
+    }
+
+    @Test func aBridgedTextGivesRangesOfItsOwn() {
+        let text = NSString(string: "ü DB_PASSWORD=“Fake0 pass phrase” x") as String
+        #expect(found(in: text) == ["Fake0 pass phrase"])
+    }
+
+    /// Before, the quotes were part of what was found, so of what the user marked too.
+    @Test(arguments: ["Fake0passphrase", "“Fake0passphrase”"])
+    func aValueMarkedAsNoSecretStaysExcepted(marked: String) {
+        let detector = SecretDetector(allowedHashes: [ContentHashing.exactHash(marked)])
+        #expect(detector.detect(in: "DB_PASSWORD=“Fake0passphrase”").isEmpty)
+    }
+
+    /// Twice the text may take about twice the time, not four times.
+    @Test(arguments: ["“", "‘", "“ \"'” ", "x=“"])
+    func readingManyQuotesStaysLinear(unit: String) {
+        func seconds(_ count: Int) -> Double {
+            let text = String(repeating: unit, count: count)
+            return (0..<3).map { _ in
+                let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+                _ = StraightenedText(text)
+                return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e9
+            }.min() ?? 0
+        }
+        #expect(seconds(80_000) < seconds(20_000) * 10 + 0.01)
+    }
+
+    private func found(in text: String) -> [String] {
+        SecretDetector().detect(in: text).map { String(text[$0.range]) }
+    }
+}

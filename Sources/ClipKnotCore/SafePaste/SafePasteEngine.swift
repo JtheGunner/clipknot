@@ -28,9 +28,21 @@ public struct SafePasteEngine: Sendable {
     private static let standIn = Array("<CK>".utf8)
 
     private let scanner: SafePasteScanner
+    private let extraFindings: (@Sendable (String) -> [SafePasteFinding])?
 
-    public init(detector: SecretDetector = SecretDetector()) {
+    /// - Parameter extraFindings: finds what only this user or organisation keeps secret.
+    public init(
+        detector: SecretDetector = SecretDetector(),
+        extraFindings: (@Sendable (String) -> [SafePasteFinding])? = nil
+    ) {
         scanner = SafePasteScanner(detector: detector)
+        self.extraFindings = extraFindings
+    }
+
+    private func scan(_ text: String) -> [SafePasteFinding] {
+        let findings = scanner.findings(in: text)
+        guard let extra = extraFindings?(text), !extra.isEmpty else { return findings }
+        return SafePasteScanner.united(extra + findings, in: text)
     }
 
     // MARK: - Protect
@@ -70,7 +82,9 @@ public struct SafePasteEngine: Sendable {
             issued.append(occurrence.placeholder)
             vault.note(glueOf: occurrence)
         }
-        guard !issued.isEmpty else { return .init(text: original, placeholders: [], isBlocked: false) }
+        guard !issued.isEmpty else {
+            return .init(text: original, placeholders: [], isBlocked: false)
+        }
         if trustsHosts {
             vault.note(hosts: SafePasteLinks.hosts(in: result))
             // As the engine reads them: a value may reach over the host of its address.
@@ -79,7 +93,8 @@ public struct SafePasteEngine: Sendable {
         // The way back is checked before anything leaves. A host that is not trusted would keep the
         // values out of its links there, which says nothing about the text.
         let back = restore(result, vault: vault, checksLinks: trustsHosts).text
-        guard back.utf8.elementsEqual(restore(text, vault: vault, checksLinks: trustsHosts).text.utf8)
+        let expected = restore(text, vault: vault, checksLinks: trustsHosts).text
+        guard back.utf8.elementsEqual(expected.utf8)
         else { return blocked }
         return .init(text: result, placeholders: issued, isBlocked: false)
     }
@@ -110,10 +125,11 @@ public struct SafePasteEngine: Sendable {
             }
         }
         let text = String(decoding: bytes, as: UTF8.self)
-        var findings = scanner.findings(in: text).map { finding in
+        var findings = scan(text).map { finding in
             (
-                range: text.utf8.distance(from: text.startIndex, to: finding.range.lowerBound)
-                    ..< text.utf8.distance(from: text.startIndex, to: finding.range.upperBound),
+                range: text.utf8.distance(
+                    from: text.startIndex, to: finding.range.lowerBound)..<text.utf8.distance(
+                        from: text.startIndex, to: finding.range.upperBound),
                 label: finding.label
             )
         }

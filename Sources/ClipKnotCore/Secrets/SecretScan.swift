@@ -102,6 +102,8 @@ struct SecretScan {
         case community
         /// An address, which may be a credential as a whole.
         case address
+        /// The parameter of a link that holds its signature.
+        case linkSignature
         /// The kind of a Kubernetes object, which may be a secret.
         case kubernetes
     }
@@ -143,7 +145,8 @@ struct SecretScan {
             ("pswd", .credential), ("pword", .credential), ("senha", .credential),
             ("clave", .credential), ("contrase", .credential), ("motdepasse", .credential),
             ("psw", .shortName), ("psk", .shortName), ("pw", .shortName), ("kind", .kubernetes),
-            ("://", .address),
+            ("://", .address), ("sign=", .linkSignature), ("sig=", .linkSignature),
+            ("signature=", .linkSignature), ("hmac=", .linkSignature),
             ("://", .position), ("dentified", .position), ("curl", .command),
             ("mysql", .command), ("mariadb", .command), ("sshpass", .command),
             ("--password", .command), ("-----begin", .privateKey), ("eyj", .jwt),
@@ -272,6 +275,10 @@ struct SecretScan {
                     appendValue(name)
                 }
             case .address: matchAddress(at: index)
+            case .linkSignature:
+                if let range = SecretAddressKeys(bytes: bytes).signature(namedAt: index, end: end) {
+                    appendValue(range)
+                }
             case .kubernetes: readKubernetesSecret(at: index)
             }
         }
@@ -538,9 +545,17 @@ struct SecretScan {
         if strength == .strong, mayBeAssigned(behind: nameEnd) {
             addRegion(around: index, before: 0, after: 2)
         }
-        guard let value = value(of: nameStart..<nameEnd, isStrong: strength == .strong),
+        guard var value = value(of: nameStart..<nameEnd, isStrong: strength == .strong),
             value.range.lowerBound >= valuesUpTo || value.isQuoted
         else { return }
+        // The next parameter of a query has a name of its own.
+        if isParameter, !value.isQuoted, bytes[nameEnd] == UInt8(ascii: "="),
+            let next = bytes[value.range].firstIndex(of: UInt8(ascii: "&"))
+        {
+            guard next > value.range.lowerBound else { return }
+            value = .init(
+                range: value.range.lowerBound..<next, isQuoted: false, isAssigned: true)
+        }
         // The signature of a link opens it to everyone.
         let isSignature =
             isParameter && name.isSignature && value.range.count >= 20

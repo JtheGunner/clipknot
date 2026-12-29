@@ -72,6 +72,46 @@ struct SecretAddressKeys {
         return false
     }
 
+    /// The signature of a link, which opens it to everyone: `…&sign=<hex>`,
+    /// `…&sig=sha256%3A<hex>`. Its name says so, whatever a digest looks like elsewhere.
+    func signature(namedAt name: Int, end: Int) -> Range<Int>? {
+        guard name > 0, "?&;-_".utf8.contains(bytes[name - 1]), isWithin(name) else { return nil }
+        var start = end
+        while start < bytes.count, start - end < 12, ASCIISet.alphanumeric.contains(bytes[start]) {
+            start += 1
+        }
+        // The name of the algorithm in front of the digest.
+        if start < bytes.count, bytes[start] == UInt8(ascii: ":") {
+            start += 1
+        } else if start + 2 < bytes.count, bytes[start..<(start + 3)].elementsEqual("%3A".utf8) {
+            start += 3
+        } else {
+            start = end
+        }
+        var stop = start
+        while stop < bytes.count, stop - start <= 128, ASCIISet.hex.contains(bytes[stop]) {
+            stop += 1
+        }
+        if (32...128).contains(stop - start),
+            stop == bytes.count || !ASCIISet.url.contains(bytes[stop]),
+            SecretRandomness(bytes[start..<stop]).bits >= 80
+        {
+            return end..<stop
+        }
+        // Not only hex: the whole parameter, also where it starts with `-` or `_`.
+        stop = end
+        while stop < bytes.count, stop - end <= 1_024,
+            ASCIISet.url.contains(bytes[stop]) || "%~+/=".utf8.contains(bytes[stop])
+        {
+            stop += 1
+        }
+        let randomness = SecretRandomness(bytes[end..<stop])
+        guard stop - end >= 20, stop - end <= 1_024, randomness.bits >= 75,
+            randomness.isMixedCase, randomness.digits > 0, randomness.longestRepeat < 6
+        else { return nil }
+        return end..<stop
+    }
+
     // MARK: - Forms
 
     private enum Form {

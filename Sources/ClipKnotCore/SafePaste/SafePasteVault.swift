@@ -23,6 +23,8 @@ public struct SafePasteVault: Sendable, Codable, Equatable {
     public static let defaultLifetime: TimeInterval = 7 * 24 * 60 * 60
     public static let maximumEntries = 2_000
     static let maximumHosts = 5_000
+    /// What a placeholder can hold in its six digits.
+    static let maximumNumber = 1_000_000
 
     public private(set) var entries: [Entry] = []
     /// Hosts named in texts the user pasted. A link to any other host does not get a secret.
@@ -51,6 +53,11 @@ public struct SafePasteVault: Sendable, Codable, Equatable {
         entries = try container.decode([Entry].self, forKey: .entries)
         hosts = try container.decode(Set<String>.self, forKey: .hosts)
         counters = try container.decode([String: Int].self, forKey: .counters)
+        let numbers = Array(counters.values) + entries.map(\.placeholder.number)
+        guard numbers.allSatisfy((0..<Self.maximumNumber).contains) else {
+            throw DecodingError.dataCorrupted(
+                .init(codingPath: decoder.codingPath, debugDescription: "Number out of range"))
+        }
         reindex()
     }
 
@@ -58,10 +65,10 @@ public struct SafePasteVault: Sendable, Codable, Equatable {
         lhs.entries == rhs.entries && lhs.hosts == rhs.hosts && lhs.counters == rhs.counters
     }
 
-    /// The placeholder for a value: the one it already has, or a new one whose tag does not occur
-    /// in `text`.
+    /// The placeholder for a value: the one it already has, or a new one whose tag is none of
+    /// `tags`.
     mutating func placeholder(
-        for value: String, label: String, avoiding text: String, now: Date
+        for value: String, label: String, avoiding tags: Set<UInt64>, now: Date
     ) -> SafePastePlaceholder {
         if let known = byValue[Bytes(value)] {
             entries[known].lastUsed = now
@@ -70,7 +77,7 @@ public struct SafePasteVault: Sendable, Codable, Equatable {
         let number = (counters[label] ?? 0) + 1
         counters[label] = number
         var tag = SafePastePlaceholder.randomTag()
-        while byTag[tag] != nil || text.range(of: tag, options: .caseInsensitive) != nil {
+        while byTag[tag] != nil || tags.contains(SafePastePlaceholder.packed(tag)) {
             tag = SafePastePlaceholder.randomTag()
         }
         let placeholder = SafePastePlaceholder(label: label, number: number, tag: tag)
@@ -91,6 +98,20 @@ public struct SafePasteVault: Sendable, Codable, Equatable {
     /// offset. Finds a password on its own that nothing around it gives away.
     func knownValues(in text: [UInt8]) -> [(range: Range<Int>, label: String)] {
         guard !needles.isEmpty, text.count >= Self.needlePrefix else { return [] }
+        let plain = matches(in: text)
+        // The same value may be wrapped or coloured, or hold characters nobody sees.
+        let visible = SafePasteEncodings.visible(text)
+        guard visible.bytes.count < text.count else { return plain }
+        return plain
+            + matches(in: visible.bytes).map { match in
+                (
+                    visible.origins[match.range.lowerBound]..<visible.origins[
+                        match.range.upperBound - 1] + 1, match.label
+                )
+            }
+    }
+
+    private func matches(in text: [UInt8]) -> [(range: Range<Int>, label: String)] {
         var result: [(range: Range<Int>, label: String)] = []
         var window: UInt64 = 0
         for index in text.indices {
@@ -138,12 +159,14 @@ public struct SafePasteVault: Sendable, Codable, Equatable {
         limit: Int = maximumEntries
     ) {
         let kept = entries.filter { now.timeIntervalSince($0.lastUsed) <= lifetime }
-        let oldest =
-            kept.count > limit
-            ? kept.map(\.lastUsed).sorted()[kept.count - limit] : .distantPast
-        let remaining = kept.filter { $0.lastUsed >= oldest }.suffix(limit)
+        var remaining = kept
+        if kept.count > limit {
+            // Of those used at the same time, the ones added last stay.
+            let latest = kept.indices.sorted { (kept[$0].lastUsed, $0) > (kept[$1].lastUsed, $1) }
+            remaining = latest.prefix(limit).sorted().map { kept[$0] }
+        }
         guard remaining.count != entries.count else { return }
-        entries = Array(remaining)
+        entries = remaining
         if entries.isEmpty { hosts = [] }
         reindex()
     }

@@ -49,7 +49,8 @@ public struct SafePasteEngine: Sendable {
 
     private enum Piece {
         case text([UInt8])
-        case placeholder(String)
+        /// `isNew` when this call put it in place of a value.
+        case placeholder(String, isNew: Bool)
     }
 
     /// - Parameter trustsHosts: false for a text the user did not write, such as an answer: a host
@@ -58,45 +59,113 @@ public struct SafePasteEngine: Sendable {
         _ original: String, vault: inout SafePasteVault, now: Date = Date(),
         trustsHosts: Bool = true
     ) -> Protection {
+        let before = vault
+        guard let result = attempt(original, vault: &vault, now: now, trustsHosts: trustsHosts)
+        else {
+            vault = before
+            return Protection(text: "", placeholders: [], isBlocked: true)
+        }
+        return result
+    }
+
+    /// Nil when the text cannot be made safe, or could not be put back.
+    private func attempt(
+        _ original: String, vault: inout SafePasteVault, now: Date, trustsHosts: Bool
+    ) -> Protection? {
         var text = original
         text.makeContiguousUTF8()
         var pieces = Self.pieces(of: text, vault: vault)
+        let tags = SafePastePlaceholder.possibleTags(in: text)
         var isSettled = false
         for _ in 0..<Self.maximumRounds {
-            let next = replacing(in: pieces, of: text, vault: &vault, now: now)
-            guard let next else {
+            guard let next = replacing(in: pieces, avoiding: tags, vault: &vault, now: now) else {
                 isSettled = true
                 break
             }
             pieces = next
         }
-        let blocked = Protection(text: "", placeholders: [], isBlocked: true)
-        guard isSettled else { return blocked }
+        guard isSettled else { return nil }
 
         let result = Self.joined(pieces)
-        let occurrences = SafePastePlaceholder.occurrences(in: result) {
-            vault.entry(for: $0) != nil
-        }
-        var issued: [SafePastePlaceholder] = []
-        for occurrence in occurrences where vault.entry(for: occurrence.placeholder) != nil {
-            issued.append(occurrence.placeholder)
-            vault.note(glueOf: occurrence)
-        }
-        guard !issued.isEmpty else {
+        let read = SafePastePlaceholder.occurrences(in: result) { vault.entry(for: $0) != nil }
+            .filter { vault.entry(for: $0.placeholder) != nil }
+        // Every placeholder has to be read back exactly where it was put, or the text that leaves
+        // is not the one that was checked.
+        let placed = Self.places(of: pieces)
+        guard read.map(\.bytes) == placed.map(\.range) else { return nil }
+        guard !placed.isEmpty else {
             return .init(text: original, placeholders: [], isBlocked: false)
         }
-        if trustsHosts {
-            vault.note(hosts: SafePasteLinks.hosts(in: result))
-            // As the engine reads them: a value may reach over the host of its address.
-            vault.note(hosts: SafePasteLinks.addresses(in: result).map(\.host))
+        // More than the vault keeps could not be put back.
+        guard Set(read.map(\.placeholder)).count <= SafePasteVault.maximumEntries else {
+            return nil
         }
+        for occurrence in read { vault.note(glueOf: occurrence) }
+        if trustsHosts { Self.noteHosts(in: result, places: placed, vault: &vault) }
         // The way back is checked before anything leaves. A host that is not trusted would keep the
         // values out of its links there, which says nothing about the text.
         let back = restore(result, vault: vault, checksLinks: trustsHosts).text
         let expected = restore(text, vault: vault, checksLinks: trustsHosts).text
-        guard back.utf8.elementsEqual(expected.utf8)
-        else { return blocked }
-        return .init(text: result, placeholders: issued, isBlocked: false)
+        guard back.utf8.elementsEqual(expected.utf8) else { return nil }
+        return .init(text: result, placeholders: read.map(\.placeholder), isBlocked: false)
+    }
+
+    private struct Place {
+        let range: Range<Int>
+        let isNew: Bool
+    }
+
+    private static func places(of pieces: [Piece]) -> [Place] {
+        var offset = 0
+        var result: [Place] = []
+        for piece in pieces {
+            switch piece {
+            case .text(let part): offset += part.count
+            case .placeholder(let text, let isNew):
+                result.append(.init(range: offset..<offset + text.utf8.count, isNew: isNew))
+                offset += text.utf8.count
+            }
+        }
+        return result
+    }
+
+    /// How long a line may be for an address in it to belong to the secret in it.
+    private static let maximumLine = 1_000
+
+    /// Notes the hosts the user sends a secret to: the address that holds the value, or one on the
+    /// same line, as in a call with a header. An address that already held a placeholder is an
+    /// answer's, and quoting it must not vouch for it.
+    private static func noteHosts(
+        in text: String, places: [Place], vault: inout SafePasteVault
+    ) {
+        guard places.contains(where: \.isNew) else { return }
+        let bytes = Array(text.utf8)
+        var next = 0
+        for address in SafePasteLinks.addresses(in: text) {
+            while next < places.count, places[next].range.upperBound <= address.range.lowerBound {
+                next += 1
+            }
+            let inside = places[next...].prefix {
+                $0.range.lowerBound < address.range.upperBound
+            }
+            if !inside.isEmpty {
+                if inside.allSatisfy(\.isNew) { vault.note(hosts: [address.host]) }
+                continue
+            }
+            guard !address.isBareHost else { continue }
+            let isNear = [next > 0 ? places[next - 1] : nil, next < places.count ? places[next] : nil]
+                .contains { place in
+                    guard let place, place.isNew else { return false }
+                    let gap =
+                        place.range.upperBound <= address.range.lowerBound
+                        ? place.range.upperBound..<address.range.lowerBound
+                        : min(address.range.upperBound, place.range.lowerBound)..<place.range
+                            .lowerBound
+                    return gap.count <= maximumLine
+                        && !bytes[gap].contains { $0 == 0x0A || $0 == 0x0D }
+                }
+            if isNear { vault.note(hosts: [address.host]) }
+        }
     }
 
     /// The text, with the placeholders it already holds set apart.
@@ -107,7 +176,7 @@ public struct SafePasteEngine: Sendable {
         let known = SafePastePlaceholder.occurrences(in: text) { vault.entry(for: $0) != nil }
         for occurrence in known where vault.entry(for: occurrence.placeholder) != nil {
             pieces.append(.text(Array(text.utf8[cursor..<occurrence.range.lowerBound])))
-            pieces.append(.placeholder(String(text[occurrence.range])))
+            pieces.append(.placeholder(String(text[occurrence.range]), isNew: false))
             cursor = occurrence.range.upperBound
         }
         pieces.append(.text(Array(text.utf8[cursor...])))
@@ -116,7 +185,7 @@ public struct SafePasteEngine: Sendable {
 
     /// One reading of the text; nil when it holds nothing to replace any more.
     private func replacing(
-        in pieces: [Piece], of original: String, vault: inout SafePasteVault, now: Date
+        in pieces: [Piece], avoiding tags: Set<UInt64>, vault: inout SafePasteVault, now: Date
     ) -> [Piece]? {
         let bytes = pieces.reduce(into: [UInt8]()) { result, piece in
             switch piece {
@@ -133,11 +202,8 @@ public struct SafePasteEngine: Sendable {
                 label: finding.label
             )
         }
-        // A known value inside a longer finding belongs to that; the rest is added.
-        let known = vault.knownValues(in: bytes).filter { candidate in
-            !findings.contains { $0.range.overlaps(candidate.range) }
-        }
-        findings = (findings + known).sorted { $0.range.lowerBound < $1.range.lowerBound }
+        // A known value is replaced as a whole, also where a rule sees only a part of it.
+        findings = Self.united(findings + vault.knownValues(in: bytes).map { ($0.range, $0.label) })
 
         var result: [Piece] = []
         var changed = false
@@ -163,8 +229,8 @@ public struct SafePasteEngine: Sendable {
                 result.append(.text(Array(bytes[cursor..<range.lowerBound])))
                 let placeholder = vault.placeholder(
                     for: String(decoding: value, as: UTF8.self), label: findings[next - 1].label,
-                    avoiding: original, now: now)
-                result.append(.placeholder(placeholder.text))
+                    avoiding: tags, now: now)
+                result.append(.placeholder(placeholder.text, isNew: true))
                 cursor = range.upperBound
                 changed = true
             }
@@ -172,6 +238,25 @@ public struct SafePasteEngine: Sendable {
             offset = end
         }
         return changed ? result : nil
+    }
+
+    private typealias ByteFinding = (range: Range<Int>, label: String)
+
+    /// Findings that overlap become one, under the label of one that covers it all.
+    private static func united(_ findings: [ByteFinding]) -> [ByteFinding] {
+        var result: [ByteFinding] = []
+        for finding in findings.sorted(by: { $0.range.lowerBound < $1.range.lowerBound }) {
+            guard let last = result.last, finding.range.lowerBound < last.range.upperBound else {
+                result.append(finding)
+                continue
+            }
+            let union =
+                last.range.lowerBound..<max(last.range.upperBound, finding.range.upperBound)
+            let label =
+                last.range == union ? last.label : finding.range == union ? finding.label : "SECRET"
+            result[result.count - 1] = (union, label)
+        }
+        return result
     }
 
     /// What is left of a finding next to a placeholder counts when it holds a letter or digit.
@@ -188,7 +273,7 @@ public struct SafePasteEngine: Sendable {
             decoding: pieces.reduce(into: [UInt8]()) { result, piece in
                 switch piece {
                 case .text(let part): result += part
-                case .placeholder(let text): result += Array(text.utf8)
+                case .placeholder(let text, _): result += Array(text.utf8)
                 }
             }, as: UTF8.self)
     }
@@ -210,6 +295,7 @@ public struct SafePasteEngine: Sendable {
             return .init(text: text, restored: 0, unresolved: [], withheld: [])
         }
         let addresses = checksLinks ? SafePasteLinks.addresses(in: text) : []
+        var firstAddress = 0
         let scalars = text.unicodeScalars
         var result = String.UnicodeScalarView()
         var cursor = text.startIndex
@@ -223,11 +309,18 @@ public struct SafePasteEngine: Sendable {
                 unresolved.append(String(text[occurrence.range]))
                 continue
             }
-            let isRefused = addresses.contains {
-                $0.range.overlaps(occurrence.range)
-                    && !SafePasteLinks.mayReceive(
-                        occurrence.placeholder.label, host: $0.host, knownHosts: vault.hosts)
+            while firstAddress < addresses.count,
+                addresses[firstAddress].range.upperBound <= occurrence.bytes.lowerBound
+            {
+                firstAddress += 1
             }
+            let isRefused = addresses[firstAddress...]
+                .prefix { $0.range.lowerBound < occurrence.bytes.upperBound }
+                .contains {
+                    !SafePasteLinks.mayReceive(
+                        occurrence.placeholder.label, at: occurrence.bytes.lowerBound, in: $0,
+                        knownHosts: vault.hosts)
+                }
             if isRefused {
                 withheld.append(String(text[occurrence.range]))
                 continue

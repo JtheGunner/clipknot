@@ -41,6 +41,12 @@ extension SecretSurroundings {
         guard isAssigned else { return [] }
         var from = end
         while from > 0, end - from < 48, ASCIISet.url.contains(bytes[from - 1]) { from -= 1 }
+        // `accessToken.28=`
+        if from < end, bytes[from..<end].allSatisfy(ASCIISet.decimal.contains) {
+            while from > 0, end - from < 48, ASCIISet.dotted.contains(bytes[from - 1]) {
+                from -= 1
+            }
+        }
         return bytes[from..<end].filter { $0 != 0x5F && $0 != 0x2D }.map {
             (0x41...0x5A).contains($0) ? $0 | 0x20 : $0
         }

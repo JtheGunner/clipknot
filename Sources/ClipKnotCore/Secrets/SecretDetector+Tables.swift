@@ -26,7 +26,10 @@ extension SecretDetector {
                 if match.kind == .keyValueSecret, isWord(bytes) { named[value] = 0 }
                 if isRun, isNamedColumn(name) { columns[name, default: []].insert(value) }
                 if match.kind == .keyValueSecret { uses[value, default: 0] += 1 }
-                return (match: match, name: name, isNumbered: isNumbered)
+                return (
+                    match: match, name: name, isNumbered: isNumbered,
+                    isPlain: isNumbered && SecretNumberedNames.endsWithNumber(bytes)
+                )
             }
             let isSource = document.isCode || document.isManual
             if findings.contains(where: \.isNumbered) { numbered = SecretNumberedNames(bytes) }
@@ -34,7 +37,8 @@ extension SecretDetector {
             return findings.filter { finding in
                 let value = text[finding.match.range]
                 if finding.isNumbered, let numbered,
-                    isSource && numbered.isList || numbered.isList(behind: finding.name)
+                    isSource && numbered.isList && finding.isPlain
+                        || numbered.isList(behind: finding.name)
                 {
                     return false
                 }

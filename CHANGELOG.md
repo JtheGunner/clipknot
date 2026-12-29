@@ -17,7 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- Exporting all data asks first when notes or templates hold a detected secret, for the backup, JSON and CSV. Before, these texts went into the file without a word, although the app said that secrets are never exported. They are still exported if you confirm, so a restored backup is complete; secrets from the clipboard history and from snippets stay left out.
+- Exporting all data asks first when notes, templates or the names or shortcuts of pasteboards hold a detected secret, for the backup, JSON and CSV. Before, these texts went into the file without a word, although the app said that secrets are never exported. They are still exported if you confirm, so a restored backup is complete; secrets from the clipboard history and from snippets stay left out.
 
 ## [0.6.0] - 2026-12-29
 

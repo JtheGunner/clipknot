@@ -30,7 +30,7 @@ struct DataTransferSections: View {
                 Text(
                     String(
                         localized:
-                            "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets from the clipboard and snippets are left out. If notes or templates contain secrets, ClipKnot asks first."
+                            "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets from the clipboard and snippets are left out. If notes, templates or pasteboards contain secrets, ClipKnot asks first."
                     )
                 )
             }

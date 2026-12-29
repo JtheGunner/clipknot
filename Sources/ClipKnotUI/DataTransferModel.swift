@@ -44,8 +44,8 @@ public final class DataTransferModel {
         self.retention = retention
     }
 
-    /// Exports all data in `variant` into `directory`. If notes or templates hold a secret, nothing
-    /// is written until `confirmSecretsExport()`.
+    /// Exports all data in `variant` into `directory`. If notes, templates or pasteboards hold a
+    /// secret, nothing is written until `confirmSecretsExport()`.
     public func export(_ variant: ExportVariant, to directory: URL) {
         guard !isWorking else { return }
         begin(String(localized: "Exporting …"))
@@ -84,7 +84,8 @@ public final class DataTransferModel {
         guard prepared.containsSecrets else { return await write(prepared, to: directory) }
         pendingExport = (prepared, directory)
         exportPrompt = ExportSecretsPrompt(
-            notes: prepared.notesWithSecrets, templates: prepared.templatesWithSecrets)
+            notes: prepared.notesWithSecrets, templates: prepared.templatesWithSecrets,
+            pasteboards: prepared.pasteboardsWithSecrets)
         note = String(localized: "The export is waiting for your confirmation.")
     }
 

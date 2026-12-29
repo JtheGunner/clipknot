@@ -123,10 +123,13 @@ import Testing
         let folder = try sharedFolder(in: temp)
         let target = folder.appendingPathComponent("export")
 
+        var staging: URL?
         #expect(throws: Stop.self) {
             try PrivateFiles.writeFolder(to: target) { partial in
                 #expect(try mode(partial) == 0o700)
-                #expect(partial.lastPathComponent.hasPrefix("."))
+                #expect(try mode(partial.deletingLastPathComponent()) == 0o700)
+                #expect(try names(in: folder).isEmpty)
+                staging = partial.deletingLastPathComponent()
                 try PrivateFiles.create(
                     Data("half".utf8), at: partial.appendingPathComponent("a.csv"))
                 #expect(!FileManager.default.fileExists(atPath: target.path))
@@ -135,6 +138,7 @@ import Testing
         }
 
         #expect(try names(in: folder).isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: try #require(staging).path))
     }
 
     /// The access list is gone before the first file is created: a file that inherited it could be

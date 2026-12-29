@@ -181,6 +181,9 @@ private struct QuotePairs {
         var end: Int
         /// The last place of each straight quote in the content.
         var straightQuotes: [UInt8: Int] = [:]
+        /// Whether the closing quote stands where a value starts. Kept here, as it is asked for
+        /// every opening quote and may have a long blank in front.
+        var closingOpensValue = false
     }
 
     init(bytes: UnsafeBufferPointer<UInt8>) { self.bytes = bytes }
@@ -240,7 +243,7 @@ private struct QuotePairs {
         let free = usable.first { (search.straightQuotes[$0] ?? 0) < start }
         guard free != nil || isValue(at: index) else {
             // The pairs in its content are read instead.
-            if !isValue(at: closing.lowerBound) { skippedClosings.insert(closing.lowerBound) }
+            if !search.closingOpensValue { skippedClosings.insert(closing.lowerBound) }
             return start
         }
         pairs.append(
@@ -268,6 +271,9 @@ private struct QuotePairs {
             let next = search.end + Self.length(of: other)
             if closers.contains(other), !Self.isSingle(other) || !isWord(at: next) {
                 search.closing = search.end..<next
+                search.closingOpensValue =
+                    followsAssignment(search.end) || followsGluedOption(search.end)
+                    || (isBlank(search.end - 1) && isValue(at: search.end))
                 break
             }
             search.end = next

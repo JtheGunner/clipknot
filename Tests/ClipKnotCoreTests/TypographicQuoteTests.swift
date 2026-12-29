@@ -79,6 +79,11 @@ import Testing
             "say „\"it's\" DB_PASSWORD=”<VALUE>” ls"
         ),
         ("say ”\"it's\" mysql -p”Fake0 pass phrase” ls", "say ”\"it's\" mysql -p”<VALUE>” ls"),
+        // One that ends a word opens nothing.
+        (
+            "say ”\"it's\" --name” DB_PASSWORD=”Fake0 pass phrase” ls",
+            "say ”\"it's\" --name” DB_PASSWORD=”<VALUE>” ls"
+        ),
         // A single quote glued to a short option is no apostrophe.
         ("mysql -p‘Fake0 pass phrase’ db", "mysql -p‘<VALUE>’ db"),
         ("mysql -p’Fake0 pass phrase’ db", "mysql -p’<VALUE>’ db"),
@@ -178,6 +183,21 @@ import Testing
             }.min() ?? 0
         }
         #expect(seconds(80_000) < seconds(20_000) * 10 + 0.01)
+    }
+
+    /// Many opening quotes share one closing quote far behind them.
+    @Test func manyQuotesBeforeALongBlankStayLinear() {
+        func seconds(_ count: Int) -> Double {
+            let text =
+                String(repeating: "“", count: count) + "\"'" + String(repeating: " ", count: count)
+                + "”"
+            return (0..<3).map { _ in
+                let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+                _ = StraightenedText(text)
+                return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e9
+            }.min() ?? 0
+        }
+        #expect(seconds(20_000) < seconds(5_000) * 10 + 0.01)
     }
 
     private func found(in text: String) -> [String] {

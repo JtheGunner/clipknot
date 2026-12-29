@@ -296,6 +296,8 @@ well. Not read as quotes are
   are read,
 - a quote without a partner on its line, except one right behind `=` or `:`, whose value ends with
   the line,
+- the pairs behind a pair that was left out for that reason, when its closing mark can open one too
+  and stands behind an option: `”"it's" -n” DB_PASSWORD=”…”`,
 - a pair of the same opening marks, such as `“…“`, unless it stands behind `=` or `:`.
 
 ## Variables in single quotes

@@ -202,6 +202,83 @@ import Testing
         #expect(report.skipped == 1)
     }
 
+    /// Where the source of a copy holds a secret.
+    enum SecretPlace: CaseIterable {
+        case title, url
+    }
+
+    private static let sourceSecret = "gh" + "p_" + "aB3dE5fG7hJ9kL1mN2pQ4rS6tU8vW0xYzAB"
+
+    /// A backup with a text and an image entry whose copies carry the secret at `place`.
+    private func backup(withSecretIn place: SecretPlace) -> ExportDocument {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let copy = ExportDocument.Copy(
+            copiedAt: date, appBundleID: "a.b", appName: "Browser",
+            windowTitle: place == .title ? "Token \(Self.sourceSecret)" : "Harmless title",
+            url: place == .url
+                ? "https://example.com/?token=\(Self.sourceSecret)" : "https://example.com/page")
+        let image = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] + [7, 7, 7, 7])
+        return ExportDocument(
+            exportedAt: date, withheldSecrets: 0,
+            clipboard: [
+                ExportDocument.Entry(
+                    hash: ContentHashing.exactHash("a normal text"), text: "a normal text",
+                    kind: "text", pinned: false, starred: false, copies: [copy]),
+                ExportDocument.Entry(
+                    hash: ContentHashing.imageHash(image), text: "Image", kind: "image",
+                    pinned: false, starred: false, copies: [copy], imageData: image),
+            ], snippets: [], notes: [], pasteboards: [], templates: [])
+    }
+
+    private func storedSources(in database: Database) throws -> [CopyContext] {
+        try database.read {
+            try $0.query(
+                "SELECT app_bundle_id, app_name, window_title, url FROM copy_events ORDER BY id"
+            ) {
+                CopyContext(
+                    appBundleID: $0.optionalText(0), appName: $0.optionalText(1),
+                    windowTitle: $0.optionalText(2), url: $0.optionalText(3))
+            }
+        }
+    }
+
+    @Test(arguments: SecretPlace.allCases)
+    func aSecretInTheSourceOfACopyIsDroppedOnImport(_ place: SecretPlace) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let document = backup(withSecretIn: place)
+
+        let report = try BackupImporter(database: fixture.database).run(document)
+
+        #expect(report.clipboardEntries == 2)
+        #expect(report.skipped == 0)
+        let expected = CopyContext(
+            appBundleID: "a.b", appName: "Browser",
+            windowTitle: place == .title ? nil : "Harmless title",
+            url: place == .url ? nil : "https://example.com/page")
+        #expect(try storedSources(in: fixture.database) == [expected, expected])
+
+        let second = try BackupImporter(database: fixture.database).run(document)
+        #expect(second.total == 0)
+        #expect(try storedSources(in: fixture.database).count == 2)
+    }
+
+    @Test(arguments: SecretPlace.allCases)
+    func aSourceDeclaredNotASecretIsImported(_ place: SecretPlace) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let document = backup(withSecretIn: place)
+        let copy = try #require(document.clipboard.first?.copies.first)
+        let excepted = place == .title ? copy.windowTitle : copy.url
+
+        _ = try BackupImporter(database: fixture.database, isException: { $0 == excepted })
+            .run(document)
+
+        let sources = try storedSources(in: fixture.database)
+        #expect(sources.map(\.windowTitle) == [copy.windowTitle, copy.windowTitle])
+        #expect(sources.map(\.url) == [copy.url, copy.url])
+    }
+
     @Test func deletedEntriesAreNotExported() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }

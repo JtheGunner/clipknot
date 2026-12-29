@@ -35,7 +35,8 @@ public struct BackupImportReport: Sendable, Equatable {
 /// entry and shows the entry again if it was deleted, and a manual variant in the file makes the
 /// stored snippet a manual one. An abbreviation is only given to a snippet or template this import
 /// created; one that collides is dropped and counted in the report. A text the detector flags is
-/// skipped, whatever the file says, so an edited file cannot bring a secret in as plain text.
+/// skipped, whatever the file says, so an edited file cannot bring a secret in as plain text. A
+/// clipboard copy whose window title or address is flagged is imported without that value.
 /// Clipboard entries are identified by the hash computed from their content, not by the one in the
 /// file, which older backups made from the exact bytes. Snippet variants the import creates take
 /// their copy count and last copy from the file.
@@ -59,6 +60,11 @@ public struct BackupImporter: Sendable {
 
     private func isSecret(_ text: String) -> Bool {
         detector.containsSecret(in: text) && !isException(text)
+    }
+
+    /// Nil for a window title or an address that holds a secret, as when it is captured.
+    private func withoutSecret(_ source: String?) -> String? {
+        source.flatMap { isSecret($0) ? nil : $0 }
     }
 
     /// Reads and decodes a backup file.
@@ -190,7 +196,7 @@ public struct BackupImporter: Sendable {
             for copy in entry.copies where !(try isStored(hash: hash, at: copy.copiedAt)) {
                 let context = CopyContext(
                     appBundleID: copy.appBundleID, appName: copy.appName,
-                    windowTitle: copy.windowTitle, url: copy.url)
+                    windowTitle: withoutSecret(copy.windowTitle), url: withoutSecret(copy.url))
                 switch content {
                 case .image(let image):
                     try store.recordImage(image, copiedAt: copy.copiedAt, context: context)

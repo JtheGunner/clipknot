@@ -2,7 +2,7 @@
 /// enough to count, they replaced it together with its opening quote and kept the rest:
 /// `DB_PASSWORD=“Correct7horse battery staple”` became `DB_PASSWORD=<VALUE> battery staple”`.
 ///
-/// What tells such a rest is its closing quote, which nothing on the line opens.
+/// What tells such a rest is its closing quote, which nothing in front of it opens.
 struct SwallowedQuoteRemainder {
     private typealias Scalar = Unicode.Scalar
 
@@ -33,8 +33,9 @@ struct SwallowedQuoteRemainder {
         var copied = scalars.startIndex
         /// The end of the last placeholder that a rest may follow.
         var placeholderEnd: String.Index?
-        /// The quotes that are open on this line.
-        var open: [Scalar] = []
+        /// How many quotes of each kind are open. They stay open over a line break, as in a script
+        /// behind `bash -c`: what closes one of them is no rest.
+        var open: [Scalar: Int] = [:]
         var previous: Scalar?
         var index = scalars.startIndex
         while index < scalars.endIndex {
@@ -42,7 +43,6 @@ struct SwallowedQuoteRemainder {
             let next = scalars.index(after: index)
             if scalar == "\n" || scalar == "\r" {
                 placeholderEnd = nil
-                open = []
             } else if scalar == "<", let end = self.placeholderEnd(at: index, in: scalars) {
                 // One that stands alone is a part of the rest behind the one before.
                 let isPartOfRest = placeholderEnd != nil && previous == " "
@@ -57,17 +57,21 @@ struct SwallowedQuoteRemainder {
                 let following = next < scalars.endIndex ? scalars[next] : nil
                 let isGlued = following?.properties.isAlphabetic == true
                 if Self.opens(scalar, behind: previous, before: following) {
-                    open.append(scalar)
+                    open[scalar, default: 0] += 1
                     placeholderEnd = nil
                 } else if isGlued, "’‘‚›‹".unicodeScalars.contains(scalar) {
                     // An apostrophe.
-                } else if let opener = open.last, Self.openers[scalar]?.contains(opener) == true {
-                    open.removeLast()
+                } else if let opener = Self.openers[scalar]?.first(where: {
+                    open[$0, default: 0] > 0
+                }) {
+                    open[opener, default: 0] -= 1
                     placeholderEnd = nil
                 } else if isGlued, "“„«".unicodeScalars.contains(scalar) {
-                    open.append(scalar)
+                    open[scalar, default: 0] += 1
                     placeholderEnd = nil
-                } else if let end = placeholderEnd, open.isEmpty, Self.openers[scalar] != nil {
+                } else if scalar == "’", previous == "s" || previous == "S" {
+                    // More likely `the users’ login` than a rest, and what is removed is lost.
+                } else if let end = placeholderEnd, Self.openers[scalar] != nil {
                     result.append(contentsOf: scalars[copied..<end])
                     copied = Self.wordEnd(from: next, in: scalars)
                     placeholderEnd = nil

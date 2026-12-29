@@ -115,7 +115,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 3-5	2504fb63c0	auto	high	sandbox	once	any	Snippets that differ in values merge	Copy the example commands; compare rows, counts and search; remove and copy again; start with a database of an older version.	
 3-6	42f9370ab7	auto	high	sandbox	lang	any	Adopt snippets	Cancel, then run twice; compare the report with the data; removed snippets and secrets stay out.	
 3-7	8289389a53	auto	high	sandbox	once	any	Password placeholder in a snippet	Type the example with key events; the quotes stay straight and no part of the value is in the list, the detail, the search or the clipboard.	
-3-8	87a1c02aca	auto	high	sandbox	lang	any	Clean up password remnants	Run without and with a prepared remnant; compare question, number and stored text.	
+3-8	c36d5b8983	auto	high	sandbox	lang	any	Clean up password remnants	Run without and with a prepared remnant; compare question, number and stored text.	
 3-9	86928f03e9	auto	high	sandbox	once	any	Ignore an app	Ignore TextEdit, copy there, remove it, copy again; compare the entries.	
 3-10	c471081a0c	auto	high	sandbox	lang	any	Content rules	Add a valid and an invalid pattern, copy matching texts, remove the rule.	
 3-11	c8500802ba	auto	high	sandbox	once	any	Trim whitespace	Copy the examples in both modes; compare stored text, count and the switch after a restart.	

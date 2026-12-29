@@ -302,8 +302,10 @@ well. Not read as quotes are
 
 Earlier versions took the opening mark for a letter. When the first word was long enough, they
 replaced only that word and kept the rest: `DB_PASSWORD=<VALUE> battery staple”`. "Clean up password
-remnants …" and the import of a backup remove the text between a placeholder and a closing mark that
-nothing on the line opens.
+remnants …" and the import of a backup remove the text between a placeholder and a closing mark on
+the same line that nothing in front of it opens. Such a mark can also be a stray one in ordinary
+text; the text between is removed then too and cannot be restored. A `’` behind an `s` is taken for
+an apostrophe (`the users’ login`), so a rest that ends that way stays.
 
 ## Variables in single quotes
 

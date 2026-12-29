@@ -91,6 +91,8 @@ import Testing
         ("A=<VALUE> B=<TOKEN> pass phrase» db", "A=<VALUE> B=<TOKEN> db"),
         ("DB_PASSWORD=<VALUE> pass phrase” echo “x y”", "DB_PASSWORD=<VALUE> echo “x y”"),
         ("echo “a b”; DB_PASSWORD=<VALUE> pass phrase” ls", "echo “a b”; DB_PASSWORD=<VALUE> ls"),
+        ("echo “a\nb”\nDB_PASSWORD=<VALUE> pass phrase” ls", "echo “a\nb”\nDB_PASSWORD=<VALUE> ls"),
+        ("bash -c “DB_PASSWORD=<VALUE> pass phrase’ ls”", "bash -c “DB_PASSWORD=<VALUE> ls”"),
         // Another placeholder in the rest.
         ("DB_PASSWORD=<VALUE> battery <TOKEN>” ls", "DB_PASSWORD=<VALUE> ls"),
         ("DB_PASSWORD=<VALUE> battery <TOKEN> staple” ls", "DB_PASSWORD=<VALUE> ls"),
@@ -116,6 +118,11 @@ import Testing
         "DB_PASSWORD=<VALUE>\necho staple”", "DB_PASSWORD=“<VALUE>” ./run.sh", "echo staple”",
         "DB_PASSWORD=<VALUE> echo x=“y z”",
         "DB_PASSWORD=<VALUE> echo “ y z”", "DB_PASSWORD=<VALUE> echo a“b c”",
+        // Opened on an earlier line.
+        "bash -c “export A=1\nDB_PASSWORD=<VALUE> ./run.sh”",
+        "x „a\n\nDB_PASSWORD=<VALUE> ./run.sh“ y",
+        // An apostrophe at the end of a word.
+        "password=<VALUE> before the users’ login",
         "DB_PASSWORD=<VALUE> echo x=“ y”", "DB_PASSWORD=<VALUE> echo „a“b",
         "DB_PASSWORD=<VALUE> echo ”y z”",
     ])

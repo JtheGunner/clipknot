@@ -1,0 +1,115 @@
+import Testing
+
+@testable import ClipKnotCore
+
+/// Values are assembled at runtime so no secret-shaped literal sits in the repository.
+private func random(_ count: Int, seed: UInt32) -> String {
+    let characters = Array("aB3dE5fG7hJ9kL1mN2pQ4rS6tU8vW0xYzCiDoHwKyRq")
+    var state = seed
+    return String(
+        (0..<count).map { _ in
+            state = state &* 1_664_525 &+ 1_013_904_223
+            return characters[Int(state >> 16) % characters.count]
+        })
+}
+
+private let function = """
+    func parse(_ input: String) -> Bool {
+        let parts = input.split(separator: ",")
+        if parts.isEmpty { return false }
+        return check(parts)
+    }
+
+
+    """
+
+/// The file of a library with `lines` in the middle, long enough to be judged as one.
+private func source(with lines: [String]) -> String {
+    String(repeating: function, count: 8) + lines.joined(separator: "\n") + "\n\n"
+        + String(repeating: function, count: 8)
+}
+
+/// What stands in front of a random token and names something else than the token.
+private let fronts = [
+    "<meta charset='utf-8'><p>", "Content-Type: text/html; charset=utf-8 ",
+    "<img src=\"icon.svg\"> <b>", "see commit fix login, then use ", "| uuid | abc | ",
+    "the public address is wrong, try ", "{\"font\": \"Arial\", \"value\": \"",
+]
+
+/// Lines that hold nothing secret in a text of any length.
+private let harmless = [
+    "\"sum\": \"" + random(43, seed: 5) + "=\"",
+    "\"clientToken\": \"" + random(32, seed: 6) + "\"",
+    "tls.crt: LS0tLS1CRUdJTiBDRVJU" + "SUZJQ0FURS0tLS0t" + random(80, seed: 7),
+    "api_token: '@CF_WORKERS_API_TOKEN'",
+    "key set(ContentEncryptionKey, token=jwa.A128CBC_HS256)",
+    "\"tokenHint\": \"\u{63D2}\u{5165}\u{5206}\u{949F}\u{FF0C}00 ~ 59\"",
+    "\"token\": \"k4.pid." + random(44, seed: 8) + "\"",
+    "\"token\": \"0x" + String(repeating: "A0b8", count: 10) + "\"",
+    "credentials: settings.age.secrets.cache.path",
+    "d: \"M4 10h12v2H4zm0-4h12v2H4zm0-9v3H9v1h1v6H5v-6h1v-1H5V9c0-2.21 8h8v2H4z\"",
+]
+
+struct SecretDetectorTableTests {
+    private let detector = SecretDetector()
+
+    @Test(arguments: fronts)
+    func wordsInFrontDoNotHideAToken(front: String) {
+        for count in [32, 40, 48, 64] {
+            let found = (1...40 as ClosedRange<UInt32>).filter { seed in
+                let key = random(count, seed: seed) + "7"
+                let text = front + key + (front.hasSuffix("\"") ? "\"}" : "")
+                return detector.detect(in: text).contains { text[$0.range].contains(key) }
+            }
+            // One in a hundred random values looks too even.
+            #expect(found.count >= 38)
+        }
+    }
+
+    @Test(arguments: harmless)
+    func leavesOutWhatIsPublic(line: String) {
+        #expect(detector.detect(in: line).isEmpty)
+    }
+
+    @Test func leavesOutManyValuesUnderOneName() {
+        let lines = (1...6).map { "    \"vector\": \"k4.wrap." + random(48, seed: $0) + "\"," }
+        #expect(detector.detect(in: source(with: lines)).isEmpty)
+    }
+
+    @Test(arguments: ["api_key", "db_pass", "token"])
+    func keepsManyValuesUnderTheNameOfACredential(name: String) {
+        let lines = (1...6).map { "    \"\(name)\": \"" + random(48, seed: $0) + "\"," }
+        #expect(detector.detect(in: source(with: lines)).count == 6)
+    }
+
+    @Test func keepsTheKeyWithinATable() {
+        let key = random(40, seed: 90)
+        let lines =
+            (1...6).map { "    \"vector\": \"k4.wrap." + random(48, seed: $0) + "\"," }
+            + ["    api_key: \"\(key)\""]
+        let text = source(with: lines)
+        #expect(detector.detect(in: text).map { String(text[$0.range]) } == [key])
+    }
+
+    @Test func leavesOutAListOfNumberedNames() {
+        let lines = (1...12).map { "    token: \"holder\($0)\"," }
+        #expect(detector.detect(in: source(with: lines)).isEmpty)
+    }
+
+    @Test func keepsAKeyThatANoteRepeats() {
+        let key = random(40, seed: 91)
+        let text = (1...4).map { "key \($0): \(key) ok\n" }.joined()
+        #expect(detector.detect(in: text).count == 4)
+    }
+
+    @Test(arguments: ["let x = \"", "x = \"", "var n=\""])
+    func aVariableOfOneLetterIsNoPartOfAPublicKey(front: String) {
+        #expect(!detector.detect(in: front + random(40, seed: 93) + "\"").isEmpty)
+    }
+
+    @Test func leavesOutARunThatAFileRepeats() {
+        let id = random(40, seed: 92)
+        let lines = (1...4).map { "    open(\"\(id)\", \($0))" }
+        #expect(detector.detect(in: source(with: lines)).isEmpty)
+    }
+}

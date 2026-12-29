@@ -9,16 +9,19 @@ extension SecretSurroundings {
             return true
         }
         if value.starts(with: Self.certificate) || isNameOfVariable(value) { return true }
-        if isSettingOfAnother(value) || isPublicForm(value) || isPath(range)
+        if isSettingOfAnother(value) || isPublicForm(range) || isPath(range)
             || isBehindHost(range) || isOption(value)
         {
             return true
         }
         if isUnfinished(value) || isDrawing(value) || isNumberedType(value) { return true }
-        if Self.isPasswordHash(value) || isTemplate(value) { return true }
+        if Self.isPasswordHash(value) || isPlaceToFill(value) { return true }
         let name = plainName(before: range.lowerBound)
         if Self.identifiers.contains(name) { return true }
-        guard !name.isEmpty, document.isLong || document.isCode else { return false }
+        guard document.isLong || document.isCode else { return false }
+        // In a short text it may be a password that begins with a variable.
+        if isTemplate(value) { return true }
+        guard !name.isEmpty else { return false }
         if Self.isUUID(value), Self.keysOfRecords.contains(name) { return true }
         return Self.endings.contains { name.count > $0.count && name.suffix($0.count) == $0[...] }
             && !Self.holds(any: Self.secretWords, in: name)
@@ -198,7 +201,21 @@ extension SecretSurroundings {
 
     /// `k4.pid.…` and `v4.public.…` of PASETO: an identifier, a public key or signed text. The
     /// address of an account or contract, `0x` and 20 bytes, is known to everyone as well.
-    private func isPublicForm(_ value: Value) -> Bool {
+    private func isPublicForm(_ range: Range<Int>) -> Bool {
+        let value = bytes[range]
+        // The run may begin behind the last dot.
+        let front = bytes[max(0, range.lowerBound - 10)..<range.lowerBound]
+        if Self.publicForms.contains(where: { form in
+            guard front.count >= form.count + 3, front.suffix(form.count).elementsEqual(form) else {
+                return false
+            }
+            let mark = front.dropLast(form.count).suffix(3)
+            return "kv".utf8.contains(mark[mark.startIndex])
+                && ASCIISet.decimal.contains(mark[mark.startIndex + 1])
+                && mark.last == UInt8(ascii: ".")
+        }) {
+            return true
+        }
         if value.count == 42, value.starts(with: "0x".utf8) {
             return value.dropFirst(2).allSatisfy(ASCIISet.hex.contains)
         }
@@ -282,8 +299,8 @@ extension SecretSurroundings {
             && SecretRandomness(value.prefix(name.count - 1)).wordShare >= 0.65
     }
 
-    /// `@ROOT_PASSWORD@`, `client-credential-${id}`, `<~/.config/credentials.json`.
-    private func isTemplate(_ value: Value) -> Bool {
+    /// `@ROOT_PASSWORD@`, `<~/.config/credentials.json`.
+    private func isPlaceToFill(_ value: Value) -> Bool {
         guard let first = value.first, let last = value.last else { return false }
         if first == UInt8(ascii: "@"), last == first, value.count > 4 {
             return value.dropFirst().dropLast().allSatisfy {
@@ -293,6 +310,11 @@ extension SecretSurroundings {
         if value.starts(with: "<~/".utf8) { return true }
         // `sp=0x%016llx`
         if Self.holds(value, [Array("0x%".utf8)]) { return true }
+        return false
+    }
+
+    /// `client-credential-${id}`
+    private func isTemplate(_ value: Value) -> Bool {
         let marks = ["${", "$("].map { Array($0.utf8) }
         guard
             let open = value.indices.first(where: { index in

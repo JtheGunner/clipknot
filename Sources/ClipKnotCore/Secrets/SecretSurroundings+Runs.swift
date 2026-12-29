@@ -329,7 +329,11 @@ extension SecretSurroundings {
             }
             // `&signature=` opens the link it belongs to.
             let isParameter = start > 0 && "?&".utf8.contains(bytes[start - 1])
-            if !isParameter,
+            // `"x": "…"` is part of a public key, `let x = "…"` any value.
+            let isVariable =
+                name.count == 1 && !bytes[end..<range.lowerBound].contains(UInt8(ascii: ":"))
+                && !bytes[end..<range.lowerBound].contains(UInt8(ascii: ">"))
+            if !isParameter, !isVariable,
                 Self.publicNames.contains(name) || name.suffix(9) == Array("signature".utf8)
             {
                 return true

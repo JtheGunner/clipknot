@@ -258,9 +258,11 @@ public struct SecretDetector: Sendable {
             result = Self.merge(
                 result, adding: credentials(randomTokens(scan, in: text, bytes: bytes)))
         }
+        let matches = result.compactMap(\.match)
+        // Someone may paste a key several times into a note.
+        guard let document, document.isLong else { return matches }
         return Self.withoutTables(
-            Self.withoutRepeated(result.compactMap(\.match), in: text), in: text,
-            document: document)
+            Self.withoutRepeated(matches, in: text), in: text, document: document)
     }
 
     /// Drops random runs that stand in the text again and again. A key stands in one place, or in

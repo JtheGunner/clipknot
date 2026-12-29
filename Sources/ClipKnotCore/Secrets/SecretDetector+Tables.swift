@@ -3,9 +3,9 @@ extension SecretDetector {
     /// Drops findings that belong to a table: test vectors, a list of made-up names, a value that
     /// every example of a file repeats. Only files are judged, never a short text.
     static func withoutTables(
-        _ matches: [SecretMatch], in text: String, document: SecretDocument?
+        _ matches: [SecretMatch], in text: String, document: SecretDocument
     ) -> [SecretMatch] {
-        guard matches.count >= rows, let document, document.isLong else { return matches }
+        guard matches.count >= rows, document.isLong else { return matches }
         return text.utf8.withContiguousStorageIfAvailable { bytes in
             var columns: [[UInt8]: Set<Substring>] = [:]
             var uses: [Substring: Int] = [:]

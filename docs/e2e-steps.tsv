@@ -32,7 +32,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 1b-15	fb993cb14b	hand	-	testuser	once	any	Background operation	The step also covers a start at login, which needs a sign-out. The robot can check the Dock icon, the shortcuts and closing after a normal launch.	
 1b-16	66a1577550	auto	high	sandbox	lang	any	⌘Q closes only the window	Press it with the window open and closed; read the menu title, the process, the Dock state and a new copy.	
 1b-17	00d7f22c04	auto	high	sandbox	once	any	Quit from the menu bar menu	Quit; no process and no Dock icon remain; repeat the Dock check with a minimised window.	
-1b-18	8e3d78b2fa	auto	high	sandbox	lang	any	Title on a cold window	Close and reopen on each area; read the title in the first frame in which the window exists.	
+1b-18	8e3d78b2fa	auto	low	sandbox	lang	any	Title on a cold window	Close and reopen on each area; read the title in the first frame in which the window exists.	
 1b-19	05b81a1629	auto	low	sandbox	once	any	Fast area switch, scroll kept	Measure the time until the content shows after a switch back; compare scroll positions before and after.	
 1b-20	43aa295ed9	auto	high	sandbox	once	any	Text saved on area switch	Type into a note and a comment, switch at once, restart; both texts are stored.	
 1b-21	6c432752dc	auto	high	sandbox	once	any	Open snippet edit survives	Edit, switch, press ⌘S and Esc elsewhere, close the window, quit; compare the draft, the stored text and the question.	
@@ -51,7 +51,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 1c-9	ede885549e	auto	low	sandbox	look	any	Palette hover	Move, scroll, search and switch views with the pointer resting; exactly one row or none is highlighted; Return runs the selected entry.	
 1c-10	c4a61551a8	auto	low	sandbox	look	any	List hover	The same in the five lists of the window; the selection does not change.	
 1c-11	4cacfb6d6c	auto	high	sandbox-ax	lang	any	Fill in a template from the palette	Open the form with all field kinds; check focus, control types and the prefilled value, which is empty with a made-up secret on the clipboard; insert into a text editor and cancel in both ways.	
-1d-1	eba29cdbb4	auto	high	sandbox	once	any	Settings open in the window	Open through menu and ⌘,; no other window opens and the menu holds none of the listed settings.	
+1d-1	eba29cdbb4	auto	high	sandbox	once	any	Settings open in the window	Open through menu and ⌘,; no other window opens and the menu holds none of the listed settings.	Says the menu bar menu has no queue entry; it has "Search palette: Queue" (PaletteMenuEntry.swift).
 1d-2	b64cde66b2	auto	high	sandbox	lang	any	Panes and sections	Compare the list of panes and their section titles with the expected ones; each pane starts scrolled to the top.	Leaves out the section "Language" of General (SettingsPane.swift).
 1d-3	758010f48b	auto	high	sandbox	once	any	Selected pane remembered	Switch away and restart; compare the pane; start fresh for the default.	
 1d-4	23c06ff105	auto	high	sandbox	once	any	Module switch greys out options	Switch each module off and on; read the enabled state and the values of its options.	
@@ -159,14 +159,14 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 5b-6	ce68455b74	auto	high	sandbox-ax	once	any	Clipboard restored	Copy "ALT", paste another entry, press ⌘V; compare text, history and the switch after a restart.	
 5b-7	80755b8d30	auto	high	sandbox-ax	once	any	Password is not restored	Put a made-up password with the concealed marker on the clipboard, as password managers do; it is empty after the paste.	
 5b-8	2209d52ec6	auto	high	sandbox-ax	once	any	API key is not restored	The same with a made-up key without the marker.	
-5b-9	d9bf2861cc	auto	high	sandbox-ax	once	any	New copy wins over the restore	Copy 200 ms after the paste; the clipboard keeps the new copy.	
-5b-10	ea31c2489f	auto	high	sandbox-ax	once	any	Quick pastes and the restore	Press the shortcuts within 200 ms; "ALT" is on the clipboard afterwards.	
+5b-9	d9bf2861cc	auto	low	sandbox-ax	once	any	New copy wins over the restore	Copy 200 ms after the paste; the clipboard keeps the new copy.	
+5b-10	ea31c2489f	auto	low	sandbox-ax	once	any	Quick pastes and the restore	Press the shortcuts within 200 ms; "ALT" is on the clipboard afterwards.	
 5b-11	a2557e8666	auto	high	sandbox	lang	any	Paste without the permission	Run without the grant; compare note, clipboard and the text after ⌘V.	
 5b-12	ef2544cafb	auto	high	sandbox-ax	lang	any	Paste with only ClipKnot in front	Hide all other apps; compare note and clipboard.	
 5b-13	95078b079d	auto	low	sandbox-ax	lang	any	Suggested next paste	Repeat the pastes on three occasions set through the sandbox data; compare the first row and its reason.	
 5b-14	af1518ebe0	auto	low	sandbox-ax	lang	any	Suggestion for the target app	Paste often into one app, open the palette there; compare the reason, search and look for duplicates.	
 5b-15	164da38e18	auto	high	sandbox-ax	once	any	Suggestions switched off	Switch off, paste; compare the rows, the stored paste log and the switch after a restart.	
-5c-1	efab36776b	auto	high	sandbox	lang	any	Queue in the settings	Compare the texts and enabled states with an empty queue, the menu and ⌃⌥N.	
+5c-1	efab36776b	auto	high	sandbox-ax	lang	any	Queue in the settings	Compare the texts and enabled states with an empty and a filled queue and read the menu; press ⌃⌥N with a filled queue and compare the text in the editor.	Says the menu bar menu has no queue entry; it has "Search palette: Queue" (PaletteMenuEntry.swift).
 5c-2	6cecba92d5	auto	high	sandbox	lang	any	Sequence mode fills the queue	Copy three texts, then one more with the mode off; compare the count.	
 5c-3	196357967c	auto	high	sandbox-ax	lang	any	Paste the queue in order	Paste into three fields; compare the texts and notes.	
 5c-4	9fbece98c4	auto	high	sandbox-ax	lang	any	Empty queue	Press once more; compare the note and the unchanged field.	
@@ -230,7 +230,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 5e-16	d35675eae5	auto	low	testuser	once	any	Word borders and timeouts	Send each key sequence with exact pauses and compare the text.	
 5e-17	24ec4549f2	auto	low	testuser	once	any	Swiss German layout	Select the layout, send the key codes, compare the text.	
 5e-18	b28bc5bc65	hand	-	testuser	once	any	Password fields	Secure input in System Settings and at a sudo prompt needs a person and a real password.	
-5e-19	b57b0d999e	auto	low	testuser	once	any	Excluded apps	Type in Terminal and TextEdit before and after changing the list.	
+5e-19	b57b0d999e	auto	low	testuser	once	any	Excluded apps	Type in Terminal, in a stand-in with the bundle ID of a password manager on the preset list, and in TextEdit, before and after changing the list.	
 5e-20	34d481e978	auto	low	testuser	once	any	No expansion inside ClipKnot	Type into the palette, the template editor and a note; the text stays.	
 5e-21	c1a51ed53d	auto	low	testuser	once	any	Expansion and the Snippets module	Switch the module off and on; type both abbreviations.	
 5e-22	63b8432b80	auto	low	testuser	once	any	Expansion while paused	Pause capture and type; the text is replaced.	
@@ -287,7 +287,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 7-5	b6e1cc2b2b	auto	high	sandbox	lang	any	Time distribution	Import files with and without date headings; compare text, days and sessions.	
 7-6	a0f3c0f29e	auto	low	sandbox	once	any	Cancel an import	Cancel a large import half way; the entries imported so far stay.	
 7-7	127e77e72d	auto	high	sandbox	lang	any	Retention warning for a file	Import a prepared file with each answer and setting; restart for the maintenance pass; compare the numbers.	
-7-8	b0f8ad95bb	auto	low	testuser	lang	any	Secrets in an import	Import made-up secrets; they are parked. For the failure, lock a keychain made for the test and set as default; compare the report.	
+7-8	b0f8ad95bb	auto	low	testuser	lang	any	Secrets in an import	Import made-up secrets; they are parked. For the failure, delete the Keychain item of the parked secrets with the security tool while the app runs, import again and compare the number in the report.	
 7-9	23fe7ba329	auto	high	sandbox	once	any	Leave the import	Leave in each way with a file chosen and with an import running; compare what shows on return.	
 7-10	41b35877cf	auto	high	sandbox	lang	any	List of imports	Compare the rows, answer the question both ways, undo; compare the data.	
 8-1	1502f99d38	auto	high	testuser	lang	any	Bitwarden CLI not installed	Run on a machine without bw; compare the status; a made-up secret stays parked and its item is in the Keychain.	
@@ -366,7 +366,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 11-5	fbbfdba8b2	hand	-	testuser	once	any	Database key declined	A person has to decline and later allow the Keychain prompt.	
 11-6	a2ae6f421f	hand	-	testuser	once	any	Parked secrets declined	A person has to decline and later allow the Keychain prompt.	
 11-7	f13d9bd4ff	hand	-	testuser	once	any	Clipkeep still running	Needs Clipkeep 0.2.0 and a migration with answered Keychain prompts.	
-11-8	85ca5a17bc	auto	low	testuser	lang	any	Key mismatch	Prepare old data, its key and the wrong key, all readable without a prompt through the security tool; compare menu line, dialog and the start after the wrong key is removed.	
+11-8	85ca5a17bc	auto	low	testuser	lang	any	Key mismatch	Prepare old data, its key and a wrong key of exactly 32 bytes, all readable without a prompt through the security tool; compare menu line, dialog and the start after the wrong key is removed.	Says "any password"; the message only appears for a key of 32 bytes, any other length counts as an unreadable database (DatabaseKeyStore.swift).
 11-9	0279e9c0a1	auto	low	testuser	lang	any	Key missing	Place a copy of old data without its key; compare menu line, dialog and that nothing is copied.	
 11-10	f880636333	hand	-	testuser	once	any	Key message and save error	The app cannot be brought into this state: only the pause entry reports a save error in the menu, and it is disabled while the key is missing.	Not reachable: without the key the database stays closed and "Pause capturing" is disabled (StatusItemController.swift).
 11-11	1aedb2d10a	auto	low	testuser	lang	any	Key messages fit the menu	Measure both lines and the width of the menu; compare the text of the dialog.	

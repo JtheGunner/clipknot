@@ -82,9 +82,11 @@ def problems(steps, rows):
         for column, allowed in ALLOWED.items():
             if row[column] not in allowed:
                 found.append(f"{row['id']}: {column} is '{row[column]}'")
+        if not re.fullmatch(r"any|\d+(\.\d+)?\+", row["macos"]):
+            found.append(f"{row['id']}: macos is '{row['macos']}', not 'any' or like '15.4+'")
         if (row["verdict"] == "hand") != (row["confidence"] == "-"):
             found.append(f"{row['id']}: only an automatic step has a confidence")
-        for column in ("macos", "step", "basis"):
+        for column in ("step", "basis"):
             if not row[column].strip():
                 found.append(f"{row['id']}: {column} is empty")
     return found

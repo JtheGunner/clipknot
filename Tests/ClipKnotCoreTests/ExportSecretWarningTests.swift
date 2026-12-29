@@ -64,6 +64,37 @@ import Testing
         #expect(!prepared.containsSecrets)
     }
 
+    /// Only the backup carries the formatted text, and with it the targets of links.
+    @Test func aSecretInALinkTargetCountsForTheBackupOnly() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let database = try temp.open()
+        let url = try #require(URL(string: "https://example.com/?token=\(secret)"))
+        let text = NSAttributedString(string: "click here", attributes: [.link: url])
+        let rtf = try #require(
+            text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [:]))
+        _ = try NoteStore(database: database).create(color: .green, rtf: rtf)
+        let exporter = DataExporter(database: database)
+
+        #expect(try exporter.prepare(.backup).notesWithSecrets == 1)
+        #expect(try exporter.prepare(.json).notesWithSecrets == 0)
+        #expect(try exporter.prepare(.csv).notesWithSecrets == 0)
+    }
+
+    /// The backup writes the data of a note as it is, so one that cannot be checked counts.
+    @Test func anUnreadableNoteCountsForTheBackupAndAnEmptyOneDoesNot() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let database = try temp.open()
+        let notes = NoteStore(database: database)
+        _ = try notes.create(color: .green)
+        _ = try notes.create(color: .green, rtf: Data("no rtf \(secret)".utf8))
+        let exporter = DataExporter(database: database)
+
+        #expect(try exporter.prepare(.backup).notesWithSecrets == 1)
+        #expect(try exporter.prepare(.json).notesWithSecrets == 0)
+    }
+
     @Test func secretsLeftOutOfTheClipboardDoNotCount() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }

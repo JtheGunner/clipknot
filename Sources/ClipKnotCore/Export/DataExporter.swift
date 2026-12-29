@@ -111,10 +111,7 @@ public struct DataExporter: Sendable {
         let document = try document(includesBinary: variant == .backup, now: now)
         return PreparedExport(
             variant: variant, document: document,
-            // An exception is stored without surrounding whitespace, which a note can have.
-            notesWithSecrets: document.notes.count {
-                flagged($0.text.trimmingCharacters(in: .whitespacesAndNewlines))
-            },
+            notesWithSecrets: document.notes.count(where: holdsSecret),
             templatesWithSecrets: document.templates.count { flagged($0.name, $0.body) })
     }
 
@@ -160,6 +157,25 @@ public struct DataExporter: Sendable {
     }
 
     // MARK: - Reading
+
+    /// Whether what the export writes of a note holds a secret: its text and, in the backup, the
+    /// targets of its links. Formatted text that cannot be read counts, as nobody can check it.
+    private func holdsSecret(_ note: ExportDocument.Note) -> Bool {
+        // An exception is stored without surrounding whitespace, which a note can have.
+        if flagged(note.text.trimmingCharacters(in: .whitespacesAndNewlines)) { return true }
+        guard let rtf = note.rtf, !rtf.isEmpty else { return false }
+        guard let formatted = NSAttributedString(rtf: rtf, documentAttributes: nil) else {
+            return true
+        }
+        var found = false
+        formatted.enumerateAttribute(
+            .link, in: NSRange(location: 0, length: formatted.length)
+        ) { target, _, stop in
+            found = flagged((target as? URL)?.absoluteString ?? target as? String)
+            stop.pointee = ObjCBool(found)
+        }
+        return found
+    }
 
     private func flagged(_ texts: String?...) -> Bool {
         texts.contains { text in

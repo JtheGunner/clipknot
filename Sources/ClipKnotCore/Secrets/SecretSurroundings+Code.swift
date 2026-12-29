@@ -4,9 +4,14 @@ extension SecretSurroundings {
     func isPartOfCode(_ range: Range<Int>, in document: SecretDocument) -> Bool {
         let value = bytes[range]
         guard !value.isEmpty, value.count <= 256 else { return false }
-        if isNextEntry(range) || isNameOfUser(range) || isBehindVerb(range) { return true }
+        if isNextEntry(range) || isNameOfUser(range) || isBehindVerb(range)
+            || isVariableOfShell(range) || isMarkedName(value) || Self.isAlgorithmName(value)
+        {
+            return true
+        }
         guard document.isLong, document.isCode || document.isManual else { return false }
-        return isNumberedConstant(value) || isPieceOfProgram(value)
+        return isNumberedConstant(value) || isPieceOfProgram(value) || isNameWithNumber(value)
+            || isShortText(value) || Self.holds(value, Self.emphasis)
     }
 
     /// The name on the line below an empty one: `password:` and then `host: ""`, or a comment.
@@ -42,6 +47,79 @@ extension SecretSurroundings {
         return front.count == 7 && front.dropFirst().elementsEqual("pass `".utf8)
             && front.first == 0x20
     }
+
+    private static let environment = Array("env".utf8)
+
+    /// `ENV.delete('KRB5CCNAME')`, `os.getenv("PGPASS2")`
+    private func isVariableOfShell(_ range: Range<Int>) -> Bool {
+        guard range.lowerBound > 1, "'\"".utf8.contains(bytes[range.lowerBound - 1]),
+            "([".utf8.contains(bytes[range.lowerBound - 2]),
+            bytes[range].allSatisfy({
+                (0x41...0x5A).contains($0) || $0 == 0x5F || ASCIISet.decimal.contains($0)
+            })
+        else { return false }
+        let front = bytes[..<range.lowerBound].suffix(16).map { $0 | 0x20 }
+        return front.withUnsafeBufferPointer { Self.holds($0[...], [Self.environment]) }
+    }
+
+    /// `*MISSING_VALUE*`, `|token_22|`, `!CHECK_ME!`: a name between two marks is filled in later.
+    /// `X-Forwarded-*` stands for many names.
+    private func isMarkedName(_ value: Value) -> Bool {
+        guard value.count > 4, let first = value.first, let last = value.last else { return false }
+        let inner = value.dropFirst().dropLast()
+        if first == last, "*!#|%".utf8.contains(first), inner.contains(UInt8(ascii: "_")) {
+            return inner.allSatisfy(ASCIISet.word.contains) && Self.holdsOnlyNames(inner)
+        }
+        return value.suffix(2).elementsEqual("-*".utf8)
+            && value.dropLast().allSatisfy { ASCIISet.letters.contains($0) || $0 == 0x2D }
+            && Self.holdsOnlyNames(value)
+    }
+
+    private static let algorithmWords = NameWords.set(
+        "pkcs des aes rsa dsa sha hmac ecdsa ecdh eddsa ed x p secp gcm cbc ctr ccm siv kw ecb cfb "
+            + "ofb oaep pss pbkdf scrypt bcrypt argon hkdf chacha poly salsa blowfish camellia "
+            + "blake md rc rs es ps hs hex utf base crc keccak shake ripemd whirlpool curve prime "
+            + "brainpool tls ssl dh kem xts gmac cmac with id insecure rsaes rsassa ede ietf")
+
+    /// `pkcs8/3des`, `aes-256-gcm`, `RSA-OAEP-256`, `hmac_sha512`
+    private static func isAlgorithmName(_ value: Value) -> Bool {
+        guard value.count <= 40, value.filter(ASCIISet.decimal.contains).count <= 8,
+            value.allSatisfy({ ASCIISet.dotted.contains($0) || $0 == UInt8(ascii: "/") })
+        else { return false }
+        var letters = 0
+        for word in value.split(whereSeparator: { !ASCIISet.letters.contains($0) }) {
+            guard algorithmWords.contains(word.map { $0 | 0x20 }) else { return false }
+            letters += word.count
+        }
+        return letters >= 2
+    }
+
+    /// `my-token-123`, `hf_token_4`, `repoToken12`: a program that calls a value a token made it
+    /// up.
+    private func isNameWithNumber(_ value: Value) -> Bool {
+        guard value.count <= 32, NameWords(value).speakOfCredential,
+            value.allSatisfy({ ASCIISet.word.contains($0) || $0 == 0x2D })
+        else { return false }
+        let numbers = value.split { !ASCIISet.decimal.contains($0) }
+        return numbers.count <= 1 && numbers.allSatisfy { $0.count <= 4 }
+            && Self.parts(value).allSatisfy { part in
+                let name = part.prefix(while: ASCIISet.letters.contains)
+                return name.count <= 3 || SecretRandomness(name).wordShare >= 0.5
+            }
+    }
+
+    /// `16 bytes AES-128`
+    private func isShortText(_ value: Value) -> Bool {
+        let words = value.split(separator: 0x20)
+        return words.count >= 3
+            && words.allSatisfy {
+                $0.allSatisfy(ASCIISet.decimal.contains) || Self.isCodeName($0)
+                    || Self.isAlgorithmName($0)
+            }
+    }
+
+    /// The end of a cell of a table in a manual, with the stars of bold text.
+    private static let emphasis = ["**|", "|**"].map { Array($0.utf8) }
 
     /// `K8S_TOKEN`, `RKE2_URL`: words in capitals with a small number in them.
     private func isNumberedConstant(_ value: Value) -> Bool {
@@ -90,15 +168,17 @@ extension SecretSurroundings {
         }
         if head.count == value.count {
             let parts = value.split(separator: UInt8(ascii: "."), omittingEmptySubsequences: false)
-            return parts.count >= 3 && !value.contains(where: ASCIISet.decimal.contains)
-                && parts.allSatisfy { !$0.isEmpty } && Self.holdsOnlyNames(value)
+            return parts.count >= 3 && value.allSatisfy { !ASCIISet.decimal.contains($0) }
+                && parts.allSatisfy { !$0.isEmpty }
+                && parts.contains { $0.count > 2 && Self.isCodeName($0) }
         }
         let rest = value.dropFirst(head.count)
         guard rest.first == UInt8(ascii: "["), rest.count > 2 else { return false }
         let inner = rest.dropFirst().filter { $0 != UInt8(ascii: "]") }
         return inner.allSatisfy { ASCIISet.dotted.contains($0) || "~'\"[]*".utf8.contains($0) }
             && Self.parts(rest).allSatisfy {
-                Self.isCodeName($0) || SecretNumberedNames.isNumbered($0)
+                $0.allSatisfy(ASCIISet.letters.contains) || Self.isCodeName($0)
+                    || SecretNumberedNames.isNumbered($0)
             } && (Self.isCodeName(head) || Self.holdsOnlyNames(head))
     }
 }

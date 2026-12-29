@@ -240,8 +240,10 @@ extension SecretSurroundings {
             value.allSatisfy({ ASCIISet.dotted.contains($0) || $0 == UInt8(ascii: "/") })
         else { return false }
         let parts = value.split(separator: UInt8(ascii: "/"))
-        return parts.count >= 3 && Self.holdsOnlyNames(value)
-            && SecretRandomness(value).wordShare >= 0.6
+        return parts.count >= 3
+            && (!value.contains(where: ASCIISet.decimal.contains)
+                && value.allSatisfy { !(0x41...0x5A).contains($0) }
+                || Self.holdsOnlyNames(value) && SecretRandomness(value).wordShare >= 0.6)
     }
 
     private static let publicMark = Array("public".utf8)

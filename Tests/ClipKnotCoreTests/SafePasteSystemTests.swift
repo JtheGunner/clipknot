@@ -130,8 +130,9 @@ import Testing
         let texts = try database.read { try $0.query("SELECT text FROM contents") { $0.text(0) } }
         #expect(texts == [answer])
 
-        // Behind a name like "token:" the detector takes a placeholder for a secret. The answer is
-        // parked then, as it was copied; its values never are.
+        // Behind a name like "token:" the detector takes most placeholders for a secret, depending
+        // on their random ending. The answer is parked then, otherwise it goes into the history:
+        // once, and as it was copied. Its values never are in either.
         test.copy("Sure: " + sent)
         clipboard.update(for: .aiChat)
         _ = poller.poll()
@@ -139,8 +140,11 @@ import Testing
         clipboard.update(for: .other)
         #expect(test.text == "Sure: token: " + SafePasteFixture.token)
         _ = poller.poll()
-        #expect(parked.texts == ["token: " + SafePasteFixture.token, "Sure: " + sent])
-        #expect(try count("copy_events", database) == 1)
+        let stored = try database.read { try $0.query("SELECT text FROM contents") { $0.text(0) } }
+        #expect(parked.texts.first == "token: " + SafePasteFixture.token)
+        #expect(
+            (parked.texts.dropFirst() + stored).sorted() == [answer, "Sure: " + sent].sorted())
+        #expect(try count("copy_events", database) == Int64(stored.count))
     }
 
     @Test func aCopyReadAheadIsNotRecordedTwice() throws {

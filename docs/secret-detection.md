@@ -27,6 +27,27 @@ Known token formats are still recognised in it.
 Behind a placeholder and `&` or `|`, "more text" is anything but one word that mixes upper case,
 lower case and digits. Such a word is the rest of a password, except in a query.
 
+## Sentences, tables and short values
+
+What people write to each other counts as well: `Passwort ist …`, `pw …`, `Login: anna / …`,
+`… is the new root password`, and the cells below a header such as `Passwort` or `API key` in
+Markdown, CSV and aligned columns. The sentence only announces a value; the word itself still has
+to look like a password or key.
+
+- A password of 4 characters or more counts behind a clear label (`Passwort: `, `pw: `,
+  `Kennwort = `, `Das Passwort ist `) when it holds a digit or a symbol, but only in texts below
+  2,000 bytes. `Passwort: falsch` or `password: string` stay plain text.
+- `PIN`, `PUK` and `TAN` with 4 to 8 digits count, `code` only behind a word such as
+  `verification` or `Sicherheits-`. Years and `pin: 13` do not.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| A short value or PIN with parentheses around it or in markup, as for longer values | `(PIN: 4821)`, `<b>Ab12</b>` | reads as a call or a label |
+| A short value glued to its name | `pass=hund77` | code writes arguments that way |
+| A value no word announces | `try Ab3xyz9q instead` | nothing says that it is a credential |
+| A password of plain letters that could be a word | `Passwort: Sommerregen` | reads like prose |
+| The answer to a question that is not on one of the next three lines | | it may answer something else |
+
 ## Command lines
 
 | Not reported | Example | Recognised instead |
@@ -49,7 +70,7 @@ lower case and digits. Such a word is the rest of a password, except in a query.
 | `.`, `/`, `=` or `:` glued behind the closing quote of a value behind a key, and a full stop, `/`, `=` or `:` that no letter or digit follows | `PASSWORD="Ab3xyz9q".old`, `mysql -p'Ab3xyz9q'.` | only the part in quotes; behind a command, with a letter or digit after it (`mysql -p'…'.old`, `-p"…"/old`), the whole word |
 | The first `=` of a password that starts with one, behind `=` or `:`, when the rest alone does not count | `PASSWORD==secretpassword` | `==`, `===` and `:=` are read as operators |
 | What is glued behind a value, when the whole word does not count, for example because it reads as code | `PASSWORD=Secret2024'(!)'` | only the part in front of the quotes |
-| `=>` | `password => 'Ab3xyz9q'` | with `=` or `:` |
+| `=>`; code like that is [not captured as a snippet](#anonymised-snippets) automatically | `password => 'Ab3xyz9q'` | with `=` or `:` |
 | A value with spaces in a string, behind `:` | `"password: correct horse 42"` | behind `=`, or with quotes of its own |
 | A value with spaces in a string that reads as a command: a variable first, or options or paths behind it | `"PASSWORD=$PW psql -h db"` | |
 | A whole `$name` as a word of a quoted phrase, also in escaped quotes | `password: \"open $esame1 now\"` | a phrase with another word that mixes letters and digits or symbols |
@@ -184,6 +205,56 @@ the same. Not every message is replaced: a value with parentheses reads as code,
 
 ## Anonymised snippets
 
+- The anonymiser shares the limits above, so it leaves the value in `'password' => 'Ab3xyz9q'`
+  unchanged. Code in a programming language is therefore not captured automatically and not adopted
+  from the clipboard history when the name of a credential stands near a literal value. "Save as
+  snippet" asks for the language of such code and then stores it as it is. This rule is a heuristic
+  and does not replace checking snippets before you share them.
+  - Near means a string on the same line, in front of the name or behind it, or one that starts on
+    one of the next five lines; blank lines do not count. The length of a line does not matter, and
+    how the two belong together only does for the exceptions below. This leaves out harmless code
+    as well, for example a view name below `$password = …` or a message such as
+    `"Invalid password"`.
+  - Names are those of the key/value rule of the secret detection and others such as `pwd`,
+    `DB_PASS`, `passphrase` and `private_key`. They count in strings and comments too.
+  - Strings inside an interpolation are judged like any other, up to four levels deep:
+    `"Bearer ${token ?? '…'}"` counts, `"Bearer ${token}"` does not.
+  - A string over several lines counts with its whole content when quotes or, in PHP and Ruby, a
+    heredoc enclose it, also as a raw string of C++ or with a backslash at the end of its lines. A
+    string that is cut off counts up to the end of its line.
+  - A whole decimal number of four or more digits, also with a suffix such as `L` or `u64`, counts
+    behind the name on the same line, or at the start of the next one when the line ends in an operator such as
+    `=` or an opening bracket. The name has to end in `password`, `passwd`, `pwd`, `passphrase`,
+    `passwort` or `kennwort`: `$password = 123456;`, but not `TOKEN_LENGTH = 2048` or
+    `$passwordExpiry = 86400`.
+  - Otherwise a string near a name counts, except when it
+    - is empty or has no letter or digit besides escapes such as `\n`,
+    - is a placeholder, a mask or made of references only (`"$password"`),
+    - is a type or validation rule (`'required|string|min:8'`, `'hashed'`),
+    - repeats a name that stands nearby outside strings (`accessToken = "access_token"`),
+    - is only the name of a credential, without digits, blanks, hyphens or punctuation other than the
+      colon of a label and dots inside the name (`config('mail.password')`), and stands by itself as
+      an argument, list element or index: `input('password')`, `['password', 'remember_token']`,
+      `row["token"]`. Anywhere else it counts unless another exception applies:
+      `'password' => 'secret'`, `$given ?? 'secret'`, `{ "secret" }`, also in
+      `setPassword('secret')`,
+    - is only a key: `$row['name']`, `{ 'name': … }` or, in arrays and hashes of PHP and Ruby,
+      `'name' => …`. In the braces of a `match` or `switch` the string in front of `=>`
+      counts.
+  - Not covered are
+    - a value more than five lines below the name, or above it on another line
+      (`[DefaultValue("…")]` over a property),
+    - the further lines of a string over several lines whose opening quote is the first character on
+      its line, when a stray quote stands further up,
+    - a number in front of the name: `login(12345678, $password)`,
+    - values without quotes other than such numbers and heredocs, and names that do not
+      speak of a credential,
+    - a string in brackets right behind a type name, which reads as an index: `Set["…"]`,
+    - the name of a credential as a value in an argument or list: `Hash::make('secret')`,
+      `env('DB_PASSWORD', 'secret')`, `$passwords = ['secret']`,
+    - a value that reads as a placeholder or rule (`'changeme'`, `'$ummer'`, `'hidden'`) or repeats a
+      name nearby.
+  - Shell, SQL and YAML are captured as before, also with such a value.
 - What is glued to the closing quote of a value goes with it, because it may be the rest of a
   password. This also takes code: `password="Ab3xyz9q"?b:c` becomes `password="<VALUE>"`. When the
   quote was opened in front of the key, as in `x='?token=Ab3xyz9q'?b:c`, it goes too.

@@ -1,0 +1,112 @@
+/// The shape most services give their keys today: one to four short words, joined by `_` or `-`,
+/// and a long random rest: `acme_live_9fK…`, `xyz-3f0a…`, `pat_…`. It finds keys of services
+/// `SecretTokenFormat` does not know. What builds and file names look like (`main-3f0a…`,
+/// `build_9c1…`) is told apart by the words.
+enum SecretPrefixedKey {
+    typealias Value = Slice<UnsafeBufferPointer<UInt8>>
+
+    /// Words that say what the rest is.
+    private static let keyWords = NameWords.set(
+        "sk pk rk ak uk ck cs key keys api apikey token tok "
+            + "tkn secret sec pat live prod production "
+            + "sandbox access refresh bearer bot oauth sess session webhook whsec admin personal "
+            + "workspace private priv auth credential cred pwd password license lic svc "
+            + "service sdk scim deploy")
+    /// Words in front of a digest or the number of a thing, which opens nothing.
+    private static let harmlessWords = NameWords.set(
+        "sha md hash digest checksum etag commit rev revision ref git build builds version ver v "
+            + "release tag img image images file files asset assets bundle chunk main index app "
+            + "vendor vendors runtime style styles css js polyfills cache cached node linux mac "
+            + "macos darwin win windows ubuntu alpine docker layer blob object "
+            + "obj id ids uuid guid "
+            + "req request trace span event evt msg message run job task item items page post "
+            + "comment user users usr org team group account acct cus customer sub order invoice "
+            + "in pi ch pm price product tx txn block address addr public pub test tests temp tmp "
+            + "backup copy screenshot snapshot node instance host pod container device doc docs "
+            + "document section heading anchor row col cell field element el uid gid pid pkg lib "
+            + "dataset model checkpoint ckpt resource res i vol subnet vpc sg eni ami igw rtb "
+            + "eipalloc acl nat snap lt cluster proc thread asst batch call chatcmpl resp rs fc "
+            + "toolu conv ws")
+
+    private static let testWord = Array("test".utf8)
+    private static let longestPrefix = 40
+
+    /// Whether `run`, letters and digits joined by `_` and `-`, is such a key.
+    static func isKey(_ run: Value, isDocument: Bool) -> Bool {
+        guard run.count >= 20, run.count <= 400, let first = run.first,
+            ASCIISet.alphanumeric.contains(first), !ASCIISet.decimal.contains(first)
+        else { return false }
+        var speaksOfKey = false
+        var labels = 0
+        var letters = 0
+        var start = run.startIndex
+        var index = start
+        var separator: UInt8 = 0
+        while index < run.endIndex, index - run.startIndex < longestPrefix {
+            let byte = run[index]
+            guard byte == UInt8(ascii: "_") || byte == UInt8(ascii: "-") else {
+                guard ASCIISet.alphanumeric.contains(byte) else { return false }
+                index += 1
+                continue
+            }
+            let label = run[start..<index]
+            guard isLabel(label) else { break }
+            let word = label.map { $0 | 0x20 }
+            // `acme_test_…` is the key of a sandbox, `test_…` something of a test.
+            let isKeyWord = keyWords.contains(word) || labels > 0 && word == testWord
+            if !isKeyWord, !speaksOfKey, harmlessWords.contains(word) { return false }
+            if isKeyWord { speaksOfKey = true }
+            labels += 1
+            letters += label.count
+            separator = byte
+            index += 1
+            start = index
+            if labels == 4 { break }
+        }
+        guard letters > 1 else { return false }
+        // The last label may already belong to the rest, as in `ab-cd-ef…`; the rest decides.
+        return isRest(
+            run[start...], speaksOfKey: speaksOfKey, isDocument: isDocument, labels: labels,
+            isShort: letters <= 5, separator: separator)
+    }
+
+    /// Letters, in a single letter case or with one capital, and at most one digit.
+    private static func isLabel(_ label: Value) -> Bool {
+        guard (1...12).contains(label.count) else { return false }
+        let digits = label.filter(ASCIISet.decimal.contains).count
+        return digits <= 1 && digits < label.count
+            && (label.count <= 5 || SecretCodeShape.isName(label))
+    }
+
+    private static func isRest(
+        _ rest: Value, speaksOfKey: Bool, isDocument: Bool, labels: Int, isShort: Bool,
+        separator: UInt8
+    ) -> Bool {
+        let randomness = SecretRandomness(rest)
+        guard
+            randomness.digits > 1
+                || randomness.wordShare < 0.45 && randomness.upper > 2 && randomness.lower > 2
+                    && rest.count >= 20,
+            randomness.letters > 1, randomness.longestRepeat < 6,
+            !SecretCodeShape.isSequence(rest)
+        else { return false }
+        if randomness.isHex {
+            guard rest.count >= 20, randomness.bits >= 50 else { return false }
+            if speaksOfKey { return true }
+            guard !isDocument, labels <= 2 else { return false }
+            // No digest has such a length, or nobody names a digest like that.
+            let isDigest = [32, 40, 56, 64, 96, 128].contains(rest.count) || rest.count == 36
+            return !isDigest || separator == UInt8(ascii: "_") || isShort
+        }
+        // A rest of several parts: each has to look random, or it is a name with dashes.
+        let parts = rest.split(whereSeparator: { $0 == 0x2D || $0 == 0x5F })
+        let longest = parts.max { $0.count < $1.count } ?? rest
+        guard longest.count >= 14 || rest.count >= 24 && randomness.digitChanges >= 6,
+            !longest.allSatisfy(ASCIISet.hex.contains) || speaksOfKey || !isDocument
+        else { return false }
+        guard randomness.bits >= (speaksOfKey ? 60 : 80), randomness.bitsPerCharacter >= 3.2,
+            randomness.wordShare < 0.6 || randomness.digitChanges >= 6
+        else { return false }
+        return speaksOfKey || !isDocument
+    }
+}

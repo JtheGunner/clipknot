@@ -68,16 +68,18 @@ name one with `--baseline`.
 > Modes: `automatic`, `separators`, `blank-lines`, `every-line`. Choose gold targets that are not
 > secrets, because those entries never reach the database.
 
-## ✂️ Evaluating the snippet filter
+## ✂️ Evaluating the snippet capture
 
 ```bash
 swift run clipknot-eval --snippets --report ~/Desktop/snippet-report.txt
 ```
 
-Runs the snippet anonymiser and filter over your real clipboard history (deleted entries and
-parked secrets are skipped) and lists the accepted snippets and the code-like texts that were
-rejected. The tool opens the encrypted database with the key from the Keychain, so macOS asks
-once to allow the eval binary.
+Runs the snippet anonymiser and the decision of automatic capture over your real clipboard history
+(deleted entries and parked secrets are skipped) and lists the accepted snippets with their
+language and the code-like texts that were rejected. Accepted are Shell, SQL and YAML, and from two
+lines on the programming languages that ClipKnot captures; languages such as CSS or JSON count as
+rejected, because they are only added by hand. The tool opens the encrypted database with the key
+from the Keychain, so macOS asks once to allow the eval binary.
 
 The database is opened read-only; nothing is created, migrated or written.
 
@@ -88,6 +90,19 @@ The database is opened read-only; nothing is created, migrated or written.
 >
 > Without `--report` the sample is printed to the terminal, with a warning, and the tool refuses
 > when stdout is a pipe or a redirect.
+
+## 🔐 Evaluating the secret detection
+
+```bash
+./scripts/eval.sh --secrets
+```
+
+Counts what the secret detection finds in the entries of your real clipboard history that are
+stored as plain text (deleted entries and parked secrets are skipped). An earlier version found no
+secret in them, or you kept them on purpose, so every finding is either a secret that was missed or
+a false alarm. The encrypted database is opened read-only with the key from the Keychain (macOS
+asks once to allow the eval binary): nothing is created, migrated, parked or written, and the
+output holds numbers only, never any text, so it is safe to share.
 
 ## 💡 Evaluating the next-paste suggestions
 

@@ -42,6 +42,20 @@ import Testing
         #expect(!report.rejectedCodeLike.contains { $0.text == "ls" })
     }
 
+    @Test func acceptsWhatIsCapturedAutomatically() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let php = "public function name(): string\n{\n    return $this->name;\n}"
+        let css = ".button {\n  color: red;\n  padding: 4px 8px;\n}"
+        _ = try fixture.store.record(text: php, copiedAt: base)
+        _ = try fixture.store.record(text: css, copiedAt: base.addingTimeInterval(1))
+
+        let report = try SnippetEvaluation.run(database: fixture.database)
+
+        #expect(report.accepted == [.init(language: .php, text: php)])
+        #expect(report.rejectedCodeLike == [.init(language: nil, text: css)])
+    }
+
     @Test func dropsATextWhoseRedactionLeftASecretBehind() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }

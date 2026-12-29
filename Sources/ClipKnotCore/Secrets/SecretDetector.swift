@@ -101,9 +101,16 @@ public struct SecretDetector: Sendable {
     /// An identifier that names a credential. The parameter of a query that names the next page of
     /// a list is none; its first letter is asked for first, because most words fail there and the
     /// lookbehinds are slow.
-    static let credentialNamePattern =
+    static let credentialNamePattern: String = identifierPattern(holding: credentialKeyWords)
+    /// The words of which the name of a credential holds one.
+    static let credentialKeyWords: String =
+        "api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?"
+    /// Not named like the constant: an overload in the long patterns is more than the compiler of
+    /// Xcode 16.4 resolves in time.
+    static func identifierPattern(holding words: String) -> String {
         #"(?<![A-Za-z0-9_\-.])(?!(?=[cnp])(?:(?<=[?&])|(?<=&amp;))"# + pageTokenNamePattern + "=)"
-        + #"[A-Za-z0-9_\-.]{0,64}?(?:api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?)[A-Za-z0-9_\-.]{0,32}"#
+            + #"[A-Za-z0-9_\-.]{0,64}?(?:"# + words + #")[A-Za-z0-9_\-.]{0,32}"#
+    }
     /// `:=`, `::=`, `==`, `===`, `:` or `=`.
     static let assignmentOperatorPattern = #"(?::{1,2}=|={1,3}|:)"#
     /// An optional authorisation scheme between the key and its value.
@@ -195,6 +202,8 @@ public struct SecretDetector: Sendable {
         let tokens = claims(scan.tokens)
         var found: [Claim] = []
         var tokenIndex = 0
+        // Keys that reach over an end of a region, such as a whole private key on one line.
+        var crossing: [Claim] = []
         for region in scan.regions {
             let starts = SecretRuleStarts(
                 UnsafeBufferPointer(rebasing: bytes[region]), words: Self.wordsOfFreeRules)
@@ -208,9 +217,14 @@ public struct SecretDetector: Sendable {
             {
                 let token = scan.tokens[tokenIndex]
                 tokenIndex += 1
-                guard token.range.lowerBound >= region.lowerBound else { continue }
-                // On a long line the region may end within the key.
+                guard token.range.lowerBound >= region.lowerBound else {
+                    if token.range.upperBound > region.lowerBound {
+                        crossing.append(tokens[tokenIndex - 1])
+                    }
+                    continue
+                }
                 let end = min(token.range.upperBound, region.upperBound)
+                if end < token.range.upperBound { crossing.append(tokens[tokenIndex - 1]) }
                 let offsets =
                     token.range.lowerBound - region.lowerBound..<end - region.lowerBound
                 known.append(
@@ -230,7 +244,8 @@ public struct SecretDetector: Sendable {
                     })
             }
         }
-        var result = Self.merge(tokens, adding: found)
+        var result = Self.merge(crossing, adding: found)
+        result = Self.merge(result, adding: tokens)
         result = Self.merge(
             result, adding: Self.withoutOverlaps(claims(scan.values)))
         if includingEntropyTokens {

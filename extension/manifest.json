@@ -1,0 +1,165 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extensionName__",
+  "short_name": "Safe Paste",
+  "description": "__MSG_extensionDescription__",
+  "version": "0.1.0",
+  "default_locale": "en",
+  "minimum_chrome_version": "119",
+  "icons": {
+    "16": "icons/clipknot-icon-16.png",
+    "32": "icons/clipknot-icon-32.png",
+    "48": "icons/clipknot-icon-48.png",
+    "128": "icons/clipknot-icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/clipknot-icon-16.png",
+      "32": "icons/clipknot-icon-32.png"
+    }
+  },
+  "permissions": [
+    "activeTab",
+    "clipboardWrite",
+    "offscreen",
+    "scripting",
+    "storage"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  },
+  "storage": {
+    "managed_schema": "managed-schema.json"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://platform.openai.com/*",
+        "https://claude.ai/*",
+        "https://console.anthropic.com/*",
+        "https://platform.claude.com/*",
+        "https://gemini.google.com/*",
+        "https://business.gemini.google/*",
+        "https://aistudio.google.com/*",
+        "https://notebooklm.google.com/*",
+        "https://jules.google.com/*",
+        "https://copilot.microsoft.com/*",
+        "https://m365.cloud.microsoft/*",
+        "https://copilot.cloud.microsoft/*",
+        "https://ai.azure.com/*",
+        "https://*.perplexity.ai/*",
+        "https://grok.com/*",
+        "https://grok.x.ai/*",
+        "https://chat.mistral.ai/*",
+        "https://console.mistral.ai/*",
+        "https://chat.deepseek.com/*",
+        "https://poe.com/*",
+        "https://openrouter.ai/*",
+        "https://*.kimi.com/*",
+        "https://chat.qwen.ai/*",
+        "https://*.doubao.com/*",
+        "https://chat.z.ai/*",
+        "https://you.com/*",
+        "https://*.phind.com/*",
+        "https://duck.ai/*",
+        "https://*.meta.ai/*",
+        "https://character.ai/*",
+        "https://pi.ai/*",
+        "https://console.groq.com/*",
+        "https://dashboard.cohere.com/*",
+        "https://chat.together.ai/*",
+        "https://lmarena.ai/*",
+        "https://t3.chat/*",
+        "https://*.typingmind.com/*",
+        "https://lumo.proton.me/*",
+        "https://venice.ai/*",
+        "https://manus.im/*",
+        "https://*.genspark.ai/*",
+        "https://app.langdock.com/*",
+        "https://dust.tt/*",
+        "https://app.glean.com/*",
+        "https://*.oaiusercontent.com/*",
+        "https://*.claudeusercontent.com/*"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "world": "MAIN",
+      "js": [
+        "content/page-hook.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://platform.openai.com/*",
+        "https://claude.ai/*",
+        "https://console.anthropic.com/*",
+        "https://platform.claude.com/*",
+        "https://gemini.google.com/*",
+        "https://business.gemini.google/*",
+        "https://aistudio.google.com/*",
+        "https://notebooklm.google.com/*",
+        "https://jules.google.com/*",
+        "https://copilot.microsoft.com/*",
+        "https://m365.cloud.microsoft/*",
+        "https://copilot.cloud.microsoft/*",
+        "https://ai.azure.com/*",
+        "https://*.perplexity.ai/*",
+        "https://grok.com/*",
+        "https://grok.x.ai/*",
+        "https://chat.mistral.ai/*",
+        "https://console.mistral.ai/*",
+        "https://chat.deepseek.com/*",
+        "https://poe.com/*",
+        "https://openrouter.ai/*",
+        "https://*.kimi.com/*",
+        "https://chat.qwen.ai/*",
+        "https://*.doubao.com/*",
+        "https://chat.z.ai/*",
+        "https://you.com/*",
+        "https://*.phind.com/*",
+        "https://duck.ai/*",
+        "https://*.meta.ai/*",
+        "https://character.ai/*",
+        "https://pi.ai/*",
+        "https://console.groq.com/*",
+        "https://dashboard.cohere.com/*",
+        "https://chat.together.ai/*",
+        "https://lmarena.ai/*",
+        "https://t3.chat/*",
+        "https://*.typingmind.com/*",
+        "https://lumo.proton.me/*",
+        "https://venice.ai/*",
+        "https://manus.im/*",
+        "https://*.genspark.ai/*",
+        "https://app.langdock.com/*",
+        "https://dust.tt/*",
+        "https://app.glean.com/*",
+        "https://*.oaiusercontent.com/*",
+        "https://*.claudeusercontent.com/*"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "js": [
+        "content/notice.js",
+        "content/editor.js",
+        "content/files.js",
+        "content/guard.js"
+      ]
+    }
+  ]
+}

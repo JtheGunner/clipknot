@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ClipKnot Safe Paste</title>
+<link rel="stylesheet" href="popup.css">
+<script type="module" src="popup.js"></script>
+</head>
+<body>
+<header>
+  <img src="../icons/clipknot-icon-48.png" alt="" width="32" height="32">
+  <h1>Safe Paste</h1>
+  <label class="switch"><input type="checkbox" role="switch" id="enabled"><span data-text="protection"></span></label>
+</header>
+<main>
+  <p id="site" role="status"></p>
+  <p id="problem" role="alert" hidden></p>
+  <button id="add" hidden></button>
+  <section aria-labelledby="today-title">
+    <h2 id="today-title" data-text="today"></h2>
+    <dl id="counts"></dl>
+  </section>
+  <section aria-labelledby="last-title">
+    <h2 id="last-title" data-text="last"></h2>
+    <ul id="last"></ul>
+  </section>
+  <div class="row">
+    <select id="reason" hidden>
+      <option value="" data-text="reason"></option>
+      <option value="not-a-secret" data-text="reasonNoSecret"></option>
+      <option value="test-value" data-text="reasonTest"></option>
+      <option value="sign-in" data-text="reasonSignIn"></option>
+      <option value="tool-needs-it" data-text="reasonTool"></option>
+      <option value="other" data-text="reasonOther"></option>
+    </select>
+    <button id="original" data-text="originalOnce"></button>
+    <button id="forget" data-text="forget"></button>
+  </div>
+  <p class="hint" id="answer" role="status"></p>
+  <details>
+    <summary data-text="settings"></summary>
+    <label><input type="checkbox" id="keep"><span data-text="keep"></span></label>
+    <p class="hint" data-text="keepHint"></p>
+    <label><input type="checkbox" id="hint"><span data-text="hint"></span></label>
+    <p class="hint" data-text="hintHint"></p>
+    <label><input type="checkbox" id="log"><span data-text="log"></span></label>
+    <p class="hint" data-text="logHint"></p>
+    <button id="export" data-text="exportLog"></button>
+  </details>
+</main>
+<footer id="managed" hidden></footer>
+</body>
+</html>

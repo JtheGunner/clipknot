@@ -26,6 +26,22 @@ import Testing
         }
     }
 
+    @Test func explainsThePlaceholdersNextToTheText() throws {
+        let text = "token " + "ghp" + "_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"
+        for (language, start) in [("de", "Hinweis:"), ("en", "Note:"), ("fr", "Note:")] {
+            let answer = try ask(["op": "protect", "text": text, "hint": language])
+            let hint = try #require(answer["hint"] as? String)
+            #expect(hint.hasPrefix(start))
+            let safe = try #require(answer["text"] as? String)
+            #expect(!safe.contains(hint))
+            let back = try ask(["op": "restore", "text": safe + "\n\n" + hint])
+            #expect(back["text"] as? String == text + "\n\n" + hint)
+            #expect((back["unresolved"] as? [String])?.isEmpty == true)
+        }
+        #expect(try ask(["op": "protect", "text": text])["hint"] == nil)
+        #expect(try ask(["op": "protect", "text": "hello", "hint": "en"])["hint"] == nil)
+    }
+
     @Test func aBrokenPolicyLeavesTheStrictestBehaviour() throws {
         for policy: Any in ["{\"version\":1", ["version": 9], [1], 5] {
             _ = try ask(["op": "configure"])

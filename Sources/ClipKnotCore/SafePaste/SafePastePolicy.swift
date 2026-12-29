@@ -123,7 +123,11 @@ public struct SafePastePolicy: Sendable, Equatable {
         guard isEnabled, !isExempt(target) else {
             return Decision(target: kind, paste: .allow, pasteAnswer: .allow)
         }
-        let behaviour = behaviour(of: kind.targetClass)
+        var behaviour = behaviour(of: kind.targetClass)
+        // What is pasted may reach a model, unless the policy decided about editors itself.
+        if kind.hasAIPanel, behaviours[kind.targetClass]?.pasteAnswer == nil {
+            behaviour.pasteAnswer = .protect
+        }
         return Decision(target: kind, paste: behaviour.paste, pasteAnswer: behaviour.pasteAnswer)
     }
 
@@ -167,11 +171,12 @@ public struct SafePastePolicy: Sendable, Equatable {
             return result
         }
         for target in SafePasteTargetClass.allCases {
-            let managed = behaviour(of: target)
+            // An undecided field stays undecided: spelled out, it would loosen AI editors.
+            let managed = behaviours[target]
             guard let own = user.behaviours[target] else { continue }
             result.behaviours[target] = Behaviour(
-                paste: own.paste == .protect ? .protect : managed.paste,
-                pasteAnswer: own.pasteAnswer == .protect ? .protect : managed.pasteAnswer)
+                paste: own.paste == .protect ? .protect : managed?.paste,
+                pasteAnswer: own.pasteAnswer == .protect ? .protect : managed?.pasteAnswer)
         }
         result.extraTargets += user.extraTargets.filter { $0.targetClass == .aiChat }
         let strictness = Original.allCases

@@ -8,6 +8,8 @@ enum SafePasteTargetDirectory {
     struct Entry: Sendable {
         let targetClass: SafePasteTargetClass
         let tool: String
+        /// An editor with a chat of its own.
+        var hasAIPanel = false
     }
 
     // MARK: - Apps
@@ -21,9 +23,11 @@ enum SafePasteTargetDirectory {
             }
         }
         add(.aiChat, aiApps)
-        // The AI panel of these editors is a text field like any other: from outside it cannot be
-        // told from the file next to it.
-        add(.aiChat, aiEditors)
+        for (tool, names) in aiEditors {
+            for name in names {
+                result[name] = Entry(targetClass: .editor, tool: tool, hasAIPanel: true)
+            }
+        }
         add(.terminal, terminals)
         add(.editor, editors)
         add(.login, passwordManagers)

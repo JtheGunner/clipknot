@@ -18,6 +18,8 @@ public final class SafePasteService {
         var vault: SafePasteVault?
         /// False hands out a value in a link the user confirmed.
         var checksLinks: Bool?
+        /// `protect`: the language of the sentence that explains the placeholders to a model.
+        var hint: String?
 
         /// `classify`: either the target as one object, or its fields side by side.
         var target: SafePasteTarget?
@@ -84,6 +86,7 @@ public final class SafePasteService {
         var replaced: Int?
         var placeholders: [String]?
         var blocked: Bool?
+        var hint: String?
         var restored: Int?
         var unresolved: [String]?
         var withheld: [String]?
@@ -140,7 +143,9 @@ public final class SafePasteService {
             let result = engine.protect(text, vault: &vault)
             return Response(
                 text: result.text, replaced: result.placeholders.count,
-                placeholders: result.placeholders.map(\.text), blocked: result.isBlocked)
+                placeholders: result.placeholders.map(\.text), blocked: result.isBlocked,
+                hint: result.placeholders.isEmpty
+                    ? nil : request.hint.map { (SafePasteHint(rawValue: $0) ?? .english).text })
         case "restore":
             let result = engine.restore(
                 text, vault: vault, checksLinks: request.checksLinks ?? true)

@@ -458,11 +458,18 @@ struct AssignedValueScanner {
     }
 
     private func skippingScheme(from start: String.Index) -> String.Index {
-        let range = NSRange(start..<text.endIndex, in: text)
-        guard let match = Self.scheme.firstMatch(in: text, options: .anchored, range: range),
-            let found = Range(match.range, in: text)
+        guard start < scalars.endIndex, "bBtT".unicodeScalars.contains(scalars[start]) else {
+            return start
+        }
+        // The scheme and the blanks behind it have ten characters at most. The expression gets no
+        // more, because it may convert the whole string it is given, once for every key.
+        let head = String(Substring(scalars[start...].prefix(12)))
+        let range = NSRange(head.startIndex..., in: head)
+        guard let match = Self.scheme.firstMatch(in: head, options: .anchored, range: range),
+            let found = Range(match.range, in: head)
         else { return start }
-        return found.upperBound
+        let length = head.utf8.distance(from: head.startIndex, to: found.upperBound)
+        return text.utf8.index(start, offsetBy: length)
     }
 
     private func quoteScalar(at index: String.Index) -> Scalar? {

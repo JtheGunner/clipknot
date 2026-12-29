@@ -42,6 +42,7 @@ public enum SnippetHighlighter {
     static func scan(_ text: String, language: SnippetLanguage) -> [SnippetToken] {
         let units = Array(text.utf16)
         guard !units.isEmpty else { return [] }
+        if let syntax = CodeSyntax.syntax(of: language) { return CodeLexer.tokens(units, syntax) }
         switch language {
         case .shell:
             var lexer = ShellLexer(units)
@@ -52,23 +53,6 @@ public enum SnippetHighlighter {
         case .yaml:
             var lexer = YAMLLexer(units)
             return lexer.run()
-        case .c: return CodeLexer.tokens(units, .c)
-        case .cpp: return CodeLexer.tokens(units, .cpp)
-        case .csharp: return CodeLexer.tokens(units, .csharp)
-        case .go: return CodeLexer.tokens(units, .go)
-        case .hcl: return CodeLexer.tokens(units, .hcl)
-        case .java: return CodeLexer.tokens(units, .java)
-        case .javascript: return CodeLexer.tokens(units, .javascript)
-        case .json: return CodeLexer.tokens(units, .json)
-        case .kotlin: return CodeLexer.tokens(units, .kotlin)
-        case .php: return CodeLexer.tokens(units, .php)
-        case .powershell: return CodeLexer.tokens(units, .powershell)
-        case .python: return CodeLexer.tokens(units, .python)
-        case .ruby: return CodeLexer.tokens(units, .ruby)
-        case .rust: return CodeLexer.tokens(units, .rust)
-        case .swift: return CodeLexer.tokens(units, .swift)
-        case .toml: return CodeLexer.tokens(units, .toml)
-        case .typescript: return CodeLexer.tokens(units, .typescript)
         case .css, .scss:
             var lexer = StylesheetLexer(units, allowsLineComments: language == .scss)
             return lexer.run()
@@ -84,7 +68,7 @@ public enum SnippetHighlighter {
         case .markdown:
             var lexer = MarkdownLexer(units)
             return lexer.run()
-        case .plaintext:
+        default:
             return []
         }
     }
@@ -97,6 +81,7 @@ enum Char {
     static let newline: UInt16 = 10
     static let carriageReturn: UInt16 = 13
     static let space: UInt16 = 32
+    static let exclamation: UInt16 = 33
     static let doubleQuote: UInt16 = 34
     static let hash: UInt16 = 35
     static let dollar: UInt16 = 36
@@ -131,6 +116,12 @@ enum Char {
     static func isDigit(_ unit: UInt16) -> Bool { unit >= 48 && unit <= 57 }
     static func isASCIILetter(_ unit: UInt16) -> Bool {
         (unit >= 65 && unit <= 90) || (unit >= 97 && unit <= 122)
+    }
+    static func isOpeningBracket(_ unit: UInt16) -> Bool {
+        unit == openParen || unit == openBracket || unit == openBrace
+    }
+    static func isClosingBracket(_ unit: UInt16) -> Bool {
+        unit == closeParen || unit == closeBracket || unit == closeBrace
     }
     /// Letters, digits, underscore and every non-ASCII unit (accented letters, emoji).
     static func isWordUnit(_ unit: UInt16) -> Bool {

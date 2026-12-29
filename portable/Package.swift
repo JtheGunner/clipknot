@@ -13,16 +13,11 @@ let package = Package(
         .target(name: "CryptoKit"),
         .target(
             name: "ClipKnotCore", dependencies: ["CryptoKit"],
+            // Parked secrets need the Keychain and the database.
+            exclude: ["Secrets/SecretParker.swift", "Secrets/SecretVault.swift"],
             sources: [
                 "SafePaste",
-                "Secrets/SecretDetector.swift",
-                "Secrets/SecretDetector+CredentialForms.swift",
-                "Secrets/SecretDetector+Messages.swift",
-                "Secrets/SecretDetector+RequiredLiterals.swift",
-                "Secrets/SecretDetector+ShellWords.swift",
-                "Secrets/SecretDetector+URLs.swift",
-                "Secrets/SecretMatch.swift",
-                "Secrets/SecretValueJudgement.swift",
+                "Secrets",
                 "Snippets/AssignedValueScanner.swift",
                 "Snippets/SnippetAnonymizer.swift",
                 "Storage/ContentHashing.swift",

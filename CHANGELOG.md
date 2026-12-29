@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `./scripts/eval.sh --secrets` counts what the secret detection would find in your stored clipboard history. It reads only and prints numbers, never a text.
+- Safe paste, optional and off by default: when text goes into an AI chat or a terminal, every recognised secret becomes a numbered placeholder, and the real values come back when the answer is copied. The text window of a code editor and the address bar of a browser get the original. Everything stays on your Mac. See [docs/safe-paste.md](docs/safe-paste.md).
+
+### Changed
+
+- Copied code in common programming languages is saved as a snippet automatically, no longer only Shell, SQL and YAML: C, C#, C++, Go, Java, JavaScript, Kotlin, PHP, PowerShell, Python, Ruby, Rust, Swift and TypeScript. It needs at least two lines and signs that belong to one language only; prose, URLs, logs and unclear code are left out. Secrets are replaced by placeholders first; code in which a literal value still stands near the name of a credential, such as `'password' => '…'` or a getter that returns a password, is left out, and "Save as snippet" asks for its language. Deleted snippets do not come back, and only the same text counts as another copy. "Adopt snippets from the clipboard …" collects the same languages, and "Save as snippet" no longer asks for them. CSS, SCSS, Dockerfile, HCL, JSON, Markdown, HTML, XML, INI and TOML are still added by hand only. The setting "Capture snippets automatically" covers all languages.
+- The secret detection was rebuilt. It knows the published key formats of several hundred services, finds keys of unknown services by how they are built, and reads passwords in sentences, chats and tables (`the new password is …`, a `Password` column in Markdown or CSV), behind `=>`, in connection addresses and in more command lines. Short values count behind a clear label (`Password: Test123`, `PIN: 4821`), words such as `Password: wrong` do not. Far fewer harmless texts are parked: checksums in lock files, public keys and addresses, encoded files, identifiers and placeholders in code are left alone, and so are weak or made-up passwords in source files and manuals. Scanning long texts takes a fraction of the time. The detection still uses fixed rules only, with no network and no AI model. Stored entries are not scanned again, and texts marked "Not a secret" stay excepted. See [Secret detection: known limits](docs/secret-detection.md).
+
 ## [0.6.0] - 2026-12-29
 
 ### Added

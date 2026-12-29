@@ -73,11 +73,18 @@ extension SecretDetector {
         // Only these characters start such a value. Every value behind a key comes here, so the
         // others are spared the regexes and the copies these need.
         guard let first = value.first, "PK%{pi".contains(first) else { return false }
-        if matches(fieldLabel, value) || matches(numberedFormat, value)
-            || matches(placeholderChain, value)
-        {
-            return isFollowedByProse(value)
-        }
+        let mayName =
+            switch first {
+            case "%": matches(numberedFormat, value)
+            case "{": matches(placeholderChain, value)
+            // The longest label with its `*:` and a line break has 14 bytes.
+            default: value.utf8.count <= 16 && matches(fieldLabel, value)
+            }
+        if mayName { return isFollowedByProse(value) }
+        guard first == "p" || first == "i",
+            value.utf8.starts(with: "process.env.".utf8)
+                || value.utf8.starts(with: "import.meta.env.".utf8)
+        else { return false }
         // In quotes it is a string, not code.
         let before = value.base[..<value.startIndex].unicodeScalars.last
         return before != "\"" && before != "'" && matches(environmentAccess, value)

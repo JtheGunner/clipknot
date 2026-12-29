@@ -50,9 +50,9 @@ public struct SnippetCapture: Sendable {
         guard text.utf8.count <= Self.maximumSourceBytes
         else { return }
         let anonymised = anonymizer.anonymize(text)
-        guard let language = SnippetFilter.evaluate(anonymised) else { return }
+        guard let language = SnippetCaptureLanguage.evaluate(anonymised) else { return }
         // Fail closed: if the detector still finds a secret after anonymising, the redaction
-        // missed part of it. The scan only runs for texts the filter accepted (at most its
+        // missed part of it. The scan only runs for accepted texts (at most the filter's
         // byte cap), so its cost stays bounded. The error carries no content.
         guard !residualDetector.containsSecret(in: anonymised) else {
             onError(SnippetCaptureError.residualSecret)

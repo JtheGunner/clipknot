@@ -1,8 +1,8 @@
 # Safe paste
 
-Secrets stay out of AI chats. When text goes into an AI chat, a terminal or an editor, every
-recognised secret becomes a numbered placeholder. When the answer is copied, the real values come
-back. Off until the user switches it on.
+Secrets stay out of AI chats. When text goes into an AI chat or a terminal, every recognised
+secret becomes a numbered placeholder. When the answer is copied, the real values come back. Off
+until the user switches it on.
 
 ## The engine
 

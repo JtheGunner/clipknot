@@ -146,9 +146,22 @@ private enum Sample {
     @Test func aRefusedTextLeavesTheVaultAsItWas() {
         var vault = SafePasteVault()
         let text = (0...SafePasteVault.maximumEntries)
-            .map { "ghp" + "_" + String(format: "%036dX", $0 * 7_919) }.joined(separator: "\n")
+            .map { "ghp" + "_" + scrambled($0) }.joined(separator: "\n")
         #expect(engine.protect(text, vault: &vault).isBlocked)
         #expect(vault == SafePasteVault())
+    }
+
+    /// 36 letters and digits that look like chance and are the same in every run: a key of zeros is
+    /// taken for a sample.
+    private func scrambled(_ number: Int) -> String {
+        let letters = Array(
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+        var state = UInt64(number + 1)
+        return String(
+            (0..<36).map { _ in
+                state = state &* 0x5851_F42D_4C95_7F2D &+ 0x1405_7B7E_F767_814F
+                return letters[Int((state >> 33) % UInt64(letters.count))]
+            })
     }
 
     @Test func refusesAVaultWithNumbersNoPlaceholderCanHold() {

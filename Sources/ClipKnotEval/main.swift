@@ -6,9 +6,10 @@ import Foundation
 //   clipknot-eval                              synthetic corpus, compared with eval/baseline.json
 //   clipknot-eval --write-baseline             store the current values as the baseline
 //   clipknot-eval --text notes.txt --gold g.json   an imported text file and your own gold set
-//   clipknot-eval --snippets [--report FILE]   judge the snippet filter on your real clipboard history
+//   clipknot-eval --snippets [--report FILE]   judge the snippet capture on your real clipboard history
 //   clipknot-eval --suggestions                judge the next-paste suggestions on fictional pastes
 //   clipknot-eval --suggestions --real         the same on your real clipboard history (read-only, numbers only)
+//   clipknot-eval --secrets                    count what the secret detection finds in your real history (numbers only)
 //   options: --corpus FILE  --gold FILE  --baseline FILE  --report FILE
 //            --split automatic|separators|blank-lines|every-line   how --text is cut into entries
 
@@ -28,6 +29,7 @@ struct Options {
     var writeBaseline = false
     var snippets = false
     var suggestions = false
+    var secrets = false
     var real = false
 }
 
@@ -62,6 +64,7 @@ func parse(_ arguments: [String]) -> Options {
         case "--write-baseline": options.writeBaseline = true
         case "--snippets": options.snippets = true
         case "--suggestions": options.suggestions = true
+        case "--secrets": options.secrets = true
         case "--real": options.real = true
         default: fail("Unknown option \(argument)")
         }
@@ -149,8 +152,8 @@ func runSuggestionEvaluation(_ options: Options) -> Never {
     exit(regressions.isEmpty ? 0 : 1)
 }
 
-/// Runs the snippet filter over the real clipboard history through a read-only connection: nothing is
-/// created, migrated or written. The report holds copied content, so it is written owner-only
+/// Runs the snippet capture decision over the real clipboard history through a read-only
+/// connection: nothing is created, migrated or written. The report holds copied content, so it is written owner-only
 /// and refused inside the repository.
 func runSnippetEvaluation(reportPath: String?) -> Never {
     let output = EvaluationOutput.decide(
@@ -200,8 +203,31 @@ func runSnippetEvaluation(reportPath: String?) -> Never {
     exit(0)
 }
 
+/// Counts what the secret detection finds in the real clipboard history. The database is opened
+/// read-only (no migration, nothing written) and only numbers are printed, never any text.
+func runSecretEvaluation() -> Never {
+    do {
+        let support = try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
+            create: false)
+        let path = support.appendingPathComponent(
+            "\(AppInfo.supportDirectoryName)/\(AppInfo.databaseFileName)"
+        ).path
+        guard FileManager.default.fileExists(atPath: path) else {
+            fail("No \(AppInfo.name) database at \(path)")
+        }
+        let database = try Database(
+            path: path, key: try KeychainDatabaseKeyStore().loadExistingKey(), readOnly: true)
+        print(try SecretEvaluation.run(database: database).rendered(), terminator: "")
+    } catch {
+        fail("Secret evaluation failed: \(error)")
+    }
+    exit(0)
+}
+
 let options = parse(Array(CommandLine.arguments.dropFirst()))
 if options.snippets { runSnippetEvaluation(reportPath: options.report) }
+if options.secrets { runSecretEvaluation() }
 if options.suggestions { runSuggestionEvaluation(options) }
 let gold = load(GoldSet.self, options.gold)
 let metrics: EvalMetrics

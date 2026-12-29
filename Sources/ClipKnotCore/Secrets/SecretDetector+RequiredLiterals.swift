@@ -19,13 +19,15 @@ extension SecretDetector {
         }
 
         private func holds(_ literal: String) -> Bool {
-            bytes.withUnsafeBytes { text in
-                Array(literal.utf8).withUnsafeBytes { wanted in
-                    guard let start = text.baseAddress, let needle = wanted.baseAddress else {
-                        return wanted.isEmpty
+            let wanted = Array(literal.utf8)
+            guard let first = wanted.first, bytes.count >= wanted.count else { return false }
+            return bytes.withUnsafeBufferPointer { text in
+                for start in 0...(text.count - wanted.count) where text[start] == first {
+                    if (1..<wanted.count).allSatisfy({ text[start + $0] == wanted[$0] }) {
+                        return true
                     }
-                    return memmem(start, text.count, needle, wanted.count) != nil
                 }
+                return false
             }
         }
     }

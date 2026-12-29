@@ -82,6 +82,33 @@ import Testing
         #expect(SnippetAnonymizer().removingRemainders(from: text) == expected)
     }
 
+    /// Earlier versions took the opening quote for a part of the first word and replaced only that.
+    @Test(arguments: [
+        ("DB_PASSWORD=<VALUE> battery staple” ./run.sh", "DB_PASSWORD=<VALUE> ./run.sh"),
+        ("DB_PASSWORD=<VALUE> battery staple“ ./run.sh", "DB_PASSWORD=<VALUE> ./run.sh"),
+        ("password=<VALUE> it’s staple’ x", "password=<VALUE> x"),
+        ("mysql -p<VALUE> pass phrase” db", "mysql -p<VALUE> db"),
+        ("A=<VALUE> B=<TOKEN> pass phrase» db", "A=<VALUE> B=<TOKEN> db"),
+        ("DB_PASSWORD=<VALUE> pass phrase” echo “x y”", "DB_PASSWORD=<VALUE> echo “x y”"),
+        ("echo “a b”; DB_PASSWORD=<VALUE> pass phrase” ls", "echo “a b”; DB_PASSWORD=<VALUE> ls"),
+    ])
+    func theRestInFrontOfALoneClosingQuoteIsCleaned(text: String, expected: String) {
+        #expect(SnippetAnonymizer().removingRemainders(from: text) == expected)
+        #expect(
+            SnippetAnonymizer().removingRemainders(
+                from: text.lowercased(), ignoringPlaceholderCase: true) == expected.lowercased())
+    }
+
+    @Test(arguments: [
+        "DB_PASSWORD=<VALUE> ./run.sh “x y” ‘z’", "bash -c “DB_PASSWORD=<VALUE> ./run.sh”",
+        "say „DB_PASSWORD=<VALUE> ./run.sh“ now", "DB_PASSWORD=<VALUE> don’t",
+        "DB_PASSWORD=<VALUE>\necho staple”", "DB_PASSWORD=“<VALUE>” ./run.sh", "echo staple”",
+        "DB_PASSWORD=<VALUE> echo x=“y z”",
+    ])
+    func textBehindAPlaceholderStaysWithoutALoneClosingQuote(text: String) {
+        #expect(SnippetAnonymizer().removingRemainders(from: text) == text)
+    }
+
     @Test(arguments: [
         "DB_PASSWORD=\"Fake0 pass phrase\" ./run.sh", "echo “hello world”",
         "echo “x y”; DB_PASSWORD=Fake0passphrase",

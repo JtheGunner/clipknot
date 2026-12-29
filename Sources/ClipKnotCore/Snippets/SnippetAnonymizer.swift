@@ -71,8 +71,9 @@ public struct SnippetAnonymizer: Sendable {
     public func removingRemainders(
         from text: String, ignoringPlaceholderCase: Bool = false
     ) -> String {
-        Self.settled(text) { current in
-            var current = current
+        let swallowed = SwallowedQuoteRemainder(ignoringPlaceholderCase: ignoringPlaceholderCase)
+        return Self.settled(text) { current in
+            var current = swallowed.removed(from: current)
             current.makeContiguousUTF8()
             let remainders = Self.reading(current) { text in
                 AssignedValueScanner(

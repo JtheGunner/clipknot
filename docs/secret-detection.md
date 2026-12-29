@@ -300,6 +300,11 @@ well. Not read as quotes are
   and stands behind an option: `”"it's" -n” DB_PASSWORD=”…”`,
 - a pair of the same opening marks, such as `“…“`, unless it stands behind `=` or `:`.
 
+Earlier versions took the opening mark for a letter. When the first word was long enough, they
+replaced only that word and kept the rest: `DB_PASSWORD=<VALUE> battery staple”`. "Clean up password
+remnants …" and the import of a backup remove the text between a placeholder and a closing mark that
+nothing on the line opens.
+
 ## Variables in single quotes
 
 A `$name` in single quotes is taken literally, also behind `user:` or a header name. So

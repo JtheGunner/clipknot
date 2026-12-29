@@ -70,7 +70,8 @@ They are not part of this evaluation.
 - **Parked secrets are excluded from every option.** They stay in the keychain of the Mac that
   parked them. `DataExporter` leaves out parked entries, entries of the kind `secret`, and
   clipboard entries whose text, window title or address the detector flags. `BackupImporter` runs
-  the detector again on the text of each entry that is not an image.
+  the detector again on the text of each entry that is not an image, and on the window title and
+  address of every copy.
 - **Notes, templates and the names and shortcuts of pasteboards are exported with their secrets.**
   `DataExporter` only counts those the detector flags, so the app can ask before it writes a file. A
   sync that runs by itself cannot ask each time. The parameters of filters are not checked at all.

@@ -1,0 +1,114 @@
+import Foundation
+
+/// The system calls behind the reading of a target, replaceable in tests.
+public struct SafePasteTargetSource: Sendable {
+    public struct App: Sendable, Equatable {
+        public let bundleID: String?
+        public let processID: Int32
+
+        public init(bundleID: String?, processID: Int32) {
+            self.bundleID = bundleID
+            self.processID = processID
+        }
+    }
+
+    public var frontmostApp: @Sendable () -> App?
+    /// The app that has the keyboard, which for a floating panel is not the frontmost one. Nil
+    /// when unknown.
+    public var focusedApp: @Sendable () -> App?
+    public var windowTitle: @Sendable (Int32) -> String?
+    /// Address of the front tab; nil when the app is no browser or does not tell.
+    public var browserAddress: @Sendable (_ bundleID: String) -> String?
+    /// The programs in the foreground of the terminals of a process.
+    public var processes: @Sendable (Int32) -> [String]
+
+    public init(
+        frontmostApp: @escaping @Sendable () -> App?,
+        focusedApp: @escaping @Sendable () -> App? = { nil },
+        windowTitle: @escaping @Sendable (Int32) -> String? = { _ in nil },
+        browserAddress: @escaping @Sendable (String) -> String? = { _ in nil },
+        processes: @escaping @Sendable (Int32) -> [String] = { _ in [] }
+    ) {
+        self.frontmostApp = frontmostApp
+        self.focusedApp = focusedApp
+        self.windowTitle = windowTitle
+        self.browserAddress = browserAddress
+        self.processes = processes
+    }
+}
+
+/// Finds out what is in front and what that means. Answers are kept for a moment, because asking a
+/// browser costs an Apple Event. Used from one serial queue.
+public final class SafePasteTargetReader: @unchecked Sendable {
+    public typealias App = SafePasteTargetSource.App
+    /// Turns what is known about a target into its rule.
+    public typealias Classifier = @Sendable (SafePasteFacts) -> SafePasteTargetRule
+
+    /// How old an answer may be while nothing visible changed.
+    static let watchAge: TimeInterval = 2
+    /// Without the window title nothing tells that the tab changed.
+    static let blindWatchAge: TimeInterval = 0.75
+    static let pasteAge: TimeInterval = 0.2
+
+    private struct Known {
+        let app: App
+        let title: String?
+        let at: TimeInterval
+        let rule: SafePasteTargetRule
+    }
+
+    private let source: SafePasteTargetSource
+    private let classify: Classifier
+    private let now: @Sendable () -> TimeInterval
+    private var known: Known?
+
+    public init(
+        source: SafePasteTargetSource, classify: @escaping Classifier,
+        now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) {
+        self.source = source
+        self.classify = classify
+        self.now = now
+    }
+
+    public var frontmostApp: App? { source.frontmostApp() }
+
+    /// The rule for the app in front. For a paste also the app with the keyboard counts, and the
+    /// stricter of the two rules applies.
+    public func current(forPaste: Bool) -> SafePasteTargetRule {
+        guard let front = source.frontmostApp() else {
+            // Between two apps; the next look knows more. A paste is not let through blindly.
+            return forPaste ? .aiChat : known?.rule ?? .aiChat
+        }
+        let rule = self.rule(for: front, forPaste: forPaste)
+        guard forPaste, let focused = source.focusedApp(), focused.processID != front.processID,
+            focused.bundleID != nil
+        else { return rule }
+        return rule.stricter(with: read(focused, title: source.windowTitle(focused.processID)))
+    }
+
+    public func rule(for app: App, forPaste: Bool) -> SafePasteTargetRule {
+        let title = source.windowTitle(app.processID)
+        if let known, known.app == app, known.title == title {
+            let limit =
+                forPaste ? Self.pasteAge : title == nil ? Self.blindWatchAge : Self.watchAge
+            if now() - known.at < limit { return known.rule }
+        }
+        let rule = read(app, title: title)
+        known = Known(app: app, title: title, at: now(), rule: rule)
+        return rule
+    }
+
+    /// Forgets what was read, after a change of the settings.
+    public func reset() { known = nil }
+
+    private func read(_ app: App, title: String?) -> SafePasteTargetRule {
+        var facts = SafePasteFacts(bundleID: app.bundleID, title: title)
+        if let bundleID = app.bundleID, BrowserCatalog.isBrowser(bundleID) {
+            facts.url = source.browserAddress(bundleID)
+        } else {
+            facts.processes = source.processes(app.processID)
+        }
+        return classify(facts)
+    }
+}

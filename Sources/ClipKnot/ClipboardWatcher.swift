@@ -13,6 +13,13 @@ final class ClipboardWatcher: @unchecked Sendable {
         self.poller = poller
     }
 
+    /// Reads the pasteboard now and records it soon. For whoever is about to replace a copy that
+    /// the next poll would have come too late for.
+    func readAhead() {
+        guard let snapshot = SystemPasteboard().snapshot() else { return }
+        queue.async { [poller] in poller.record(ahead: snapshot) }
+    }
+
     func start() {
         queue.async { [self] in
             guard timer == nil else { return }

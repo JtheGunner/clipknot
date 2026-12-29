@@ -50,6 +50,25 @@ public final class ClipboardPoller: @unchecked Sendable {
         // A snapshot that failed keeps the window open, so the retry still covers the apps that
         // were frontmost since the last processed poll.
         guard let snapshot = pasteboard.snapshot() else { return nil }
+        return record(snapshot, from: windowStart, now: now)
+    }
+
+    /// Records a copy that was read ahead of the next poll, because the pasteboard is about to
+    /// change. A copy that a poll has seen already is not recorded again.
+    @discardableResult
+    public func record(ahead snapshot: PasteboardSnapshot, now: Date = Date()) -> CaptureOutcome? {
+        guard snapshot.changeCount > lastChangeCount else { return nil }
+        let control = pipeline.control
+        guard !control.isPaused, control.pauseGeneration == lastPauseGeneration else {
+            // The next poll forgets the change and notes the pause.
+            return .skipped(.paused)
+        }
+        return record(snapshot, from: lastPollAt, now: now)
+    }
+
+    private func record(
+        _ snapshot: PasteboardSnapshot, from windowStart: Date, now: Date
+    ) -> CaptureOutcome? {
         lastPollAt = now
         lastChangeCount = snapshot.changeCount
         do {

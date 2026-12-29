@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var scriptInterface: ScriptInterfaceRunner?
     private var queueController: PasteQueueController?
     private var expansion: ExpansionController?
+    private var safePaste: SafePasteController?
     /// Lives as long as the app: copies are appended to it while sequence mode is on.
     private let pasteQueue = PasteQueue()
     private let systemContext = SystemContext()
@@ -139,6 +140,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         scriptInterface?.shutdown()
         MaintenanceScheduler.stop()
         lockBitwardenBeforeExit()
+        // First the user's clip comes back, then a parked secret that is still on it goes.
+        safePaste?.stop()
         OwnCopyWriter().clearSecret()
     }
 
@@ -273,6 +276,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         Self.logger.error(
                             "Capture failed: \(String(describing: error), privacy: .public)")
                     })
+                let safePasteControl = SafePasteControl.loadOrDefault(
+                    settings: SettingsStore(database: database),
+                    onError: { error in
+                        Self.logger.error(
+                            "Safe paste settings not loaded: \(String(describing: error), privacy: .public)"
+                        )
+                    })
                 let copyNotification = CopyNotificationControl.loadOrOn(
                     settings: SettingsStore(database: database),
                     onError: { error in
@@ -318,7 +328,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await self?.captureStarted(
                     watcher, control: control, snippetControl: snippetControl, modules: modules,
                     pasteControl: pasteControl, captureLimits: captureLimits,
-                    expansionControl: expansionControl,
+                    expansionControl: expansionControl, safePasteControl: safePasteControl,
                     expansions: TextExpansionStore(database: database),
                     imageText: imageTextIndexer, imageTextWorker: imageTextWorker,
                     clipboardRetention: clipboardRetention,
@@ -420,6 +430,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ watcher: ClipboardWatcher, control: CaptureControl,
         snippetControl: SnippetCaptureControl, modules: ModuleSwitches, pasteControl: PasteControl,
         captureLimits: CaptureLimits, expansionControl: ExpansionControl,
+        safePasteControl: SafePasteControl,
         expansions: TextExpansionStore, imageText: ImageTextIndexer,
         imageTextWorker: ImageTextWorker,
         clipboardRetention: ClipboardRetention, scriptInterface: ScriptInterfaceRunner,
@@ -437,7 +448,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.watcher = watcher
         self.modules = modules
         self.scriptInterface = scriptInterface
-        hotKeys.availability = { action in action.module.map(modules.isEnabled) ?? true }
+        let safePaste = SafePasteController(
+            control: safePasteControl, readAhead: { watcher.readAhead() },
+            originalShortcut: { [weak hotKeys = self.hotKeys] in
+                hotKeys?.configuration.shortcut(for: .pasteOriginal).display ?? ""
+            },
+            onSwitched: { [weak hotKeys = self.hotKeys] in hotKeys?.refreshAvailability() })
+        self.safePaste = safePaste
+        hotKeys.availability = { [weak safePaste] action in
+            if action == .pasteOriginal { return safePaste?.isEnabled ?? false }
+            return action.module.map(modules.isEnabled) ?? true
+        }
+        statusItemController?.attach(safePaste: safePaste)
         statusItemController?.attach(modules: modules)
         modules.observe { [weak self] in
             Task { @MainActor in self?.modulesChanged() }
@@ -446,6 +468,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(control: control)
         // One for everything that pastes, so that overlapping pastes restore the original.
         let pasteCoordinator = PasteCoordinator(writer: OwnCopyWriter(), system: SystemPaste())
+        pasteCoordinator.protection = safePaste.runner
         let palette = PaletteController(
             clipboard: search, snippets: SnippetPaletteSearch(store: snippets),
             templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
@@ -474,13 +497,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let expansion = ExpansionController(
             control: expansionControl, store: expansions, modules: modules)
         self.expansion = expansion
+        expansion.attach(protection: safePaste.runner)
         expansion.start()
+        hotKeys.bind(.pasteOriginal) { [weak safePaste] in safePaste?.pasteOriginal() }
+        safePaste.start()
         let shortcutsWindow = ShortcutsWindowController(registry: hotKeys)
         settingsServices = SettingsServices(
             capture: control, limits: captureLimits, retention: clipboardRetention,
             paste: pasteControl, snippetCapture: snippetControl, modules: modules,
             expansion: expansionControl, expansionAccess: ExpansionController.settingsAccess,
-            queue: pasteQueue,
+            safePaste: safePaste.settingsAccess, queue: pasteQueue,
             imageText: SettingsServices.ImageTextAccess(
                 isEnabled: { imageText.control.isEnabled },
                 setEnabled: { try imageText.setEnabled($0) }),

@@ -16,14 +16,17 @@ final class ExpansionController {
     }
 
     private let expander: TextExpander
+    private let coordinator: PasteCoordinator
     private var observers: [NSObjectProtocol] = []
 
     init(control: ExpansionControl, store: TextExpansionStore, modules: ModuleSwitches) {
         let notice = NoticeHUD()
+        let coordinator = PasteCoordinator(writer: OwnCopyWriter(), system: SystemPaste())
+        self.coordinator = coordinator
         expander = TextExpander(
             system: SystemExpansion(), tap: KeyEventTap(), control: control, store: store,
             modules: modules,
-            coordinator: PasteCoordinator(writer: OwnCopyWriter(), system: SystemPaste()),
+            coordinator: coordinator,
             isSupported: Self.isSupported,
             askFields: {
                 TemplateFormController.ask(templateName: $0, fields: $1, onKeyboardTaken: $2)
@@ -57,6 +60,11 @@ final class ExpansionController {
             on: DistributedNotificationCenter.default()
         ) { $0.clear() }
         refresh()
+    }
+
+    /// Lets safe paste write what replaces an abbreviation.
+    func attach(protection: any PasteProtecting) {
+        coordinator.protection = protection
     }
 
     func refresh() {

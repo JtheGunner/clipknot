@@ -20,6 +20,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let newNoteItem = NSMenuItem()
     private let showNotesItem = NSMenuItem()
     private let pauseItem = NSMenuItem()
+    private let safePasteItem = NSMenuItem()
     private let settingsItem = NSMenuItem()
     /// Shown only while something keeps ClipKnot from recording; hidden otherwise.
     private let captureItem = NSMenuItem()
@@ -28,6 +29,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var modules: ModuleSwitches?
     private let notesSeparator = NSMenuItem.separator()
     private var control: CaptureControl?
+    private var safePaste: SafePasteController?
     private var fatalProblem: String?
     private var fatalProblemDetail: String?
 
@@ -81,6 +83,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         configure(pauseItem, String(localized: "Pause capturing"), "pause", #selector(togglePause))
         pauseItem.isEnabled = false
         menu.addItem(pauseItem)
+        configure(
+            safePasteItem, String(localized: "Safe paste"), "lock.shield",
+            #selector(toggleSafePaste))
+        safePasteItem.isHidden = true
+        menu.addItem(safePasteItem)
         configure(settingsItem, String(localized: "Settings"), "gearshape", #selector(openSettings))
         menu.addItem(settingsItem)
 
@@ -127,6 +134,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         pauseItem.title =
             paused ? String(localized: "Resume capturing") : String(localized: "Pause capturing")
         pauseItem.image = Symbols.image(paused ? "play" : "pause", nil)
+        updateSafePasteItem()
         captureItem.title = fatalProblem ?? ""
         captureItem.isEnabled = fatalProblemDetail != nil
         captureItem.isHidden = fatalProblem == nil
@@ -136,6 +144,19 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         pasteboardItem.title = hint ?? ""
         pasteboardItem.isHidden = hint == nil
         updateIcon()
+    }
+
+    private func updateSafePasteItem() {
+        guard let safePaste else { return }
+        safePasteItem.isHidden = false
+        safePasteItem.title = safePaste.menuTitle
+        safePasteItem.state = safePaste.isEnabled ? .on : .off
+        safePasteItem.isEnabled = !safePaste.isLocked
+    }
+
+    @objc private func toggleSafePaste() {
+        guard let safePaste else { return }
+        if !safePaste.setEnabled(!safePaste.isEnabled) { showSaveProblem() }
     }
 
     /// Shows the palette items whose module is on, each with the shortcut that opens it.
@@ -170,6 +191,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func attach(palette: PaletteController, hotKeys: HotKeyRegistry) {
         self.palette = palette
         self.hotKeys = hotKeys
+    }
+
+    func attach(safePaste: SafePasteController) {
+        self.safePaste = safePaste
     }
 
     func attach(modules: ModuleSwitches) {

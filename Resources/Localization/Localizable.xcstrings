@@ -257,6 +257,22 @@
         }
       }
     },
+    "%@, with a reason" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, mit Begründung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, with a reason"
+          }
+        }
+      }
+    },
     "%lld already present (skipped)" : {
       "localizations" : {
         "de" : {
@@ -705,6 +721,126 @@
         }
       }
     },
+    "%lld secrets kept out of a link – %@ pastes them anyway" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Secret nicht in einen Link eingesetzt – %2$@ fügt es trotzdem ein"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Secrets nicht in einen Link eingesetzt – %2$@ fügt sie trotzdem ein"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld secret kept out of a link – %2$@ pastes it anyway"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld secrets kept out of a link – %2$@ pastes them anyway"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld secrets replaced" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Secret ersetzt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Secrets ersetzt"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld secret replaced"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld secrets replaced"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld secrets replaced – %@ pastes the original" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Secret ersetzt – %2$@ fügt das Original ein"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Secrets ersetzt – %2$@ fügt das Original ein"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld secret replaced – %2$@ pastes the original"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld secrets replaced – %2$@ pastes the original"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld secrets secured, not imported" : {
       "localizations" : {
         "de" : {
@@ -985,6 +1121,46 @@
         }
       }
     },
+    "%lld unknown placeholders left as they are" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unbekannter Platzhalter bleibt stehen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unbekannte Platzhalter bleiben stehen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unknown placeholder left as it is"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unknown placeholders left as they are"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld variants" : {
       "localizations" : {
         "de" : {
@@ -1165,6 +1341,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "90 days"
+          }
+        }
+      }
+    },
+    "A browser tab counts as an AI chat as long as ClipKnot may not read its address. You allow that under General > System permissions." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Browser-Tab gilt als KI-Chat, solange ClipKnot seine Adresse nicht lesen darf. Das erlaubst du unter Allgemein > Systemberechtigungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A browser tab counts as an AI chat as long as ClipKnot may not read its address. You allow that under General > System permissions."
           }
         }
       }
@@ -1357,6 +1549,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A typed abbreviation is replaced by its snippet or template. For this, ClipKnot reads what you type in other apps; only the last characters stay in memory for a moment, nothing is stored."
+          }
+        }
+      }
+    },
+    "AI chats" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Chats"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI chats"
           }
         }
       }
@@ -2049,6 +2257,22 @@
         }
       }
     },
+    "Another reason" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein anderer Grund"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another reason"
+          }
+        }
+      }
+    },
     "Another snippet already has this structure as %@. The language stays as it is." : {
       "localizations" : {
         "de" : {
@@ -2689,6 +2913,22 @@
         }
       }
     },
+    "Checking right before each paste (Accessibility)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen direkt vor jedem Einfügen (Bedienungshilfen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking right before each paste (Accessibility)"
+          }
+        }
+      }
+    },
     "Checking snippets …" : {
       "localizations" : {
         "de" : {
@@ -3005,6 +3245,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ClipKnot did not save the text."
+          }
+        }
+      }
+    },
+    "ClipKnot holds ⌘V back until the clipboard is safe. A paste with the mouse, or while macOS hides the keyboard for a password, is not held back; there the clipboard follows within a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot hält ⌘V zurück, bis die Zwischenablage sicher ist. Ein Einfügen mit der Maus oder während macOS die Tastatur für ein Passwort verbirgt, wird nicht zurückgehalten; dort folgt die Zwischenablage nach einem Augenblick."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot holds ⌘V back until the clipboard is safe. A paste with the mouse, or while macOS hides the keyboard for a password, is not held back; there the clipboard follows within a moment."
           }
         }
       }
@@ -4473,6 +4729,38 @@
         }
       }
     },
+    "Editors" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editoren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editors"
+          }
+        }
+      }
+    },
+    "Editors with a built-in AI chat stay protected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editoren mit eingebautem KI-Chat bleiben geschützt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editors with a built-in AI chat stay protected."
+          }
+        }
+      }
+    },
     "Email" : {
       "localizations" : {
         "de" : {
@@ -4985,6 +5273,54 @@
         }
       }
     },
+    "Forget all" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle vergessen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget all"
+          }
+        }
+      }
+    },
+    "Forget all known secrets?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle bekannten Secrets vergessen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget all known secrets?"
+          }
+        }
+      }
+    },
+    "Forget all …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle vergessen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget all …"
+          }
+        }
+      }
+    },
     "Forward" : {
       "localizations" : {
         "de" : {
@@ -5189,6 +5525,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hide Others"
+          }
+        }
+      }
+    },
+    "I am signing in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich melde mich an"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I am signing in"
           }
         }
       }
@@ -5641,6 +5993,22 @@
         }
       }
     },
+    "In AI chats, terminals and editors, keys and passwords arrive as numbered placeholders. In what you copy from an AI chat, the real values come back. Everything happens on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In KI-Chats, Terminals und Editoren kommen Schlüssel und Passwörter als nummerierte Platzhalter an. In dem, was du aus einem KI-Chat kopierst, kommen die echten Werte zurück. Alles geschieht auf diesem Mac."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In AI chats, terminals and editors, keys and passwords arrive as numbered placeholders. In what you copy from an AI chat, the real values come back. Everything happens on this Mac."
+          }
+        }
+      }
+    },
     "In case another app occupies the palette shortcut." : {
       "localizations" : {
         "de" : {
@@ -5849,6 +6217,38 @@
         }
       }
     },
+    "It is a test value" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es ist ein Testwert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is a test value"
+          }
+        }
+      }
+    },
+    "It is no secret" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es ist kein Secret"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is no secret"
+          }
+        }
+      }
+    },
     "Italic" : {
       "localizations" : {
         "de" : {
@@ -5973,6 +6373,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kind"
+          }
+        }
+      }
+    },
+    "Known secrets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bekannte Secrets"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Known secrets"
           }
         }
       }
@@ -6293,6 +6709,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manage filters …"
+          }
+        }
+      }
+    },
+    "Managed by" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwaltet von"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Managed by"
           }
         }
       }
@@ -7289,6 +7721,54 @@
         }
       }
     },
+    "Not pasted: another app came to the front." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht eingefügt: Eine andere App ist nach vorn gekommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not pasted: another app came to the front."
+          }
+        }
+      }
+    },
+    "Not pasted: the clipboard could not be checked for secrets." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht eingefügt: Die Zwischenablage ließ sich nicht auf Secrets prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not pasted: the clipboard could not be checked for secrets."
+          }
+        }
+      }
+    },
+    "Not pasted: the clipboard holds a secret." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht eingefügt: In der Zwischenablage liegt ein Secret."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not pasted: the clipboard holds a secret."
+          }
+        }
+      }
+    },
     "Not saved" : {
       "localizations" : {
         "de" : {
@@ -7977,6 +8457,38 @@
         }
       }
     },
+    "Paste original" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original einfügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste original"
+          }
+        }
+      }
+    },
+    "Paste original (safe paste)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original einfügen (sicheres Einfügen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste original (safe paste)"
+          }
+        }
+      }
+    },
     "Paste previous item" : {
       "localizations" : {
         "de" : {
@@ -7989,6 +8501,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paste previous item"
+          }
+        }
+      }
+    },
+    "Paste the original?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original einfügen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste the original?"
           }
         }
       }
@@ -8201,6 +8729,22 @@
         }
       }
     },
+    "Placeholders in answers you have not copied yet will not get their values back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platzhalter in Antworten, die du noch nicht kopiert hast, bekommen ihre Werte dann nicht zurück."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Placeholders in answers you have not copied yet will not get their values back."
+          }
+        }
+      }
+    },
     "Plain text" : {
       "localizations" : {
         "de" : {
@@ -8249,6 +8793,22 @@
         }
       }
     },
+    "Policy: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richtlinie: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Policy: %@"
+          }
+        }
+      }
+    },
     "Prefix" : {
       "localizations" : {
         "de" : {
@@ -8277,6 +8837,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prefix «%@»"
+          }
+        }
+      }
+    },
+    "Preset by" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voreingestellt von"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preset by"
           }
         }
       }
@@ -8985,6 +9561,22 @@
         }
       }
     },
+    "Replace secrets when pasting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secrets beim Einfügen ersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace secrets when pasting"
+          }
+        }
+      }
+    },
     "Replace with" : {
       "localizations" : {
         "de" : {
@@ -9269,6 +9861,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Row density"
+          }
+        }
+      }
+    },
+    "Safe paste" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicheres Einfügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safe paste"
+          }
+        }
+      }
+    },
+    "Safe paste (managed)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicheres Einfügen (verwaltet)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safe paste (managed)"
+          }
+        }
+      }
+    },
+    "Safe paste: placeholders on the clipboard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicheres Einfügen: Platzhalter in der Zwischenablage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safe paste: placeholders on the clipboard"
           }
         }
       }
@@ -10753,6 +11393,22 @@
         }
       }
     },
+    "Terminals" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminals"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminals"
+          }
+        }
+      }
+    },
     "Text after the end of the document" : {
       "localizations" : {
         "de" : {
@@ -10909,6 +11565,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Bitwarden CLI (“bw”) is not installed."
+          }
+        }
+      }
+    },
+    "The Keychain could not be used. Placeholders get their values back only until you quit ClipKnot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schlüsselbund ließ sich nicht verwenden. Platzhalter bekommen ihre Werte nur zurück, bis du ClipKnot beendest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Keychain could not be used. Placeholders get their values back only until you quit ClipKnot."
           }
         }
       }
@@ -11489,6 +12161,22 @@
         }
       }
     },
+    "The file cannot be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei lässt sich nicht lesen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file cannot be read."
+          }
+        }
+      }
+    },
     "The file could not be read." : {
       "localizations" : {
         "de" : {
@@ -11533,6 +12221,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The file could not be written."
+          }
+        }
+      }
+    },
+    "The file must belong to root, and nobody else may write to it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei muss root gehören, und niemand sonst darf sie ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file must belong to root, and nobody else may write to it."
           }
         }
       }
@@ -12033,6 +12737,22 @@
         }
       }
     },
+    "The original is on the clipboard for 10 seconds. Paste it with ⌘V." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Original liegt 10 Sekunden in der Zwischenablage. Füge es mit ⌘V ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The original is on the clipboard for 10 seconds. Paste it with ⌘V."
+          }
+        }
+      }
+    },
     "The pasteboard could not be created." : {
       "localizations" : {
         "de" : {
@@ -12077,6 +12797,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The pasteboards could not be loaded."
+          }
+        }
+      }
+    },
+    "The policy of your organisation is broken, so the strictest rules apply. %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Richtlinie deiner Organisation ist fehlerhaft, deshalb gelten die strengsten Regeln. %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The policy of your organisation is broken, so the strictest rules apply. %@"
           }
         }
       }
@@ -12637,6 +13373,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The text was recognised as a secret and not added to the clipboard history."
+          }
+        }
+      }
+    },
+    "The tool needs it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Werkzeug braucht es"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The tool needs it"
           }
         }
       }
@@ -13473,6 +14225,22 @@
         }
       }
     },
+    "Without Accessibility, the clipboard follows the app in front, within a quarter of a second. Not covered: pasting right after copying, right after changing the browser tab, and into floating AI windows. Within a second after leaving a protected app, a paste may still give placeholders." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne die Bedienungshilfen folgt die Zwischenablage der App im Vordergrund innerhalb einer Viertelsekunde. Nicht abgedeckt: Einfügen direkt nach dem Kopieren, direkt nach einem Wechsel des Browser-Tabs und in schwebende KI-Fenster. In der ersten Sekunde nach dem Verlassen einer geschützten App kann ein Einfügen noch Platzhalter liefern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without Accessibility, the clipboard follows the app in front, within a quarter of a second. Not covered: pasting right after copying, right after changing the browser tab, and into floating AI windows. Within a second after leaving a protected app, a paste may still give placeholders."
+          }
+        }
+      }
+    },
     "Without a topic of its own, it is read from the text: program, table or key" : {
       "localizations" : {
         "de" : {
@@ -13553,6 +14321,54 @@
         }
       }
     },
+    "Your organisation asks for a reason. The log holds the reason, never the content." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Organisation möchte einen Grund wissen. Im Protokoll steht der Grund, nie der Inhalt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your organisation asks for a reason. The log holds the reason, never the content."
+          }
+        }
+      }
+    },
+    "Your organisation does not allow pasting the original here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Organisation erlaubt hier nicht, das Original einzufügen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your organisation does not allow pasting the original here."
+          }
+        }
+      }
+    },
+    "Your organisation keeps a log of counts, times and apps on this Mac. It never holds copied text." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Organisation führt auf diesem Mac ein Protokoll mit Anzahlen, Zeiten und Apps. Kopierter Text steht nie darin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your organisation keeps a log of counts, times and apps on this Mac. It never holds copied text."
+          }
+        }
+      }
+    },
     "_Secret – parked, value not exported_" : {
       "localizations" : {
         "de" : {
@@ -13597,6 +14413,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "adopted from the clipboard"
+          }
+        }
+      }
+    },
+    "always" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "immer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "always"
+          }
+        }
+      }
+    },
+    "always protected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "immer geschützt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "always protected"
           }
         }
       }
@@ -13825,6 +14673,22 @@
         }
       }
     },
+    "not allowed by your organisation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "von deiner Organisation nicht erlaubt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not allowed by your organisation"
+          }
+        }
+      }
+    },
     "older" : {
       "localizations" : {
         "de" : {
@@ -13837,6 +14701,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "older"
+          }
+        }
+      }
+    },
+    "only while an AI tool runs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nur während ein KI-Werkzeug läuft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "only while an AI tool runs"
           }
         }
       }
@@ -13933,6 +14813,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "yesterday"
+          }
+        }
+      }
+    },
+    "your organisation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deiner Organisation"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your organisation"
           }
         }
       }

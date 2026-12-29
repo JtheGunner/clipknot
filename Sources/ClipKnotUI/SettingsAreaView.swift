@@ -80,7 +80,9 @@ struct SettingsAreaView: View {
         case .scriptInterface: SettingsScriptInterfaceSection(model: model)
         case .textImport: ImportSections(model: importer)
         case .dataTransfer: DataTransferSections(model: transfer)
-        case .paste: SettingsPasteSection(model: model)
+        case .paste:
+            SettingsPasteSection(model: model)
+            SettingsSafePasteSection(model: model)
         case .capture: SettingsCaptureSection(model: model)
         case .retention: SettingsRetentionSection(model: model)
         case .ignoring: SettingsIgnoringSection(model: model)

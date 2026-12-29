@@ -86,6 +86,42 @@ public struct SettingsServices {
         }
     }
 
+    /// Safe paste: what holds, what is going on, and what it needs from the system.
+    public struct SafePasteAccess: Sendable {
+        let control: SafePasteControl
+        let rules: @MainActor @Sendable () -> SafePasteRules
+        let state: @MainActor @Sendable () -> SafePasteState
+        /// False in a sandbox run, where no key is ever read.
+        let isKeyTapSupported: Bool
+        /// Whether the paste keys are held back until the clipboard is ready.
+        let isKeyTapRunning: @MainActor @Sendable () -> Bool
+        let originalShortcut: @MainActor @Sendable () -> String
+        let requestAccessibility: @MainActor @Sendable () -> Void
+        let forgetAll: @MainActor @Sendable () -> Void
+
+        public init(
+            control: SafePasteControl = SafePasteControl(),
+            rules: @escaping @MainActor @Sendable () -> SafePasteRules = { SafePasteRules() },
+            state: @escaping @MainActor @Sendable () -> SafePasteState = { SafePasteState() },
+            isKeyTapSupported: Bool = false,
+            isKeyTapRunning: @escaping @MainActor @Sendable () -> Bool = { false },
+            originalShortcut: @escaping @MainActor @Sendable () -> String = {
+                ShortcutAction.pasteOriginal.defaultShortcut.display
+            },
+            requestAccessibility: @escaping @MainActor @Sendable () -> Void = {},
+            forgetAll: @escaping @MainActor @Sendable () -> Void = {}
+        ) {
+            self.control = control
+            self.rules = rules
+            self.state = state
+            self.isKeyTapSupported = isKeyTapSupported
+            self.isKeyTapRunning = isKeyTapRunning
+            self.originalShortcut = originalShortcut
+            self.requestAccessibility = requestAccessibility
+            self.forgetAll = forgetAll
+        }
+    }
+
     /// Whether the system lets ClipKnot show notifications, and the way to ask for it. The
     /// permission is nil when it cannot be read, as for a build without an app bundle.
     public struct NotificationPermissionAccess: Sendable {
@@ -111,6 +147,7 @@ public struct SettingsServices {
     let modules: ModuleSwitches
     let expansion: ExpansionControl
     let expansionAccess: ExpansionAccess
+    let safePaste: SafePasteAccess
     let queue: PasteQueue
     let imageText: ImageTextAccess
     let scriptInterface: ScriptInterfaceAccess
@@ -144,6 +181,7 @@ public struct SettingsServices {
         modules: ModuleSwitches = ModuleSwitches(),
         expansion: ExpansionControl = ExpansionControl(),
         expansionAccess: ExpansionAccess = ExpansionAccess(),
+        safePaste: SafePasteAccess = SafePasteAccess(),
         queue: PasteQueue = PasteQueue(),
         imageText: ImageTextAccess = ImageTextAccess(),
         scriptInterface: ScriptInterfaceAccess = ScriptInterfaceAccess(),
@@ -178,6 +216,7 @@ public struct SettingsServices {
         self.modules = modules
         self.expansion = expansion
         self.expansionAccess = expansionAccess
+        self.safePaste = safePaste
         self.queue = queue
         self.imageText = imageText
         self.scriptInterface = scriptInterface

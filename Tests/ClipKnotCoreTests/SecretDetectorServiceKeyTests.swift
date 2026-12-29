@@ -86,6 +86,27 @@ private let namedKeys = [
     Sample("PRIVATE_KEY=0x", Key.hex(64)),
 ]
 
+private let pairs = [
+    Sample("", Key.chars(20) + ":" + Key.chars(40)),
+    Sample("use ", Key.hex(8) + "." + Key.chars(32), " here"),
+    Sample("", "27868849675:" + Key.chars(35)),
+    Sample("- ", Key.chars(16) + "~" + Key.chars(32)),
+    Sample("", Key.hex(32) + ":" + Key.hex(32)),
+    Sample("\"", "zentro." + Key.chars(32), "\""),
+    Sample("", "zen_live_" + Key.chars(43)),
+]
+
+private let cuedKeys = [
+    Sample("the token is ", Key.hex(32)),
+    // Without a digit it could be a name in camel case, which stays harmless.
+    Sample("API-Schlüssel: ", "7" + Key.chars(15)),
+    Sample("Zugangsschlüssel ", Key.chars(24)),
+    Sample("the client secret is ", Key.chars(15) + "4"),
+    Sample("hi, ", Key.chars(24), " thanks"),
+    Sample("", "https://hooks.example.com/catch/1234567/" + Key.chars(24)),
+    Sample("https://files.example.com/a.pdf?se=2026-01-01&sig=", Key.hex(64)),
+]
+
 private let placedPasswords = [
     Sample("pymysql.connect(host='db', user='app', passwd='", "s3cr" + "et", "')"),
     Sample("Server=db;Uid=sa;Pwd=", "P@ss" + "w0rd", ";"),
@@ -123,6 +144,9 @@ private let harmless = [
     "connect(user, password=password)",
     "Server=db;Uid=sa;Pwd={password};",
     "smtp.login(user, 'hunter2x')",
+    "type WebhookWithToken = RESTPatchAPIWebhookWithTokenJSONBody",
+    "docs/" + Key.hex(32) + "/" + Key.hex(32),
+    "https://hooks.example.com/docs/getting-started-with-webhooks",
     "redis-cli -a $REDIS_PASSWORD ping",
     "requires password 7 times",
     "Token: see 7299363101:AA",
@@ -150,6 +174,12 @@ private let harmless = [
 
     @Test(arguments: namedKeys)
     fileprivate func nameGivesAHashLikeKeyAway(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: pairs)
+    fileprivate func bothPartsOfAPairAreOneKey(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: cuedKeys)
+    fileprivate func sentenceOrAddressGivesAKeyAway(_ sample: Sample) { expectWhole(sample) }
 
     @Test(arguments: placedPasswords)
     fileprivate func placeGivesAShortPasswordAway(_ sample: Sample) { expectWhole(sample) }

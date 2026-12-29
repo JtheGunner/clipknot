@@ -104,7 +104,8 @@ struct SecretScan {
             ("passphrase", .credential), ("pwd", .credential), ("passcode", .credential),
             ("kennwort", .credential), ("credential", .credential), ("auth", .credential),
             ("key", .credential), ("pass", .credential), ("bearer", .credential),
-            ("signature", .credential), ("dsn", .credential), ("pat", .credential),
+            ("signature", .credential), ("sig", .shortName), ("dsn", .credential),
+            ("pat", .credential),
             ("snmp-server community", .community), ("bundle_", .credential), ("cred", .credential),
             ("mdp", .shortName),
             ("pswd", .credential), ("pword", .credential), ("senha", .credential),
@@ -320,7 +321,19 @@ struct SecretScan {
         }
         // A documentation example such as `ghp_xxxxxxxx…`.
         if rest.longestRepeat * 2 > rest.count { return }
-        tokens.append(Finding(range: index..<end, kind: format.kind, confidence: .high))
+        // `acme_live_…`: the word in front of a prefix that is no service's own belongs to the key.
+        var first = index
+        if !isBoundary(before: index), format.kind == .highEntropyToken {
+            while first > tokensUpTo, index - first < 24, ASCIISet.word.contains(bytes[first - 1]) {
+                first -= 1
+            }
+            if NameWords(bytes[first..<index]).strength() > .none
+                || !isBoundary(before: first)
+            {
+                first = index
+            }
+        }
+        tokens.append(Finding(range: first..<end, kind: format.kind, confidence: .high))
         tokensUpTo = end
     }
 
@@ -467,7 +480,7 @@ struct SecretScan {
         else { return }
         // The signature of a link opens it to everyone.
         let isSignature =
-            isParameter && name.isSignature && value.range.count >= 32
+            isParameter && name.isSignature && value.range.count >= 20
             && bytes[value.range].prefix(32).allSatisfy(ASCIISet.hex.contains)
         if isSignature || SecretValueReader.isCredential(value, in: bytes, name: strength)
             || strength == .strong
@@ -646,6 +659,13 @@ struct SecretScan {
         }
         guard value.count >= 16, value.lowerBound >= valuesUpTo, value.lowerBound >= tokensUpTo
         else { return }
+        if !isDocument, let pair = SecretPair(bytes: bytes).key(around: value),
+            pair.lowerBound >= max(tokensUpTo, valuesUpTo), isPlausible(value)
+        {
+            values.append(Finding(range: pair, kind: .highEntropyToken, confidence: .medium))
+            valuesUpTo = pair.upperBound
+            return
+        }
         let reader = SecretValueReader(bytes: bytes)
         let key = SecretNamedRun(bytes: bytes, isDocument: isDocument).key(in: value)
         if key != nil || reader.isRandomToken(value, isDocument: isDocument) {

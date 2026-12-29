@@ -182,9 +182,16 @@ struct SecretPosition {
 
     /// Whether `range` is the Base64 of `user:password`, however short.
     func isEncodedPair(_ range: Range<Int>) -> Bool {
-        guard range.count >= 8, range.count <= 400, range.count.isMultiple(of: 4) else {
-            return false
-        }
+        guard range.count >= 8, let text = encodedText(range),
+            let colon = text.firstIndex(of: UInt8(ascii: ":")), colon + 2 < text.count
+        else { return false }
+        let password = text[(colon + 1)...].map { $0 | 0x20 }
+        return !Self.standIns.contains(password)
+    }
+
+    /// What `range` says in Base64; nil when that is no readable text.
+    func encodedText(_ range: Range<Int>) -> [UInt8]? {
+        guard range.count <= 400, range.count.isMultiple(of: 4) else { return nil }
         var bits: UInt32 = 0
         var held = 0
         var text: [UInt8] = []
@@ -197,22 +204,18 @@ struct SecretPosition {
             case UInt8(ascii: "+"): value = 62
             case UInt8(ascii: "/"): value = 63
             case UInt8(ascii: "="): continue
-            default: return false
+            default: return nil
             }
             bits = bits << 6 | value
             held += 6
             if held >= 8 {
                 held -= 8
                 let character = UInt8(truncatingIfNeeded: bits >> UInt32(held))
-                guard character >= 0x20, character < 0x7F else { return false }
+                guard character >= 0x20, character < 0x7F else { return nil }
                 text.append(character)
             }
         }
-        guard let colon = text.firstIndex(of: UInt8(ascii: ":")), colon + 2 < text.count else {
-            return false
-        }
-        let password = text[(colon + 1)...].map { $0 | 0x20 }
-        return !Self.standIns.contains(password)
+        return text
     }
 
     // MARK: - Reading

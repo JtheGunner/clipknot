@@ -116,7 +116,8 @@ struct NameWords {
     /// `nextPageToken` names a place in a list, at least as the parameter of a query.
     var isPageToken: Bool { words.last == Self.token && holds(any: Self.listWords) }
 
-    var isSignature: Bool { words.last == Self.signature }
+    var isSignature: Bool { words.last == Self.signature || words == [Self.shortSignature] }
+    private static let shortSignature = Array("sig".utf8)
     private static let signature = Array("signature".utf8)
 
     func strength() -> SecretScan.NameStrength {

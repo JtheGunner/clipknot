@@ -45,10 +45,15 @@ struct SecretNamedRun {
         }
         // One digit in twenty characters or none is no rare case, but names look like that too.
         if randomness.digits < 2 {
+            if randomness.isMixedCase, randomness.bits >= 50,
+                randomness.digits > 0 || randomness.wordShare < 0.5
+            {
+                return true
+            }
             return randomness.bits >= 65 && randomness.wordShare < 0.5
                 && randomness.longestRepeat < 4 && randomness.symbols < 3
         }
-        return randomness.bits >= 60 && randomness.bitsPerCharacter >= 3
+        return randomness.bits >= 50 && randomness.bitsPerCharacter >= 3
     }
 
     // MARK: - The name
@@ -59,19 +64,24 @@ struct SecretNamedRun {
         /// The last of them, up to a blank: `customer.io_key`.
         let last: NameWords
         let isAssigned: Bool
+        /// `API-Schlüssel`, `Zugangsschlüssel`, but not the bare word.
+        let isGermanKey: Bool
         /// Whether the value is the first argument of what the name calls.
         let isArgument: Bool
     }
 
+    private static let verbs = NameWords.set("is ist lautet are was")
     private static let longestGap = 24
     private static let fillers = NameWords.set(
-        "is value oauth bearer basic token ist lautet string")
+        "is value oauth bearer basic ist lautet string are was")
 
     private func name(before start: Int) -> Name? {
         var index = start
         let limit = max(0, start - Self.longestGap)
         var isAssigned = false
         var breaks = 0
+        // `the key is …` says as much as `key: …`.
+        var isSentence = false
         while index > limit {
             let byte = bytes[index - 1]
             if ASCIISet.alphanumeric.contains(byte) || byte == UInt8(ascii: "_") {
@@ -87,6 +97,7 @@ struct SecretNamedRun {
                 guard ":=>".utf8.contains(before) || ASCIISet.alphanumeric.contains(before) else {
                     break
                 }
+                if Self.verbs.contains(bytes[word..<index].map { $0 | 0x20 }) { isSentence = true }
                 index = word
                 continue
             }
@@ -110,6 +121,12 @@ struct SecretNamedRun {
         while index > 0, end - index < 64, ASCIISet.dotted.contains(bytes[index - 1]) {
             index -= 1
         }
+        // `API-Schlüssel`: a word goes on with letters outside ASCII.
+        while index > 0, end - index < 64,
+            bytes[index - 1] >= 0x80 || ASCIISet.dotted.contains(bytes[index - 1])
+        {
+            index -= 1
+        }
         let last = index
         // Up to three more words in front of it.
         var words = 0
@@ -123,8 +140,15 @@ struct SecretNamedRun {
         if breaks > 0, !isAssigned, index > 0, bytes[index - 1] != 0x0A { return nil }
         return Name(
             phrase: NameWords(bytes[index..<end]), last: NameWords(bytes[last..<end]),
-            isAssigned: isAssigned,
+            isAssigned: isAssigned || isSentence, isGermanKey: Self.isGermanKey(bytes[last..<end]),
             isArgument: end + 2 == start && bytes[end] == UInt8(ascii: "("))
+    }
+
+    private static let germanKey = Array("schlüssel".utf8)
+
+    private static func isGermanKey(_ name: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        name.count > germanKey.count
+            && name.suffix(germanKey.count).elementsEqual(germanKey, by: { $0 | 0x20 == $1 | 0x20 })
     }
 
     private func isKeyName(_ name: Name, value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
@@ -134,6 +158,7 @@ struct SecretNamedRun {
         {
             return true
         }
+        if name.isGermanKey { return true }
         guard !name.last.isHarmless, !name.phrase.namesHash, !name.last.isPageToken else {
             return false
         }

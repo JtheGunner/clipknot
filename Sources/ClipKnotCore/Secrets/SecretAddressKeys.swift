@@ -72,7 +72,9 @@ struct SecretAddressKeys {
             + "helius-rpc.com unifiedra.io blockpi.network exchangerate-api.com darksky.net "
             + "thunderforest.com pokt.network")
     private static let hookSegments = list(
-        "hook hooks webhook webhooks webhookb2 incomingwebhook incoming-webhook")
+        "hook hooks webhook webhooks webhookb2 incomingwebhook incoming-webhook incoming")
+    /// The first part of a host that takes nothing but webhooks.
+    private static let hookLabels = list("hook hooks webhook webhooks")
 
     private static func list(_ words: String) -> [[UInt8]] {
         words.split(separator: " ").map { Array($0.utf8) }
@@ -95,6 +97,10 @@ struct SecretAddressKeys {
                 return .keyInPath
             }
         }
+        let label = name.prefix { $0 != UInt8(ascii: ".") }
+        if Self.hookLabels.contains(where: { label.elementsEqual($0) }), !holdsQuery(path) {
+            return .webhook
+        }
         // `/api/webhooks/…`, `/hooks/…`, `/open-apis/bot/v2/hook/…`.
         var segment = path
         for _ in 0..<5 {
@@ -113,6 +119,16 @@ struct SecretAddressKeys {
             segment = end + 1
         }
         return nil
+    }
+
+    /// Whether the address goes on with parameters; one of them holds the secret then.
+    private func holdsQuery(_ path: Int) -> Bool {
+        var end = path
+        while end < bytes.count, end - path < Self.longest, !Self.ends(bytes[end]) {
+            if bytes[end] == UInt8(ascii: "?") { return true }
+            end += 1
+        }
+        return false
     }
 
     /// The host is `service` or lies below it.

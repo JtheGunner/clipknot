@@ -38,9 +38,10 @@ which returns address and length packed into 64 bits. Call `_initialize` once fi
 | `load` | `session`, `entries: [{placeholder, value}]` | `ok` |
 | `export`, `import` | `session`, `vault` | `vault` |
 | `forget` | `session` | `ok` |
-| `configure` | `policy` (JSON object, see below) | `ok` or `error` |
-| `classify` | `target: {app, url, title, processes}` | `target`, `tool`, `paste`, `pasteAnswer` |
+| `configure` | `policy` (JSON object, or the text of the file), `settings` (the user's, same form) | `ok` or `error`, `warnings`, `effective` |
+| `classify` | `target: {app, url, title, processes}`, or flat: `bundleId` or `exe`, `url`, `title`, `processes` | `target` and the same as `class`, `tool`, `paste`, `pasteAnswer` |
 | `audit` | `event`, `previous` (last line of the log) | `line` |
+| `report` | `logs: [{device, text}]`, `anchors: {device: hash}` | `report`, `csv`, `integrityCsv` |
 
 `ok: false` or `blocked: true` always means: hand out nothing.
 

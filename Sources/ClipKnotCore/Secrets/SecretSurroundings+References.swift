@@ -51,6 +51,17 @@ extension SecretSurroundings {
             return capitals >= 2 && type.allSatisfy(ASCIISet.letters.contains)
                 && " ,)\n\r".utf8.contains(next) && Self.holdsOnlyNames(type)
         }
+        // `e.keyCode+32`
+        if value.count <= 48, value.contains(UInt8(ascii: ".")) {
+            let name = value.prefix { ASCIISet.dotted.contains($0) && $0 != UInt8(ascii: "-") }
+            let rest = value.dropFirst(name.count)
+            if let sign = rest.first, "+-*".utf8.contains(sign), rest.count > 1, rest.count < 6,
+                rest.dropFirst().allSatisfy(ASCIISet.decimal.contains),
+                !name.contains(where: ASCIISet.decimal.contains), Self.holdsOnlyNames(name)
+            {
+                return true
+            }
+        }
         if ASCIISet.decimal.contains(first) {
             let rest = value.drop { ASCIISet.decimal.contains($0) }
             return rest.first == UInt8(ascii: "*")

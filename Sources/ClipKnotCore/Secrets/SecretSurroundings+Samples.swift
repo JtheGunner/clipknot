@@ -15,7 +15,7 @@ extension SecretSurroundings {
         guard document.isLong || document.isCode else { return false }
         if Self.isMarkedAsExample(value) || Self.isRow(value) || isSentence(range)
             || isListKey(range) || Self.isDefault(value) || Self.saysTest(value)
-            || Self.isNameOfCredential(value) || isSalt(range)
+            || Self.isNameOfCredential(value) || isSalt(range) || Self.isDescription(value)
         {
             return true
         }
@@ -76,6 +76,19 @@ extension SecretSurroundings {
 
     private static let salts = NameWords.set("salt")
 
+    private static let descriptions = NameWords.set(
+        "random string alphanumeric placeholder replace replaceme changeme fake dummy sample "
+            + "example insert here goes yours")
+
+    /// `long-and-random-string`, `fake-token-5f2a9c`: tells what belongs there or that it is none.
+    private static func isDescription(_ value: Value) -> Bool {
+        guard value.contains(where: { "-_ ".utf8.contains($0) }) else { return false }
+        let first = NameWords(value.prefix { ASCIISet.letters.contains($0) })
+        if first.holds(any: tests) { return true }
+        return !value.contains(where: ASCIISet.decimal.contains)
+            && NameWords(value).holds(any: descriptions) && holdsOnlyNames(value)
+    }
+
     /// A salt lies next to the hash and is no secret.
     private func isSalt(_ range: Range<Int>) -> Bool {
         range.count <= 32
@@ -107,7 +120,9 @@ extension SecretSurroundings {
             || Self.holds(bytes[..<(range.lowerBound - front.count)].suffix(1_000), [front])
     }
 
-    private static let placesToFill = ["/REPLACE", "/YOUR", "<YOUR", "/XXX"].map { Array($0.utf8) }
+    private static let placesToFill = ["/T00000000/", "/REPLACE", "/YOUR", "<YOUR", "/XXX"].map {
+        Array($0.utf8)
+    }
 
     /// The key that AWS prints in its own manual, or `…/services/YOUR/WEBHOOK/URL`, in a file and
     /// not alone.

@@ -148,8 +148,24 @@ struct SecretContext {
     /// Whether the name in front of the run on its line says that anyone may know the value, and
     /// none there speaks of a credential.
     private func isNamedAsPublic(_ start: Int) -> Bool {
-        let words = namesInFront(of: start)
-        return words.holds(any: Self.publicWords) && !words.speakOfCredential
+        NameWords(bytes[phrase(before: start)]).holds(any: Self.publicWords)
+            && !namesInFront(of: start).speakOfCredential
+    }
+
+    /// The words that name what starts at `start`. `charset` in `<meta charset="utf-8"><p>…` names
+    /// a value of its own, so the words end at a tag, at a comma and at another value.
+    private func phrase(before start: Int) -> Range<Int> {
+        let limit = max(0, start - 80)
+        var end = start
+        // `public_key = "`, `digest: `
+        while end > limit, bytes[end - 1] != 0x0A, !ASCIISet.alphanumeric.contains(bytes[end - 1]),
+            bytes[end - 1] < 0x80
+        {
+            end -= 1
+        }
+        var from = end
+        while from > limit, !"\n<>;,{}|&=:".utf8.contains(bytes[from - 1]) { from -= 1 }
+        return from..<end
     }
 
     /// The words on the line in front of `start`, as far as 80 bytes back.

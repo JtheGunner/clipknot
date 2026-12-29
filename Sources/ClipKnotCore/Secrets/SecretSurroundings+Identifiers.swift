@@ -9,11 +9,10 @@ extension SecretSurroundings {
             return true
         }
         if isUnfinished(value) { return true }
-        guard document.isLong || document.isCode else { return false }
         if Self.isPasswordHash(value) || isTemplate(value) { return true }
         let name = plainName(before: range.lowerBound)
-        guard !name.isEmpty else { return false }
         if Self.identifiers.contains(name) { return true }
+        guard !name.isEmpty, document.isLong || document.isCode else { return false }
         if Self.isUUID(value), Self.keysOfRecords.contains(name) { return true }
         return Self.endings.contains { name.count > $0.count && name.suffix($0.count) == $0[...] }
             && !Self.holds(any: Self.secretWords, in: name)

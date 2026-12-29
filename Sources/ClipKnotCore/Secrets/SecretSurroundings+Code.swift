@@ -156,7 +156,9 @@ extension SecretSurroundings {
         let value = bytes[range]
         guard value.count >= 8, value.count <= 48 else { return false }
         let word = value.reversed().drop { ASCIISet.decimal.contains($0) || $0 == 0x21 }.reversed()
-        guard value.count - word.count <= 3 else { return false }
+        guard value.count - word.count <= 3,
+            word.allSatisfy({ ASCIISet.letters.contains($0) || "_-".utf8.contains($0) })
+        else { return false }
         let plain = word.filter { !"_-".utf8.contains($0) }.map {
             (0x41...0x5A).contains($0) ? $0 | 0x20 : $0
         }
@@ -247,6 +249,10 @@ extension SecretSurroundings {
 
     /// `maxOutputTokens: "…"` speaks of the tokens a model reads and writes.
     private func isBudget(_ range: Range<Int>) -> Bool {
+        // A long random value is a key even there.
+        guard bytes[range].allSatisfy({ $0 == 0x2D || ASCIISet.word.contains($0) }),
+            bytes[range].filter(ASCIISet.decimal.contains).count <= 4
+        else { return false }
         let name = name(before: range.lowerBound)
         return name.ends(in: Self.modelTokens) && name.holds(any: Self.limits)
     }

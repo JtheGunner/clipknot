@@ -182,6 +182,10 @@ public struct SecretDetector: Sendable {
             let lower = bytes.index(bytes.startIndex, offsetBy: offsets.lowerBound)
             return lower..<bytes.index(lower, offsetBy: offsets.count)
         }
+        /// Leaves out what the code around it explains.
+        func credentials(_ claims: [Claim]) -> [Claim] {
+            claims.filter { !isExplained($0, in: text) }
+        }
         func claims(_ findings: [SecretScan.Finding]) -> [Claim] {
             findings.map {
                 claim(
@@ -192,7 +196,9 @@ public struct SecretDetector: Sendable {
         let tokens = claims(scan.tokens)
         var found: [Claim] = []
         var tokenIndex = 0
-        for region in scan.regions {
+        for whole in scan.regions {
+            // On a long line a region may end within a key, which then stands behind it.
+            let region = whole.lowerBound..<scan.end(of: whole, fromToken: tokenIndex)
             let part = String(text[range(region)])
             // Known formats come first: a value that holds one is matched around it.
             var known: [Claim] = []
@@ -222,13 +228,33 @@ public struct SecretDetector: Sendable {
                     })
             }
         }
-        var result = Self.merge(found, adding: tokens)
+        var result = Self.merge(credentials(found), adding: tokens)
         result = Self.merge(
-            result, adding: Self.withoutOverlaps(claims(scan.values)))
+            result, adding: Self.withoutOverlaps(credentials(claims(scan.values))))
         if includingEntropyTokens {
-            result = Self.merge(result, adding: randomTokens(scan, in: text, range: range))
+            result = Self.merge(
+                result, adding: credentials(randomTokens(scan, in: text, range: range)))
         }
         return result.compactMap(\.match)
+    }
+
+    /// Whether what stands around a finding shows that it is no credential. `text` has contiguous
+    /// bytes. Known formats speak for themselves, except for a header without its key.
+    private func isExplained(_ claim: Claim, in text: String) -> Bool {
+        guard let match = claim.match else { return false }
+        let start = text.utf8.distance(from: text.startIndex, to: match.range.lowerBound)
+        let length = text.utf8.distance(from: match.range.lowerBound, to: match.range.upperBound)
+        let range = start..<(start + length)
+        return text.utf8.withContiguousStorageIfAvailable {
+            let surroundings = SecretSurroundings(bytes: $0)
+            switch match.kind {
+            case .keyValueSecret: return surroundings.isHarmless(range)
+            case .highEntropyToken where match.confidence == .medium:
+                return surroundings.isPublished(range) || surroundings.isHarmless(range)
+            case .privateKey: return surroundings.isBareHeader(range)
+            default: return false
+            }
+        } ?? false
     }
 
     /// Sorted by position; of two that overlap, the first stays.

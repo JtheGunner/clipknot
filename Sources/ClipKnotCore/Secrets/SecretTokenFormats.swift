@@ -24,6 +24,8 @@ struct ASCIISet: Sendable {
     static let digits = "0123456789"
 
     static let decimal = ASCIISet(digits)
+    static let letters = ASCIISet(upper + lower)
+    static let lowercase = ASCIISet(lower)
     static let hex = ASCIISet(digits + "abcdefABCDEF")
     static let upperAlphanumeric = ASCIISet(upper + digits)
     static let alphanumeric = ASCIISet(upper + lower + digits)

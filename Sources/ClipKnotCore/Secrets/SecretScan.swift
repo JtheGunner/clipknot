@@ -319,6 +319,17 @@ struct SecretScan {
         open = nil
     }
 
+    /// Where `region` ends when it takes no key of `tokens` in part. The keys from `index` on are
+    /// looked at.
+    func end(of region: Range<Int>, fromToken index: Int) -> Int {
+        var index = index
+        while index < tokens.count, tokens[index].range.upperBound <= region.upperBound {
+            index += 1
+        }
+        guard index < tokens.count else { return region.upperBound }
+        return max(region.lowerBound, min(region.upperBound, tokens[index].range.lowerBound))
+    }
+
     // MARK: - Values behind a name
 
     /// How clearly a name speaks of a credential.

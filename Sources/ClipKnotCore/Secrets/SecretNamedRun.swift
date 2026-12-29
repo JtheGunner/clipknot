@@ -19,6 +19,11 @@ struct SecretNamedRun {
         }
         guard digits > 1 || upper > 2, run.count <= 512 else { return nil }
         if isWord(run), SecretPrefixedKey.isKey(slice, isDocument: isDocument) { return run }
+        if !isDocument, isWord(run), SecretPrefixedKey.isPlainKey(slice),
+            !SecretContext(bytes: bytes).isAlphabet(slice), isCuedOnLine(run)
+        {
+            return run
+        }
         guard isWord(run), isRandom(slice) else { return nil }
         guard let name = name(before: run.lowerBound) else {
             return isCued(run) ? run : nil
@@ -57,6 +62,17 @@ struct SecretNamedRun {
         let words = context.namesInFront(of: run.lowerBound)
         return words.speakOfCredential && !words.namesHash && !context.isData(run)
             && !SecretAddressKeys(bytes: bytes).isWithin(run.lowerBound)
+    }
+
+    /// Whether the line speaks of a credential on either side of the run.
+    private func isCuedOnLine(_ run: Range<Int>) -> Bool {
+        let context = SecretContext(bytes: bytes)
+        let front = context.namesInFront(of: run.lowerBound)
+        if front.speakOfCredential { return !front.namesHash }
+        var end = run.upperBound
+        while end < bytes.count, end - run.upperBound < 48, bytes[end] != 0x0A { end += 1 }
+        let behind = NameWords(bytes[run.upperBound..<end])
+        return behind.speakOfCredential && !behind.namesHash && !front.namesHash
     }
 
     private func isRandom(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {

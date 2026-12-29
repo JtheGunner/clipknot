@@ -26,7 +26,7 @@ struct SecretArguments {
         ("requirepass ", .directive), ("masterauth ", .directive), ("bindpw ", .directive),
         ("rootpw ", .directive), ("olcrootpw: ", .directive), ("-passin pass:", .directive),
         ("-passout pass:", .directive), ("-pass pass:", .directive),
-        ("storepassword ", .directive), ("keypassword ", .directive),
+        ("-hmac ", .directive), ("storepassword ", .directive), ("keypassword ", .directive),
         ("redis-cli ", .option(UInt8(ascii: "a"))), ("docker login ", .option(UInt8(ascii: "p"))),
         ("podman login ", .option(UInt8(ascii: "p"))), ("helm registry login ", .option(0x70)),
         ("ldapsearch ", .option(UInt8(ascii: "w"))), ("ldapmodify ", .option(UInt8(ascii: "w"))),

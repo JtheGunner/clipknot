@@ -12,6 +12,7 @@ again; the check prints the new hash. See docs/e2e-robot.md.
 import csv
 import hashlib
 import re
+import signal
 import sys
 from collections import Counter
 from pathlib import Path
@@ -132,4 +133,5 @@ def main():
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # quiet end when piped into head
     sys.exit(main())

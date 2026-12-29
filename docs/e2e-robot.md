@@ -10,12 +10,12 @@ The robot itself does not exist yet.
 
 | Verdict | Steps | Share |
 | --- | --- | --- |
-| Automatic, confidence high | 241 | 64.8 % |
-| Automatic, confidence low | 84 | 22.6 % |
-| By hand | 47 | 12.6 % |
+| Automatic, confidence high | 220 | 59.1 % |
+| Automatic, confidence low | 103 | 27.7 % |
+| By hand | 49 | 13.2 % |
 
 The target is 70 %, which is 261 steps. The steps with high confidence alone do not reach it: at least
-20 of the 84 others have to work too. The classification is a forecast made from the checklist and the
+41 of the 103 others have to work too. The classification is a forecast made from the checklist and the
 code, without a Mac. Only a real run shows whether a step can be checked; change the verdict then.
 
 A step is `auto` only if the robot can check all of it. If a part is left for a person, the step counts
@@ -26,7 +26,7 @@ as `hand` and the basis says what the robot can still cover.
 | `id` | Section and number, for example `1b-16`. An ID stays with its step: a new step gets the next free number of its section, and the number of a removed step is not used again |
 | `text_hash` | Ties the row to the text of the step |
 | `verdict` | `auto` or `hand` |
-| `confidence` | `high`: reading controls, data, files or key presses is enough. `low`: depends on other apps, system settings, notifications, screenshots or timing, and has to be proven first |
+| `confidence` | `high`: reading controls, data, files or key presses is enough, with TextEdit as the target of a paste. `low`: depends on another app, a system setting, a notification, the colours or pixels of a screenshot, text recognition, exact timing or a prepared state of the machine, and has to be proven first |
 | `environment` | `sandbox`: the app from `scripts/sandbox.sh`. `sandbox-ax`: the same with the Accessibility permission for ClipKnot. `testuser`: a normal bundle under a disposable user, because the sandbox has no Keychain, login item or key reading. `release`: a build with the release identity |
 | `variants` | `all`: German and English, each light and dark. `lang`: both languages. `look`: light and dark. `once`: neither matters |
 | `macos` | `any` or the versions the step applies to |

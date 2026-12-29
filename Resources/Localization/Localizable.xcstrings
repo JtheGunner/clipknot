@@ -3009,6 +3009,22 @@
         }
       }
     },
+    "ClipKnot found possible secrets in notes (%lld) and templates (%lld). Anyone who can open the export can read them. To leave them out, cancel and remove them from the texts first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot hat mögliche Secrets in Notizen (%lld) und Templates (%lld) gefunden. Wer den Export öffnen kann, kann sie lesen. Um sie wegzulassen, brich ab und entferne sie zuerst aus den Texten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot found possible secrets in notes (%lld) and templates (%lld). Anyone who can open the export can read them. To leave them out, cancel and remove them from the texts first."
+          }
+        }
+      }
+    },
     "ClipKnot is not ready. Open ClipKnot and try again." : {
       "localizations" : {
         "de" : {
@@ -4697,6 +4713,38 @@
         }
       }
     },
+    "Export anyway" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem exportieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export anyway"
+          }
+        }
+      }
+    },
+    "Export cancelled. Nothing was exported." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export abgebrochen. Nichts wurde exportiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export cancelled. Nothing was exported."
+          }
+        }
+      }
+    },
     "Export failed: %@" : {
       "localizations" : {
         "de" : {
@@ -4709,6 +4757,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Export failed: %@"
+          }
+        }
+      }
+    },
+    "Export secrets as plain text?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secrets im Klartext exportieren?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export secrets as plain text?"
           }
         }
       }
@@ -4777,18 +4841,18 @@
         }
       }
     },
-    "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets are never exported." : {
+    "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets from the clipboard and snippets are left out. If notes or templates contain secrets, ClipKnot asks first." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exportiert Zwischenablage, Snippets, Notizen, Pasteboards und Templates, auch wenn ein Modul ausgeschaltet ist. Secrets werden nie exportiert."
+            "value" : "Exportiert Zwischenablage, Snippets, Notizen, Pasteboards und Templates, auch wenn ein Modul ausgeschaltet ist. Secrets aus Zwischenablage und Snippets werden weggelassen. Enthalten Notizen oder Templates Secrets, fragt ClipKnot vorher nach."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets are never exported."
+            "value" : "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets from the clipboard and snippets are left out. If notes or templates contain secrets, ClipKnot asks first."
           }
         }
       }
@@ -11453,6 +11517,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The exception could not be saved."
+          }
+        }
+      }
+    },
+    "The export is waiting for your confirmation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Export wartet auf deine Bestätigung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The export is waiting for your confirmation."
           }
         }
       }

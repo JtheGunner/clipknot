@@ -30,13 +30,16 @@ struct DataTransferSections: View {
                 Text(
                     String(
                         localized:
-                            "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets are never exported."
+                            "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets from the clipboard and snippets are left out. If notes or templates contain secrets, ClipKnot asks first."
                     )
                 )
             }
             .fileImporter(isPresented: $choosesFolder, allowedContentTypes: [.folder]) {
                 if case .success(let url) = $0 { model.export(exportVariant, to: url) }
             }
+            .exportSecretsDialog(
+                model.exportPrompt, confirm: model.confirmSecretsExport,
+                cancel: model.cancelSecretsExport)
             Section("Import backup") {
                 LabeledContent {
                     Button("Choose backup …") { choosesBackup = true }

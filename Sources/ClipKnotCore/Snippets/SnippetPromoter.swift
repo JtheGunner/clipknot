@@ -3,7 +3,7 @@ import Foundation
 public enum PromotionOutcome: Sendable, Equatable {
     /// The snippet was stored, or an existing one with the same text was bumped.
     case stored(Int64)
-    /// The filter does not recognise a language; the caller has to supply one.
+    /// Automatic capture would not recognise a language; the caller has to supply one.
     case needsLanguage
     /// The entry is deleted, a parked secret's placeholder or does not exist.
     case unavailable
@@ -49,9 +49,9 @@ public struct SnippetPromoter: Sendable {
         self.pageSize = max(1, pageSize)
     }
 
-    /// Stores one clipboard history entry as a snippet. The filter's strictness does not apply, but the
-    /// text is always anonymised first and a matching rejection is cleared. The language is
-    /// `language` when given, otherwise the one the filter recognises.
+    /// Stores one clipboard history entry as a snippet. The text is always anonymised first and a
+    /// matching rejection is cleared. The language is `language` when given, whatever the text
+    /// looks like, otherwise the one automatic capture would store it in.
     public func promote(contentID: Int64, language: SnippetLanguage?) throws -> PromotionOutcome {
         let texts = try database.read { connection in
             try connection.query(
@@ -70,7 +70,7 @@ public struct SnippetPromoter: Sendable {
         }
         // Fail closed, as in live capture: a secret left after anonymising is never stored.
         guard !residualDetector.containsSecret(in: anonymised) else { return .residualSecret }
-        guard let chosen = language ?? SnippetFilter.evaluate(anonymised) else {
+        guard let chosen = language ?? SnippetCaptureLanguage.evaluate(anonymised) else {
             return .needsLanguage
         }
 
@@ -84,10 +84,10 @@ public struct SnippetPromoter: Sendable {
         }
     }
 
-    /// Seeds the collection from the clipboard history with the same anonymiser and filter as live
-    /// capture. Deleted snippets stay deleted, and a snippet that already exists is left as it
-    /// is, so running it again adds nothing and inflates no copy count. Parked secrets are never
-    /// read. The clipboard history is read in pages, so memory stays bounded on a large clipboard history.
+    /// Seeds the collection from the clipboard history with the same anonymiser and language
+    /// decision as live capture. Deleted snippets stay deleted, and a snippet that already exists
+    /// is left as it is, so running it again adds nothing and inflates no copy count. Parked
+    /// secrets are never read. The clipboard history is read in pages, so memory stays bounded on a large clipboard history.
     public func backfill() throws -> BackfillReport {
         var examined = 0
         var added = 0
@@ -139,7 +139,7 @@ public struct SnippetPromoter: Sendable {
     private func backfill(_ entry: ClipboardEntry) throws -> Bool {
         guard let original = entry.text else { return false }
         let anonymised = anonymizer.anonymize(original)
-        guard let language = SnippetFilter.evaluate(anonymised),
+        guard let language = SnippetCaptureLanguage.evaluate(anonymised),
             !residualDetector.containsSecret(in: anonymised)
         else { return false }
         let outcome = try store.add(

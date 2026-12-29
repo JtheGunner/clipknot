@@ -65,7 +65,7 @@ struct SettingsSnippetCaptureSection: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "ClipKnot searches the clipboard for shell, SQL and YAML commands and adopts them anonymised as snippets. Deleted snippets do not come back; the clipboard stays unchanged."
+                "ClipKnot searches the clipboard for code in Shell, SQL, YAML and common programming languages and adopts it anonymised as snippets. Deleted snippets do not come back; the clipboard stays unchanged."
             )
         }
         if case .finished(let text) = model.backfill {

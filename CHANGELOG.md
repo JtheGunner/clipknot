@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Copied code in common programming languages is saved as a snippet automatically, no longer only Shell, SQL and YAML: C, C#, C++, Go, Java, JavaScript, Kotlin, PHP, PowerShell, Python, Ruby, Rust, Swift and TypeScript. It needs at least two lines and signs that belong to one language only; prose, URLs, logs and unclear code are left out. Secrets are replaced by placeholders first; code in which a literal value still stands near the name of a credential, such as `'password' => '…'` or a getter that returns a password, is left out, and "Save as snippet" asks for its language. Deleted snippets do not come back, and only the same text counts as another copy. "Adopt snippets from the clipboard …" collects the same languages, and "Save as snippet" no longer asks for them. CSS, SCSS, Dockerfile, HCL, JSON, Markdown, HTML, XML, INI and TOML are still added by hand only. The setting "Capture snippets automatically" covers all languages.
+
 ## [0.6.0] - 2026-12-29
 
 ### Added

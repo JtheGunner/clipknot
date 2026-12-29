@@ -5,7 +5,9 @@ extension SecretSurroundings {
         let value = bytes[range]
         guard !value.isEmpty, value.count <= 256 else { return false }
         if isNextEntry(range) || isNameOfUser(range) || isBehindVerb(range)
-            || isVariableOfShell(range) || isMarkedName(value) || Self.isAlgorithmName(value)
+            || isVariableOfShell(range) || isMarkedName(value) || isFileName(value)
+            || isStartOfRecord(value) || isBehindKeyType(range) || isPlaceOfRecord(value)
+            || Self.isAlgorithmName(value)
         {
             return true
         }
@@ -75,11 +77,56 @@ extension SecretSurroundings {
             && Self.holdsOnlyNames(value)
     }
 
+    private static let fileEndings = [
+        ".key", ".txt", ".json", ".pem", ".crt", ".cer", ".yaml", ".yml", ".conf", ".cfg", ".ini",
+        ".toml", ".env", ".pub", ".gpg", ".asc", ".enc", ".zip", ".png", ".svg", ".html", ".xml",
+        ".pfx", ".p12", ".jks", ".csv", ".log", ".md", ".sh", ".ts", ".js", ".py", ".go",
+    ]
+    .map { Array($0.utf8) }
+
+    /// `c:\\run\\aes.key`, `Data.Key.RSA.Encrypted.txt`: where the credential lies.
+    private func isFileName(_ value: Value) -> Bool {
+        guard value.count > 5, value.count <= 200,
+            let end = Self.fileEndings.first(where: { value.suffix($0.count).elementsEqual($0) })
+        else { return false }
+        let name = value.dropLast(end.count)
+        return name.allSatisfy { ASCIISet.dotted.contains($0) || "/\\:~".utf8.contains($0) }
+            && Self.parts(name).contains { $0.count > 2 && Self.isCodeName($0) }
+    }
+
+    /// `&core.Secret{`
+    private func isStartOfRecord(_ value: Value) -> Bool {
+        guard value.first == UInt8(ascii: "&"), value.last == UInt8(ascii: "{") else {
+            return false
+        }
+        return value.dropFirst().dropLast().allSatisfy(ASCIISet.dotted.contains)
+    }
+
+    private static let keyTypes = ["ssh-rsa ", "ssh-ed25519 ", "ssh-dss ", "ecdsa-sha2-nistp256 "]
+        .map { Array($0.utf8) }
+
+    /// What OpenSSH puts into a file of keys that may log in.
+    private func isBehindKeyType(_ range: Range<Int>) -> Bool {
+        guard bytes[range].starts(with: "AAAA".utf8) else { return false }
+        let front = bytes[..<range.lowerBound].suffix(20)
+        return Self.keyTypes.contains { front.suffix($0.count).elementsEqual($0) }
+    }
+
+    /// `component/<UUID>/399`: the place of a record.
+    private func isPlaceOfRecord(_ value: Value) -> Bool {
+        guard value.count > 40, value.contains(UInt8(ascii: "/")) else { return false }
+        let parts = value.split(separator: UInt8(ascii: "/"))
+        return parts.contains(where: Self.isUUID)
+            && parts.allSatisfy {
+                Self.isUUID($0) || $0.allSatisfy(ASCIISet.decimal.contains) || Self.isCodeName($0)
+            }
+    }
+
     private static let algorithmWords = NameWords.set(
         "pkcs des aes rsa dsa sha hmac ecdsa ecdh eddsa ed x p secp gcm cbc ctr ccm siv kw ecb cfb "
             + "ofb oaep pss pbkdf scrypt bcrypt argon hkdf chacha poly salsa blowfish camellia "
             + "blake md rc rs es ps hs hex utf base crc keccak shake ripemd whirlpool curve prime "
-            + "brainpool tls ssl dh kem xts gmac cmac with id insecure rsaes rsassa ede ietf")
+            + "brainpool sk tls ssl dh kem xts gmac cmac with id insecure rsaes rsassa ede ietf")
 
     /// `pkcs8/3des`, `aes-256-gcm`, `RSA-OAEP-256`, `hmac_sha512`
     private static func isAlgorithmName(_ value: Value) -> Bool {

@@ -40,7 +40,7 @@ struct CodeCredentialCheck {
         self.language = language
         scanner = CodeLiteralScanner(Array(text.utf16), language: language, syntax: syntax)
         lines = Self.filledLines(of: scanner.units)
-        found = lines.map(scanner.literals(inLine:))
+        found = scanner.literals(inLines: lines)
         var isInText = [Bool](repeating: false, count: scanner.units.count)
         for index in found.lazy.flatMap(\.texts).flatMap(\.range) { isInText[index] = true }
         self.isInText = isInText
@@ -143,7 +143,9 @@ struct CodeCredentialCheck {
     private func isReference(
         _ literal: CodeLiteralScanner.Text, brackets: [Int], nameEnds: Set<Int>
     ) -> Bool {
-        guard let before = lastFilled(before: literal.range.lowerBound) else { return false }
+        guard let before = scanner.lastFilled(before: literal.range.lowerBound) else {
+            return false
+        }
         var bracket = before
         if units[before] == Char.comma {
             // The brackets inside a string are not known.
@@ -174,14 +176,6 @@ struct CodeCredentialCheck {
                     || Char.isBlank(units[index - 1]))
         default: return false
         }
-    }
-
-    private func lastFilled(before end: Int) -> Int? {
-        var position = end - 1
-        while position >= 0, Char.isBlank(units[position]) || Char.isLineBreak(units[position]) {
-            position -= 1
-        }
-        return position >= 0 ? position : nil
     }
 
     // MARK: Keys
@@ -225,7 +219,7 @@ struct CodeCredentialCheck {
 
     /// `array(` and `list(` of PHP.
     private func isArrayCall(at bracket: Int) -> Bool {
-        guard language == .php, let last = lastFilled(before: bracket),
+        guard language == .php, let last = scanner.lastFilled(before: bracket),
             let word = scanner.word(endingAt: last + 1)?.text.lowercased()
         else { return false }
         return word == "array" || word == "list"
@@ -237,7 +231,7 @@ struct CodeCredentialCheck {
     private func isKey(_ literal: CodeLiteralScanner.Text, brackets: [Int]) -> Bool {
         var next = literal.range.upperBound
         while next < units.count, Char.isBlank(units[next]) { next += 1 }
-        guard next < units.count, let before = lastFilled(before: literal.range.lowerBound)
+        guard next < units.count, let before = scanner.lastFilled(before: literal.range.lowerBound)
         else { return false }
         if units[next] == Char.closeBracket {
             return units[before] == Char.openBracket && opensSubscript(at: before)

@@ -707,6 +707,52 @@ import Testing
         #expect(SnippetCaptureLanguage.evaluate(form.holding("12345678")) == nil)
     }
 
+    /// A stray quote further up must not hide a string that has no end on its line.
+    @Test(arguments: [
+        Form(.php, "<?php\n// a 5\" screen\n$password = \"§"),
+        Form(.php, "<?php\n// a 5\" screen\n$password = \"\n§\n\";"),
+        Form(.php, "<?php\n// a 5\" screen\n$password = \"\n{$prefix}\n§\n\";"),
+        Form(.php, "<?php\n// a 5\" screen\nfunction password() {\n    return \"\n§\";\n}"),
+        ruby("# a 5\" screen\n  password = \"\n§\n\""),
+        powershell("# a 5\" screen\n$Password = @\"\n§\n\"@"),
+        javascript("// a ` sign\nconst password = `\n§\n`;"),
+        javascript("// a ` sign\nconst password = \"§"),
+    ])
+    func aStrayQuoteDoesNotHideAStringWithoutAnEnd(form: Form) {
+        #expect(SnippetLanguageDetector.detect(form.holding("geheim")) == form.language)
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("geheim")) == nil)
+    }
+
+    /// The closing quote of a string over several lines opens none.
+    @Test(arguments: [
+        LanguageExample(.php, "<?php\n$a = \"\n  x\n\";\n$password = $b;\n$c = f($d);"),
+        LanguageExample(.php, "<?php\n$password = $b;\n$c = \"\n\n\";\n$c = f($d);"),
+        LanguageExample(
+            .python, "from flask import Flask\npassword = \"\"\"\n\"\"\"\nname = given\nrun(name)"),
+        LanguageExample(
+            .ruby, "items.each do |item|\n  password = \"\n\"\n  name = given\n  run(name)\nend"),
+    ])
+    func aClosingQuoteOpensNoString(example: LanguageExample) {
+        #expect(SnippetCaptureLanguage.evaluate(example.text) == example.language)
+    }
+
+    @Test(arguments: [
+        Form(.php, "<?php\n$password = <<<EOT\n{$prefix}\n§\nEOT;"),
+        Form(.php, "<?php\n$password = <<<'EOT'\n\n    ---\n    §\n    EOT;"),
+        Form(.php, "<?php\n$password = <<<EOT\n---\n§"),
+        ruby("password = <<~EOT\n    #{prefix}\n    §\n  EOT"),
+        ruby("list <<item\n  password = <<~EOT\n    #{prefix}\n    §\n  EOT"),
+    ])
+    func theWholeContentOfAHeredocCounts(form: Form) {
+        #expect(SnippetLanguageDetector.detect(form.holding("geheim")) == form.language)
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("geheim")) == nil)
+    }
+
+    @Test func aHeredocEndsAtItsLabel() {
+        let code = "<?php\n$password = <<<EOT\n{$prefix}\nEOT;\n$name = $given;"
+        #expect(SnippetCaptureLanguage.evaluate(code) == .php)
+    }
+
     /// In a pattern the string in front of `=>` is compared with the credential.
     @Test(arguments: [
         LanguageExample(
@@ -842,7 +888,9 @@ import Testing
         "password =\n", "password =\n1 ", "['a' => ", "{'a' => ", "(]", "[)",
         "match{'password' => ", "password or'", "return'", "password_length = 12345 ", "123'456'",
         "1'",
-        "password <<<EOT ", "<<<A\nA\n", "<<A", "<< ", "-", "(", "pass", " ", "\\", "\"", "'",
+        "password <<<EOT ", "password <<<EOT\n", "password = <<A\n-\n", "password = \\\"\n",
+        "password = \"\\\n", "$a = \"\n", "password\n= '\n= \"\n", "\n  \"\n",
+        "<<<A\nA\n", "<<A", "<< ", "-", "(", "pass", " ", "\\", "\"", "'",
     ]
 
     /// Long runs of one character around a name.

@@ -187,36 +187,42 @@ the same. Not every message is replaced: a value with parentheses reads as code,
 - The anonymiser shares the limits above, so it leaves the value in `'password' => 'Ab3xyz9q'`
   unchanged. Code in a programming language is therefore not captured automatically and not adopted
   from the clipboard history when the name of a credential stands near a literal value. "Save as
-  snippet" asks for the language of such code and then stores it as it is.
+  snippet" asks for the language of such code and then stores it as it is. This rule is a heuristic
+  and does not replace checking snippets before you share them.
   - Near means a string on the same line, in front of the name or behind it, or one that starts on
-    one of the next five lines; blank lines do not count. How the two belong together does not
-    matter, and the length of a line does not either. This leaves out harmless code as well, for
+    one of the next five lines; blank lines do not count. The length of a line does not matter, and
+    how the two belong together only does for the exceptions below. This leaves out harmless code as well, for
     example a view name below `$password = …` or a message such as `"Invalid password"`.
-  - Names are those of the secret detection and others such as `pwd`, `DB_PASS`, `passphrase` and
+  - Names are those of the key/value rule of the secret detection and others such as `pwd`, `DB_PASS`, `passphrase` and
     `private_key`. They count in strings and comments too.
-  - Strings inside an interpolation are judged like any other: `"Bearer ${token ?? '…'}"` counts,
-    `"Bearer ${token}"` does not. A string without an end counts as well.
-  - A whole number of four or more digits, also with a suffix such as `L` or `u64`, counts behind the
+  - Strings inside an interpolation are judged like any other, up to four levels deep:
+    `"Bearer ${token ?? '…'}"` counts, `"Bearer ${token}"` does not.
+  - A string over several lines counts with its whole content when quotes or, in PHP and Ruby, a
+    heredoc enclose it. If a stray quote stands further up, only its first line may count. A string
+    that is cut off counts up to the end of its line.
+  - A whole decimal number of four or more digits, also with a suffix such as `L` or `u64`, counts behind the
     name on the same line, or at the start of the next one when the line ends in an operator such as
     `=` or an opening bracket. The name has to end in `password`, `passwd`, `pwd`, `passphrase`,
     `passwort` or `kennwort`: `$password = 123456;`, but not `TOKEN_LENGTH = 2048` or
     `$passwordExpiry = 86400`.
-  - A string does not count when it
-    - is empty or has no letter or digit,
+  - Otherwise a string near a name counts, except when it
+    - is empty or has no letter or digit besides escapes such as `\n`,
     - is a placeholder, a mask or made of references only (`"$password"`),
     - is a type or validation rule (`'required|string|min:8'`, `'hashed'`),
     - repeats a name that stands nearby outside strings (`accessToken = "access_token"`),
     - is only the name of a credential, without digits, blanks, hyphens or punctuation other than the
       colon of a label, and stands by itself as an argument, list element or index:
       `input('password')`, `['password', 'remember_token']`, `row["token"]`. Anywhere else it
-      counts: `'password' => 'secret'`, `$given ?? 'secret'`, `{ "secret" }`, also in `setPassword('secret')`,
+      counts unless another exception applies: `'password' => 'secret'`, `$given ?? 'secret'`,
+      `{ "secret" }`, also in `setPassword('secret')`,
     - is only a key: `$row['name']`, `{ 'name': … }` or, in arrays and hashes of PHP and Ruby,
-      `'name' => …`. In a `match` or `switch` the string in front of `=>` counts.
+      `'name' => …`. In the braces of a `match` or `switch` the string in front of
+      `=>` counts.
   - Not covered are
     - a value more than five lines below the name, or above it on another line
       (`[DefaultValue("…")]` over a property),
     - a number in front of the name: `login(12345678, $password)`,
-    - values without quotes, and names that do not speak of a credential,
+    - values without quotes other than such numbers and heredocs, and names that do not speak of a credential,
     - a string in brackets right behind a type name, which reads as an index: `Set["…"]`,
     - the name of a credential as a value in an argument or list: `Hash::make('secret')`,
       `env('DB_PASSWORD', 'secret')`, `$passwords = ['secret']`,

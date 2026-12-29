@@ -14,17 +14,19 @@ struct CodeLiteralScanner {
         var texts: [Text] = []
         /// The strings inside the interpolations of these texts.
         var nested: [Text] = []
+        /// The quotes without a counterpart on the line, by their place in `quotes`.
+        fileprivate var unclosed: [(kind: Int, start: Int)] = []
         /// Where a whole number of four or more digits starts.
         var numbers: [Int] = []
     }
 
-    /// The label of a heredoc and its first line of content: `<<<EOT` in PHP, `<<~EOT` in Ruby.
+    /// The start of a heredoc with its label: `<<<EOT` in PHP, `<<~EOT` in Ruby.
     private static let heredoc = try! NSRegularExpression(
-        pattern: #"<<(?:<[ \t]{0,8}|[~-]?)["'`]?([A-Za-z_][A-Za-z0-9_]*+)[^\r\n]*+\s*+"#
-            + #"(?:(?!\1\b)([^\r\n]++))?"#)
+        pattern: #"<<(?:<[ \t]{0,8}|[~-]?)["'`]?([A-Za-z_][A-Za-z0-9_]*+)[^\r\n]*+"#)
     private static let minimumDigits = 4
     /// `_usize` in Rust.
     private static let longestSuffix = 6
+    private static let operators = Set("=([{,:?|&+.>".utf16)
     /// How deep interpolations in the strings of interpolations are read.
     private static let nestingLimit = 4
     /// What may stand glued to the quote of a string: `b'…'`, `rf'…'`.
@@ -47,18 +49,72 @@ struct CodeLiteralScanner {
         hasHeredocs = language == .php || language == .ruby
     }
 
-    /// The literals of one line, read as if nothing were open in front of it.
-    func literals(inLine line: Range<Int>) -> Found {
-        var search = Search(quotes: quotes.count, lineEnd: line.upperBound)
-        var found = scan(line, search: &search).found
-        var outer = found.texts
-        for _ in 0..<Self.nestingLimit where !outer.isEmpty {
-            let inner = interpolations(in: outer, line: line)
-            found.nested += inner.texts
-            found.numbers += inner.numbers
-            outer = inner.texts
+    /// The literals of each line, read as if nothing were open in front of it.
+    func literals(inLines lines: [Range<Int>]) -> [Found] {
+        var closings = [Closing?](repeating: nil, count: quotes.count)
+        return lines.map { line in
+            var search = Search(quotes: quotes.count, lineEnd: line.upperBound)
+            var found = scan(line, search: &search).found
+            var outer = found.texts
+            for _ in 0..<Self.nestingLimit where !outer.isEmpty {
+                let inner = interpolations(in: outer, line: line)
+                found.nested += inner.texts
+                found.numbers += inner.numbers
+                outer = inner.texts
+            }
+            found.nested += found.unclosed.map {
+                unclosedText($0.start, kind: $0.kind, line: line, closing: &closings[$0.kind])
+            }
+            return found
         }
-        return found
+    }
+
+    /// Where the search for the end of a string started, and the end if there is one.
+    private struct Closing {
+        let start: Int
+        let end: Int?
+    }
+
+    /// A string without an end on its line. It goes on behind the line only if the quote can open
+    /// one there, because the quote may as well close a string that started further up.
+    private func unclosedText(
+        _ index: Int, kind: Int, line: Range<Int>, closing known: inout Closing?
+    ) -> Text {
+        let quote = quotes[kind]
+        let start = min(index + quote.open.count, line.upperBound)
+        guard quote.spansLines, standsBehindOperator(index) else {
+            return Text(range: index..<line.upperBound, content: start..<line.upperBound)
+        }
+        // All quotes up to the end that was found have the same one.
+        if known.map({ start < $0.start || start > $0.end ?? .max }) ?? true {
+            known = Closing(start: start, end: closing(quote, from: start, limit: units.count))
+        }
+        let end = known?.end ?? units.count
+        return Text(
+            range: index..<min(end + quote.close.count, units.count), content: start..<end)
+    }
+
+    /// Whether an operator, an opening bracket or a keyword such as `return` stands in front.
+    private func standsBehindOperator(_ index: Int) -> Bool {
+        var start = index
+        if let word = word(endingAt: start), Self.stringPrefixes.contains(word.text.lowercased()) {
+            start = word.start
+        }
+        while start > 0, [Char.dollar, Char.at, Char.hash].contains(units[start - 1]) {
+            start -= 1
+        }
+        guard let last = lastFilled(before: start) else { return false }
+        return Self.operators.contains(units[last])
+            || word(endingAt: last + 1).map { isKeyword($0.text) } ?? false
+    }
+
+    /// The last unit in front of `end` that is no blank and no line break.
+    func lastFilled(before end: Int) -> Int? {
+        var position = end - 1
+        while position >= 0, Char.isBlank(units[position]) || Char.isLineBreak(units[position]) {
+            position -= 1
+        }
+        return position >= 0 ? position : nil
     }
 
     /// Reads what follows a bracket such as `${`, `#{`, `\(` or `{` in a string as code, up to its
@@ -91,13 +147,39 @@ struct CodeLiteralScanner {
         var search = Search(quotes: quotes.count)
         let strings = scan(units.indices, search: &search, keepsUnclosed: true).found.texts
         guard hasHeredocs else { return strings }
+        return strings + heredocs(in: text)
+    }
+
+    /// The heredocs with their whole content, up to the next line that starts with the label.
+    private func heredocs(in text: String) -> [Text] {
         let whole = NSRange(text.startIndex..., in: text)
-        return strings
-            + Self.heredoc.matches(in: text, range: whole).compactMap { match in
-                guard let range = Range(match.range), let content = Range(match.range(at: 2))
-                else { return nil }
-                return Text(range: range, content: content)
+        let starts = Self.heredoc.matches(in: text, range: whole)
+        guard !starts.isEmpty else { return [] }
+        var lines = lineStarts()
+        /// The nearest line behind the current heredoc that starts with each word.
+        var ends: [String: Int] = [:]
+        return starts.reversed().compactMap { match in
+            guard let range = Range(match.range), let label = Range(match.range(at: 1))
+            else { return nil }
+            while let line = lines.last, line >= range.upperBound {
+                if let word = firstWord(from: line) { ends[word] = line }
+                lines.removeLast()
             }
+            let end = ends[String(decoding: units[label], as: UTF16.self)] ?? units.count
+            return Text(range: range.lowerBound..<end, content: range.upperBound..<end)
+        }
+    }
+
+    private func lineStarts() -> [Int] {
+        [0] + units.indices.filter { Char.isLineBreak(units[$0]) }.map { $0 + 1 }
+    }
+
+    private func firstWord(from line: Int) -> String? {
+        var start = line
+        while start < units.count, Char.isBlank(units[start]) { start += 1 }
+        var end = start
+        while end < units.count, Char.isWordUnit(units[end]) { end += 1 }
+        return end > start ? String(decoding: units[start..<end], as: UTF16.self) : nil
     }
 
     /// What is known about the rest of a line, so that it is not searched again.
@@ -151,7 +233,9 @@ struct CodeLiteralScanner {
                     continue scanning
                 }
                 search.unclosedUntil[kind] = limit
-                if keepsUnclosed, start <= limit {
+                if !keepsUnclosed {
+                    found.unclosed.append((kind, index))
+                } else if start <= limit {
                     found.texts.append(Text(range: index..<limit, content: start..<limit))
                 }
             }

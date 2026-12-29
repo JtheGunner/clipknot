@@ -48,19 +48,24 @@ enum CodeLiteralJudgement {
         return passwordWords.contains { name.hasSuffix($0) }
     }
 
-    static func isHarmless(_ value: Substring) -> Bool {
+    /// - Parameter isGiven: whether the string is given as a value, so that `'secret'` may be one.
+    ///   As an argument, element or index it only names a credential.
+    static func isHarmless(_ value: Substring, isGiven: Bool) -> Bool {
         guard holdsLetterOrDigit(value) else { return true }
         // Nothing this long is a placeholder or a name.
         guard value.utf8.count <= SecretDetector.maximumValueLength else { return false }
         let content = withoutScheme(trimmed(value, of: \.isWhitespace))
+        if isFieldDescription(content) { return true }
+        // In front of the placeholders, because `password` is one of them.
+        if isCredentialName(content) { return !isGiven }
         return !holdsLetterOrDigit(content) || SecretDetector.isPlaceholder(content)
             || SecretDetector.isComposedOfReferences(content) || SecretDetector.isMask(content)
-            || isFieldDescription(content) || isCredentialName(content)
     }
 
     /// The letters and digits of a name, to compare `accessToken` with `access_token`.
+    /// The colon of the label `"Token: "` does not matter either.
     static func letters(of text: Substring) -> String {
-        text.filter { !"_-.".contains($0) }.lowercased()
+        trimmed(text, of: isAroundName).filter { !"_-.".contains($0) }.lowercased()
     }
 
     /// The letter of an escape such as `\n` is none.
@@ -99,9 +104,13 @@ enum CodeLiteralJudgement {
     /// `remember_token`, `Password: `: a name or label. A digit, a blank or a hyphen inside makes
     /// it a possible password.
     private static func isCredentialName(_ value: Substring) -> Bool {
-        let name = trimmed(value) { $0.isWhitespace || $0 == ":" || $0 == "=" }
+        let name = trimmed(value, of: isAroundName)
         return name.allSatisfy { $0.isASCII && $0.isLetter || $0 == "_" || $0 == "." }
             && SecretDetector.matches(separateWord, name)
+    }
+
+    private static func isAroundName(_ character: Character) -> Bool {
+        character.isWhitespace || character == ":" || character == "="
     }
 
     private static func trimmed(

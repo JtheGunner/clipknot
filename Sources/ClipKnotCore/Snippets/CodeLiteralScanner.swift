@@ -22,9 +22,10 @@ struct CodeLiteralScanner {
             + #"(?:(?!\1\b)([^\r\n]++))?"#)
     private static let minimumDigits = 4
     /// What may stand glued to the quote of a string: `b'…'`, `rf'…'`.
-    private static let stringPrefixes: Set<String> = ["b", "f", "r", "u", "br", "fr", "rb", "rf"]
+    static let stringPrefixes: Set<String> = ["b", "f", "r", "u", "br", "fr", "rb", "rf"]
 
     let units: [UInt16]
+    private let syntax: CodeSyntax
     private let quotes: [CodeSyntax.Quote]
     private let openers: Set<UInt16>
     private let hasLifetimes: Bool
@@ -32,6 +33,7 @@ struct CodeLiteralScanner {
 
     init(_ units: [UInt16], language: SnippetLanguage, syntax: CodeSyntax) {
         self.units = units
+        self.syntax = syntax
         // Text in single quotes is read in every language: the code may be of a similar one.
         quotes = syntax.quotes + [CodeSyntax.Quote("'")]
         openers = Set(quotes.compactMap(\.open.first))
@@ -95,6 +97,20 @@ struct CodeLiteralScanner {
         return found
     }
 
+    /// The word that ends in front of `end`, if it is not longer than a keyword.
+    func word(endingAt end: Int) -> (start: Int, text: String)? {
+        var start = end
+        while start > 0, end - start <= syntax.longestKeyword, Char.isWordUnit(units[start - 1]) {
+            start -= 1
+        }
+        guard start < end, end - start <= syntax.longestKeyword else { return nil }
+        return (start, String(decoding: units[start..<end], as: UTF16.self))
+    }
+
+    func isKeyword(_ word: String) -> Bool {
+        syntax.keywords.contains(syntax.ignoresCase ? word.lowercased() : word)
+    }
+
     // MARK: Strings
 
     private func opens(_ quote: CodeSyntax.Quote, at index: Int) -> Bool {
@@ -127,14 +143,17 @@ struct CodeLiteralScanner {
     }
 
     /// Whether the quote belongs to a word of a comment or of markup: `don't`, `the users' names`,
-    /// `l'heure`. `return'…'` has longer words on both sides.
+    /// `l'heure`. Behind a keyword (`or'…'`) or between two longer words it opens a string.
     private func isApostrophe(at index: Int) -> Bool {
+        if let word = word(endingAt: index)?.text,
+            isKeyword(word) || Self.stringPrefixes.contains(word.lowercased())
+        {
+            return false
+        }
         let longest = 3
         var start = index
         while start > 0, index - start < longest, Char.isWordUnit(units[start - 1]) { start -= 1 }
         guard start < index else { return false }
-        let before = String(decoding: units[start..<index], as: UTF16.self)
-        if Self.stringPrefixes.contains(before.lowercased()) { return false }
         var end = index + 1
         while end < units.count, end - index <= longest, Char.isWordUnit(units[end]) { end += 1 }
         return Char.isDigit(units[index - 1]) || index - start < longest

@@ -117,7 +117,7 @@ import Testing
             .typescript,
             "interface A {\n  name: string;\n}\nlet password: string | undefined = '§';"),
         python("password: Annotated[str, Field(min_length=8)] = \"§\""),
-        python("password: Annotated[str, Field(alias=\"pw\")] = \"§\""),
+        python("password: Annotated[str, Field(alias=\"pw\")] = \"§\"").besideText,
         python("password: Optional[Union[str, List[str]]] = \"§\""),
         Form(.c, "#include <stdio.h>\nchar password[MAXIMUM_PASSWORD_LENGTH] = \"§\";"),
     ]
@@ -338,7 +338,7 @@ import Testing
         "'password' => ['required', 'string', 'min:8']", "'password' => 'hashed'",
         "'api_token' => 'encrypted:array'", "'password' => 'string'",
         "'password' => 'required_with:email|same:password'",
-        "'access_token' => 'accessToken'", "'Authorization' => 'Bearer ' . $token",
+        "'Authorization' => 'Bearer ' . $token",
         "'Authorization' => \"Bearer $token\"",
         "'label' => str_replace('password', 'secret', $text)",
         "'text' => 'Token: ' . $token",
@@ -346,7 +346,6 @@ import Testing
         "'password' => $password ?? null", "'password' => $password ?? ''",
         "'password' => getenv('DB_PASSWORD') ?: ''", "'password' => $_ENV['DB_PASSWORD'] ?? ''",
         "'password' => $isNew ? 'required|min:8' : 'nullable|min:8'",
-        "'type' => $showPassword ? 'text' : 'password'",
     ])
     func harmlessPHPIsCaptured(entry: String) {
         #expect(
@@ -406,6 +405,9 @@ import Testing
 
     /// Harmless code that is left out as well, because another text stands near the name.
     @Test(arguments: [
+        LanguageExample(
+            .php,
+            "<?php\nreturn [\n    'type' => $showPassword ? 'text' : 'password',\n];"),
         LanguageExample(
             .php, "<?php\nreturn [\n    'fields' => ['username', 'password', 'email'],\n];"),
         LanguageExample(
@@ -577,6 +579,98 @@ import Testing
         #expect(SnippetCaptureLanguage.evaluate(example.text) == nil)
     }
 
+    /// A string that looks like the name of a credential is a value where one is expected.
+    @Test(arguments: [
+        LanguageExample(.php, "<?php\nreturn ['password' => 'secret'];"),
+        LanguageExample(.php, "<?php\nreturn ['password' => 'password'];"),
+        LanguageExample(.php, "<?php\nreturn ['access_token' => 'accessToken'];"),
+        LanguageExample(.php, "<?php\n$password = $given ?? 'secret';"),
+        LanguageExample(.php, "<?php\n$password = $given ?: 'secret';"),
+        LanguageExample(.php, "<?php\n$password = $given or 'secret';"),
+        LanguageExample(.php, "<?php\n$isValid = $password === 'secret';"),
+        LanguageExample(.php, "<?php\n$password =\n    'secret';"),
+        LanguageExample(.php, "<?php\n$password = <<<EOT\nsecret\nEOT;"),
+        LanguageExample(.php, "<?php\nfunction password() {\n    return 'secret';\n}"),
+        LanguageExample(
+            .powershell,
+            "$items = Get-Process\nforeach ($i in $items) { }\nif ($Password -eq 'secret') { }"),
+        LanguageExample(.python, "from flask import Flask\npassword = \"admin_password\""),
+        LanguageExample(.python, "from flask import Flask\npassword = b\"admin_password\""),
+        LanguageExample(.python, "from flask import Flask\nf(password=\"admin_password\")"),
+        LanguageExample(
+            .csharp, "using System;\n\nnamespace Demo.App;\n\nvar password = $\"secret\";"),
+        LanguageExample(
+            .go, "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tpassword := \"secret\"\n}"),
+    ])
+    func aNameGivenAsAValueCounts(example: LanguageExample) {
+        #expect(SnippetLanguageDetector.detect(example.text) == example.language)
+        #expect(SnippetCaptureLanguage.evaluate(example.text) == nil)
+    }
+
+    /// In a pattern the string in front of `=>` is compared with the credential.
+    @Test(arguments: [
+        LanguageExample(
+            .csharp,
+            "using System;\n\nnamespace Demo.App;\n\n"
+                + "var a = password switch { \"geheim\" => true, _ => false };"),
+        LanguageExample(
+            .rust,
+            "fn main() {\n    let mut x = 5;\n"
+                + "    let a = match password { \"geheim\" => true, _ => false };\n}"),
+        LanguageExample(.php, "<?php\n$a = match ($password) { 'geheim' => true };"),
+        LanguageExample(
+            .php, "<?php\n$a = match ($password) {\n    $b['x'], f(['a' => $c]), 'geheim' => 1,\n};"
+        ),
+        // Without the bracket nothing proves a key.
+        LanguageExample(.php, "$this->run($password);\n'geheim' => $value,"),
+    ])
+    func aPatternIsNoKey(example: LanguageExample) {
+        #expect(SnippetLanguageDetector.detect(example.text) == example.language)
+        #expect(SnippetCaptureLanguage.evaluate(example.text) == nil)
+    }
+
+    @Test(arguments: [
+        LanguageExample(.php, "<?php\n$a = array('user' => $user, 'password' => $password);"),
+        LanguageExample(.php, "<?php\n$a = match ($b) { 1 => ['token' => $token, 'user' => $c] };"),
+        LanguageExample(
+            .php, "<?php\n$a = ['token' => $b[0], 'x' => f($c), 'user' => ')', 'y' => 1];"),
+        LanguageExample(
+            .ruby, "items.each do |item|\n  a = { 'password' => password, 'user' => user }\nend"),
+        LanguageExample(
+            .ruby, "items.each do |item|\n  connect('password' => password, 'user' => user)\nend"),
+    ])
+    func keysOfArraysAndHashesDoNotCount(example: LanguageExample) {
+        #expect(SnippetCaptureLanguage.evaluate(example.text) == example.language)
+    }
+
+    @Test(arguments: [
+        "$password =\n    12345678;", "$password =  \n\n    12345678;",
+        "f($password = [\n    12345678]);",
+        "setPassword(\n    12345678);", "$a = ['password' =>\n    12345678];",
+        "$password = $given ??\n    12345678;",
+    ])
+    func aNumberOnTheNextLineCountsBehindAnOperatorOrBracket(line: String) {
+        #expect(SnippetCaptureLanguage.evaluate("<?php\n$b = $c;\n\(line)") == nil)
+    }
+
+    @Test(arguments: [
+        "$a = $password;\n12345678;", "$password = f(\n    $b, 12345678);", "$password =\n    123;",
+        "$password =\n    $b +\n    12345678;", "$passwordExpiry =\n    86400;",
+    ])
+    func otherNumbersOnTheNextLineDoNotCount(line: String) {
+        #expect(SnippetCaptureLanguage.evaluate("<?php\n$b = $c;\n\(line)") == .php)
+    }
+
+    @Test(arguments: [
+        LanguageExample(.python, "from flask import Flask\npassword = given or'geheim'"),
+        LanguageExample(.python, "from flask import Flask\nif password in'geheim': run()"),
+        LanguageExample(.php, "<?php\nfunction password() {\n    RETURN'my secret';\n}"),
+    ])
+    func aQuoteBehindAKeywordOpensAString(example: LanguageExample) {
+        #expect(SnippetLanguageDetector.detect(example.text) == example.language)
+        #expect(SnippetCaptureLanguage.evaluate(example.text) == nil)
+    }
+
     /// A stray quote turns strings and code around, but only on its own line.
     @Test(arguments: [
         "// a 5\" screen", "// it's the users' choice", "/* ' */", "# \"",
@@ -606,7 +700,6 @@ import Testing
         #expect(SnippetCaptureLanguage.evaluate("<?php\nlogin('geheim', $password);") == nil)
         #expect(SnippetCaptureLanguage.evaluate("<?php\nlogin('geheim',\n    $password);") == .php)
         #expect(SnippetCaptureLanguage.evaluate("<?php\nf(1234, $password);") == .php)
-        #expect(SnippetCaptureLanguage.evaluate("<?php\n$password = f(\n    123456);") == .php)
     }
 
     /// The distance on a line does not matter.
@@ -643,7 +736,9 @@ import Testing
         "password\n", "password\n\n\n", "'a'\n", "\"\"\"", "'''", "password \"\"\"\n", "#\"", "@\"",
         "password ['a'", "password $a['password']", "password a[\"b\"][", "password return[''] ",
         "{ 'token': ", "password: a, 'token': b, ", "password , '': ", "a:a:a:password,'token':",
-        "password = 1234_ ", "password_length = 12345 ", "123'456'", "1'",
+        "password = 1234_ ", "password =\n", "password =\n1 ", "['a' => ", "{'a' => ", "(]", "[)",
+        "match{'password' => ", "password or'", "return'", "password_length = 12345 ", "123'456'",
+        "1'",
         "password <<<EOT ", "<<<A\nA\n", "<<A", "<< ", "-", "(", "pass", " ", "\\", "\"", "'",
     ]
 

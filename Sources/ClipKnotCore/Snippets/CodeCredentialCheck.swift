@@ -18,11 +18,21 @@ struct CodeCredentialCheck {
         let text: Substring
     }
 
+    /// Words that hand on the value behind them, or compare with it.
+    private static let givingWords: Set<String> = [
+        "return", "or", "else", "then", "is", "eq", "ne", "ceq", "cne",
+    ]
+
     private let text: String
-    private let syntax: CodeSyntax
+    private let language: SnippetLanguage
     private let scanner: CodeLiteralScanner
     /// The lines that are not blank, in order.
     private let lines: [Range<Int>]
+    /// What each line holds when it is read on its own. A stray quote, for example in a comment,
+    /// turns strings and code around in all that follows it.
+    private let found: [CodeLiteralScanner.Found]
+    /// Whether each unit belongs to a string of its line.
+    private let isInText: [Bool]
     private var units: [UInt16] { scanner.units }
 
     static func holdsLiteralValue(_ text: String, language: SnippetLanguage) -> Bool {
@@ -32,29 +42,30 @@ struct CodeCredentialCheck {
 
     private init(_ text: String, language: SnippetLanguage, syntax: CodeSyntax) {
         self.text = text
-        self.syntax = syntax
+        self.language = language
         scanner = CodeLiteralScanner(Array(text.utf16), language: language, syntax: syntax)
         lines = Self.filledLines(of: scanner.units)
+        found = lines.map(scanner.literals(inLine:))
+        var isInText = [Bool](repeating: false, count: scanner.units.count)
+        for index in found.lazy.flatMap(\.texts).flatMap(\.range) { isInText[index] = true }
+        self.isInText = isInText
     }
 
     private func holdsLiteralValue() -> Bool {
         let names = names()
         guard !names.isEmpty else { return false }
-        let found = lines.map(scanner.literals(inLine:))
-        if holdsNumber(found, names: names) { return true }
+        if holdsNumber(names: names) { return true }
 
         let namedLines = Set(names.map(\.line))
-        let lineTexts = found.flatMap(\.texts)
-        let identifiers = identifiers(among: names, outside: lineTexts)
-        // Each line is also read on its own, because a stray quote, for example in a comment,
-        // turns strings and code around in all that follows it.
-        return (lineTexts + scanner.texts(in: text)).contains { literal in
+        let identifiers = identifiers(among: names)
+        let brackets = hasArrowKeys ? innermostBrackets() : []
+        return (found.flatMap(\.texts) + scanner.texts(in: text)).contains { literal in
             let line = line(at: literal.range.lowerBound)
             let nearby = (line - Self.reach)...line
-            guard nearby.contains(where: namedLines.contains), !isKey(literal),
+            guard nearby.contains(where: namedLines.contains), !isKey(literal, brackets: brackets),
                 let content = substring(literal.content)
             else { return false }
-            return !CodeLiteralJudgement.isHarmless(content)
+            return !CodeLiteralJudgement.isHarmless(content, isGiven: isGiven(literal))
                 && !nearby.contains {
                     identifiers[$0]?.contains(CodeLiteralJudgement.letters(of: content)) ?? false
                 }
@@ -73,11 +84,7 @@ struct CodeCredentialCheck {
 
     /// The names by line that are no part of a string. A string may repeat one of them; a name in
     /// a string must not excuse the string it stands in.
-    private func identifiers(
-        among names: [Name], outside texts: [CodeLiteralScanner.Text]
-    ) -> [Int: Set<String>] {
-        var isInText = [Bool](repeating: false, count: units.count)
-        for index in texts.lazy.flatMap(\.range) { isInText[index] = true }
+    private func identifiers(among names: [Name]) -> [Int: Set<String>] {
         var identifiers: [Int: Set<String>] = [:]
         for name in names where !isInText[name.range.lowerBound] {
             let member = name.text.split(separator: ".").last ?? name.text
@@ -86,13 +93,21 @@ struct CodeCredentialCheck {
         return identifiers
     }
 
-    /// Whether a number stands behind the name of a password on the same line.
-    private func holdsNumber(_ found: [CodeLiteralScanner.Found], names: [Name]) -> Bool {
+    /// Whether a number stands behind the name of a password on the same line, or starts the next
+    /// one when the line ends in an operator or an opening bracket.
+    private func holdsNumber(names: [Name]) -> Bool {
         var ends: [Int: Int] = [:]
         for name in names where CodeLiteralJudgement.isPasswordName(name.text) {
             ends[name.line] = min(ends[name.line] ?? .max, name.range.upperBound)
         }
-        return ends.contains { line, end in found[line].numbers.contains { $0 >= end } }
+        return ends.contains { line, end in
+            if found[line].numbers.contains(where: { $0 >= end }) { return true }
+            guard line + 1 < lines.count, let number = found[line + 1].numbers.first,
+                units[lines[line + 1].lowerBound..<number].allSatisfy(Char.isBlank),
+                let last = lines[line].last(where: { !Char.isBlank(units[$0]) })
+            else { return false }
+            return isGivingOperator(endingWith: last) || Self.isOpening(units[last])
+        }
     }
 
     private static func filledLines(of units: [UInt16]) -> [Range<Int>] {
@@ -121,22 +136,103 @@ struct CodeCredentialCheck {
         Range(NSRange(range), in: text).map { text[$0] }
     }
 
+    // MARK: Values
+
+    /// Whether the string stands behind an assignment, a comparison, a choice or `return`.
+    private func isGiven(_ literal: CodeLiteralScanner.Text) -> Bool {
+        var end = literal.range.lowerBound
+        // The prefix of the string: `b"…"`, `$"…"`.
+        if let word = scanner.word(endingAt: end),
+            CodeLiteralScanner.stringPrefixes.contains(word.text.lowercased())
+        {
+            end = word.start
+        }
+        while end > 0, [Char.dollar, Char.at, Char.hash].contains(units[end - 1]) { end -= 1 }
+        guard let last = lastFilled(before: end) else { return false }
+        if isGivingOperator(endingWith: last) { return true }
+        return scanner.word(endingAt: last + 1).map {
+            Self.givingWords.contains($0.text.lowercased())
+        } ?? false
+    }
+
+    /// `=`, `=>`, `:`, `:=`, `==`, `??`, `||`, `?:` and the like. The `>` of a tag or of `->name`
+    /// is none.
+    private func isGivingOperator(endingWith index: Int) -> Bool {
+        switch units[index] {
+        case Char.equals, Char.colon, Char.question, Char.pipe: return true
+        case Char.greaterThan:
+            return index > 0
+                && (units[index - 1] == Char.equals || units[index - 1] == Char.minus
+                    || Char.isBlank(units[index - 1]))
+        default: return false
+        }
+    }
+
+    private func lastFilled(before end: Int) -> Int? {
+        var position = end - 1
+        while position >= 0, Char.isBlank(units[position]) || Char.isLineBreak(units[position]) {
+            position -= 1
+        }
+        return position >= 0 ? position : nil
+    }
+
     // MARK: Keys
+
+    /// Whether `=>` stands behind keys; in the other languages it stands behind patterns.
+    private var hasArrowKeys: Bool { language == .php || language == .ruby }
+
+    private static func isOpening(_ unit: UInt16) -> Bool {
+        [Char.openParen, Char.openBracket, Char.openBrace].contains(unit)
+    }
+
+    /// For each unit the bracket that is open there, or -1. A closing bracket without its
+    /// counterpart is passed over, and one that has it closes all brackets in between.
+    private func innermostBrackets() -> [Int] {
+        let counterparts = [
+            Char.closeParen: Char.openParen, Char.closeBracket: Char.openBracket,
+            Char.closeBrace: Char.openBrace,
+        ]
+        var open: [Int] = []
+        var counts: [UInt16: Int] = [:]
+        return units.indices.map { index in
+            let innermost = open.last ?? -1
+            let unit = units[index]
+            if isInText[index] { return innermost }
+            if Self.isOpening(unit) {
+                open.append(index)
+                counts[unit, default: 0] += 1
+            } else if let counterpart = counterparts[unit], counts[counterpart, default: 0] > 0 {
+                while let last = open.popLast() {
+                    counts[units[last], default: 0] -= 1
+                    if units[last] == counterpart { break }
+                }
+            }
+            return innermost
+        }
+    }
+
+    /// Whether keys stand in front of `=>` in this bracket: `[` and `array(` in PHP, any in Ruby.
+    /// The braces of a PHP `match` hold patterns.
+    private func holdsArrowKeys(_ bracket: Int) -> Bool {
+        guard bracket >= 0 else { return false }
+        if language == .ruby || units[bracket] == Char.openBracket { return true }
+        guard units[bracket] == Char.openParen, let last = lastFilled(before: bracket),
+            let word = scanner.word(endingAt: last + 1)?.text.lowercased()
+        else { return false }
+        return word == "array" || word == "list"
+    }
 
     /// Whether the string names an entry instead of being a value: `'name' => …`, `$row['name']`
     /// or `{ 'name': … }`. The brackets around it have to prove it, because `cond ? "…" : x`,
     /// `['…']` and `case "a", "…":` hold values.
-    private func isKey(_ literal: CodeLiteralScanner.Text) -> Bool {
+    private func isKey(_ literal: CodeLiteralScanner.Text, brackets: [Int]) -> Bool {
         var next = literal.range.upperBound
         while next < units.count, Char.isBlank(units[next]) { next += 1 }
         guard next < units.count else { return false }
-        if units.matches([Char.equals, Char.greaterThan], at: next) { return true }
-
-        var before = literal.range.lowerBound - 1
-        while before >= 0, Char.isBlank(units[before]) || Char.isLineBreak(units[before]) {
-            before -= 1
+        if units.matches([Char.equals, Char.greaterThan], at: next) {
+            return hasArrowKeys && holdsArrowKeys(brackets[literal.range.lowerBound])
         }
-        guard before >= 0 else { return false }
+        guard let before = lastFilled(before: literal.range.lowerBound) else { return false }
         if units[next] == Char.closeBracket {
             return units[before] == Char.openBracket && opensSubscript(at: before)
         }
@@ -151,16 +247,12 @@ struct CodeCredentialCheck {
         guard bracket > 0 else { return false }
         let last = units[bracket - 1]
         if last == Char.closeBracket || last == Char.closeParen { return true }
-        var start = bracket
-        while start > 0, bracket - start <= syntax.longestKeyword, Char.isWordUnit(units[start - 1])
-        {
-            start -= 1
-        }
-        guard start < bracket else { return false }
+        guard Char.isWordUnit(last) else { return false }
+        guard let word = scanner.word(endingAt: bracket) else { return true }
         let isVariableOrMember =
-            start > 0 && [Char.dollar, Char.dot, Char.greaterThan].contains(units[start - 1])
-        return isVariableOrMember
-            || !syntax.keywords.contains(String(decoding: units[start..<bracket], as: UTF16.self))
+            word.start > 0
+            && [Char.dollar, Char.dot, Char.greaterThan].contains(units[word.start - 1])
+        return isVariableOrMember || !scanner.isKeyword(word.text)
     }
 
     /// Whether the comma ends an entry with a key on the same line: `{ a: b,` or `"a": b,`.

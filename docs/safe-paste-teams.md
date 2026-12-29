@@ -60,11 +60,12 @@ replaced. Look-around and back references are refused, because they can take unl
 of hand, the rest of that text is replaced as a whole.
 
 **With the user's settings**: under `locked` a user can add patterns and AI chats and choose stricter
-values, nothing else. Without it the policy is a default the user can change, except for the log.
+values, nothing else; an AI chat a user adds never gets
+less protection than the place had before. Without it the policy is a default the user can change, except for the log.
 
 **A broken file does not switch protection off.** If the policy is no valid JSON, or a field has a
 wrong value, the strictest behaviour applies: on, locked, answers with placeholders in terminals and
-editors too, no originals, nothing exempt. ClipKnot shows which field is wrong. Unknown fields are
+editors too, no originals, nothing exempt; patterns that were in force stay. ClipKnot shows which field is wrong. Unknown fields are
 only reported, so look at the warnings once after each change: `"lockd": true` locks nothing.
 
 ## Roll-out
@@ -133,8 +134,9 @@ One JSON object per line, only while `audit.enabled` is set:
 `kind` is `protected`, `restored`, `withheld`, `blocked`, `original-pasted`, `disabled`, `enabled` or
 `policy-changed`. `reason` is `not-a-secret`, `test-value`, `sign-in`, `tool-needs-it` or `other`; free
 text would end up holding secrets. A line never holds a value, a placeholder, copied text, a window
-title or the path of a page. The engine checks this itself: what it does not know is written as
-`unknown` or `OTHER`.
+title or the path of a page. The engine checks this itself: only labels, apps and sites
+that ClipKnot or the policy lists are written, everything else as `unknown` or `OTHER`. The one exception
+is a host that looks like an AI tool, such as `chat.example.com`, if `hosts` is on.
 
 **Collecting**: point your log agent, MDM script or backup at the folder. ClipKnot sends nothing. Then
 put the files together, for example with `safe-paste-engine`:
@@ -156,14 +158,17 @@ the report finds a line that was changed, removed, added or moved, and an end cu
 There is no key in this, so it does **not** prove:
 
 - that the end is complete: whoever removes the last lines leaves a valid log;
+- that the beginning is complete: whoever removes the first lines leaves what looks like a log whose
+  old files were deleted. `from_beginning` in `integrityCsv` is `false` for both;
 - that it is the original log: whoever can write the file can write a whole new one that fits;
 - that everything was logged: nothing is written while ClipKnot is not running, or for a secret it did
   not recognise.
 
-An **anchor** closes the first two for everything before it: note the last hash of a device
+An **anchor** closes the first three for everything before it: note the last hash of a device
 (`last_hash` in `integrityCsv`) where its user cannot change it, for example with each collection, and
-give it to the next report as `anchors: {"mac-017": "<hash>"}`. If that line is gone or different,
-the device is reported as not intact.
+give it to the next report as `anchors: {"mac-017": "<hash>"}`. The log has to hold that
+line or go on right behind it. If it does neither, or there is no log of the device at all, the device
+is reported as not intact.
 
 ### Data protection
 

@@ -125,6 +125,8 @@ public final class SafePasteService {
             } else {
                 response = perform(try JSONDecoder().decode(Request.self, from: request))
             }
+        } catch  where SafePasteServiceSalvage.mayBeConfigure(request) {
+            response = refusePolicy()
         } catch {
             // The error may quote the request, so it is not passed on.
             response = Response(ok: false, blocked: true, error: "invalid request")
@@ -186,12 +188,20 @@ public final class SafePasteService {
                 logs: request.logs ?? [], anchors: request.anchors ?? [:])
             return Response(
                 report: report, csv: report.csv, integrityCsv: report.integrityCSV)
+        case "configure":
+            // The rest of the request can be read, its policy cannot: `1e999`, half a surrogate.
+            return refusePolicy()
         default:
             return Response(ok: false, blocked: true, error: "unknown operation")
         }
     }
 
     // MARK: - Policy
+
+    /// For a `configure` that cannot be read. It counts as a broken file.
+    private func refusePolicy() -> Response {
+        configure(Configuration(op: "configure", policy: .string("")))
+    }
 
     /// A policy that cannot be read is replaced by the strictest one, never by none.
     private func configure(_ request: Configuration) -> Response {
@@ -216,7 +226,11 @@ public final class SafePasteService {
                 return .strict
             }
         }
-        let managed = read(request.policy, name: "policy") ?? SafePastePolicy()
+        var managed = read(request.policy, name: "policy") ?? SafePastePolicy()
+        if !errors.isEmpty {
+            // What was stricter before the file broke stays, such as the patterns.
+            managed = managed.merged(with: policy)
+        }
         var own = read(request.settings, name: "settings") ?? SafePastePolicy()
         if own == .strict, !errors.isEmpty, !managed.locked {
             // Broken settings of the user must not switch off what the organisation decided.

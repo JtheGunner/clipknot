@@ -44,6 +44,44 @@ import Testing
         #expect(SafePasteAudit(policy: policy).line(for: event, after: nil) == nil)
     }
 
+    @Test func writesOnlyNamesThatAreListed() throws {
+        var policy = try SafePastePolicy.read(
+            Data(
+                """
+                {"version":1,"audit":{"hosts":true},"extraTargets":[
+                 {"app":"com.acme.bot","class":"ai-chat"},{"host":"bot.acme.com","class":"ai-chat"}]}
+                """.utf8)
+        ).policy
+        func written(_ app: String, _ host: String) -> [String?] {
+            let event = SafePasteAudit.Event(kind: .protected, app: app, host: host)
+            let line = SafePasteAudit(policy: policy).line(for: event, after: nil)!
+            let record = SafePasteAudit.parse(line)!.record
+            return [record.app, record.host]
+        }
+        let password = "sommer" + "2024xyz"
+        #expect(written(password, password) == ["unknown", "unknown"])
+        #expect(written("ChatGPT.exe", "\(password).okta.com") == ["chatgpt", "okta.com"])
+        #expect(written("com.acme.Bot", "eu.bot.acme.com") == ["com.acme.bot", "bot.acme.com"])
+        #expect(
+            written("com.google.Chrome.app.\(password)", "chat.acme.com")
+                == ["com.google.chrome.app", "chat.acme.com"])
+        policy.audit.namesHosts = false
+        #expect(written("ChatGPT.exe", "claude.ai") == ["chatgpt", nil])
+    }
+
+    @Test func aMissingBeginningIsShownAndAnAnchorTellsWhy() throws {
+        let lines = log(4)
+        let hashes = try lines.map { try #require(SafePasteAudit.parse($0)).hash }
+        let rest = lines[2...].joined(separator: "\n")
+        #expect(!SafePasteAudit.verify(rest).startsAtBeginning)
+        #expect(SafePasteAudit.verify(lines.joined(separator: "\n")).startsAtBeginning)
+        // Noted when the first file was collected: the second one goes on behind it.
+        #expect(SafePasteAudit.verify(rest, anchor: hashes[1]).isIntact)
+        #expect(!SafePasteAudit.verify(rest, anchor: hashes[0]).isIntact)
+        let report = SafePasteAuditReport(logs: [.init(device: "a", text: rest)])
+        #expect(report.integrityCSV.contains(",,false\r\n"))
+    }
+
     @Test func namesTheHostOnlyIfThePolicyLetsIt() throws {
         var policy = SafePastePolicy()
         let event = SafePasteAudit.Event(kind: .protected, host: "https://chatgpt.com/c/1?q=x")

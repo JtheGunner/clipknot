@@ -37,6 +37,8 @@ public struct SafePastePolicy: Sendable, Equatable {
         public let place: Place
         public let targetClass: SafePasteTargetClass
         public let tool: String?
+        /// Added by a user under a locked policy: it may protect a place, but not open one.
+        var onlyTightens = false
     }
 
     /// A pattern of the organisation, such as a customer number.
@@ -123,12 +125,26 @@ public struct SafePastePolicy: Sendable, Equatable {
         guard isEnabled, !isExempt(target) else {
             return Decision(target: kind, paste: .allow, pasteAnswer: .allow)
         }
-        var behaviour = behaviour(of: kind.targetClass)
-        // What is pasted may reach a model, unless the policy decided about editors itself.
-        if kind.hasAIPanel, behaviours[kind.targetClass]?.pasteAnswer == nil {
-            behaviour.pasteAnswer = .protect
+        var behaviour = behaviour(at: kind)
+        let managed = extraTargets.filter { !$0.onlyTightens }
+        if managed.count < extraTargets.count {
+            // Without what the user added, the place may be one the policy protects more.
+            let other = self.behaviour(at: target.classified(extra: managed))
+            if other.paste == .protect { behaviour.paste = .protect }
+            if other.pasteAnswer == .protect { behaviour.pasteAnswer = .protect }
         }
         return Decision(target: kind, paste: behaviour.paste, pasteAnswer: behaviour.pasteAnswer)
+    }
+
+    private func behaviour(at place: SafePasteTarget.Classification)
+        -> (paste: Action, pasteAnswer: Action)
+    {
+        var behaviour = behaviour(of: place.targetClass)
+        // What is pasted may reach a model, unless the policy decided about editors itself.
+        if place.hasAIPanel, behaviours[place.targetClass]?.pasteAnswer == nil {
+            behaviour.pasteAnswer = .protect
+        }
+        return behaviour
     }
 
     private func isExempt(_ target: SafePasteTarget) -> Bool {
@@ -178,13 +194,19 @@ public struct SafePastePolicy: Sendable, Equatable {
                 paste: own.paste == .protect ? .protect : managed?.paste,
                 pasteAnswer: own.pasteAnswer == .protect ? .protect : managed?.pasteAnswer)
         }
-        result.extraTargets += user.extraTargets.filter { $0.targetClass == .aiChat }
+        result.extraTargets += user.extraTargets.filter { $0.targetClass == .aiChat }.map {
+            var target = $0
+            target.onlyTightens = true
+            return target
+        }
         let strictness = Original.allCases
         result.original = [allowsOriginal, user.allowsOriginal].max {
             strictness.firstIndex(of: $0)! < strictness.firstIndex(of: $1)!
         }
-        result.vaultLifetimeHours = [vaultLifetimeHours, user.vaultLifetimeHours].compactMap(\.self)
-            .min()
+        if let own = user.vaultLifetimeHours {
+            let limit = vaultLifetimeHours ?? Int(SafePasteVault.defaultLifetime / 3_600)
+            result.vaultLifetimeHours = min(own, limit)
+        }
         return result
     }
 }
@@ -205,7 +227,7 @@ extension SafePastePolicy.ExtraTarget.Place {
         case .host(let host, let port):
             address.map {
                 $0.isWeb && SafePasteAddress.host($0.host, isIn: host)
-                    && (port == nil || port == $0.port)
+                    && (port == nil || port == $0.effectivePort)
             } ?? false
         case .process: false
         }

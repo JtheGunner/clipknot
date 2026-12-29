@@ -118,8 +118,8 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
             if SafePasteTargetDirectory.loginExtensions.contains(address.host) {
                 return .init(.login)
             }
-            guard address.isExtension, let tool = toolSigning(title) else { return .init(.other) }
-            return .init(.aiChat, tool: tool)
+            // An extension, or a tool opened as a file.
+            return toolSigning(title).map { .init(.aiChat, tool: $0) } ?? .init(.other)
         }
         let known = SafePasteTargetDirectory.sites.first { address.isPart(of: $0.site) }
         let site = known?.entry

@@ -81,7 +81,7 @@ public struct SnippetAnonymizer: Sendable {
                 return Self.applying(remainders(in: current), to: current)
             }
             let quoted = redactions(in: straightened.text).filter {
-                straightened.isQuoted($0.range)
+                straightened.touchesQuoted($0.range)
             }
             return Self.applying(
                 remainders(in: straightened.text) + quoted, of: straightened, to: current)

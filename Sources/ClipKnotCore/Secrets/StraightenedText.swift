@@ -9,7 +9,8 @@ struct StraightenedText {
     private let original: String
     /// The straightened quotes by position, as byte offsets in both texts.
     private var quotes: [Quote] = []
-    /// What stands between the quotes of each pair, as byte offsets in `text`.
+    /// What stands between the quotes of the pairs, as byte offsets in the original text, ordered
+    /// and not overlapping.
     private var contents: [Range<Int>] = []
 
     private struct Quote {
@@ -44,12 +45,21 @@ struct StraightenedText {
         }
         for pair in pairs {
             replace(pair.opening, with: pair.quote, in: &quotes)
-            let start = straight.count
             if let closing = pair.closing {
+                let start = straight.count
                 replace(closing, with: pair.quote, in: &quotes)
-                contents.append(start..<straight.count - 1)
+                if pair.masksQuote {
+                    for index in start..<straight.count - 1 where straight[index] == pair.quote {
+                        straight[index] = UInt8(ascii: "_")
+                    }
+                }
+            }
+            let content = pair.opening.upperBound..<pair.contentEnd
+            if let last = contents.last, content.lowerBound <= last.upperBound {
+                contents[contents.count - 1] =
+                    last.lowerBound..<max(last.upperBound, content.upperBound)
             } else {
-                contents.append(start..<start + pair.contentEnd - pair.opening.upperBound)
+                contents.append(content)
             }
         }
         straight.append(contentsOf: source[cursor...])
@@ -74,12 +84,14 @@ struct StraightenedText {
         return original.utf8.index(original.startIndex, offsetBy: originalOffset)
     }
 
-    /// Whether `range` of `text` lies between two straightened quotes, or behind an unclosed one.
-    func isQuoted(_ range: Range<String.Index>) -> Bool {
-        let lower = text.utf8.distance(from: text.startIndex, to: range.lowerBound)
-        let upper = lower + text.utf8.distance(from: range.lowerBound, to: range.upperBound)
-        let before = Self.count(of: contents) { $0.lowerBound <= lower }
-        return before > 0 && upper <= contents[before - 1].upperBound
+    /// Whether a part of `range` of `text` lies between two straightened quotes, or behind an
+    /// unclosed one.
+    func touchesQuoted(_ range: Range<String.Index>) -> Bool {
+        let found = originalRange(of: range)
+        let lower = original.utf8.distance(from: original.startIndex, to: found.lowerBound)
+        let upper = original.utf8.distance(from: original.startIndex, to: found.upperBound)
+        let before = Self.count(of: contents) { $0.lowerBound < upper }
+        return before > 0 && contents[before - 1].upperBound > lower
     }
 
     /// How many elements at the front of a sorted list satisfy `condition`.
@@ -106,6 +118,8 @@ private struct QuotePairs {
         let contentEnd: Int
         /// The straight quote that stands for both.
         let quote: UInt8
+        /// Whether the content holds that quote itself, which must not end the value.
+        var masksQuote = false
     }
 
     private static let double = UInt8(ascii: "\"")
@@ -116,6 +130,8 @@ private struct QuotePairs {
     private var openQuote: UInt8?
     /// The opening quotes for which the rest of the line has no closing one.
     private var unclosed: Set<Unicode.Scalar> = []
+    /// The end of the line, once a search has reached it.
+    private var lineEnd = 0
 
     init(bytes: UnsafeBufferPointer<UInt8>) { self.bytes = bytes }
 
@@ -172,19 +188,28 @@ private struct QuotePairs {
             }
             // A quote the content holds would end the value early, and so would the one of a
             // string around the pair.
-            let free = [Self.double, Self.single].first { $0 != openQuote && !holds.contains($0) }
-            if let free {
+            let usable: [UInt8] = [Self.double, Self.single].filter { $0 != openQuote }
+            if let free = usable.first(where: { !holds.contains($0) }) {
                 pairs.append(
                     Pair(opening: index..<start, closing: end..<next, contentEnd: end, quote: free))
+            } else if isValue(at: index) {
+                pairs.append(
+                    Pair(
+                        opening: index..<start, closing: end..<next, contentEnd: end,
+                        quote: usable[0], masksQuote: true))
             }
             return next
         }
-        guard !unclosed.contains(mark) else { return start }
-        unclosed.insert(mark)
-        guard followsAssignment(index), mark != "\u{2019}", mark != "\u{201D}" else { return start }
+        if !unclosed.contains(mark) {
+            unclosed.insert(mark)
+            lineEnd = end
+        }
+        guard followsAssignment(index) else { return start }
+        // Later pairs on the line are read too: they stand inside this value.
         let quote = openQuote == Self.double ? Self.single : Self.double
-        pairs.append(Pair(opening: index..<start, closing: nil, contentEnd: end, quote: quote))
-        return end
+        pairs.append(Pair(opening: index..<start, closing: nil, contentEnd: lineEnd, quote: quote))
+        openQuote = openQuote ?? quote
+        return start
     }
 
     // MARK: - Marks
@@ -250,9 +275,29 @@ private struct QuotePairs {
         }
     }
 
+    /// Whether the quote at `index` starts the value of a key or of an option (`-p“…”`,
+    /// `--password “…”`). Elsewhere the content may be code with quotes of its own.
+    private func isValue(at index: Int) -> Bool {
+        if followsAssignment(index) { return true }
+        var before = index - 1
+        while before >= 0, index - before < Self.maximumOptionLength, isBlank(before) {
+            before -= 1
+        }
+        while before >= 0, index - before < Self.maximumOptionLength, !isBlank(before),
+            bytes[before] != UInt8(ascii: "\n")
+        {
+            before -= 1
+        }
+        return bytes[before + 1] == UInt8(ascii: "-")
+    }
+
+    private static let maximumOptionLength = 64
+
+    private func isBlank(_ index: Int) -> Bool { bytes[index] == 0x20 || bytes[index] == 0x09 }
+
     private func followsAssignment(_ index: Int) -> Bool {
         var before = index - 1
-        while before >= 0, bytes[before] == 0x20 || bytes[before] == 0x09 { before -= 1 }
+        while before >= 0, isBlank(before) { before -= 1 }
         return before >= 0
             && (bytes[before] == UInt8(ascii: "=") || bytes[before] == UInt8(ascii: ":"))
     }

@@ -289,9 +289,10 @@ Pairs of typographic quotes on one line (`“…”`, `„…“`, `‘…’`, 
 straight ones, and the text keeps its own quotes: `DB_PASSWORD=“Ab3 pass phrase”` becomes
 `DB_PASSWORD=“<VALUE>”`. The limits of straight quotes apply too. Not read as quotes are
 
-- a pair whose content holds both `"` and `'`, or one of them inside a string in the other,
-- a quote without a partner on its line, except an opening one right behind `=` or `:`, whose value
-  ends with the line,
+- a pair whose content holds both `"` and `'`, or one of them inside a string in the other, unless
+  the pair stands behind `=`, `:` or an option such as `-p` or `--password`,
+- a quote without a partner on its line, except one right behind `=` or `:`, whose value ends with
+  the line,
 - a pair of the same opening marks, such as `“…“`, unless it stands behind `=` or `:`.
 
 ## Variables in single quotes

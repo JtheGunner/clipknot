@@ -72,6 +72,16 @@ import Testing
     }
 
     @Test(arguments: [
+        ("DB_PASSWORD=“Fake0passphrase”Rest9 ./run.sh", "DB_PASSWORD=“<VALUE>” ./run.sh"),
+        ("mysql -p“Fake0 pass phrase” db", "mysql -p“<VALUE>” db"),
+        ("x=“abc\nDB_PASSWORD=Fake0passphrase", "x=“abc\nDB_PASSWORD=Fake0passphrase"),
+        ("x=“a „b“ „c“\nDB_PASSWORD=Fake0passphrase", "x=“a „b“ „c“\nDB_PASSWORD=Fake0passphrase"),
+    ])
+    func cleaningCoversWhatTouchesTypographicQuotes(text: String, expected: String) {
+        #expect(SnippetAnonymizer().removingRemainders(from: text) == expected)
+    }
+
+    @Test(arguments: [
         "DB_PASSWORD=\"Fake0 pass phrase\" ./run.sh", "echo “hello world”",
         "echo “x y”; DB_PASSWORD=Fake0passphrase",
     ])

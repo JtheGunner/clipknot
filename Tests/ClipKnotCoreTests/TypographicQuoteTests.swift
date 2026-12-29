@@ -34,6 +34,17 @@ import Testing
         ("echo \"password=“Fake0 pass phrase”\" x", "echo \"password=“<VALUE>”\" x"),
         // Without a closing quote the value ends with its line.
         ("DB_PASSWORD=“Fake0 pass phrase\nls", "DB_PASSWORD=“<VALUE>\nls"),
+        ("DB_PASSWORD=”Fake0 pass phrase\nls", "DB_PASSWORD=”<VALUE>\nls"),
+        // Both straight quotes in the value, or one of them inside a string in the other.
+        ("password=“Fake0 \"it's\" phrase” x", "password=“<VALUE>” x"),
+        ("echo \"password=“Fake0 it's phrase”\" x", "echo \"password=“<VALUE>”\" x"),
+        ("mysql -p“Fake0 \"it's\" phrase” db", "mysql -p“<VALUE>” db"),
+        ("tool --password “Fake0 \"it's\" phrase” x", "tool --password “<VALUE>” x"),
+        // An earlier quote without a partner on the line.
+        ("say “hi; DB_PASSWORD=“Fake0 pass phrase\nls", "say “hi; DB_PASSWORD=“<VALUE>\nls"),
+        ("x=“abc password=„Fake0 pass phrase“ y", "x=“abc password=„<VALUE>“ y"),
+        // What is glued to the closing quote goes too.
+        ("DB_PASSWORD=“Fake0passphrase”Rest9 ./run.sh", "DB_PASSWORD=“<VALUE>” ./run.sh"),
     ])
     func theWholeValueIsReplaced(text: String, expected: String) {
         #expect(SnippetAnonymizer().anonymize(text) == expected)
@@ -84,7 +95,7 @@ import Testing
     }
 
     /// Twice the text may take about twice the time, not four times.
-    @Test(arguments: ["“", "‘", "“ \"'” ", "x=“"])
+    @Test(arguments: ["“", "‘", "“ \"'” ", "x=“", "x=“\"'” ", "-“ \"'” "])
     func readingManyQuotesStaysLinear(unit: String) {
         func seconds(_ count: Int) -> Double {
             let text = String(repeating: unit, count: count)

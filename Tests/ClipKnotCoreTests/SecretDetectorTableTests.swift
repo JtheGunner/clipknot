@@ -166,11 +166,14 @@ struct SecretDetectorTableTests {
         #expect(detector.detect(in: String(repeating: letters, count: 3)).count == 3)
     }
 
-    /// A word with a number is a password behind its label, whatever follows it or uses it again.
-    @Test(arguments: [
+    // Typed on its own: inside `@Test` the compiler of Xcode 27.3 gives up on the expression.
+    private static let numberedWords: [String] = [
         "gar" + "ten42", "Gar" + "ten42", "Gar" + "ten7", "haus" + "_42", "tas" + "se21",
         "Ab" + "12", "hu" + "nd7", "tiger.Re" + "gen12",
-    ])
+    ]
+
+    /// A word with a number is a password behind its label, whatever follows it or uses it again.
+    @Test(arguments: numberedWords)
     func keepsAWordWithANumberInASentence(password: String) {
         for form in [
             "Passwort: #, bitte nicht weitergeben", "Benutzer: anna, Passwort: #, Port: 22",
@@ -199,11 +202,14 @@ struct SecretDetectorTableTests {
         #expect(detector.detect(in: text).count == (isFound ? 1 : 0))
     }
 
-    /// The examples of docs/secret-detection.md for a long file of settings.
-    @Test(arguments: [
+    // Typed on its own: inside `@Test` the compiler of Xcode 27.3 gives up on the expression.
+    private static let commonPasswords: [(line: String, isFoundInSettings: Bool)] = [
         ("Passwort: Pass" + "wort123", false), ("pw: Pass" + "wort123", true),
         ("password: Adm" + "in123!", false), ("password: abcd1234" + "efgh5678", false),
-    ])
+    ]
+
+    /// The examples of docs/secret-detection.md for a long file of settings.
+    @Test(arguments: commonPasswords)
     func judgesCommonPasswordsByTheLengthOfTheText(line: String, isFoundInSettings: Bool) {
         let servers = (1...50).map {
             "  - host: server-\($0)\n    port: 8080\n    region: eu-west\n"

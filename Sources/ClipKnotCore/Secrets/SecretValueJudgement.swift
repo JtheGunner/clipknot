@@ -119,7 +119,7 @@ extension SecretDetector {
         if isPlaceholder(value) || looksLikeCode(value) && !isUnopenedInQuotes(value) {
             return false
         }
-        if isMessageOrCodeValue(value) { return false }
+        if isMessageOrCodeValue(value) || isCodeShape(value) { return false }
         if isMemberAccess(value) || isVariablePath(value) { return false }
         if isPlaceholderName(value) || isComposedOfReferences(value) || isMarkup(value) {
             return false
@@ -131,6 +131,15 @@ extension SecretDetector {
         // The length first: it reads twelve characters, the other tests the whole value.
         return !value.dropFirst(11).isEmpty || value.contains(where: \.isNumber)
             || value.contains(where: \.isUppercase)
+    }
+
+    /// Whether the bytes of `value` read like code, an address or a sequence.
+    static func isCodeShape(_ value: Substring) -> Bool {
+        let before = value.base.utf8[..<value.startIndex].last
+        let isQuoted = before == UInt8(ascii: "\"") || before == UInt8(ascii: "'")
+        return value.utf8.withContiguousStorageIfAvailable {
+            SecretCodeShape.isCode($0[...], isQuoted: isQuoted)
+        } ?? false
     }
 
     /// Whether the whole value stands for a secret instead of being one.

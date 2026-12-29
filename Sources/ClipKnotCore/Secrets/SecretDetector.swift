@@ -63,50 +63,23 @@ public struct SecretDetector: Sendable {
         tokenRules + credentialFormRules + assignmentRules
         + [keyValueRule, shortStartRule, quotedPhraseRule]
 
+    /// Most known formats are found by `SecretScan`. These need an expression.
     private static let tokenRules: [Rule] = [
         Rule(
             kind: .privateKey, confidence: .high,
             pattern:
-                #"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]{0,16384}?-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----)?"#
-        ),
-        Rule(
-            kind: .anthropicKey, confidence: .high,
-            pattern: boundary + #"sk-ant-[A-Za-z0-9_\-]{20,512}"#),
+                #"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]{0,16384}?-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----)?"#,
+            requiredLiterals: [["-----begin"]]),
         Rule(
             kind: .openAIKey, confidence: .high,
             pattern: boundary
-                + #"sk-(?=[A-Za-z0-9_\-]*\d)(?:proj-|svcacct-)?[A-Za-z0-9_\-]{20,512}"#),
-        Rule(
-            kind: .githubToken, confidence: .high,
-            pattern: boundary + #"gh[pousr]_[A-Za-z0-9]{36,255}"#),
-        Rule(
-            kind: .githubToken, confidence: .high,
-            pattern: boundary + #"github_pat_[A-Za-z0-9_]{22,255}"#),
-        Rule(
-            kind: .awsAccessKeyID, confidence: .high,
-            pattern: boundary + #"(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])"#),
-        Rule(
-            kind: .slackToken, confidence: .high,
-            pattern: boundary + #"xox[abprs]-[A-Za-z0-9\-]{10,255}"#),
+                + #"sk-(?!ant-)(?=[A-Za-z0-9_\-]*\d)(?:proj-|svcacct-)?[A-Za-z0-9_\-]{20,512}"#,
+            requiredLiterals: [["sk-"]]),
         Rule(
             kind: .slackToken, confidence: .high,
             pattern:
-                #"https://hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{20,64}"#
-        ),
-        Rule(
-            kind: .gitlabToken, confidence: .high,
-            pattern: boundary + #"glpat-[A-Za-z0-9_\-]{20,255}"#),
-        Rule(
-            kind: .stripeKey, confidence: .high,
-            pattern: boundary + #"[sr]k_live_[A-Za-z0-9]{16,255}"#),
-        Rule(
-            kind: .googleAPIKey, confidence: .high,
-            pattern: boundary + #"AIza[0-9A-Za-z_\-]{35}(?![A-Za-z0-9_])"#),
-        Rule(
-            kind: .jwt, confidence: .high,
-            pattern:
-                boundary
-                + #"eyJ[A-Za-z0-9_\-]{8,4096}\.eyJ[A-Za-z0-9_\-]{8,4096}\.[A-Za-z0-9_\-]{8,4096}"#),
+                #"https://hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{20,64}"#,
+            requiredLiterals: [["hooks.slack.com"]]),
     ]
 
     private static let keyValueRule = Rule(
@@ -142,8 +115,6 @@ public struct SecretDetector: Sendable {
         ($0, try! NSRegularExpression(pattern: $0.pattern))
     }
 
-    private static let tokenPattern = try! NSRegularExpression(
-        pattern: #"[A-Za-z0-9_+=/\-]{30,4096}"#)
     private static let uuidPattern = try! NSRegularExpression(
         pattern: #"^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$"#)
     private static let integrityPrefix = try! NSRegularExpression(pattern: #"^sha\d{1,3}-"#)
@@ -186,8 +157,116 @@ public struct SecretDetector: Sendable {
 
     /// All secrets found in `text`, ordered by position. Overlapping findings keep the first rule.
     public func detect(in text: String, includingEntropyTokens: Bool = true) -> [SecretMatch] {
+        guard text.utf8.withContiguousStorageIfAvailable({ _ in }) == nil else {
+            return detect(inContiguous: text, includingEntropyTokens: includingEntropyTokens)
+        }
+        // A string bridged from the pasteboard has no bytes to read, and its indices differ from
+        // those of the copy that has.
+        var copy = text
+        copy.makeContiguousUTF8()
+        return detect(inContiguous: copy, includingEntropyTokens: includingEntropyTokens).map {
+            let start = copy.utf8.distance(from: copy.startIndex, to: $0.range.lowerBound)
+            let length = copy.utf8.distance(from: $0.range.lowerBound, to: $0.range.upperBound)
+            let lower = text.utf8.index(text.startIndex, offsetBy: start)
+            return SecretMatch(
+                kind: $0.kind, confidence: $0.confidence,
+                range: lower..<text.utf8.index(lower, offsetBy: length))
+        }
+    }
+
+    private func detect(inContiguous text: String, includingEntropyTokens: Bool) -> [SecretMatch] {
+        let scan = text.utf8.withContiguousStorageIfAvailable { SecretScan($0) }
+        guard let scan else { return [] }
+        let bytes = text.utf8
+        func range(_ offsets: Range<Int>) -> Range<String.Index> {
+            let lower = bytes.index(bytes.startIndex, offsetBy: offsets.lowerBound)
+            return lower..<bytes.index(lower, offsetBy: offsets.count)
+        }
+        func claims(_ findings: [SecretScan.Finding]) -> [Claim] {
+            findings.map {
+                claim(
+                    kind: $0.kind, confidence: $0.confidence, range: range($0.range), in: text)
+            }
+        }
+
+        let tokens = claims(scan.tokens)
+        var found: [Claim] = []
+        var tokenIndex = 0
+        for region in scan.regions {
+            let part = String(text[range(region)])
+            // Known formats come first: a value that holds one is matched around it.
+            var known: [Claim] = []
+            while tokenIndex < scan.tokens.count,
+                scan.tokens[tokenIndex].range.lowerBound < region.upperBound
+            {
+                let token = scan.tokens[tokenIndex]
+                tokenIndex += 1
+                guard token.range.lowerBound >= region.lowerBound else { continue }
+                let lower = part.utf8.index(
+                    part.startIndex, offsetBy: token.range.lowerBound - region.lowerBound)
+                known.append(
+                    claim(
+                        kind: token.kind, confidence: token.confidence,
+                        range: lower..<part.utf8.index(lower, offsetBy: token.range.count), in: part
+                    ))
+            }
+            found += ruleClaims(in: part, known: known).map {
+                let start = part.utf8.distance(from: part.startIndex, to: $0.range.lowerBound)
+                let length = part.utf8.distance(from: $0.range.lowerBound, to: $0.range.upperBound)
+                let offsets = region.lowerBound + start..<region.lowerBound + start + length
+                return Claim(
+                    range: range(offsets),
+                    match: $0.match.map {
+                        SecretMatch(
+                            kind: $0.kind, confidence: $0.confidence, range: range(offsets))
+                    })
+            }
+        }
+        var result = Self.merge(found, adding: tokens)
+        result = Self.merge(
+            result, adding: Self.withoutOverlaps(claims(scan.values)))
+        if includingEntropyTokens {
+            result = Self.merge(result, adding: randomTokens(scan, in: text, range: range))
+        }
+        return result.compactMap(\.match)
+    }
+
+    /// Sorted by position; of two that overlap, the first stays.
+    private static func withoutOverlaps(_ claims: [Claim]) -> [Claim] {
+        var kept: [Claim] = []
+        for claim in claims.sorted(by: { $0.range.lowerBound < $1.range.lowerBound })
+        where kept.last.map({ $0.range.upperBound <= claim.range.lowerBound }) ?? true {
+            kept.append(claim)
+        }
+        return kept
+    }
+
+    private func randomTokens(
+        _ scan: SecretScan, in text: String, range: (Range<Int>) -> Range<String.Index>
+    ) -> [Claim] {
+        var tokens: [Claim] = []
+        var ordinaryParts: OrdinaryURLParts?
+        for run in scan.longRuns {
+            var start = run.lowerBound
+            while run.upperBound - start >= 30 {
+                let end = min(run.upperBound, start + 4_096)
+                let token = range(start..<end)
+                start = end
+                guard isHighEntropySecret(text[token], before: text[..<token.lowerBound])
+                else { continue }
+                if ordinaryParts == nil { ordinaryParts = OrdinaryURLParts(in: text) }
+                guard ordinaryParts?.contains(token.lowerBound) == false else { continue }
+                tokens.append(
+                    claim(kind: .highEntropyToken, confidence: .medium, range: token, in: text))
+            }
+        }
+        return tokens
+    }
+
+    /// What the expressions find in `text`, together with the keys that are `known` already.
+    private func ruleClaims(in text: String, known: [Claim]) -> [Claim] {
         let whole = NSRange(text.startIndex..., in: text)
-        var claims: [Claim] = []
+        var claims = known
         let literals = LiteralIndex(text)
 
         for (rule, regex) in Self.compiled where literals.holds(rule.requiredLiterals) {
@@ -233,21 +312,7 @@ public struct SecretDetector: Sendable {
             claims = Self.merge(claims, adding: found)
         }
 
-        var tokens: [Claim] = []
-        var ordinaryParts = OrdinaryURLParts(
-            in: includingEntropyTokens && literals.holds([["://"]]) ? text : "")
-        for result in Self.tokenPattern.matches(in: text, range: whole)
-        where includingEntropyTokens {
-            guard let range = Range(result.range, in: text),
-                !ordinaryParts.contains(range.lowerBound),
-                isHighEntropySecret(text[range], before: text[..<range.lowerBound])
-            else { continue }
-            tokens.append(
-                claim(kind: .highEntropyToken, confidence: .medium, range: range, in: text))
-        }
-        claims = Self.merge(claims, adding: tokens)
-
-        return claims.compactMap(\.match)
+        return claims
     }
 
     public func containsSecret(in text: String, includingEntropyTokens: Bool = true) -> Bool {
@@ -270,7 +335,7 @@ public struct SecretDetector: Sendable {
         failedSearches: inout FailedQuoteSearches
     ) -> Value? {
         for group in rule.groups {
-            guard let range = Range(result.range(at: group), in: text), !range.isEmpty else {
+            guard let range = indices(of: result.range(at: group), in: text), !range.isEmpty else {
                 continue
             }
             guard range.lowerBound >= readUpTo else { return nil }
@@ -378,6 +443,14 @@ public struct SecretDetector: Sendable {
             && !isConcatenation(value) && looksLikeSecretValue(argument)
     }
 
+    /// The range in `text`, also when it ends within a character: a joiner or an accent behind a
+    /// key belongs to the key's last letter, and `Range(_:in:)` gives nothing there.
+    static func indices(of range: NSRange, in text: String) -> Range<String.Index>? {
+        guard range.location != NSNotFound else { return nil }
+        let lower = text.utf16.index(text.startIndex, offsetBy: range.location)
+        return lower..<text.utf16.index(lower, offsetBy: range.length)
+    }
+
     static func matches(_ regex: NSRegularExpression, _ value: Substring) -> Bool {
         let text = String(value)
         return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
@@ -448,8 +521,17 @@ public struct SecretDetector: Sendable {
         guard value.contains(where: \.isNumber), value.contains(where: \.isLetter) else {
             return false
         }
-        return Self.shannonEntropy(value) >= entropyThreshold
+        guard
+            let randomness = token.utf8.withContiguousStorageIfAvailable({
+                SecretRandomness($0[...])
+            })
+        else { return false }
+        return randomness.bitsPerCharacter >= Self.minimumBitsPerCharacter
+            && Self.shannonEntropy(value) >= entropyThreshold
     }
+
+    /// Names made of words, also with numbers in them, stay below this.
+    private static let minimumBitsPerCharacter = 3.0
 
     /// Hex digests (MD5, SHA-1/224/256/384/512), commit IDs and UUIDs are random-looking but
     /// harmless, also when they follow a short label ("build-<sha1>", "Linux-node-<sha256>").

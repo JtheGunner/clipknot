@@ -1,0 +1,422 @@
+/// One pass over the bytes of a text. It finds keys of a known format and values that look random
+/// or stand behind a name that speaks of a credential, and it says where the expressions of
+/// `SecretDetector` have to look at all. Offsets are positions in the UTF-8 bytes.
+struct SecretScan {
+    struct Finding {
+        let range: Range<Int>
+        let kind: SecretKind
+        let confidence: SecretConfidence
+    }
+
+    typealias Bytes = UnsafeBufferPointer<UInt8>
+
+    /// Keys of a known format, in order and without overlap.
+    private(set) var tokens: [Finding] = []
+    /// Values their name or their look gives away, in order of the place that found them.
+    private(set) var values: [Finding] = []
+    /// Runs of 30 characters or more that a random token may consist of.
+    private(set) var longRuns: [Range<Int>] = []
+    /// Whole lines the expressions have to read, in order and without overlap.
+    private(set) var regions: [Range<Int>] = []
+    /// Whether the text is so long that a random value in it needs a reason to be a secret.
+    let isDocument: Bool
+
+    private let bytes: Bytes
+    private var valuesUpTo = 0
+    private var tokensUpTo = 0
+    /// Where the latest lines start.
+    private var lineStarts = [0]
+    private var open: OpenRegion?
+
+    /// From this size on a copied text is a document or source file rather than a snippet.
+    static let documentLength = 2_000
+
+    init(_ bytes: Bytes) {
+        self.bytes = bytes
+        isDocument = bytes.count >= Self.documentLength
+        scan()
+    }
+
+    // MARK: - The pass
+
+    /// What the first two characters of a word can start.
+    private struct Triggers: Sendable {
+        /// Index into `lists` for two bytes, 0 for none.
+        var table = [UInt8](repeating: 0, count: 1 << 16)
+        var lists: [[Trigger]] = [[]]
+    }
+
+    private enum Trigger: Sendable {
+        case format(SecretTokenFormat)
+        /// A word in lower case, found inside longer words and in any letter case.
+        case word([UInt8], Word)
+    }
+
+    private enum Word: Sendable {
+        /// The name of a credential.
+        case credential
+        /// Something in whose lines the expressions look for a credential by its position.
+        case position
+        /// The same with a command, whose arguments may go on over several lines.
+        case command
+        case privateKey
+        case jwt
+    }
+
+    private static let triggers: Triggers = {
+        var triggers = Triggers()
+        var indices: [Int: Int] = [:]
+        func add(_ trigger: Trigger, first: UInt8, second: UInt8) {
+            let key = Int(first) << 8 | Int(second)
+            let index = indices[key] ?? triggers.lists.count
+            if index == triggers.lists.count {
+                triggers.lists.append([])
+                indices[key] = index
+                triggers.table[key] = UInt8(index)
+            }
+            triggers.lists[index].append(trigger)
+        }
+        let formats = SecretTokenFormat.all.sorted { $0.prefix.count > $1.prefix.count }
+        for format in formats {
+            add(.format(format), first: format.prefix[0], second: format.prefix[1])
+        }
+        let words: [(String, Word)] = [
+            ("secret", .credential), ("token", .credential), ("passw", .credential),
+            ("passphrase", .credential), ("pwd", .credential), ("passcode", .credential),
+            ("kennwort", .credential), ("credential", .credential), ("auth", .credential),
+            ("key", .credential), ("pass", .credential), ("bearer", .credential),
+            ("signature", .credential), ("dsn", .credential), ("pat", .credential),
+            ("://", .position), ("dentified", .position), ("curl", .command),
+            ("mysql", .command), ("mariadb", .command), ("sshpass", .command),
+            ("--password", .command), ("-----begin", .privateKey), ("eyj", .jwt),
+        ]
+        for (word, kind) in words {
+            let bytes = Array(word.utf8)
+            func cases(_ byte: UInt8) -> [UInt8] {
+                (0x61...0x7A).contains(byte) ? [byte, byte - 0x20] : [byte]
+            }
+            for first in cases(bytes[0]) {
+                for second in cases(bytes[1]) {
+                    add(.word(bytes, kind), first: first, second: second)
+                }
+            }
+        }
+        return triggers
+    }()
+
+    /// 1 for a character of a random run, 2 for a line break.
+    private static let runClass: [UInt8] = (0..<256).map { value in
+        let byte = UInt8(value)
+        return ASCIISet.base64URL.contains(byte) ? 1 : byte == 0x0A ? 2 : 0
+    }
+
+    private mutating func scan() {
+        let count = bytes.count
+        guard count > 1 else { return }
+        let triggers = Self.triggers
+        triggers.table.withUnsafeBufferPointer { table in
+            Self.runClass.withUnsafeBufferPointer { runClass in
+                var runStart = -1
+                var index = 0
+                while index < count {
+                    let byte = bytes[index]
+                    let kind = runClass[Int(byte)]
+                    if kind == 1 {
+                        if runStart < 0 { runStart = index }
+                    } else {
+                        if runStart >= 0 {
+                            if index - runStart >= 16 { examine(run: runStart..<index) }
+                            runStart = -1
+                        }
+                        if kind == 2 { endLine(at: index) }
+                    }
+                    if index + 1 < count {
+                        let list = table[Int(byte) << 8 | Int(bytes[index + 1])]
+                        if list != 0 {
+                            for trigger in triggers.lists[Int(list)] { fire(trigger, at: index) }
+                        }
+                    }
+                    index += 1
+                }
+                if runStart >= 0, count - runStart >= 16 { examine(run: runStart..<count) }
+                closeRegion(at: count)
+            }
+        }
+    }
+
+    private mutating func fire(_ trigger: Trigger, at index: Int) {
+        switch trigger {
+        case .format(let format):
+            matchFormat(format, at: index)
+        case .word(let word, let kind):
+            guard matches(word, at: index) else { return }
+            let end = index + word.count
+            switch kind {
+            case .credential: credentialName(at: index, end: end)
+            case .position: addRegion(around: index, before: 3, after: 3)
+            case .command: addRegion(around: index, before: 1, after: 1, reach: 4_096)
+            case .privateKey: addRegion(around: index, before: 0, after: 0, reach: 17_000)
+            case .jwt: matchJWT(at: index)
+            }
+        }
+    }
+
+    /// Whether `word`, in lower case, stands at `index` in any letter case.
+    private func matches(_ word: [UInt8], at index: Int) -> Bool {
+        guard index + word.count <= bytes.count else { return false }
+        for offset in 2..<max(word.count, 2) {
+            let byte = bytes[index + offset]
+            let lowered = byte >= 0x41 && byte <= 0x5A ? byte | 0x20 : byte
+            if lowered != word[offset] { return false }
+        }
+        return true
+    }
+
+    // MARK: - Known formats
+
+    /// Whether a key may start at `index`: not within a word. What an escape sequence leaves in
+    /// front of it (`\n`, `%3D`, the end of a terminal colour) is no part of a word.
+    private func isBoundary(before index: Int) -> Bool {
+        guard index > 0, ASCIISet.url.contains(bytes[index - 1]) else { return true }
+        let previous = bytes[index - 1]
+        if index >= 2, bytes[index - 2] == UInt8(ascii: "\\"), "nrtbfv".utf8.contains(previous) {
+            return true
+        }
+        if index >= 3, bytes[index - 3] == UInt8(ascii: "%"), ASCIISet.hex.contains(previous),
+            ASCIISet.hex.contains(bytes[index - 2])
+        {
+            return true
+        }
+        if index >= 6, bytes[index - 6] == UInt8(ascii: "\\"),
+            bytes[index - 5] == UInt8(ascii: "u"),
+            bytes[(index - 4)..<index].allSatisfy(ASCIISet.hex.contains)
+        {
+            return true
+        }
+        guard previous == UInt8(ascii: "m") else { return false }
+        var start = index - 1
+        while start > 0, index - start < 12,
+            ASCIISet.decimal.contains(bytes[start - 1]) || bytes[start - 1] == UInt8(ascii: ";")
+        {
+            start -= 1
+        }
+        return start > 0 && bytes[start - 1] == UInt8(ascii: "[")
+    }
+
+    private mutating func matchFormat(_ format: SecretTokenFormat, at index: Int) {
+        guard index >= tokensUpTo, isBoundary(before: index),
+            index + format.prefix.count + format.length.lowerBound <= bytes.count
+        else { return }
+        for offset in 2..<max(2, format.prefix.count)
+        where bytes[index + offset] != format.prefix[offset] { return }
+        let start = index + format.prefix.count
+        var end = start
+        while end < bytes.count, end - start < format.length.upperBound,
+            format.characters.contains(bytes[end])
+        {
+            end += 1
+        }
+        while end > start, bytes[end - 1] == UInt8(ascii: ".") { end -= 1 }
+        guard end - start >= format.length.lowerBound else { return }
+        let goesOn = end < bytes.count && ASCIISet.alphanumeric.contains(bytes[end])
+        let isOwnKind = format.kind != .highEntropyToken
+        if goesOn, !isOwnKind || format.kind == .awsAccessKeyID || format.kind == .googleAPIKey {
+            return
+        }
+        let rest = SecretRandomness(bytes[start..<end])
+        if format.needsRandomRest,
+            rest.bitsPerCharacter < 2.7 || rest.digits == 0 && rest.wordShare > 0.55
+                || rest.longestRepeat > 5
+        {
+            return
+        }
+        // A documentation example such as `ghp_xxxxxxxx…`.
+        if rest.longestRepeat * 2 > rest.count { return }
+        tokens.append(Finding(range: index..<end, kind: format.kind, confidence: .high))
+        tokensUpTo = end
+    }
+
+    private mutating func matchJWT(at index: Int) {
+        guard index >= tokensUpTo, isBoundary(before: index), bytes[index] == UInt8(ascii: "e"),
+            bytes[index + 1] == UInt8(ascii: "y"), bytes[index + 2] == UInt8(ascii: "J")
+        else { return }
+        var end = index
+        for part in 0..<3 {
+            let start = end
+            while end < bytes.count, ASCIISet.url.contains(bytes[end]) { end += 1 }
+            guard end - start >= (part == 2 ? 8 : 11) else { return }
+            if part < 2 {
+                guard end < bytes.count, bytes[end] == UInt8(ascii: ".") else { return }
+                end += 1
+            }
+            if part == 0, end + 2 < bytes.count,
+                bytes[end] != UInt8(ascii: "e") || bytes[end + 1] != UInt8(ascii: "y")
+            {
+                return
+            }
+        }
+        tokens.append(Finding(range: index..<end, kind: .jwt, confidence: .high))
+        tokensUpTo = end
+    }
+
+    // MARK: - Regions for the expressions
+
+    /// How far a region reaches on a long line.
+    private static let longestContext = 2_048
+
+    /// The region the pass is in: its end is known once the lines it needs are read.
+    private struct OpenRegion {
+        let start: Int
+        var linesLeft: Int
+        /// The region goes on at least up to here.
+        var reach: Int
+        var lastAnchor: Int
+    }
+
+    private mutating func addRegion(
+        around index: Int, before: Int, after: Int, reach: Int = 0
+    ) {
+        // A short text is read as a whole.
+        guard isDocument else {
+            if regions.isEmpty { regions = [0..<bytes.count] }
+            return
+        }
+        if let open, index - open.lastAnchor > Self.longestContext, index > open.reach {
+            closeRegion(at: open.lastAnchor + Self.longestContext)
+        }
+        if var current = open {
+            current.linesLeft = max(current.linesLeft, after)
+            current.reach = max(current.reach, index + reach)
+            current.lastAnchor = index
+            open = current
+            return
+        }
+        let line = lineStarts[max(0, lineStarts.count - 1 - before)]
+        var start = max(line, index - Self.longestContext, regions.last?.upperBound ?? 0)
+        while start > 0, bytes[start] & 0xC0 == 0x80 { start -= 1 }
+        open = OpenRegion(
+            start: start, linesLeft: after, reach: index + reach, lastAnchor: index)
+    }
+
+    private mutating func endLine(at index: Int) {
+        if lineStarts.count == 8 { lineStarts.removeFirst(4) }
+        lineStarts.append(index + 1)
+        guard let current = open, index >= current.reach else { return }
+        if index - current.lastAnchor > Self.longestContext, current.reach == current.lastAnchor {
+            closeRegion(at: current.lastAnchor + Self.longestContext)
+        } else if current.linesLeft == 0 {
+            closeRegion(at: index)
+        } else {
+            open?.linesLeft -= 1
+        }
+    }
+
+    private mutating func closeRegion(at index: Int) {
+        guard let current = open else { return }
+        var end = min(index, bytes.count)
+        while end < bytes.count, bytes[end] & 0xC0 == 0x80 { end += 1 }
+        regions.append(current.start..<end)
+        open = nil
+    }
+
+    // MARK: - Values behind a name
+
+    /// How clearly a name speaks of a credential.
+    enum NameStrength: Int, Comparable {
+        case none, weak, strong
+
+        static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+    }
+
+    private static func isNameByte(_ byte: UInt8) -> Bool { ASCIISet.dotted.contains(byte) }
+
+    private mutating func credentialName(at index: Int, end wordEnd: Int) {
+        var nameStart = index
+        while nameStart > 0, index - nameStart < 64, Self.isNameByte(bytes[nameStart - 1]) {
+            nameStart -= 1
+        }
+        var nameEnd = wordEnd
+        while nameEnd < bytes.count, nameEnd - wordEnd < 48, Self.isNameByte(bytes[nameEnd]) {
+            nameEnd += 1
+        }
+        let strength = Self.strength(of: bytes[nameStart..<nameEnd])
+        guard strength > .none else { return }
+        if nameStart > 0, "?&;".utf8.contains(bytes[nameStart - 1]),
+            NameWords(bytes[nameStart..<nameEnd]).isPageToken
+        {
+            return
+        }
+        if strength == .strong, mayBeAssigned(behind: nameEnd) {
+            addRegion(around: index, before: 0, after: 2)
+        }
+        guard let value = SecretValueReader(bytes: bytes).value(behind: nameEnd),
+            value.range.lowerBound >= valuesUpTo || value.isQuoted
+        else { return }
+        if SecretValueReader.isCredential(value, in: bytes, name: strength) {
+            let isLong = value.range.count >= 30
+            values.append(
+                Finding(
+                    range: value.range, kind: isLong ? .highEntropyToken : .keyValueSecret,
+                    confidence: .medium))
+            valuesUpTo = value.range.upperBound
+        }
+    }
+
+    /// Whether `:` or `=` follows, perhaps behind a quote and blanks.
+    private func mayBeAssigned(behind index: Int) -> Bool {
+        var index = index
+        let limit = min(bytes.count, index + 14)
+        while index < limit {
+            switch bytes[index] {
+            case UInt8(ascii: ":"), UInt8(ascii: "="): return true
+            case UInt8(ascii: "\""), UInt8(ascii: "'"), UInt8(ascii: "\\"), 0x20, 0x09, 0x0A, 0x0D:
+                index += 1
+            // A blank outside ASCII.
+            case 0x80...: index += 1
+            default: return false
+            }
+        }
+        return false
+    }
+
+    static func strength(of name: Slice<Bytes>) -> NameStrength {
+        // Longer than the names people give, or a value itself.
+        guard name.count <= 100 else { return .none }
+        return NameWords(name).strength()
+    }
+
+    // MARK: - Random runs
+
+    /// Whether a long run may be a secret where it stands. In a document it needs a name for that.
+    private func isPlausible(_ run: Range<Int>) -> Bool {
+        let context = SecretContext(bytes: bytes)
+        if context.isData(run) { return false }
+        return !isDocument || context.isNamedAsCredential(run.lowerBound)
+    }
+
+    private mutating func examine(run: Range<Int>) {
+        var run = run
+        // `=` in front belongs to an assignment, not to the value.
+        while run.lowerBound < run.upperBound, bytes[run.lowerBound] == UInt8(ascii: "=") {
+            run = (run.lowerBound + 1)..<run.upperBound
+        }
+        guard run.count >= 16 else { return }
+        if run.count >= 30, isPlausible(run) { longRuns.append(run) }
+        guard run.count <= 4_096 else { return }
+        // `NAME=value` in one run.
+        var value = run
+        if let equals = bytes[run].firstIndex(of: UInt8(ascii: "=")), equals < run.upperBound - 8,
+            bytes[equals + 1] != UInt8(ascii: "=")
+        {
+            value = (equals + 1)..<run.upperBound
+        }
+        guard value.count >= 16, value.lowerBound >= valuesUpTo, value.lowerBound >= tokensUpTo
+        else { return }
+        let reader = SecretValueReader(bytes: bytes)
+        if reader.isRandomToken(value, isDocument: isDocument) {
+            values.append(
+                Finding(range: value, kind: .highEntropyToken, confidence: .medium))
+            valuesUpTo = value.upperBound
+        }
+    }
+}

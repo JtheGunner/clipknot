@@ -27,10 +27,7 @@ extension SecretDetector {
         of rule: Rule, _ regex: NSRegularExpression, at starts: SecretRuleStarts, in text: String
     ) -> [RuleMatch] {
         var matches: [RuleMatch] = []
-        // A search goes on behind the match before.
-        var searchedUpTo = 0
         starts.forEachCandidate(rule.start) { candidate in
-            guard candidate.start >= searchedUpTo else { return }
             let window = Window(around: candidate, in: starts.bytes)
             guard
                 let result = regex.firstMatch(
@@ -38,16 +35,16 @@ extension SecretDetector {
                     // What stands in front is visible to the expression, but no start.
                     options: [.anchored, .withTransparentBounds, .withoutAnchoringBounds],
                     range: window.range)
-            else { return }
-            searchedUpTo = window.offsets(of: result.range).upperBound
+            else { return candidate.start }
             for group in rule.groups {
                 let range = result.range(at: group)
                 guard range.location != NSNotFound, range.length > 0 else { continue }
                 matches.append(
                     RuleMatch(
                         group: group, value: indices(ofBytes: window.offsets(of: range), in: text)))
-                return
+                break
             }
+            return window.offsets(of: result.range).upperBound
         }
         return matches
     }

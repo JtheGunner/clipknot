@@ -9,6 +9,11 @@ struct SecretValueReader {
     }
 
     let bytes: UnsafeBufferPointer<UInt8>
+    /// Between the two, no character ends a value without quotes. Remembered, as every name on a
+    /// long line without blanks has a value that ends at the same place.
+    private var openRun = 0..<0
+
+    init(bytes: UnsafeBufferPointer<UInt8>) { self.bytes = bytes }
 
     private static let longestGap = 48
     private static let longestValue = 512
@@ -19,7 +24,7 @@ struct SecretValueReader {
             + "ist lautet content data")
 
     /// The value behind a name that ends at `end`.
-    func value(behind end: Int) -> Value? {
+    mutating func value(behind end: Int) -> Value? {
         var index = end
         let limit = min(bytes.count, end + Self.longestGap)
         var quote: UInt8?
@@ -79,22 +84,29 @@ struct SecretValueReader {
         return end
     }
 
-    private func endOfValue(from start: Int, quote: UInt8?) -> Int {
-        var end = start
+    private mutating func endOfValue(from start: Int, quote: UInt8?) -> Int {
         let limit = min(bytes.count, start + Self.longestValue)
+        guard let quote else {
+            if !openRun.contains(start) {
+                var end = start
+                while end < bytes.count, !Self.valueEnds.contains(bytes[end]), bytes[end] > 0x20 {
+                    end += 1
+                }
+                openRun = start..<end
+            }
+            return min(limit, openRun.upperBound)
+        }
+        var end = start
         while end < limit {
             let byte = bytes[end]
-            if byte == 0x0A || byte == 0x0D { break }
-            if let quote {
-                if byte == quote { break }
-                if byte == UInt8(ascii: "\\"), end + 1 < limit, bytes[end + 1] == quote { break }
-            } else if byte <= 0x20 || "\"'`,;<>)]}".utf8.contains(byte) {
-                break
-            }
+            if byte == 0x0A || byte == 0x0D || byte == quote { break }
+            if byte == UInt8(ascii: "\\"), end + 1 < limit, bytes[end + 1] == quote { break }
             end += 1
         }
         return end
     }
+
+    private static let valueEnds = ASCIISet("\"'`,;<>)]}")
 
     // MARK: - Judging
 

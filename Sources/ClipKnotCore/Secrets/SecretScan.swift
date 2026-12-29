@@ -27,12 +27,15 @@ struct SecretScan {
     /// Where the latest lines start.
     private var lineStarts = [0]
     private var open: OpenRegion?
+    private var lastRefused: Refusal?
+    private var reader: SecretValueReader
 
     /// From this size on a copied text is a document or source file rather than a snippet.
     static let documentLength = 2_000
 
     init(_ bytes: Bytes) {
         self.bytes = bytes
+        reader = SecretValueReader(bytes: bytes)
         isDocument = bytes.count >= Self.documentLength
         scan()
     }
@@ -371,22 +374,24 @@ struct SecretScan {
         while nameEnd < bytes.count, nameEnd - wordEnd < 48, Self.isNameByte(bytes[nameEnd]) {
             nameEnd += 1
         }
-        let strength = Self.strength(of: bytes[nameStart..<nameEnd])
+        // Longer than the names people give, or a value itself.
+        guard nameEnd - nameStart <= 100 else { return }
+        let name = NameWords(bytes[nameStart..<nameEnd])
+        let strength = name.strength()
         guard strength > .none else { return }
         let isParameter = nameStart > 0 && "?&;".utf8.contains(bytes[nameStart - 1])
-        let name = NameWords(bytes[nameStart..<nameEnd])
         if isParameter, name.isPageToken { return }
         if strength == .strong, mayBeAssigned(behind: nameEnd) {
             addRegion(around: index, before: 0, after: 2)
         }
-        guard let value = SecretValueReader(bytes: bytes).value(behind: nameEnd),
+        guard let value = reader.value(behind: nameEnd),
             value.range.lowerBound >= valuesUpTo || value.isQuoted
         else { return }
         // The signature of a link opens it to everyone.
         let isSignature =
             isParameter && name.isSignature && value.range.count >= 32
             && bytes[value.range].prefix(32).allSatisfy(ASCIISet.hex.contains)
-        if isSignature || SecretValueReader.isCredential(value, in: bytes, name: strength) {
+        if isSignature || isCredential(value, name: strength) {
             let isLong = value.range.count >= 30
             values.append(
                 Finding(
@@ -394,6 +399,44 @@ struct SecretScan {
                     confidence: .medium))
             valuesUpTo = value.range.upperBound
         }
+    }
+
+    /// A value that is no credential, with what else decided about it.
+    private struct Refusal {
+        let value: SecretValueReader.Value
+        let name: NameStrength
+    }
+
+    /// Text that repeats itself on one line brings up the same long value again and again.
+    private mutating func isCredential(
+        _ value: SecretValueReader.Value, name: NameStrength
+    ) -> Bool {
+        if let last = lastRefused, last.name == name, last.value.isQuoted == value.isQuoted,
+            last.value.isAssigned == value.isAssigned, last.value.range.count == value.range.count,
+            isSameText(last.value.range, value.range)
+        {
+            return false
+        }
+        if SecretValueReader.isCredential(value, in: bytes, name: name) { return true }
+        lastRefused = Refusal(value: value, name: name)
+        return false
+    }
+
+    /// Whether two ranges of the same length hold the same bytes. Compares eight at a time.
+    private func isSameText(_ lhs: Range<Int>, _ rhs: Range<Int>) -> Bool {
+        let raw = UnsafeRawBufferPointer(bytes)
+        var offset = 0
+        while offset + 8 <= lhs.count {
+            let left = raw.loadUnaligned(fromByteOffset: lhs.lowerBound + offset, as: UInt64.self)
+            let right = raw.loadUnaligned(fromByteOffset: rhs.lowerBound + offset, as: UInt64.self)
+            if left != right { return false }
+            offset += 8
+        }
+        while offset < lhs.count {
+            if bytes[lhs.lowerBound + offset] != bytes[rhs.lowerBound + offset] { return false }
+            offset += 1
+        }
+        return true
     }
 
     /// Whether `:` or `=` follows, perhaps behind a quote and blanks.
@@ -411,12 +454,6 @@ struct SecretScan {
             }
         }
         return false
-    }
-
-    static func strength(of name: Slice<Bytes>) -> NameStrength {
-        // Longer than the names people give, or a value itself.
-        guard name.count <= 100 else { return .none }
-        return NameWords(name).strength()
     }
 
     // MARK: - Random runs
@@ -454,7 +491,6 @@ struct SecretScan {
         guard value.count <= 4_096 else { return }
         guard value.count >= 16, value.lowerBound >= valuesUpTo, value.lowerBound >= tokensUpTo
         else { return }
-        let reader = SecretValueReader(bytes: bytes)
         if reader.isRandomToken(value, isDocument: isDocument) {
             values.append(
                 Finding(range: value, kind: .highEntropyToken, confidence: .medium))

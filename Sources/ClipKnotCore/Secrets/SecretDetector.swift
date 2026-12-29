@@ -112,7 +112,7 @@ public struct SecretDetector: Sendable {
     static let minimumValueLength = 8
     static let maximumValueLength = 512
 
-    private static let compiled: [(Rule, NSRegularExpression)] = rules.map {
+    static let compiled: [(Rule, NSRegularExpression)] = rules.map {
         // The patterns are constants covered by tests, so a failure is a programmer error.
         ($0, try! NSRegularExpression(pattern: $0.pattern))
     }
@@ -209,13 +209,14 @@ public struct SecretDetector: Sendable {
                 let token = scan.tokens[tokenIndex]
                 tokenIndex += 1
                 guard token.range.lowerBound >= region.lowerBound else { continue }
-                let lower = token.range.lowerBound - region.lowerBound
+                // On a long line the region may end within the key.
+                let end = min(token.range.upperBound, region.upperBound)
+                let offsets =
+                    token.range.lowerBound - region.lowerBound..<end - region.lowerBound
                 known.append(
                     claim(
                         kind: token.kind, confidence: token.confidence,
-                        range: Self.indices(
-                            ofBytes: lower..<(lower + token.range.count), in: part),
-                        in: part))
+                        range: Self.indices(ofBytes: offsets, in: part), in: part))
             }
             found += ruleClaims(in: part, starts: starts, known: known).map {
                 let start = part.utf8.distance(from: part.startIndex, to: $0.range.lowerBound)
@@ -229,7 +230,7 @@ public struct SecretDetector: Sendable {
                     })
             }
         }
-        var result = Self.merge(found, adding: tokens)
+        var result = Self.merge(tokens, adding: found)
         result = Self.merge(
             result, adding: Self.withoutOverlaps(claims(scan.values)))
         if includingEntropyTokens {

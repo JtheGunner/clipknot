@@ -44,8 +44,8 @@ struct SecretRuleStarts {
     /// Whether a word occurs that a rule without a known start asks for.
     private(set) var holdsWord = false
     /// Whether the text holds what the bytes do not tell for certain: letters outside ASCII that
-    /// stand for ASCII ones when case is ignored (`ſecret`), or a vertical tab, which not every
-    /// version of ICU counts as a blank. Then all rules search the whole text.
+    /// stand for ASCII ones when case is ignored (`ſecret`), or a vertical tab or U+0085, which not
+    /// every version of ICU counts as a blank. Then all rules search the whole text.
     private(set) var isUncertain = false
 
     var isEmpty: Bool { names.isEmpty && addresses.isEmpty && !holdsWord && !isUncertain }
@@ -183,6 +183,7 @@ struct SecretRuleStarts {
                 addresses.append(index)
             }
         case 0x0B: isUncertain = true
+        case 0xC2: if next(1) == 0x85 { isUncertain = true }
         // `ſ` for `s`.
         case 0xC5: if next(1) == 0xBF { isUncertain = true }
         // The sign of the unit Kelvin for `k`.
@@ -203,18 +204,68 @@ struct SecretRuleStarts {
     // MARK: - Candidates
 
     /// Calls `body` with every place where a rule of this kind may match, in ascending order.
-    func forEachCandidate(_ kind: Kind, _ body: (Candidate) -> Void) {
+    /// `body` returns where the search goes on: behind its match, if there is one.
+    func forEachCandidate(_ kind: Kind, _ body: (Candidate) -> Int) {
+        var searchedUpTo = 0
+        func examine(_ candidate: Candidate?) {
+            if let candidate, candidate.start >= searchedUpTo { searchedUpTo = body(candidate) }
+        }
+        func examineNames(_ candidate: (Range<Int>) -> Candidate?) {
+            // A long run of names in one value is passed over without a look at each.
+            for name in names where name.lowerBound >= searchedUpTo { examine(candidate(name)) }
+        }
         switch kind {
         case .anywhere: break
-        case .address: for index in addresses { address(at: index).map(body) }
-        case .value: for name in names { value(behind: name).map(body) }
-        case .escapedValue: for name in names { escapedValue(behind: name).map(body) }
-        case .line: for name in names { line(with: name).map(body) }
-        case .valueAtQuote: for name in names { valueAtQuote(behind: name).map(body) }
-        case .phrase: for name in names { phrase(behind: name).map(body) }
-        case .string: forEachString(body)
+        case .address: for index in addresses { examine(address(at: index)) }
+        case .value:
+            var valueEnds = StopSearch(Self.valueStops, orBlanks: true, in: bytes)
+            examineNames { value(behind: $0, &valueEnds) }
+        case .escapedValue: examineNames(escapedValue)
+        case .line: examineNames(line)
+        case .valueAtQuote:
+            var wordEnds = StopSearch(Self.wordStops, orBlanks: true, in: bytes)
+            examineNames { valueAtQuote(behind: $0, &wordEnds) }
+        case .phrase: examineNames(phrase)
+        case .string: forEachString(examine)
         }
     }
+
+    /// Finds the next of some characters. It remembers the last one it found, so that many
+    /// searches with the same end read the text once.
+    private struct StopSearch {
+        private let stops: ASCIISet
+        /// Whether a blank outside ASCII is a stop as well.
+        private let stopsAtBlanks: Bool
+        private let bytes: Bytes
+        private var from = 0
+        private var stop = -1
+
+        init(_ stops: ASCIISet, orBlanks: Bool = false, in bytes: Bytes) {
+            self.stops = stops
+            stopsAtBlanks = orBlanks
+            self.bytes = bytes
+        }
+
+        /// The first stop at `index` or behind it, or the end of the text.
+        mutating func next(from index: Int) -> Int {
+            if index >= from, index <= stop { return stop }
+            from = index
+            stop = index
+            while stop < bytes.count, !stops.contains(bytes[stop]),
+                bytes[stop] < 0x80 || !stopsAtBlanks
+                    || SecretRuleStarts.blankLength(at: stop, in: bytes) == 0
+            {
+                stop += 1
+            }
+            return stop
+        }
+    }
+
+    private static let blanks = "\t\n\u{0B}\u{0C}\r "
+    private static let valueStops = ASCIISet(blanks + "\"',;")
+    private static let wordStops = ASCIISet(blanks + "\"'`;,&|<>\\")
+    private static let stringStops = ASCIISet("\r\n\"';\\")
+    private static let stringEnds = ASCIISet("\r\n\"'")
 
     private func address(at index: Int) -> Candidate? {
         var start = index
@@ -234,16 +285,14 @@ struct SecretRuleStarts {
         return hasPassword ? Candidate(start: start, end: end + 1) : nil
     }
 
-    private func value(behind name: Range<Int>) -> Candidate? {
+    private func value(behind name: Range<Int>, _ ends: inout StopSearch) -> Candidate? {
         var index = name.upperBound
         if index < bytes.count, Self.isQuote(bytes[index]) { index += 1 }
         guard let assignment = assignment(from: index) else { return nil }
-        let everything = Candidate(
-            start: name.lowerBound, end: name.lowerBound + Self.longestMatch)
-        guard case .at(let operatorStart, let behind) = assignment else { return everything }
+        let (operatorStart, behind) = assignment
 
         // A value may begin with a part of the operator.
-        var end = endOfValue(from: operatorStart + 1)
+        var end = min(ends.next(from: operatorStart + 1), operatorStart + Self.longestValue)
         var isLongEnough = end - operatorStart > SecretDetector.minimumValueLength
         var start = behind
         if start + 1 < bytes.count, bytes[start] == UInt8(ascii: "$"),
@@ -253,15 +302,13 @@ struct SecretRuleStarts {
         }
         if start < bytes.count, Self.isQuote(bytes[start]) { start += 1 }
         for _ in 0..<2 {
-            let next = endOfValue(from: start)
+            let next = min(ends.next(from: start), start + Self.longestValue)
             end = max(end, next)
             if next - start >= SecretDetector.minimumValueLength { isLongEnough = true }
             // `Bearer abc…`: the value comes behind the scheme.
-            guard next - start == 5 || next - start == 6, next < bytes.count,
-                Self.isBlank(bytes[next])
+            guard next - start == 5 || next - start == 6, Self.blankLength(at: next, in: bytes) > 0
             else { break }
             start = skippingBlanks(from: next)
-            if start < bytes.count, bytes[start] >= 0x80 { return everything }
         }
         return isLongEnough ? Candidate(start: name.lowerBound, end: end + 1) : nil
     }
@@ -274,11 +321,9 @@ struct SecretRuleStarts {
             index += 1
         }
         guard let assignment = assignment(from: index) else { return nil }
-        guard case .at(_, let behind) = assignment else {
-            return Candidate(start: name.lowerBound, end: name.lowerBound + Self.longestMatch)
-        }
-        let start = skipping(UInt8(ascii: "\\"), from: behind)
-        guard start > behind, start < bytes.count, bytes[start] == UInt8(ascii: "\"") else {
+        let start = skipping(UInt8(ascii: "\\"), from: assignment.behind)
+        guard start > assignment.behind, start < bytes.count, bytes[start] == UInt8(ascii: "\"")
+        else {
             return nil
         }
         // The value holds no `"`, so the next one ends it.
@@ -300,22 +345,17 @@ struct SecretRuleStarts {
         else { return nil }
         var index = name.upperBound
         var hasSemicolon = false
-        while index < bytes.count, !Self.isBlank(bytes[index]), !Self.isQuote(bytes[index]),
-            bytes[index] != UInt8(ascii: "`"), bytes[index] < 0x80
+        while index < bytes.count, !Self.isQuote(bytes[index]), bytes[index] != UInt8(ascii: "`"),
+            Self.blankLength(at: index, in: bytes) == 0
         {
             if bytes[index] == UInt8(ascii: ";") { hasSemicolon = true }
             index += 1
         }
-        // What is not ASCII may be a blank or end the line.
-        if index == bytes.count || bytes[index] < 0x80 {
-            guard hasSemicolon else { return nil }
-            while index < bytes.count, bytes[index] == 0x20 || bytes[index] == 0x09 { index += 1 }
-            guard index == bytes.count || bytes[index] >= 0x80 || Self.isBlank(bytes[index]) else {
-                return nil
-            }
-        }
-        while index < bytes.count, bytes[index] != 0x0A { index += 1 }
-        return Candidate(start: start, end: index + 1)
+        guard hasSemicolon else { return nil }
+        while index < bytes.count, bytes[index] == 0x20 || bytes[index] == 0x09 { index += 1 }
+        let length = Self.blankLength(at: index, in: bytes)
+        guard index == bytes.count || length > 0 else { return nil }
+        return Candidate(start: start, end: index + length)
     }
 
     /// Where the line begins if only blanks and `export` stand in front of `index`.
@@ -330,13 +370,20 @@ struct SecretRuleStarts {
             start = skippingBlanks(from: start - 6)
         }
         guard start > 0 else { return start }
-        return bytes[start - 1] >= 0x80 || Self.isBlank(bytes[start - 1]) ? start : nil
+        // Behind U+2028 and U+2029 a line begins, too.
+        let isBreak =
+            Self.isBlank(bytes[start - 1])
+            || start >= 3 && bytes[start - 3] == 0xE2 && bytes[start - 2] == 0x80
+                && bytes[start - 1] | 1 == 0xA9
+        return isBreak ? start : nil
     }
 
-    private func valueAtQuote(behind name: Range<Int>) -> Candidate? {
+    private func valueAtQuote(
+        behind name: Range<Int>, _ ends: inout StopSearch
+    ) -> Candidate? {
         guard let start = behindEquals(name) else { return nil }
         var end = start
-        let limit = min(bytes.count, start + Self.longestValue + 1)
+        let limit = min(bytes.count, start + Self.longestValue + 2)
         let first = bytes[start]
         if Self.isQuote(first) {
             end += 1
@@ -347,15 +394,10 @@ struct SecretRuleStarts {
             }
             guard end > start + 1 else { return nil }
         } else {
-            while end < limit, !Self.isBlank(bytes[end]),
-                !"\"'`;,&|<>\\".utf8.contains(bytes[end])
-            {
-                end += 1
-            }
+            end = min(limit, ends.next(from: start))
             guard end > start else { return nil }
         }
-        // At the limit the value may be too long only because of this rough measure.
-        guard end < bytes.count, end == limit || Self.isQuote(bytes[end]) else { return nil }
+        guard end < limit, Self.isQuote(bytes[end]) else { return nil }
         return Candidate(start: name.lowerBound, end: end + 1)
     }
 
@@ -372,9 +414,7 @@ struct SecretRuleStarts {
         var index = name.upperBound
         if index < bytes.count, Self.isQuote(bytes[index]) { index += 1 }
         guard let assignment = assignment(from: index) else { return nil }
-        guard case .at(_, var start) = assignment else {
-            return Candidate(start: name.lowerBound, end: name.lowerBound + Self.longestMatch)
-        }
+        var start = assignment.behind
         if start + 1 < bytes.count, bytes[start] == UInt8(ascii: "$"),
             bytes[start + 1] == UInt8(ascii: "'")
         {
@@ -398,6 +438,8 @@ struct SecretRuleStarts {
     }
 
     private func forEachString(_ body: (Candidate) -> Void) {
+        var valueEnds = StopSearch(Self.stringStops, in: bytes)
+        var stringEnds = StopSearch(Self.stringEnds, in: bytes)
         var cursor = 0
         var lastQuote: Int?
         var lastTried = -1
@@ -415,23 +457,15 @@ struct SecretRuleStarts {
                 quote == name.lowerBound - 1 || isBehindSemicolon(name.lowerBound),
                 let start = behindEquals(name)
             else { continue }
-            var end = start
-            let limit = min(bytes.count, start + Self.longestValue + 1)
-            while end < limit, !Self.isQuote(bytes[end]), !Self.isLineBreak(bytes[end]),
-                bytes[end] != UInt8(ascii: ";"), bytes[end] != UInt8(ascii: "\\")
-            {
-                end += 1
-            }
-            guard end < limit, Self.isQuote(bytes[end]) || bytes[end] == UInt8(ascii: ";"),
+            let end = valueEnds.next(from: start)
+            guard end < bytes.count, end - start <= Self.longestValue,
+                Self.isQuote(bytes[end]) || bytes[end] == UInt8(ascii: ";"),
                 end - start >= SecretDetector.minimumValueLength
             else { continue }
             // The expression may as well take a later name of the string.
-            let farthest = min(bytes.count, quote + Self.longestMatch)
-            while end < farthest, !Self.isQuote(bytes[end]), !Self.isLineBreak(bytes[end]) {
-                end += 1
-            }
+            let farthest = min(stringEnds.next(from: end), quote + Self.longestMatch)
             lastTried = quote
-            body(Candidate(start: quote, end: end + 1))
+            body(Candidate(start: quote, end: farthest + 1))
         }
     }
 
@@ -443,47 +477,48 @@ struct SecretRuleStarts {
 
     // MARK: - Parts of an assignment
 
-    private enum Assignment {
-        case at(operatorStart: Int, behind: Int)
-        /// Something outside ASCII stands around the operator, which may be a blank.
-        case unclear
-    }
-
     /// The `:` or `=` that follows at `index`, perhaps behind blanks, and what comes behind it and
     /// further blanks.
-    private func assignment(from index: Int) -> Assignment? {
+    private func assignment(from index: Int) -> (operatorStart: Int, behind: Int)? {
         let start = skippingBlanks(from: index)
-        guard start < bytes.count else { return nil }
-        if bytes[start] >= 0x80 { return .unclear }
-        guard Self.isOperator(bytes[start]) else { return nil }
+        guard start < bytes.count, Self.isOperator(bytes[start]) else { return nil }
         var behind = start
         while behind < bytes.count, Self.isOperator(bytes[behind]) { behind += 1 }
-        behind = skippingBlanks(from: behind)
-        if behind < bytes.count, bytes[behind] >= 0x80 { return .unclear }
-        return .at(operatorStart: start, behind: behind)
+        return (start, skippingBlanks(from: behind))
     }
 
     private func skippingBlanks(from index: Int) -> Int {
         var index = index
-        while index < bytes.count, Self.isBlank(bytes[index]) { index += 1 }
-        return index
+        while true {
+            let length = Self.blankLength(at: index, in: bytes)
+            if length == 0 { return index }
+            index += length
+        }
+    }
+
+    /// How many bytes the blank at `index` takes, 0 for another character. What `\s` matches.
+    private static func blankLength(at index: Int, in bytes: Bytes) -> Int {
+        guard index < bytes.count else { return 0 }
+        let first = bytes[index]
+        if first < 0x80 { return isBlank(first) ? 1 : 0 }
+        guard index + 2 < bytes.count || first == 0xC2 && index + 1 < bytes.count else { return 0 }
+        let second = bytes[index + 1]
+        if first == 0xC2 { return second == 0xA0 ? 2 : 0 }
+        let third = bytes[index + 2]
+        let isBlank =
+            switch (first, second) {
+            case (0xE1, 0x9A), (0xE3, 0x80): third == 0x80
+            case (0xE2, 0x80): third <= 0x8A || third == 0xA8 || third == 0xA9 || third == 0xAF
+            case (0xE2, 0x81): third == 0x9F
+            default: false
+            }
+        return isBlank ? 3 : 0
     }
 
     private func skipping(_ byte: UInt8, from index: Int) -> Int {
         var index = index
         while index < bytes.count, bytes[index] == byte { index += 1 }
         return index
-    }
-
-    private func endOfValue(from start: Int) -> Int {
-        var end = start
-        let limit = min(bytes.count, start + Self.longestValue)
-        while end < limit, !Self.isBlank(bytes[end]), !Self.isQuote(bytes[end]),
-            bytes[end] != UInt8(ascii: ","), bytes[end] != UInt8(ascii: ";")
-        {
-            end += 1
-        }
-        return end
     }
 
     private static func isOperator(_ byte: UInt8) -> Bool {

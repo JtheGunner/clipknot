@@ -125,8 +125,13 @@ extension SecretDetector {
             return false
         }
         let text = String(value)
+        let mayBeIdentifier = text.utf8.allSatisfy {
+            ASCIISet.dotted.contains($0) || $0 <= 0x20 || $0 >= 0x80
+        }
         let isIdentifier =
-            identifierLike.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+            mayBeIdentifier
+            && identifierLike.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))
+                != nil
         if isIdentifier, !value.contains(where: \.isNumber) { return false }
         // The length first: it reads twelve characters, the other tests the whole value.
         return !value.dropFirst(11).isEmpty || value.contains(where: \.isNumber)
@@ -154,9 +159,12 @@ extension SecretDetector {
         }
         // Only these characters start a word or variable placeholder.
         if let first = value.first, "$pPcCeEnNyY".contains(first) {
-            let text = String(value)
             let pattern = first == "$" ? variablePlaceholder : wordPlaceholder
-            if let rest = rest(of: text, behind: pattern) {
+            // All words but `your_…` have a fixed length, so the start of a long value will do.
+            let head = "$yY".contains(first) ? value : value.prefix(16)
+            if let behindHead = self.rest(of: String(head), behind: pattern) {
+                let length = head.utf8.count - behindHead.utf8.count
+                let rest = value[value.utf8.index(value.startIndex, offsetBy: length)...]
                 // `$ecret123!` is as likely a password as a variable with punctuation.
                 if !(first == "$" && isEmphasised(rest))
                     && rest.allSatisfy(trailingPunctuation.contains)
@@ -384,6 +392,13 @@ extension SecretDetector {
         guard let first = value.first, "pcen".contains(first) else { return false }
         let before = value.base[..<value.startIndex].unicodeScalars.last
         if before == "\"" || before == "'" || before == "`" { return false }
+        // Such a name holds nothing else. Most values do, which spares them the expressions.
+        guard
+            value.utf8.allSatisfy({
+                ASCIISet.dotted.contains($0) || "?!,;:)]}".utf8.contains($0) || $0 <= 0x20
+                    || $0 >= 0x80
+            })
+        else { return false }
         let text = String(value)
         return rest(of: text, behind: placeholderName) != nil
             && rest(of: text, behind: yearAndExclamation) == nil
@@ -496,9 +511,21 @@ extension SecretDetector {
     private static func isOpenPlaceholder(
         _ value: Substring, bracket: (open: String, close: Character, nesting: Character?)
     ) -> Bool {
-        let following = value.base[value.endIndex...].prefix(openPlaceholderReach)
-        if bracket.open == "<", following.first != " ", following.first != "\t" { return false }
-        return following.prefix { !$0.isNewline }.contains(bracket.close)
+        let behind = value.base[value.endIndex...]
+        if bracket.open == "<", behind.first != " ", behind.first != "\t" { return false }
+        // Text full of open placeholders comes here often, and bytes are read much faster. In
+        // front of a byte outside ASCII, a character may consist of more than one.
+        var previous: UInt8 = 0
+        for byte in behind.utf8.prefix(openPlaceholderReach) {
+            if byte >= 0x80 {
+                return behind.prefix(openPlaceholderReach).prefix { !$0.isNewline }
+                    .contains(bracket.close)
+            }
+            if previous == bracket.close.asciiValue { return true }
+            if (0x0A...0x0D).contains(byte) { return false }
+            previous = byte
+        }
+        return behind.prefix(openPlaceholderReach).last == bracket.close
     }
 
     /// Whether `value` is the password of a URL and `rest` its `@host`, as in

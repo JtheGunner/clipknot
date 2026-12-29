@@ -97,6 +97,20 @@ struct NameWords {
         } ?? false
     }
 
+    private static let loginWords = set("login session sessionid sessid sid")
+    /// Whether a long random value behind the name lets somebody in: `sonar.login`, `my_session`.
+    var namesLogin: Bool { words.last.map(Self.loginWords.contains) ?? false }
+
+    private static let issuedWords = set(
+        "key keys token apikey apitoken accesskey accesstoken authtoken authkey appkey")
+    private static let chosenWords = set("secret django encryption master")
+    /// Whether a service issued the value, so that it holds no mark a person or a generator of
+    /// passwords would use.
+    var namesIssuedKey: Bool {
+        guard let last = words.last, !holds(any: Self.chosenWords) else { return false }
+        return Self.issuedWords.contains(last) || Self.isJoined(last) && !endsWithPassword
+    }
+
     private static let pairWords = set("auth authorization basic")
     /// Whether the value may be a user and a password in Base64.
     var speaksOfPair: Bool { words.last.map(Self.pairWords.contains) ?? false }

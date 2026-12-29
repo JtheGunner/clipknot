@@ -238,14 +238,16 @@ struct SecretValueReader {
         return !isDocument && isLoose(range, randomness)
     }
 
-    private static let shortText = 400
+    private static let shortText = 1_000
 
     /// A random word between blanks in a short text: somebody passes it on. Letters and digits
     /// take turns more often than in the number of a part or an order.
     private func isLoose(_ range: Range<Int>, _ randomness: SecretRandomness) -> Bool {
-        guard bytes.count <= Self.shortText, range.count >= 20, randomness.bits >= 72,
-            randomness.digitChanges >= 5 || randomness.upper > 4 && randomness.lower > 4,
-            randomness.digits > 0, randomness.symbols < 3, randomness.wordShare < 0.6
+        guard bytes.count <= Self.shortText, range.count >= 20, randomness.bits >= 62,
+            randomness.digitChanges >= 5 || randomness.digits > 3 && randomness.digitChanges > 3
+                || randomness.upper > 4 && randomness.lower > 4,
+            randomness.digits > 0, randomness.symbols < 3,
+            randomness.wordShare < 0.6 || randomness.isMixedCase
         else { return false }
         let before = range.lowerBound == 0 ? 0x20 : bytes[range.lowerBound - 1]
         let next = range.upperBound == bytes.count ? 0x20 : bytes[range.upperBound]

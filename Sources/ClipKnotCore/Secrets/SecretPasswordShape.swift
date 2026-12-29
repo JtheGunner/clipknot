@@ -35,7 +35,8 @@ enum SecretPasswordShape {
             return isWordsWithSymbols(value, randomness)
                 || !randomness.isHex && isRandom(randomness) && randomness.bitsPerCharacter >= 3.2
         case .key:
-            return isKey(value, randomness)
+            // Nobody issues a key with these; a password may hold them.
+            return !value.contains(where: { "?#^\\".utf8.contains($0) }) && isKey(value, randomness)
         case .code:
             return false
         }

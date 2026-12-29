@@ -1,7 +1,7 @@
 import Foundation
 
 /// Writes files and folders only the user can read, from the first moment on and also in a shared
-/// folder. They are built under a hidden name next to the target and renamed once complete, so a
+/// folder, whose access list (ACL) they do not take over. They are built under a hidden name next to the target and renamed once complete, so a
 /// failed write leaves nothing under the final name.
 enum PrivateFiles {
     /// Writes `data` to `target`, replacing a file that is already there.
@@ -13,6 +13,10 @@ enum PrivateFiles {
     static func writeFolder(to target: URL, fill: (URL) throws -> Void) throws {
         try build(target) { partial in
             guard mkdir(partial.path, 0o700) == 0 else { throw lastError() }
+            let descriptor = open(partial.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+            guard descriptor >= 0 else { throw lastError() }
+            defer { close(descriptor) }
+            try removeAccessList(from: descriptor)
             try fill(partial)
         }
     }
@@ -22,6 +26,7 @@ enum PrivateFiles {
         let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
         guard descriptor >= 0 else { throw lastError() }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        try removeAccessList(from: descriptor)
         try handle.write(contentsOf: data)
         try handle.close()
     }
@@ -36,6 +41,17 @@ enum PrivateFiles {
             try? FileManager.default.removeItem(at: partial)
             throw error
         }
+    }
+
+    /// Drops the entries inherited from the parent folder: they would grant others access in spite
+    /// of the mode. Called while the file or folder is still empty.
+    private static func removeAccessList(from descriptor: Int32) throws {
+        guard let empty = acl_init(1) else { throw lastError() }
+        defer { acl_free(UnsafeMutableRawPointer(empty)) }
+        // A volume without access lists has none to remove.
+        guard acl_set_fd_np(descriptor, empty, ACL_TYPE_EXTENDED) == 0
+            || errno == ENOTSUP || errno == EOPNOTSUPP
+        else { throw lastError() }
     }
 
     private static func lastError() -> POSIXError {

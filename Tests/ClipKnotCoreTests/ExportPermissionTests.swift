@@ -47,6 +47,49 @@ import Testing
         }
     }
 
+    /// `ls -le` of a file or folder: the permissions with an entry per line of its access list.
+    private func listing(_ url: URL) throws -> String {
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/bin/ls")
+        process.arguments = ["-lde", url.path]
+        process.standardOutput = output
+        try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// A shared folder can pass on an access list that lets others read in spite of the mode.
+    @Test(arguments: ExportVariant.allCases)
+    func anExportTakesNoAccessListFromItsFolder(_ variant: ExportVariant) throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let folder = try sharedFolder(in: temp)
+        let chmod = Process()
+        chmod.executableURL = URL(fileURLWithPath: "/bin/chmod")
+        chmod.arguments = [
+            "+a", "everyone allow read,list,search,file_inherit,directory_inherit", folder.path,
+        ]
+        try chmod.run()
+        chmod.waitUntilExit()
+        #expect(chmod.terminationStatus == 0)
+        let control = folder.appendingPathComponent("control")
+        try Data().write(to: control)
+        #expect(try listing(control).contains("everyone"))
+
+        let result = try DataExporter(database: try temp.open())
+            .export(variant, to: folder, now: now)
+
+        #expect(try !listing(result.url).contains("everyone"))
+        if variant == .csv {
+            for file in try names(in: result.url) {
+                let url = result.url.appendingPathComponent(file)
+                #expect(try !listing(url).contains("everyone"), "\(file)")
+            }
+        }
+    }
+
     /// Something in the way of the final name makes the last step fail.
     @Test(arguments: ExportVariant.allCases)
     func aFailedExportLeavesNothingBehind(_ variant: ExportVariant) throws {

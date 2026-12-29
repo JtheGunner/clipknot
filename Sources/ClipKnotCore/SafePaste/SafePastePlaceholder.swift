@@ -113,8 +113,18 @@ public struct SafePastePlaceholder: Sendable, Equatable, Hashable, Codable {
         -> Unicode.Scalar?
     {
         guard index > scalars.startIndex else { return nil }
-        let scalar = scalars[scalars.index(before: index)]
-        return isGlue(scalar) ? scalar : nil
+        let previous = scalars.index(before: index)
+        let scalar = scalars[previous]
+        guard isGlue(scalar) else { return nil }
+        // The letter of an escape (`\n`, `\t`) or of `%3D` ends that, not a name.
+        let lead = scalars[..<previous].suffix(2)
+        if "nrt".unicodeScalars.contains(scalar), lead.last == "\\" { return nil }
+        if lead.count == 2, lead.first == "%", scalar.properties.isASCIIHexDigit,
+            lead.last?.properties.isASCIIHexDigit == true
+        {
+            return nil
+        }
+        return scalar
     }
 
     static func glue(after index: String.Index, in scalars: String.UnicodeScalarView)

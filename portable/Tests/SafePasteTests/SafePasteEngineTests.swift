@@ -68,6 +68,7 @@ private enum Sample {
         for form in [
             name.lowercased(), name.replacingOccurrences(of: "_", with: "\\_"),
             name.replacingOccurrences(of: "_", with: "-"), "`\(name)`", "**\(name)**",
+            "{\"env\": \"A=1\\n\(name)\\n\"}", "a%3D\(name)%26b",
         ] {
             #expect(engine.restore(form, vault: vault).text.contains(Sample.github), "\(form)")
         }

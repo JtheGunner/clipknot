@@ -54,8 +54,8 @@ public final class SafePasteRunner: @unchecked Sendable {
     private var lastApp: SafePasteTargetReader.App?
     private var lastRule: SafePasteTargetRule?
     private var announcesSwaps = true
-    private var lastAnnounced: (clip: Int, form: SafePasteClipboard.Form)?
-    private var lastAnswerAnnounced: Int?
+    /// What was said about which clip. Going back and forth between two apps is no news.
+    private var announced: (clip: Int, forms: Set<SafePasteClipboard.Form>) = (0, [])
     private var savedVault = SafePasteVault()
     private var isSaving = false
     private var isVaultVolatile = false
@@ -180,17 +180,14 @@ public final class SafePasteRunner: @unchecked Sendable {
 
     private func announceSwap(_ status: SafePasteClipboard.Status) {
         guard status.isChanged || status.withheld + status.unresolved > 0 else { return }
-        if let last = lastAnnounced, last == (status.clipID, status.form) { return }
-        lastAnnounced = (status.clipID, status.form)
-        // Going back and forth between the chat and another app is no news.
-        if status.form == .restored {
-            if lastAnswerAnnounced == status.clipID { return }
-            lastAnswerAnnounced = status.clipID
-        }
-        announce(status)
+        announce(status, isPaste: false)
     }
 
-    private func announce(_ status: SafePasteClipboard.Status) {
+    private func announce(_ status: SafePasteClipboard.Status, isPaste: Bool) {
+        if announced.clip != status.clipID { announced = (status.clipID, []) }
+        let isNews = announced.forms.insert(status.form).inserted
+        // A paste that pastes nothing is explained every time.
+        guard isNews || isPaste && status.form == .nothing else { return }
         switch status.form {
         case .protected where status.replaced > 0: hooks.onNotice(.replaced(status.replaced))
         case .nothing: hooks.onNotice(.keptOut)
@@ -222,7 +219,7 @@ public final class SafePasteRunner: @unchecked Sendable {
                     hooks.onNotice(.unreadable)
                     return done(.refused)
                 }
-                announce(status)
+                announce(status, isPaste: true)
                 done(.ready)
             }
         }

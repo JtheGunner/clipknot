@@ -25,7 +25,14 @@ extension SafePasteTargetSource {
                 return address
             },
             processes: { TerminalPrograms.inForeground(of: $0) },
-            isInTextWindow: { SafePasteEditorFocus.isTextWindow(focusPath(of: $0)) })
+            isInTextWindow: {
+                let path = focusPath(of: $0, depth: SafePasteEditorFocus.depth)
+                return path.isEmpty ? nil : SafePasteEditorFocus.isTextWindow(path)
+            },
+            isInAddressBar: {
+                SafePasteEditorFocus.isAddressBar(
+                    focusPath(of: $0, depth: SafePasteEditorFocus.addressBarDepth))
+            })
     }
 
     /// A program without a bundle is known by the name of its file.
@@ -37,18 +44,22 @@ extension SafePasteTargetSource {
 
     /// The element with the keyboard and those around it. Roles, labels and classes only: what is
     /// written in them is not read.
-    private static func focusPath(of processID: pid_t) -> [SafePasteEditorFocus.Element] {
+    private static func focusPath(
+        of processID: pid_t, depth: Int
+    ) -> [SafePasteEditorFocus.Element] {
         guard AXIsProcessTrusted() else { return [] }
         var path: [SafePasteEditorFocus.Element] = []
         var next = element(
             kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(processID))
-        while let current = next, path.count < SafePasteEditorFocus.depth {
+        while let current = next, path.count < depth {
             guard let role = value(kAXRoleAttribute, of: current) as? String else { break }
             path.append(
                 SafePasteEditorFocus.Element(
                     role: role,
                     label: value(kAXDescriptionAttribute, of: current) as? String ?? "",
                     classes: value("AXDOMClassList", of: current) as? [String] ?? []))
+            // Neither what is around a page nor what is around a window tells more.
+            if role == "AXWebArea" || role == "AXWindow" { break }
             next = element(kAXParentAttribute, of: current)
         }
         return path

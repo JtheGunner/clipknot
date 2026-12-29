@@ -95,6 +95,14 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
         return known?.targetClass == .editor && known?.isPlain == false
     }
 
+    /// Whether the address bar of this browser only takes addresses and searches. In the browsers
+    /// of AI companies it is the field of a chat.
+    public static func hasPlainAddressBar(app: String?) -> Bool {
+        let name = appName(app)
+        return SafePasteTargetDirectory.browsers.contains(name)
+            && !SafePasteTargetDirectory.browsersWithChatInAddressBar.contains(name)
+    }
+
     /// Lower case, without a folder and without `.exe`.
     static func appName(_ app: String?) -> String {
         let trimmed = (app ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

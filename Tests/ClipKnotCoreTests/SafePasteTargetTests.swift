@@ -12,13 +12,24 @@ final class FakeFront: @unchecked Sendable {
         var url: String?
         var processes: [String] = []
         var addressReads = 0
-        var isInTextWindow = false
+        var isInTextWindow: Bool? = false
+        var isInAddressBar = false
+        /// How often nothing is known yet.
+        var silentLooks = 0
+        var pauses = 0
     }
 
     private let lock = NSLock()
     private var state = State()
 
+    private func isSilent() -> Bool {
+        guard state.silentLooks > 0 else { return false }
+        state.silentLooks -= 1
+        return true
+    }
+
     func set(_ change: (inout State) -> Void) { lock.withLock { change(&state) } }
+    var pauses: Int { lock.withLock { state.pauses } }
     var addressReads: Int { lock.withLock { state.addressReads } }
 
     func show(_ bundleID: String, processID: Int32, processes: [String] = []) {
@@ -41,11 +52,13 @@ final class FakeFront: @unchecked Sendable {
             browserAddress: { [self] _ in
                 lock.withLock {
                     state.addressReads += 1
-                    return state.url
+                    return isSilent() ? nil : state.url
                 }
             },
             processes: { [self] _ in lock.withLock { state.processes } },
-            isInTextWindow: { [self] _ in lock.withLock { state.isInTextWindow } })
+            isInTextWindow: { [self] _ in lock.withLock { isSilent() ? nil : state.isInTextWindow }
+            },
+            isInAddressBar: { [self] _ in lock.withLock { state.isInAddressBar } })
     }
 }
 
@@ -56,7 +69,7 @@ final class FakeFront: @unchecked Sendable {
     private func reader() -> SafePasteTargetReader {
         SafePasteTargetReader(
             source: front.source, classify: SafePasteTargetRule.init,
-            now: { [clock] in clock.time })
+            now: { [clock] in clock.time }, pause: { [front] in front.set { $0.pauses += 1 } })
     }
 
     @Test func aBrowserTabCountsByItsAddress() {
@@ -135,6 +148,56 @@ final class FakeFront: @unchecked Sendable {
         }
     }
 
+    /// PhpStorm says nothing for a moment after it came to the front, and never in its terminal.
+    @Test func anEditorGetsAMomentToAnswerAfterTheChange() {
+        front.show("com.jetbrains.PhpStorm", processID: 8)
+        front.set {
+            $0.isInTextWindow = true
+            $0.silentLooks = 4
+        }
+        let reader = reader()
+        #expect(!reader.current(forPaste: false).protectsClips)
+        #expect(front.pauses == 4)
+        front.set { $0.isInTextWindow = nil }
+        #expect(reader.current(forPaste: false).protectsClips, "Its terminal is no change of app")
+        #expect(front.pauses == 4)
+    }
+
+    @Test func anEditorThatStaysSilentIsProtected() {
+        front.show("com.jetbrains.PhpStorm", processID: 8)
+        front.set { $0.isInTextWindow = nil }
+        #expect(reader().current(forPaste: true).protectsClips)
+        #expect(front.pauses == SafePasteTargetReader.triesAfterChange)
+    }
+
+    @Test func aBrowserGetsAMomentToAnswerAfterTheChange() {
+        front.show("com.google.Chrome", processID: 7)
+        front.set {
+            $0.url = "https://www.example.org/"
+            $0.silentLooks = 2
+        }
+        #expect(!reader().current(forPaste: false).protectsClips)
+    }
+
+    @Test func theAddressBarAboveAChatGetsTheOriginal() {
+        front.show("com.google.Chrome", processID: 7)
+        front.set {
+            $0.title = "ChatGPT"
+            $0.url = "https://chatgpt.com/c/1"
+        }
+        let reader = reader()
+        #expect(reader.current(forPaste: true).isAIChat)
+        front.set { $0.isInAddressBar = true }
+        #expect(!reader.current(forPaste: true).protectsClips)
+        #expect(!reader.current(forPaste: false).protectsAnswers)
+        front.set { $0.isInAddressBar = false }
+        #expect(reader.current(forPaste: false).isAIChat)
+        // Its address bar is a chat.
+        front.show("com.openai.atlas", processID: 9)
+        front.set { $0.isInAddressBar = true }
+        #expect(reader.current(forPaste: true).isAIChat)
+    }
+
     @Test func aTerminalHasNoTextWindow() {
         front.showTerminal()
         front.set { $0.isInTextWindow = true }
@@ -190,6 +253,19 @@ final class FakeFront: @unchecked Sendable {
         var panel = phpStormFile
         panel[2].role = "AXGroup"
         #expect(!SafePasteEditorFocus.isTextWindow(panel))
+    }
+
+    @Test func theAddressBarIsAFieldInTheToolbarOfTheWindow() {
+        func isAddressBar(_ roles: String...) -> Bool {
+            SafePasteEditorFocus.isAddressBar(roles.map { Element(role: $0) })
+        }
+        #expect(isAddressBar("AXTextField", "AXGroup", "AXToolbar", "AXGroup", "AXWindow"))
+        #expect(!isAddressBar("AXTextField", "AXGroup", "AXGroup", "AXWindow"))
+        #expect(!isAddressBar("AXTextArea", "AXGroup", "AXToolbar", "AXWindow"))
+        // A toolbar that a page made up.
+        #expect(!isAddressBar("AXTextField", "AXToolbar", "AXWebArea"))
+        #expect(!isAddressBar("AXTextField", "AXToolbar", "AXGroup"), "Not followed to the end")
+        #expect(!isAddressBar())
     }
 
     @Test func aPathThatEndsEarlyIsNot() {

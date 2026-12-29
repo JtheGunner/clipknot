@@ -53,7 +53,7 @@ identifier or the name of an executable, `processes` are the programs that run i
 
 | Target | Ordinary clip | Answer copied from an AI chat |
 | --- | --- | --- |
-| Text window of an `editor` | real values | real values |
+| Text window of an `editor`, address bar of a browser | real values | real values |
 | `ai-chat`, also a terminal in which an AI tool runs, on its own or in an editor | placeholders | placeholders |
 | Anywhere else in an `editor` with an AI panel (Cursor, Windsurf, Zed, Kiro, Trae, Antigravity …) | placeholders | placeholders |
 | `terminal`, anywhere else in any other `editor` | placeholders | real values |
@@ -69,6 +69,10 @@ and what is made from it, in the JetBrains editors and Android Studio, and in Xc
 an editor counts as its terminal, also when Accessibility is not allowed or the editor tells nothing
 (Zed). Sublime Text, TextMate, CotEditor and Script Editor have neither terminal nor chat and get the
 original as a whole.
+
+The address bar of a browser is told from the page in the same way. It gets the original, except in
+Atlas, Comet and Dia, where it is the field of a chat. An app that has just come to the front may need
+a moment before it answers; it gets a fifth of a second before it counts as one that cannot be read.
 
 ## Clipboard model
 

@@ -118,6 +118,26 @@ final class RunnerRig: @unchecked Sendable {
             rig.notices == [.replaced(1), .answer(restored: 1, unresolved: 0, withheld: 0)])
     }
 
+    /// Changing the window back and forth is no news, and neither is a second paste.
+    @Test func aClipIsAnnouncedOnce() async {
+        for hasKeyTap in [true, false] {
+            let rig = RunnerRig()
+            rig.runner.setAnnouncesSwaps(!hasKeyTap)
+            rig.start()
+            for copies in 1...2 {
+                rig.test.copy("token: " + SafePasteFixture.token)
+                for _ in 0..<3 {
+                    rig.front.showChat()
+                    rig.look()
+                    if hasKeyTap { #expect(await rig.paste() == .ready) }
+                    rig.front.showOther()
+                    rig.look()
+                }
+                #expect(rig.notices.count == copies)
+            }
+        }
+    }
+
     @Test func aHarmlessPasteTellsNothing() async {
         let rig = RunnerRig()
         rig.start()

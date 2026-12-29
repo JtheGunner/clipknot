@@ -22,7 +22,10 @@ public struct SafePasteTargetSource: Sendable {
     /// The programs in the foreground of the terminals of a process.
     public var processes: @Sendable (Int32) -> [String]
     /// Whether the keyboard is in the text window of an editor, see `SafePasteEditorFocus`.
-    public var isInTextWindow: @Sendable (Int32) -> Bool
+    /// Nil when the app does not say.
+    public var isInTextWindow: @Sendable (Int32) -> Bool?
+    /// Whether the keyboard is in the address bar of a browser.
+    public var isInAddressBar: @Sendable (Int32) -> Bool
 
     public init(
         frontmostApp: @escaping @Sendable () -> App?,
@@ -30,7 +33,8 @@ public struct SafePasteTargetSource: Sendable {
         windowTitle: @escaping @Sendable (Int32) -> String? = { _ in nil },
         browserAddress: @escaping @Sendable (String) -> String? = { _ in nil },
         processes: @escaping @Sendable (Int32) -> [String] = { _ in [] },
-        isInTextWindow: @escaping @Sendable (Int32) -> Bool = { _ in false }
+        isInTextWindow: @escaping @Sendable (Int32) -> Bool? = { _ in nil },
+        isInAddressBar: @escaping @Sendable (Int32) -> Bool = { _ in false }
     ) {
         self.frontmostApp = frontmostApp
         self.focusedApp = focusedApp
@@ -38,6 +42,7 @@ public struct SafePasteTargetSource: Sendable {
         self.browserAddress = browserAddress
         self.processes = processes
         self.isInTextWindow = isInTextWindow
+        self.isInAddressBar = isInAddressBar
     }
 }
 
@@ -62,18 +67,24 @@ public final class SafePasteTargetReader: @unchecked Sendable {
         let rule: SafePasteTargetRule
     }
 
+    /// With the pause between them a fifth of a second.
+    static let triesAfterChange = 10
+
     private let source: SafePasteTargetSource
     private let classify: Classifier
     private let now: @Sendable () -> TimeInterval
+    private let pause: @Sendable () -> Void
     private var known: Known?
 
     public init(
         source: SafePasteTargetSource, classify: @escaping Classifier,
-        now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+        now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        pause: @escaping @Sendable () -> Void = { Thread.sleep(forTimeInterval: 0.02) }
     ) {
         self.source = source
         self.classify = classify
         self.now = now
+        self.pause = pause
     }
 
     public var frontmostApp: App? { source.frontmostApp() }
@@ -96,6 +107,18 @@ public final class SafePasteTargetReader: @unchecked Sendable {
     }
 
     public func rule(for app: App, forPaste: Bool) -> SafePasteTargetRule {
+        let rule = ruleOfPlace(for: app, forPaste: forPaste)
+        // Asked only where it changes something, so that a browser is left alone otherwise.
+        if rule.protectsClips || rule.protectsAnswers,
+            SafePasteTarget.hasPlainAddressBar(app: app.bundleID),
+            source.isInAddressBar(app.processID)
+        {
+            return .other
+        }
+        return rule
+    }
+
+    private func ruleOfPlace(for app: App, forPaste: Bool) -> SafePasteTargetRule {
         let title = source.windowTitle(app.processID)
         // Asked every time: nothing else tells that the keyboard went from a file to the terminal.
         let isInTextWindow = isInTextWindow(app)
@@ -116,14 +139,28 @@ public final class SafePasteTargetReader: @unchecked Sendable {
     public func reset() { known = nil }
 
     private func isInTextWindow(_ app: App) -> Bool {
-        SafePasteTarget.hasTextWindow(app: app.bundleID) && source.isInTextWindow(app.processID)
+        guard SafePasteTarget.hasTextWindow(app: app.bundleID) else { return false }
+        return answer(of: app) { source.isInTextWindow(app.processID) } ?? false
+    }
+
+    /// Asks an app that has just come to the front again while it does not answer: many need a
+    /// moment. Placeholders put on the pasteboard for that moment would stay for `readingTime`.
+    private func answer<T>(of app: App, _ ask: () -> T?) -> T? {
+        var answer = ask()
+        var tries = known?.app == app ? 0 : Self.triesAfterChange
+        while answer == nil, tries > 0 {
+            pause()
+            answer = ask()
+            tries -= 1
+        }
+        return answer
     }
 
     private func read(_ app: App, title: String?, isInTextWindow: Bool) -> SafePasteTargetRule {
         var facts = SafePasteFacts(
             bundleID: app.bundleID, title: title, isInTextWindow: isInTextWindow)
         if let bundleID = app.bundleID, BrowserCatalog.isBrowser(bundleID) {
-            facts.url = source.browserAddress(bundleID)
+            facts.url = answer(of: app) { source.browserAddress(bundleID) }
         } else {
             facts.processes = source.processes(app.processID)
         }

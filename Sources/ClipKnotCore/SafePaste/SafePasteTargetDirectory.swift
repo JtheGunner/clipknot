@@ -292,6 +292,11 @@ enum SafePasteTargetDirectory {
 
     // MARK: - Browsers
 
+    static let browsersWithChatInAddressBar: Set<String> = [
+        "com.openai.atlas", "ai.perplexity.comet", "company.thebrowser.dia", "atlas", "comet",
+        "dia",
+    ]
+
     static let browsers: Set<String> = [
         "com.apple.safari", "com.apple.safaritechnologypreview", "com.google.chrome",
         "com.google.chrome.beta", "com.google.chrome.dev", "com.google.chrome.canary",

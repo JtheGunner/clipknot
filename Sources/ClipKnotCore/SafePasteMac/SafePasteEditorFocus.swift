@@ -47,5 +47,20 @@ public enum SafePasteEditorFocus {
             && path[1...3].map(\.role) == ["AXScrollArea", "AXRadioButton", "AXTabGroup"]
     }
 
+    // MARK: - Browsers
+
+    /// How far `isAddressBar` follows the elements outwards.
+    public static let addressBarDepth = 16
+
+    /// A page can call anything a toolbar, so the way must lead past no page up to the window.
+    public static func isAddressBar(_ path: [Element]) -> Bool {
+        let roles = path.map(\.role)
+        guard let field = roles.first, ["AXTextField", "AXComboBox"].contains(field) else {
+            return false
+        }
+        return roles.contains("AXToolbar") && roles.last == "AXWindow"
+            && !roles.contains("AXWebArea")
+    }
+
     private static func isXcode(_ element: Element) -> Bool { element.label == "Source Editor" }
 }

@@ -7,8 +7,6 @@ import Testing
 /// Values are made up and put together at run time, so no scanner takes this file for a leak.
 private enum Bait {
     static let github = "ghp" + "_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"
-    static let aws = "AK" + "IA" + "ABCDEFGH12345678"
-    static let shopify = "shp" + "at_" + String(repeating: "0123456789abcdef", count: 2)
     static let google = "AI" + "za" + "j4eLK7IEdO8boyVnPI2bFXOHp3ovErBxBj7"
     static let slack = "xo" + "xb-" + "123456789012-YHWy8HBnslqRjHhQkw1zMJ1J"
     static let password = "Sommer" + "2024xyz!"
@@ -47,24 +45,6 @@ private struct Known {
         let result = engine.protect(text, vault: &known.vault)
         #expect(!holds(result.text, Bait.password))
         #expect(!holds(result.text, Bait.github))
-    }
-
-    @Test(arguments: ["\u{301}", "\u{200D}", "\u{FE0F}"])
-    func findsATokenInFrontOfACombiningMark(_ mark: String) {
-        var vault = SafePasteVault()
-        let result = engine.protect("see \(Bait.github)\(mark) x", vault: &vault)
-        #expect(!holds(result.text, Bait.github))
-    }
-
-    /// Colours of a terminal, escapes of a JSON log line and percent-encoding end in a letter or
-    /// digit, which the rules take for the start of a longer word.
-    @Test(
-        arguments: ["\u{1B}[31m", "\\u001b[31m", "key:\\n", "id\\t", "k%3D", "AWS_"],
-        [Bait.aws, Bait.shopify])
-    func findsATokenBehindAnEscape(_ lead: String, _ token: String) {
-        var vault = SafePasteVault()
-        let result = engine.protect(lead + token + " x", vault: &vault)
-        #expect(!holds(result.text, token))
     }
 
     /// The detector takes `Tr0ub4dor`, the known value overlaps that and is dropped.

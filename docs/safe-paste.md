@@ -13,8 +13,8 @@ evaluation in [`eval/safe-paste`](../eval/safe-paste) run without a Mac.
 - **Placeholder**: `CK_<LABEL>_<N>_<TAG>`, such as `CK_GITHUB_TOKEN_1_K7QXR`. A plain identifier
   survives Markdown, JSON, shell and a language model. The random tag makes an invented or
   misnumbered placeholder fail to resolve.
-- **Protect** replaces the findings of the secret detector, each widened to the whole value, tokens
-  of further providers, and every secret that is already known, also percent-encoded, escaped or in
+- **Protect** replaces the findings of the secret detector, each widened to the whole value,
+  and every secret that is already known, also percent-encoded, escaped or in
   base64. It repeats until nothing is found, then checks that the way back gives the same bytes. If
   either fails, nothing is handed out (`blocked`).
 - **Restore** needs label, number and tag to agree, with nothing glued on. Anything else stays as it

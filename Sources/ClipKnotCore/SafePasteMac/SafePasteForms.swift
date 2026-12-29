@@ -168,9 +168,6 @@ public struct SafePasteForms: Sendable {
     /// The check for data of any format, which is full of identifiers that look random.
     private func showsSecret(_ text: String, vault: SafePasteVault) -> Bool {
         detector.containsSecret(in: text, includingEntropyTokens: false)
-            || SafePasteProviderRules.findings(in: text).contains {
-                !detector.isAllowed(text[$0.range])
-            }
             || !vault.knownValues(in: Array(text.utf8)).isEmpty
     }
 

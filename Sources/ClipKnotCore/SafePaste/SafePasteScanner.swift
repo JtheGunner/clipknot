@@ -12,7 +12,7 @@ public struct SafePasteFinding: Sendable, Equatable {
 }
 
 /// Finds what has to be replaced: the detector's matches, each widened to the whole value behind
-/// its key, and tokens of further providers (`SafePasteProviderRules`).
+/// its key. What counts as a secret is decided by the detector alone.
 struct SafePasteScanner: Sendable {
     let detector: SecretDetector
 
@@ -35,10 +35,7 @@ struct SafePasteScanner: Sendable {
                 assigned += Self.withoutClosingQuote(value, in: text)
             }
         }
-        let providers = SafePasteProviderRules.findings(in: text).filter {
-            !detector.isAllowed(text[$0.range])
-        }
-        return Self.united(providers + matches + assigned, in: text)
+        return Self.united(matches + assigned, in: text)
     }
 
     /// The scanner may take the closing quote and what is glued behind it. The quote stays in the

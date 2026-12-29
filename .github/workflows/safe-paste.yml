@@ -23,9 +23,10 @@ jobs:
 
   macos:
     runs-on: macos-15
-    # A run that has a Mac finishes: they are scarce, and a newer push would start all over.
+    # Every commit has a group of its own: Macs are scarce, and in a shared group a newer push
+    # would replace the run that waits for one.
     concurrency:
-      group: safe-paste-macos-${{ github.ref }}
+      group: safe-paste-macos-${{ github.sha }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4

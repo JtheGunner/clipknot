@@ -4,7 +4,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 1-3	1c2db539b6	auto	low	sandbox	look	any	Menu bar icon readable	Capture the icon in a light and a dark menu bar; compare its shape with the logo asset and require a contrast of at least 3:1.	
 1-4	6bfda426c5	hand	-	testuser	once	any	App icon in Finder, Launchpad, dialogs	Launchpad and the icon inside notifications have to be looked at. The robot can compare the icon of the bundle with the asset.	Names Launchpad, which macOS 26 replaced; there the icon is in the Applications view of Spotlight.
 1-5	17e140730a	hand	-	testuser	once	any	Keychain prompt	Keychain prompts belong to SecurityAgent, which ignores synthetic input, and the step needs a rebuild with another signature.	
-1-6	48eb8550f0	auto	high	sandbox	lang	any	Menu bar menu entries	Open the menu; compare titles, order and images of all entries; no status line shows. Start with a damaged database; the status line appears above the quit entry.	Says "exactly these entries"; the menu also has up to four entries "Search palette: …" (PaletteMenuEntry.swift).
+1-6	48eb8550f0	auto	low	sandbox	lang	any	Menu bar menu entries	Set the clipboard access to "Allow" first. Open the menu; compare titles, order and images of all entries; no status line shows. Start with a damaged database; the status line appears above the quit entry.	Says "exactly these entries"; the menu also has up to four entries "Search palette: …" (PaletteMenuEntry.swift).
 1-7	c9e6c5e7d6	hand	-	testuser	once	any	Launch at login	Needs a re-login.	
 1-8	3d83624bed	hand	-	testuser	once	any	Accessibility permission row	The system prompt and the grant in System Settings need a person and the password.	
 1-9	8fb34e2a55	hand	-	testuser	once	any	Automation permission row	The Automation prompts of macOS have to be answered per browser by a person.	
@@ -19,7 +19,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 1b-2	be01230fea	auto	high	sandbox	once	any	One layout, divider per area	Read the frames of list and detail in five areas; drag each divider to both ends; check limits, the 45 % on a first start and the heights after a restart.	
 1b-3	9a01fec013	auto	low	sandbox	look	any	Same sizes, fonts and radii	Measure text heights and corner radii on screenshots of all six areas and compare them with each other; compare the background colour of Settings with the other areas.	
 1b-4	21dd710bb6	auto	low	sandbox	once	any	Tables look and act the same	Compare row heights and leading symbols; sort and resize a column and restart; use the row buttons, Delete and the context menu and check which row they hit.	
-1b-5	3402f834ee	hand	-	testuser	once	any	Opening the database message	The message only stays while a Keychain prompt is open, and a synthetic click cannot answer that prompt.	
+1b-5	3402f834ee	hand	-	testuser	once	any	Opening the database message	The message only stays while the database is opening, usually behind a Keychain prompt that a synthetic click cannot answer. Holding a lock on the sandbox database might keep it; worth a try.	
 1b-6	9263c3eef9	auto	low	testuser	lang	any	Clipboard rows and date format	Compare the lines of text, colour, image, pinned, starred and secret rows; change region and 12/24-hour format of the test user and compare the dates; scroll to the end.	
 1b-7	625f21813f	auto	high	sandbox	lang	any	Clipboard unavailable	Start with a damaged sandbox database; compare the text in the window with the one in the menu.	
 1b-8	74fb3ff98e	auto	low	sandbox	look	any	Sidebar reaches the top	Check that the frames of the three window buttons lie in the sidebar and that it starts at the top edge; compare the corners on a screenshot.	
@@ -80,7 +80,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 1f-7	4d079a37b7	auto	high	sandbox	once	any	clipknot copy	Copy, paste into a text editor and compare; the entry count stays the same.	
 1f-8	b58266c356	auto	high	sandbox	once	any	Secrets stay closed	Copy a made-up token; compare the placeholder and the exit codes of get and copy.	
 1f-9	093862a20a	auto	high	sandbox	once	any	Control characters escaped	Compare the raw bytes of the output in a pseudo terminal.	
-1f-10	76f30e7040	auto	high	sandbox	lang	any	Bad command line	Compare usage and exit code.	
+1f-10	76f30e7040	auto	high	sandbox	once	any	Bad command line	Compare usage and exit code.	
 1f-11	ecbf4e8701	auto	high	sandbox	once	any	Switching off removes the socket	Toggle; check the file and the exit code each time.	
 1f-12	64ffa90f6f	auto	high	testuser	once	any	Quitting removes the socket	Quit through the menu bar menu, check file and exit code, start again.	Says "Quitting the app (⌘Q)"; ⌘Q closes only the window (step 1b-16). "Quit ClipKnot" in the menu bar menu is meant.
 1g-1	135df48982	auto	high	testuser	once	any	App Intents metadata	Check that the folder exists in the bundle.	
@@ -122,10 +122,10 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 3-12	5dcc972507	auto	high	sandbox	once	any	Minimum length	Copy texts just below and at the limit; restart.	
 3-13	8a4c7f533d	auto	high	sandbox	once	any	Maximum length	Copy texts just above and at the limit; restart.	
 3-14	c71119aff3	auto	low	sandbox	lang	any	Short secret still secured	Copy a made-up token below the limit; it is parked and the notification shows.	
-4-1	aeee2ddb23	hand	-	testuser	once	any	Notification permission prompt	macOS asks once per app, and a person has to answer.	
+4-1	aeee2ddb23	hand	-	testuser	once	any	Notification permission prompt	macOS asks once per app, and a person has to answer.	Says the first secret asks; the app already asks at its first start (SecretNotifier.swift).
 4-2	b23f7c33a1	auto	low	sandbox	lang	any	Secret secured	Copy made-up secrets; read the notification and the placeholder in the history.	
 4-3	2d32b3b459	auto	low	sandbox	lang	any	Not a secret in the notification	Press the action in the notification; the text is stored and shows in the area within 5 seconds; compare the title of the button with the catalog.	
-4-4	76dde1e112	hand	-	sandbox	once	any	Undo no longer possible	The app withdraws the notification after the same 60 seconds, so the message only shows when the click falls into that moment.	Barely reachable: the button and its undo window both end after 60 seconds (SecretNotifier.swift).
+4-4	76dde1e112	auto	low	sandbox	lang	any	Undo no longer possible	Copy a made-up secret with another app in front, quit ClipKnot within 60 seconds and start it after more than 60; press the action in the Notification Center; the message shows and the secret stays parked.	Only reachable when the app was quit meanwhile: a running app withdraws the notification after the same 60 seconds (SecretNotifier.swift).
 4-5	4138ded65a	auto	high	sandbox	once	any	Exception removed again	Compare the list, remove the exception, copy again; the text is parked.	
 4-6	5bd8cfa92e	auto	low	testuser	once	any	Secrets without notifications	Deny notifications in System Settings; copy a made-up secret; it is parked and the app keeps running.	
 4a-1	96b434e480	auto	low	sandbox	lang	any	Notification from the clipboard area	Copy in the three ways per kind; read the notification; it never holds the text.	
@@ -255,7 +255,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 6-17	83d4f58e39	auto	high	sandbox	lang	any	Move a session	Move and split, wait for the next rebuild; compare; open the menu on an entry without a topic.	
 6-18	6882080ed2	hand	-	testuser	once	any	Retrieve from Bitwarden	Needs a real test vault.	
 6-19	398ea6d5a9	hand	-	testuser	once	any	Quit with a fetched secret	Needs a real test vault.	
-6-20	b3406d241c	hand	-	testuser	once	any	Bitwarden locked or offline	Needs a real test vault that is locked.	
+6-20	b3406d241c	hand	-	testuser	once	any	Bitwarden locked or offline	Needs a real test vault that is locked. The robot can check the state without bw, and a locked vault with a stand-in for bw.	
 6-21	aa04f8cbb0	auto	high	sandbox	lang	any	Not a secret in the window	Answer the question both ways; compare the entry.	
 6-22	cbb5bfb29e	auto	high	sandbox	once	any	Export a day or topic	Export with each filter; compare the file; no secret is in it; time the window during a large export.	
 6a-1	c878bc0716	auto	high	sandbox	lang	any	Buttons wrap	Narrow and widen the window; every button lies inside it and none is cut off.	
@@ -291,7 +291,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 7-9	23fe7ba329	auto	high	sandbox	once	any	Leave the import	Leave in each way with a file chosen and with an import running; compare what shows on return.	
 7-10	41b35877cf	auto	high	sandbox	lang	any	List of imports	Compare the rows, answer the question both ways, undo; compare the data.	
 8-1	1502f99d38	auto	high	testuser	lang	any	Bitwarden CLI not installed	Run on a machine without bw; compare the status; a made-up secret stays parked and its item is in the Keychain.	
-8-2	e725bc09bd	hand	-	testuser	once	any	Install the Bitwarden CLI	Installs software through Homebrew from the network; a person should watch it.	
+8-2	e725bc09bd	hand	-	testuser	once	any	Install the Bitwarden CLI	A decision, not a limit: it installs software through Homebrew from the network, so a person should watch it. The robot can check the offer and "Cancel".	
 8-3	367d1293b5	auto	high	sandbox	once	any	Neither CLI nor Homebrew	Run on a machine without both; no install button shows.	
 8-4	b1ee165f7a	hand	-	testuser	once	any	Failing installation	Needs Homebrew and a cut network connection.	
 8-5	1aa7b99e32	auto	low	testuser	lang	any	Bitwarden logged out	Install bw without logging in; compare the status.	
@@ -323,7 +323,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 9-2	9e6b1d42ab	auto	high	sandbox	once	any	Maintenance deletes old entries	Prepare old entries of each kind, start and wait for the pass; compare what remains.	
 9-3	3cfc9f2c3d	auto	low	sandbox	once	any	No lag during a rebuild	Use the app for five minutes; every key press shows within 200 ms and topics are rebuilt.	
 9-4	cea6c5f79a	auto	high	sandbox	once	any	History after a restart, encrypted file	Compare the entries; look for a known text in the raw database file.	
-9-5	b411c7a1f9	auto	low	testuser	once	any	Quit cleanly	Keep a stand-in for bw running as a child of the app, quit; neither ClipKnot nor bw is among the processes.	
+9-5	b411c7a1f9	auto	low	testuser	once	any	Quit cleanly	Keep a stand-in for bw running that ends when it is told to lock, quit, wait 5 seconds; neither ClipKnot nor bw is among the processes.	
 9-6	66bd088c86	auto	high	sandbox	once	any	Quit with nothing unsaved	Type a comment and a note, quit at once; no question appears and both are stored.	
 9-7	af45ab8349	hand	-	testuser	once	any	Quit with unsaved drafts	The step also covers logging out. The robot can check the question, its numbers and quitting from the menus.	
 10-1	c2c3a852dd	auto	high	sandbox	lang	any	Create a pasteboard	Create a valid, an empty and a taken name; compare message and list.	

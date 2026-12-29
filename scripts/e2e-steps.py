@@ -71,7 +71,7 @@ def problems(steps, rows):
             found.append(f"step outside a numbered section: {body[:70]}")
         elif row is None:
             found.append(f"not classified: section {section}, hash {step_hash}: {body[:70]}")
-        elif row["id"].rsplit("-", 1)[0] != section:
+        elif not re.fullmatch(re.escape(section) + r"-[1-9]\d*", row["id"]):
             found.append(f"{row['id']}: the step is in section {section}")
     for row in rows:
         if row["text_hash"] not in step_hashes:

@@ -10,12 +10,12 @@ The robot itself does not exist yet.
 
 | Verdict | Steps | Share |
 | --- | --- | --- |
-| Automatic, confidence high | 217 | 58.3 % |
-| Automatic, confidence low | 106 | 28.5 % |
-| By hand | 49 | 13.2 % |
+| Automatic, confidence high | 216 | 58.1 % |
+| Automatic, confidence low | 108 | 29.0 % |
+| By hand | 48 | 12.9 % |
 
 The target is 70 %, which is 261 steps. The steps with high confidence alone do not reach it: at least
-44 of the 106 others have to work too. The classification is a forecast made from the checklist and the
+45 of the 108 others have to work too. The classification is a forecast made from the checklist and the
 code, without a Mac. Only a real run shows whether a step can be checked; change the verdict then.
 
 A step is `auto` only if the robot can check all of it. If a part is left for a person, the step counts
@@ -32,6 +32,10 @@ as `hand` and the basis says what the robot can still cover.
 | `macos` | `any`, or the first version the step applies to, such as `15.4+` |
 | `basis` | `auto`: what is measured. `hand`: why a person is needed |
 | `outdated` | Wording in the checklist that no longer matches the app |
+
+The confidence of `sandbox-ax` steps assumes that the permission is there. `scripts/sandbox.sh` signs ad
+hoc, so macOS drops the grant with every build. The robot needs a machine that keeps it, for example
+with a fixed signing identity.
 
 Steps that a person judges by eye are turned into measurements: contrast ratios, colour distances,
 frames, or text recognised on a screenshot. The basis of each step names the measure.

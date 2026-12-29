@@ -71,7 +71,6 @@ to look like a password or key.
 | `.`, `/`, `=` or `:` glued behind the closing quote of a value behind a key, and a full stop, `/`, `=` or `:` that no letter or digit follows | `PASSWORD="Ab3xyz9q".old`, `mysql -p'Ab3xyz9q'.` | only the part in quotes; behind a command, with a letter or digit after it (`mysql -p'…'.old`, `-p"…"/old`), the whole word |
 | The first `=` of a password that starts with one, behind `=` or `:`, when the rest alone does not count | `PASSWORD==secretpassword` | `==`, `===` and `:=` are read as operators |
 | What is glued behind a value, when the whole word does not count, for example because it reads as code | `PASSWORD=Secret2024'(!)'` | only the part in front of the quotes |
-| `=>`; code like that is [not captured as a snippet](#anonymised-snippets) automatically | `password => 'Ab3xyz9q'` | with `=` or `:` |
 | A value with spaces in a string, behind `:` | `"password: correct horse 42"` | behind `=`, or with quotes of its own |
 | A value with spaces in a string that reads as a command: a variable first, or options or paths behind it | `"PASSWORD=$PW psql -h db"` | |
 | A whole `$name` as a word of a quoted phrase, also in escaped quotes | `password: \"open $esame1 now\"` | a phrase with another word that mixes letters and digits or symbols |
@@ -206,7 +205,7 @@ the same. Not every message is replaced: a value with parentheses reads as code,
 
 ## Anonymised snippets
 
-- The anonymiser shares the limits above, so it leaves the value in `'password' => 'Ab3xyz9q'`
+- The anonymiser shares the limits above, so it leaves the value in `'password' => 'geheim'`
   unchanged. Code in a programming language is therefore not captured automatically and not adopted
   from the clipboard history when the name of a credential stands near a literal value. "Save as
   snippet" asks for the language of such code and then stores it as it is. This rule is a heuristic

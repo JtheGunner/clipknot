@@ -1,27 +1,25 @@
 /// The words of an identifier such as `awsSecretAccessKey` or `X-Api-Key`, and what they say about
 /// the value behind it.
 struct NameWords {
-    private var words: [[UInt8]] = []
+    private var words: [SecretWord] = []
 
     init(_ name: Slice<UnsafeBufferPointer<UInt8>>) {
-        var word: [UInt8] = []
+        var word = SecretWord()
         var previousIsLower = false
         for byte in name {
             let isUpper = byte >= 0x41 && byte <= 0x5A
             let isLower = byte >= 0x61 && byte <= 0x7A
             if !isUpper && !isLower || isUpper && previousIsLower {
-                if !word.isEmpty { words.append(word) }
-                word = []
+                if word.count > 0 { words.append(word) }
+                word = SecretWord()
             }
             if isUpper || isLower { word.append(byte | 0x20) }
             previousIsLower = isLower
         }
-        if !word.isEmpty { words.append(word) }
+        if word.count > 0 { words.append(word) }
     }
 
-    static func set(_ words: String) -> Set<[UInt8]> {
-        Set(words.split(separator: " ").map { Array($0.utf8) })
-    }
+    static func set(_ words: String) -> SecretWordSet { SecretWordSet(words) }
 
     private static let strongWords = set(
         "secret secrets token passwd password passwort pwd passphrase passcode kennwort credential "
@@ -48,7 +46,7 @@ struct NameWords {
             + "thumbprint idempotency etag commit revision "
             + "publishable site")
 
-    func holds(any others: Set<[UInt8]>) -> Bool { words.contains(where: others.contains) }
+    func holds(any others: SecretWordSet) -> Bool { words.contains(where: others.contains) }
 
     /// Whether any word is one of a credential, or `key` next to a word that makes it one.
     var speakOfCredential: Bool {
@@ -56,14 +54,14 @@ struct NameWords {
             || holds(any: Self.weakWords) && holds(any: Self.keyCompanions)
     }
 
-    private static let token = Array("token".utf8)
+    private static let token = SecretWord("token".utf8)
     private static let listWords = set("page next continuation cursor cont sync prev previous")
 
     /// `nextPageToken` names a place in a list, at least as the parameter of a query.
     var isPageToken: Bool { words.last == Self.token && holds(any: Self.listWords) }
 
     var isSignature: Bool { words.last == Self.signature }
-    private static let signature = Array("signature".utf8)
+    private static let signature = SecretWord("signature".utf8)
 
     func strength() -> SecretScan.NameStrength {
         guard let last = words.last else { return .none }
@@ -80,10 +78,10 @@ struct NameWords {
     private static let joinedEndings = [
         "secret", "token", "password", "passwd", "passwort", "apikey",
     ]
-    .map { Array($0.utf8) }
+    .map { SecretWord($0.utf8) }
 
     /// `mytoken`, `dbpassword`: written as one word.
-    private static func isJoined(_ word: [UInt8]) -> Bool {
-        joinedEndings.contains { word.count > $0.count && word.suffix($0.count).elementsEqual($0) }
+    private static func isJoined(_ word: SecretWord) -> Bool {
+        joinedEndings.contains { word.count > $0.count && word.hasSuffix($0) }
     }
 }

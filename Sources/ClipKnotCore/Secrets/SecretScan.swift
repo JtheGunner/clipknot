@@ -39,18 +39,35 @@ struct SecretScan {
 
     // MARK: - The pass
 
-    /// What the first two characters of a word can start.
+    /// What the first two characters of a word can start. The pass comes here at every byte, so
+    /// this holds plain numbers only: following references would count them each time.
     private struct Triggers: Sendable {
-        /// Index into `lists` for two bytes, 0 for none.
-        var table = [UInt8](repeating: 0, count: 1 << 16)
-        var lists: [[Trigger]] = [[]]
+        /// Index into `lists` for two ASCII characters, 0 for none.
+        var table = [UInt8](repeating: 0, count: 1 << 14)
+        /// Ranges of `all`.
+        var lists: [Range<Int>] = [0..<0]
+        var all: [Trigger] = []
+        /// The characters of all words.
+        var characters: [UInt8] = []
     }
 
-    private enum Trigger: Sendable {
-        case format(SecretTokenFormat)
-        /// A word in lower case, found inside longer words and in any letter case.
-        case word([UInt8], Word)
+    private struct Trigger: Sendable {
+        enum Action: Sendable {
+            /// The start of a key, as an index into `formats`.
+            case format(Int)
+            /// A word in lower case, found inside longer words and in any letter case.
+            case word(Word)
+        }
+
+        let action: Action
+        /// Where the word stands in `Triggers.characters`.
+        let start: Int
+        let count: Int
+        /// The bit that tells apart letter cases if they do not count, else 0.
+        let ignoredBit: UInt8
     }
+
+    private static let formats = SecretTokenFormat.all.sorted { $0.prefix.count > $1.prefix.count }
 
     private enum Word: Sendable {
         /// The name of a credential.
@@ -64,21 +81,24 @@ struct SecretScan {
     }
 
     private static let triggers: Triggers = {
+        var lists: [Int: [Trigger]] = [:]
         var triggers = Triggers()
-        var indices: [Int: Int] = [:]
-        func add(_ trigger: Trigger, first: UInt8, second: UInt8) {
-            let key = Int(first) << 8 | Int(second)
-            let index = indices[key] ?? triggers.lists.count
-            if index == triggers.lists.count {
-                triggers.lists.append([])
-                indices[key] = index
-                triggers.table[key] = UInt8(index)
+        func add(_ action: Trigger.Action, _ word: [UInt8], ignoringCase: Bool) {
+            func cases(_ byte: UInt8) -> [UInt8] {
+                ignoringCase && (0x61...0x7A).contains(byte) ? [byte, byte - 0x20] : [byte]
             }
-            triggers.lists[index].append(trigger)
+            let trigger = Trigger(
+                action: action, start: triggers.characters.count, count: word.count,
+                ignoredBit: ignoringCase ? 0x20 : 0)
+            triggers.characters += word
+            for first in cases(word[0]) {
+                for second in cases(word[1]) {
+                    lists[Int(first) << 7 | Int(second), default: []].append(trigger)
+                }
+            }
         }
-        let formats = SecretTokenFormat.all.sorted { $0.prefix.count > $1.prefix.count }
-        for format in formats {
-            add(.format(format), first: format.prefix[0], second: format.prefix[1])
+        for (index, format) in formats.enumerated() {
+            add(.format(index), format.prefix, ignoringCase: false)
         }
         let words: [(String, Word)] = [
             ("secret", .credential), ("token", .credential), ("passw", .credential),
@@ -90,16 +110,11 @@ struct SecretScan {
             ("mysql", .command), ("mariadb", .command), ("sshpass", .command),
             ("--password", .command), ("-----begin", .privateKey), ("eyj", .jwt),
         ]
-        for (word, kind) in words {
-            let bytes = Array(word.utf8)
-            func cases(_ byte: UInt8) -> [UInt8] {
-                (0x61...0x7A).contains(byte) ? [byte, byte - 0x20] : [byte]
-            }
-            for first in cases(bytes[0]) {
-                for second in cases(bytes[1]) {
-                    add(.word(bytes, kind), first: first, second: second)
-                }
-            }
+        for (word, kind) in words { add(.word(kind), Array(word.utf8), ignoringCase: true) }
+        for (key, list) in lists {
+            triggers.table[key] = UInt8(triggers.lists.count)
+            triggers.lists.append(triggers.all.count..<triggers.all.count + list.count)
+            triggers.all += list
         }
         return triggers
     }()
@@ -111,65 +126,83 @@ struct SecretScan {
     }
 
     private mutating func scan() {
-        let count = bytes.count
-        guard count > 1 else { return }
+        guard bytes.count > 1 else { return }
         let triggers = Self.triggers
         triggers.table.withUnsafeBufferPointer { table in
-            Self.runClass.withUnsafeBufferPointer { runClass in
-                var runStart = -1
-                var index = 0
-                while index < count {
-                    let byte = bytes[index]
-                    let kind = runClass[Int(byte)]
-                    if kind == 1 {
-                        if runStart < 0 { runStart = index }
-                    } else {
-                        if runStart >= 0 {
-                            if index - runStart >= 16 { examine(run: runStart..<index) }
-                            runStart = -1
-                        }
-                        if kind == 2 { endLine(at: index) }
-                    }
-                    if index + 1 < count {
-                        let list = table[Int(byte) << 8 | Int(bytes[index + 1])]
-                        if list != 0 {
-                            for trigger in triggers.lists[Int(list)] { fire(trigger, at: index) }
+            triggers.lists.withUnsafeBufferPointer { lists in
+                triggers.all.withUnsafeBufferPointer { all in
+                    triggers.characters.withUnsafeBufferPointer { characters in
+                        Self.runClass.withUnsafeBufferPointer { runClass in
+                            scan(runClass, table) { scan, list, index in
+                                for trigger in all[lists[list]]
+                                where scan.holds(trigger, of: characters, at: index) {
+                                    scan.fire(trigger, at: index)
+                                }
+                            }
                         }
                     }
-                    index += 1
                 }
-                if runStart >= 0, count - runStart >= 16 { examine(run: runStart..<count) }
-                closeRegion(at: count)
             }
         }
     }
 
+    /// `fire` gets the index of a list of triggers whose first two characters stand at a position.
+    @inline(__always)
+    private mutating func scan(
+        _ runClass: Bytes, _ table: Bytes, fire: (inout Self, Int, Int) -> Void
+    ) {
+        let count = bytes.count
+        var runStart = -1
+        var index = 0
+        while index < count {
+            let byte = bytes[index]
+            let kind = runClass[Int(byte)]
+            if kind == 1 {
+                if runStart < 0 { runStart = index }
+            } else {
+                if runStart >= 0 {
+                    if index - runStart >= 16 { examine(run: runStart..<index) }
+                    runStart = -1
+                }
+                if kind == 2 { endLine(at: index) }
+            }
+            if index + 1 < count, (byte | bytes[index + 1]) < 0x80 {
+                let list = table[Int(byte) << 7 | Int(bytes[index + 1])]
+                if list != 0 { fire(&self, Int(list), index) }
+            }
+            index += 1
+        }
+        if runStart >= 0, count - runStart >= 16 { examine(run: runStart..<count) }
+        closeRegion(at: count)
+    }
+
+    /// Whether the word of `trigger` stands at `index`, where its first two characters do.
+    @inline(__always)
+    private func holds(_ trigger: Trigger, of characters: Bytes, at index: Int) -> Bool {
+        guard index + trigger.count <= bytes.count else { return false }
+        var offset = 2
+        while offset < trigger.count {
+            var byte = bytes[index + offset]
+            if byte >= 0x41 && byte <= 0x5A { byte |= trigger.ignoredBit }
+            if byte != characters[trigger.start + offset] { return false }
+            offset += 1
+        }
+        return true
+    }
+
     private mutating func fire(_ trigger: Trigger, at index: Int) {
-        switch trigger {
+        switch trigger.action {
         case .format(let format):
-            matchFormat(format, at: index)
-        case .word(let word, let kind):
-            guard matches(word, at: index) else { return }
-            let end = index + word.count
+            matchFormat(Self.formats[format], at: index)
+        case .word(let kind):
             switch kind {
-            case .credential: credentialName(at: index, end: end)
+            case .credential: credentialName(at: index, end: index + trigger.count)
             case .position: addRegion(around: index, before: 3, after: 3)
             case .command: addRegion(around: index, before: 1, after: 1, reach: 4_096)
             case .privateKey: addRegion(around: index, before: 0, after: 0, reach: 17_000)
             case .jwt: matchJWT(at: index)
             }
         }
-    }
-
-    /// Whether `word`, in lower case, stands at `index` in any letter case.
-    private func matches(_ word: [UInt8], at index: Int) -> Bool {
-        guard index + word.count <= bytes.count else { return false }
-        for offset in 2..<max(word.count, 2) {
-            let byte = bytes[index + offset]
-            let lowered = byte >= 0x41 && byte <= 0x5A ? byte | 0x20 : byte
-            if lowered != word[offset] { return false }
-        }
-        return true
     }
 
     // MARK: - Known formats
@@ -203,12 +236,11 @@ struct SecretScan {
         return start > 0 && bytes[start - 1] == UInt8(ascii: "[")
     }
 
+    /// The start of the key stands at `index`.
     private mutating func matchFormat(_ format: SecretTokenFormat, at index: Int) {
         guard index >= tokensUpTo, isBoundary(before: index),
             index + format.prefix.count + format.length.lowerBound <= bytes.count
         else { return }
-        for offset in 2..<max(2, format.prefix.count)
-        where bytes[index + offset] != format.prefix[offset] { return }
         let start = index + format.prefix.count
         var end = start
         while end < bytes.count, end - start < format.length.upperBound,
@@ -392,8 +424,8 @@ struct SecretScan {
     /// Whether a long run may be a secret where it stands. In a document it needs a name for that.
     private func isPlausible(_ run: Range<Int>) -> Bool {
         let context = SecretContext(bytes: bytes)
-        if context.isData(run) { return false }
-        return !isDocument || context.isNamedAsCredential(run.lowerBound)
+        if isDocument, !context.isNamedAsCredential(run.lowerBound) { return false }
+        return !context.isData(run)
     }
 
     /// `GIT_COMMIT=9f8c…`: the name in the run hides that the value is a hash.

@@ -40,6 +40,8 @@ public struct SecretDetector: Sendable {
         var requiresWordRest = false
         /// Literals every match holds: one of each group. A text without them is not scanned.
         var requiredLiterals: [[String]] = []
+        /// What every match begins with.
+        var start = SecretRuleStarts.Kind.anywhere
 
         /// Whether the position of the value, not its look, makes it a secret.
         var isPositional: Bool {
@@ -87,7 +89,7 @@ public struct SecretDetector: Sendable {
         // `$` in front of a quote starts an ANSI-C string.
         pattern: keywordAssignmentPattern + #"(?:\$?["'])?"# + authorizationSchemePattern
             + #"([^\s"',;]{\#(minimumValueLength),\#(maximumValueLength)})"#,
-        groups: [1], check: .assigned, wordRest: .assigned)
+        groups: [1], check: .assigned, wordRest: .assigned, start: .value)
 
     /// A key that names a credential, up to and including its `:` or `=`. The name may carry a
     /// prefix or suffix (DB_PASSWORD, aws_secret_access_key) because the start is anchored at the
@@ -115,9 +117,6 @@ public struct SecretDetector: Sendable {
         ($0, try! NSRegularExpression(pattern: $0.pattern))
     }
 
-    private static let uuidPattern = try! NSRegularExpression(
-        pattern: #"^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$"#)
-    private static let integrityPrefix = try! NSRegularExpression(pattern: #"^sha\d{1,3}-"#)
     static let identifierLike = try! NSRegularExpression(
         pattern: #"^[A-Za-z_][A-Za-z0-9_.]*$"#)
     /// A published port or port range, as in `-p3306:3306`. Either side may be a variable:
@@ -136,10 +135,9 @@ public struct SecretDetector: Sendable {
     /// `$name:1234` is a password made of a variable and a number, unless the name says port.
     private static let variableAndNumber = try! NSRegularExpression(
         pattern: #"^\$(?!"# + portName + #")[A-Za-z_][A-Za-z0-9_]*+:\d{1,5}$"#)
-    private static let hashLengths: Set<Int> = [32, 40, 56, 64, 96, 128]
 
     /// Minimum Shannon entropy in bits per character for an unknown token.
-    private let entropyThreshold: Double
+    let entropyThreshold: Double
     private let allowedHashes: Set<String>
 
     /// - Parameter allowedHashes: `ContentHashing.exactHash` of matched values the user marked as
@@ -149,7 +147,7 @@ public struct SecretDetector: Sendable {
         self.allowedHashes = allowedHashes
     }
 
-    private struct Claim {
+    struct Claim {
         let range: Range<String.Index>
         /// `nil` for ranges the user allowed: they still block wider overlapping matches.
         let match: SecretMatch?
@@ -175,12 +173,17 @@ public struct SecretDetector: Sendable {
     }
 
     private func detect(inContiguous text: String, includingEntropyTokens: Bool) -> [SecretMatch] {
-        let scan = text.utf8.withContiguousStorageIfAvailable { SecretScan($0) }
-        guard let scan else { return [] }
-        let bytes = text.utf8
+        text.utf8.withContiguousStorageIfAvailable {
+            detect(in: text, bytes: $0, includingEntropyTokens: includingEntropyTokens)
+        } ?? []
+    }
+
+    private func detect(
+        in text: String, bytes: UnsafeBufferPointer<UInt8>, includingEntropyTokens: Bool
+    ) -> [SecretMatch] {
+        let scan = SecretScan(bytes)
         func range(_ offsets: Range<Int>) -> Range<String.Index> {
-            let lower = bytes.index(bytes.startIndex, offsetBy: offsets.lowerBound)
-            return lower..<bytes.index(lower, offsetBy: offsets.count)
+            Self.indices(ofBytes: offsets, in: text)
         }
         func claims(_ findings: [SecretScan.Finding]) -> [Claim] {
             findings.map {
@@ -193,6 +196,10 @@ public struct SecretDetector: Sendable {
         var found: [Claim] = []
         var tokenIndex = 0
         for region in scan.regions {
+            let starts = SecretRuleStarts(
+                UnsafeBufferPointer(rebasing: bytes[region]), words: Self.wordsOfFreeRules)
+            // Without a place for any rule, only the known formats are left, which come later.
+            if starts.isEmpty { continue }
             let part = String(text[range(region)])
             // Known formats come first: a value that holds one is matched around it.
             var known: [Claim] = []
@@ -202,15 +209,15 @@ public struct SecretDetector: Sendable {
                 let token = scan.tokens[tokenIndex]
                 tokenIndex += 1
                 guard token.range.lowerBound >= region.lowerBound else { continue }
-                let lower = part.utf8.index(
-                    part.startIndex, offsetBy: token.range.lowerBound - region.lowerBound)
+                let lower = token.range.lowerBound - region.lowerBound
                 known.append(
                     claim(
                         kind: token.kind, confidence: token.confidence,
-                        range: lower..<part.utf8.index(lower, offsetBy: token.range.count), in: part
-                    ))
+                        range: Self.indices(
+                            ofBytes: lower..<(lower + token.range.count), in: part),
+                        in: part))
             }
-            found += ruleClaims(in: part, known: known).map {
+            found += ruleClaims(in: part, starts: starts, known: known).map {
                 let start = part.utf8.distance(from: part.startIndex, to: $0.range.lowerBound)
                 let length = part.utf8.distance(from: $0.range.lowerBound, to: $0.range.upperBound)
                 let offsets = region.lowerBound + start..<region.lowerBound + start + length
@@ -226,7 +233,7 @@ public struct SecretDetector: Sendable {
         result = Self.merge(
             result, adding: Self.withoutOverlaps(claims(scan.values)))
         if includingEntropyTokens {
-            result = Self.merge(result, adding: randomTokens(scan, in: text, range: range))
+            result = Self.merge(result, adding: randomTokens(scan, in: text, bytes: bytes))
         }
         return result.compactMap(\.match)
     }
@@ -241,35 +248,28 @@ public struct SecretDetector: Sendable {
         return kept
     }
 
-    private func randomTokens(
-        _ scan: SecretScan, in text: String, range: (Range<Int>) -> Range<String.Index>
-    ) -> [Claim] {
-        var tokens: [Claim] = []
-        var ordinaryParts: OrdinaryURLParts?
-        for run in scan.longRuns {
-            var start = run.lowerBound
-            while run.upperBound - start >= 30 {
-                let end = min(run.upperBound, start + 4_096)
-                let token = range(start..<end)
-                start = end
-                guard isHighEntropySecret(text[token], before: text[..<token.lowerBound])
-                else { continue }
-                if ordinaryParts == nil { ordinaryParts = OrdinaryURLParts(in: text) }
-                guard ordinaryParts?.contains(token.lowerBound) == false else { continue }
-                tokens.append(
-                    claim(kind: .highEntropyToken, confidence: .medium, range: token, in: text))
-            }
-        }
-        return tokens
-    }
+    /// What the rules ask for that may start anywhere.
+    private static let wordsOfFreeRules = SecretRuleStarts.WordTable(
+        rules.filter { $0.start == .anywhere }.flatMap { $0.requiredLiterals.joined() })
 
     /// What the expressions find in `text`, together with the keys that are `known` already.
-    private func ruleClaims(in text: String, known: [Claim]) -> [Claim] {
-        let whole = NSRange(text.startIndex..., in: text)
+    private func ruleClaims(
+        in text: String, starts: SecretRuleStarts, known: [Claim]
+    ) -> [Claim] {
         var claims = known
-        let literals = LiteralIndex(text)
+        let literals =
+            starts.holdsWord || starts.isUncertain ? LiteralIndex(text) : nil
 
-        for (rule, regex) in Self.compiled where literals.holds(rule.requiredLiterals) {
+        for (rule, regex) in Self.compiled {
+            let matches: [RuleMatch]
+            if rule.start != .anywhere, !starts.isUncertain {
+                matches = Self.matches(of: rule, regex, at: starts, in: text)
+            } else if let literals, literals.holds(rule.requiredLiterals) {
+                matches = Self.matches(of: rule, regex, in: text)
+            } else {
+                continue
+            }
+            if matches.isEmpty { continue }
             var found: [Claim] = []
             var claimIndex = 0
             // A value that goes on may reach over later matches, which are not read again.
@@ -278,7 +278,7 @@ public struct SecretDetector: Sendable {
             // glued matches is read once.
             var rejectedUpTo = text.startIndex
             var failedSearches = FailedQuoteSearches()
-            for result in regex.matches(in: text, range: whole) {
+            for result in matches {
                 guard
                     let value = Self.value(
                         of: result, rule: rule, after: readUpTo,
@@ -330,14 +330,13 @@ public struct SecretDetector: Sendable {
     /// The value of a match; nil when no group of the rule took part, or when the value starts in
     /// front of `readUpTo`.
     private static func value(
-        of result: NSTextCheckingResult, rule: Rule, after readUpTo: String.Index,
+        of result: RuleMatch, rule: Rule, after readUpTo: String.Index,
         followingWordsFrom wordStart: String.Index, in text: String,
         failedSearches: inout FailedQuoteSearches
     ) -> Value? {
         for group in rule.groups {
-            guard let range = indices(of: result.range(at: group), in: text), !range.isEmpty else {
-                continue
-            }
+            guard group == result.group else { continue }
+            let range = result.value
             guard range.lowerBound >= readUpTo else { return nil }
             var word: Range<String.Index>?
             if let rest = rule.wordRest, range.lowerBound >= wordStart {
@@ -474,7 +473,7 @@ public struct SecretDetector: Sendable {
         return parts
     }
 
-    private func claim(
+    func claim(
         kind: SecretKind, confidence: SecretConfidence, range: Range<String.Index>, in text: String
     ) -> Claim {
         let allowed = isAllowed(text[range])
@@ -510,59 +509,5 @@ public struct SecretDetector: Sendable {
         }
         merged.append(contentsOf: existing[i...])
         return merged.sorted { $0.range.lowerBound < $1.range.lowerBound }
-    }
-
-    private func isHighEntropySecret(_ token: Substring, before: Substring) -> Bool {
-        let value = String(token)
-        guard !value.hasPrefix("/"), !before.hasSuffix("base64,") else { return false }
-        let range = NSRange(value.startIndex..., in: value)
-        guard Self.integrityPrefix.firstMatch(in: value, range: range) == nil else { return false }
-        guard !Self.isHashOrIdentifier(value), !Self.isSlug(value) else { return false }
-        guard value.contains(where: \.isNumber), value.contains(where: \.isLetter) else {
-            return false
-        }
-        guard
-            let randomness = token.utf8.withContiguousStorageIfAvailable({
-                SecretRandomness($0[...])
-            })
-        else { return false }
-        return randomness.bitsPerCharacter >= Self.minimumBitsPerCharacter
-            && Self.shannonEntropy(value) >= entropyThreshold
-    }
-
-    /// Names made of words, also with numbers in them, stay below this.
-    private static let minimumBitsPerCharacter = 3.0
-
-    /// Hex digests (MD5, SHA-1/224/256/384/512), commit IDs and UUIDs are random-looking but
-    /// harmless, also when they follow a short label ("build-<sha1>", "Linux-node-<sha256>").
-    private static func isHashOrIdentifier(_ value: String) -> Bool {
-        let range = NSRange(value.startIndex..., in: value)
-        if uuidPattern.firstMatch(in: value, range: range) != nil { return true }
-        let segments = value.split(whereSeparator: { $0 == "-" || $0 == "_" })
-        let hashes = segments.filter { isHexDigest($0) }
-        guard !hashes.isEmpty else { return false }
-        return segments.filter { !isHexDigest($0) }.allSatisfy { $0.count <= 12 }
-    }
-
-    private static func isHexDigest(_ segment: Substring) -> Bool {
-        segment.allSatisfy(\.isHexDigit)
-            && (hashLengths.contains(segment.count) || segment.count >= 40)
-    }
-
-    /// Many short, mostly alphabetic segments read like a URL slug or branch name, not a key.
-    private static func isSlug(_ value: String) -> Bool {
-        let segments = value.split(whereSeparator: { $0 == "-" || $0 == "_" || $0 == "/" })
-        guard segments.count >= 4, segments.allSatisfy({ $0.count <= 14 }) else { return false }
-        let wordLike = segments.filter { $0.allSatisfy(\.isLetter) }.count
-        return Double(wordLike) / Double(segments.count) >= 0.7
-    }
-
-    static func shannonEntropy(_ value: String) -> Double {
-        let counts = value.reduce(into: [Character: Int]()) { $0[$1, default: 0] += 1 }
-        let length = Double(value.count)
-        return counts.values.reduce(0) { sum, count in
-            let probability = Double(count) / length
-            return sum - probability * log2(probability)
-        }
     }
 }

@@ -13,11 +13,10 @@ struct SecretValueReader {
     private static let longestGap = 48
     private static let longestValue = 512
     /// Words that may stand between a name and its value: a type, a scheme or a function.
-    private static let fillers: Set<[UInt8]> = Set(
-        ("string str char const final value bearer basic token text varchar byte bytes is default "
+    private static let fillers = SecretWordSet(
+        "string str char const final value bearer basic token text varchar byte bytes is default "
             + "nsstring std optional some new static public private var let env apikey literal val "
             + "ist lautet content data")
-            .split(separator: " ").map { Array($0.utf8) })
 
     /// The value behind a name that ends at `end`.
     func value(behind end: Int) -> Value? {
@@ -53,7 +52,7 @@ struct SecretValueReader {
                 guard index > end else { return nil }
                 let wordEnd = endOfWord(from: index)
                 if quote == nil, wordEnd - index <= 9, wordEnd < limit,
-                    Self.fillers.contains(bytes[index..<wordEnd].map { $0 | 0x20 })
+                    Self.fillers.contains(SecretWord(bytes[index..<wordEnd].lazy.map { $0 | 0x20 }))
                 {
                     index = wordEnd
                     continue
@@ -61,7 +60,7 @@ struct SecretValueReader {
                 // `"Bearer abc…"`: the scheme is no part of the value.
                 if quote != nil, wordEnd - index <= 7, wordEnd < limit,
                     bytes[wordEnd] == UInt8(ascii: " "),
-                    Self.fillers.contains(bytes[index..<wordEnd].map { $0 | 0x20 })
+                    Self.fillers.contains(SecretWord(bytes[index..<wordEnd].lazy.map { $0 | 0x20 }))
                 {
                     index = wordEnd + 1
                 }
@@ -126,14 +125,15 @@ struct SecretValueReader {
     }
 
     func isRandomToken(_ range: Range<Int>, isDocument: Bool) -> Bool {
+        // Asked first, as it takes a look at two characters in most texts.
+        guard isAlone(range) else { return false }
         let slice = bytes[range]
         let randomness = SecretRandomness(slice)
         guard randomness.digits > 0 || slice.count >= 24, randomness.bits >= 60,
             randomness.bitsPerCharacter >= 3.1, randomness.longestRepeat < 6,
             !Self.isHashOrIdentifier(slice, randomness)
         else { return false }
-        if isAlone(range) { return randomness.symbols < 8 }
-        return false
+        return randomness.symbols < 8
     }
 
     /// Whether the text consists of this value, perhaps in quotes.

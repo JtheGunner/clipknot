@@ -51,12 +51,11 @@ extension SecretDetector {
                 + #"\s{1,16}(?:password\s{1,16})?"#
                 + #"(?:'((?:[^'\\\r\n]|''|\\.){1,512})'|"((?:[^"\\\r\n]|""|\\.){1,512})")"#,
             groups: [1, 2], check: .position,
-            // Not all of "identified": ignoring case, `fi` also matches the ligature "ﬁ".
-            requiredLiterals: [["dent"]]),
+            requiredLiterals: identifiedLiterals),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: unquotedSQLPassword, groups: [1, 2], check: .position,
-            requiredLiterals: [["dent"]]),
+            requiredLiterals: identifiedLiterals),
     ]
 
     /// Assignments the key/value rule reads only in part or not at all. They come before it.
@@ -68,7 +67,8 @@ extension SecretDetector {
                 + assignmentOperatorPattern + #"\s{0,8}\\{1,3}+""#
                 + authorizationSchemePattern + #"(?!\s)((?:[^"\\\r\n]|\\[^"\r\n])"#
                 + #"{\#(minimumValueLength),\#(maximumValueLength)}?)\\{1,3}+""#,
-            groups: [1], check: .assignedOrPhrase, requiredLiterals: [["\\\""]]),
+            groups: [1], check: .assignedOrPhrase, requiredLiterals: [["\\\""]],
+            start: .escapedValue),
         // `Name=value` right behind the quote of a string or behind a `;` in it: the string or
         // the next `;` ends the value, not a blank.
         Rule(
@@ -82,14 +82,16 @@ extension SecretDetector {
                 // All of `==` is the operator, never the start of the value.
                 + #"={1,3}+(?!\s)((?:(?![ \t][A-Za-z0-9_\-]{1,32}=)[^"'\r\n;\\])"#
                 + #"{\#(minimumValueLength),\#(maximumValueLength)})(?=\1|;)"#,
-            groups: [2], check: .stringAssignment, requiredLiterals: [["="], ["\"", "'"]]),
+            groups: [2], check: .stringAssignment, requiredLiterals: [["="], ["\"", "'"]],
+            start: .string),
         // An env file takes `;` as part of the value, up to the end of the line.
         Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: #"(?im)^[ \t]{0,16}+(?:export[ \t]{1,4}+)?"# + credentialNamePattern
                 + #"={1,3}+([^\s"'`;]{0,512}+(?:(?!;[A-Za-z_][A-Za-z0-9_. ]{0,64}=);"#
                 + #"[^\s"'`;]{0,512}+){1,8}+)(?<!;)(?=[ \t]{0,64}+$)"#,
-            groups: [1], check: .assignmentLine, requiredLiterals: [["="], [";"]]),
+            groups: [1], check: .assignmentLine, requiredLiterals: [["="], [";"]],
+            start: .line),
     ]
 
     /// A shell assignment whose first part is too short for the key/value rule. It comes behind
@@ -100,11 +102,15 @@ extension SecretDetector {
             + #"={1,3}+(?:'([^'\r\n]{1,512})(?=')|"([^"\\\r\n]{1,512})(?=")"#
             + #"|([^\s"'`;,&|<>\\]{1,512}+)(?=["']))"#,
         groups: [1, 2, 3], check: .assigned, wordRest: .assigned, requiresWordRest: true,
-        requiredLiterals: [["="], ["'", "\""]])
+        requiredLiterals: [["="], ["'", "\""]], start: .valueAtQuote)
 
     /// What follows `-p` in `-path`, `-perm`, `-print` and `-prune` of `find`, whose path may end
     /// in the name of a client: `find /var/lib/mysql -print`.
     private static let notFindPrimary = #"(?!(?:ath|erm|rint[0f]?|rune)(?![^\s;&|<>)"'`]))"#
+
+    /// Ignoring case, `fi` also matches the ligature "ﬁ". The rest of the word is part of code more
+    /// often: `identifier`, `independent`.
+    private static let identifiedLiterals = [["dentified", "denti\u{FB01}ed"]]
 
     /// `IDENTIFIED BY`, also with the authentication plugin: `IDENTIFIED WITH <plugin> BY`.
     static let identifiedByPattern =
@@ -180,7 +186,7 @@ extension SecretDetector {
             + #"(?![A-Za-z0-9_$])"#,
         groups: [1, 2], check: .quotedPhrase,
         // Punctuation only: ignoring case, the key words also match letters outside ASCII.
-        requiredLiterals: [[":", "="], ["\"", "'"]])
+        requiredLiterals: [[":", "="], ["\"", "'"]], start: .phrase)
 
     /// Blank space between arguments, line continuations included.
     private static let space = #"(?:[ \t]|\\\r?\n){1,16}+"#
@@ -228,7 +234,7 @@ extension SecretDetector {
                 + "([^\(excluded)@]{0,512}(?:@[^\(excluded)@?#]{0,128}(?=@)){0,4}+)"
                 // `image:tag@sha256:…` names a digest, not a host.
                 + #"@(?!sha\d{3}:)(?=[^\s/@"'])"#,
-            groups: [1], check: .urlPassword, requiredLiterals: [["://"]])
+            groups: [1], check: .urlPassword, requiredLiterals: [["://"]], start: .address)
     }
 
     /// The command name and its arguments up to the option that follows. The arguments stay within

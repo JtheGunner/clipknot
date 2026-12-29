@@ -93,19 +93,22 @@ public struct SettingsServices {
         let isKeyTapSupported: Bool
         /// Whether the paste keys are held back until the clipboard is ready.
         let isKeyTapRunning: @MainActor @Sendable () -> Bool
-        let originalShortcut: @MainActor @Sendable () -> String
+        /// The combination of an action; nil when another app holds it.
+        let shortcut: @MainActor @Sendable (ShortcutAction) -> String?
         let requestAccessibility: @MainActor @Sendable () -> Void
 
         public init(
             control: SafePasteControl = SafePasteControl(), isKeyTapSupported: Bool = false,
             isKeyTapRunning: @escaping @MainActor @Sendable () -> Bool = { false },
-            originalShortcut: @escaping @MainActor @Sendable () -> String = { "⌃⌥O" },
+            shortcut: @escaping @MainActor @Sendable (ShortcutAction) -> String? = {
+                $0.defaultShortcut.display
+            },
             requestAccessibility: @escaping @MainActor @Sendable () -> Void = {}
         ) {
             self.control = control
             self.isKeyTapSupported = isKeyTapSupported
             self.isKeyTapRunning = isKeyTapRunning
-            self.originalShortcut = originalShortcut
+            self.shortcut = shortcut
             self.requestAccessibility = requestAccessibility
         }
     }

@@ -10,6 +10,9 @@ final class FakeFront: @unchecked Sendable {
         var focused: SafePasteTargetSource.App?
         var title: String?
         var url: String?
+        /// What Accessibility says, from the inside out.
+        var pages: [String] = []
+        var isAllowed = true
         var processes: [String] = []
         var addressReads = 0
         var isInTextWindow: Bool? = false
@@ -46,9 +49,11 @@ final class FakeFront: @unchecked Sendable {
 
     var source: SafePasteTargetSource {
         SafePasteTargetSource(
+            isAllowed: { [self] in lock.withLock { state.isAllowed } },
             frontmostApp: { [self] in lock.withLock { state.front } },
             focusedApp: { [self] in lock.withLock { state.focused } },
             windowTitle: { [self] _ in lock.withLock { state.title } },
+            pageAddresses: { [self] _ in lock.withLock { state.pages } },
             browserAddress: { [self] _ in
                 lock.withLock {
                     state.addressReads += 1
@@ -88,9 +93,47 @@ final class FakeFront: @unchecked Sendable {
         #expect(reader.current(forPaste: true).isAIChat)
     }
 
-    @Test func aTabThatCannotBeReadIsProtected() {
+    @Test func aTabThatCannotBeReadGetsTheOriginal() {
         front.show("com.google.Chrome", processID: 7)
+        #expect(!reader().current(forPaste: true).protectsClips)
+        front.set { $0.title = "Deploy script - Claude" }
         #expect(reader().current(forPaste: true).isAIChat)
+    }
+
+    @Test func accessibilityTellsThePageOfAnyBrowser() {
+        front.show("org.mozilla.firefox", processID: 7)
+        front.set { $0.pages = ["https://mail.google.com/mail/u/0/"] }
+        #expect(!reader().current(forPaste: true).protectsClips)
+        front.set { $0.pages = ["https://claude.ai/new"] }
+        #expect(reader().current(forPaste: true).isAIChat)
+        #expect(front.addressReads == 0, "The browser itself is not asked then")
+    }
+
+    /// A frame in a chat, and the panel of a chat next to a page.
+    @Test func aChatAroundThePageCounts() {
+        front.show("com.google.Chrome", processID: 7)
+        for pages in [
+            ["https://frame.example.com/", "https://chatgpt.com/"],
+            ["https://gemini.google.com/app", "chrome://glic/"],
+        ] {
+            front.set { $0.pages = pages }
+            #expect(reader().current(forPaste: true).isAIChat)
+        }
+    }
+
+    @Test func withoutThePermissionEveryPlaceGetsTheOriginal() {
+        front.set {
+            $0.isAllowed = false
+            $0.front = nil
+        }
+        let reader = reader()
+        #expect(reader.current(forPaste: true) == .other)
+        front.showChat()
+        #expect(reader.current(forPaste: true) == .other)
+        front.showTerminal()
+        #expect(reader.current(forPaste: false) == .other)
+        front.set { $0.isAllowed = true }
+        #expect(reader.current(forPaste: false).protectsClips)
     }
 
     @Test func theAddressIsNotAskedForAtEveryLook() {

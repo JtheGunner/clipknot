@@ -56,14 +56,20 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
 
     // MARK: - Classification
 
-    /// In doubt a place counts as an AI chat: a placeholder in the wrong place can be seen and
-    /// undone, a secret in a chat cannot. Only what is recognisably a login is spared.
+    /// A web page counts as an AI chat only when something says so: most fields people paste into
+    /// are in mails, forms and tickets. Without any app the place counts as a chat, because then
+    /// nothing at all is known.
     public func classified() -> Classification {
         let name = Self.appName(app)
         let address = url.flatMap(SafePasteAddress.init)
         let known = SafePasteTargetDirectory.apps[name]
         if let known, known.targetClass == .login { return .init(.login, tool: known.tool) }
         if known == nil, Self.isBrowser(name) || address != nil {
+            if address?.isWeb != true,
+                SafePasteTargetDirectory.browsersWithChatInAddressBar.contains(name)
+            {
+                return .init(.aiChat)
+            }
             return Self.page(address, title: title)
         }
         if let known, known.targetClass == .aiChat { return .init(.aiChat, tool: known.tool) }
@@ -103,6 +109,9 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
             && !SafePasteTargetDirectory.browsersWithChatInAddressBar.contains(name)
     }
 
+    /// Whether the app shows web pages: a browser, or a page installed as an app.
+    public static func showsPages(app: String?) -> Bool { isBrowser(appName(app)) }
+
     /// Lower case, without a folder and without `.exe`.
     static func appName(_ app: String?) -> String {
         let trimmed = (app ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -132,8 +141,11 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
     // MARK: - Pages
 
     private static func page(_ address: SafePasteAddress?, title: String?) -> Classification {
-        // A tab that cannot be read. The title is written by the page, so it cannot clear it.
-        guard let address else { return .init(.aiChat, tool: toolSigning(title)) }
+        // A tab that cannot be read is left to its title.
+        guard let address else {
+            let tool = toolSigning(title, names: SafePasteTargetDirectory.titleNamesOfSites)
+            return tool.map { .init(.aiChat, tool: $0) } ?? .init(.other)
+        }
         guard address.isWeb else {
             if SafePasteTargetDirectory.loginExtensions.contains(address.host) {
                 return .init(.login)
@@ -158,10 +170,14 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
 
     /// The self-hosted tool that signs the title: `Rename a branch | Open WebUI`. A page about the
     /// tool has the name in the middle, or its own name behind it.
-    private static func toolSigning(_ title: String?) -> String? {
+    private static func toolSigning(_ title: String?, names: [String: String] = [:]) -> String? {
         guard var title else { return nil }
-        for browser in [" - Google Chrome", " - Microsoft Edge", " — Mozilla Firefox", " - Brave"]
-        where title.hasSuffix(browser) { title.removeLast(browser.count) }
+        // The name of the browser and what it adds, such as that of a profile.
+        for browser in [" - Google Chrome", " - Microsoft Edge", " — Mozilla Firefox", " - Brave"] {
+            if let range = title.range(of: browser, options: .backwards) {
+                title = String(title[..<range.lowerBound])
+            }
+        }
         var last = title[...]
         for separator in [" | ", " - ", " – ", " — ", " · ", " • "] {
             if let range = last.range(of: separator, options: .backwards) {
@@ -169,7 +185,7 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
             }
         }
         let name = last.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return SafePasteTargetDirectory.titleNames[name]
+        return SafePasteTargetDirectory.titleNames[name] ?? names[name]
     }
 
     // MARK: - Agents

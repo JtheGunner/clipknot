@@ -11,15 +11,16 @@ extension SafePasteTargetSource {
     static func system() -> SafePasteTargetSource {
         let environment = SystemContext().environment
         return SafePasteTargetSource(
+            isAllowed: { AXIsProcessTrusted() },
             frontmostApp: { NSWorkspace.shared.frontmostApplication.map(app) },
             focusedApp: {
                 focusedProcess().flatMap { NSRunningApplication(processIdentifier: $0) }.map(app)
             },
             windowTitle: environment.windowTitle,
+            pageAddresses: pageAddresses,
             browserAddress: { bundleID in
                 guard let script = BrowserCatalog.script(forBundleID: bundleID),
                     let address = environment.browserAddress(script, bundleID),
-                    // The address of a private window is not asked for, so the page is unknown.
                     address != BrowserCatalog.privateMarker
                 else { return nil }
                 return address
@@ -63,6 +64,36 @@ extension SafePasteTargetSource {
             next = element(kAXParentAttribute, of: current)
         }
         return path
+    }
+
+    /// How far a page is followed outwards; pages are nested deeply.
+    private static let pageDepth = 200
+
+    /// Used to tell an AI chat from any other page and forgotten after that, so this also reads
+    /// private windows.
+    private static func pageAddresses(of processID: pid_t) -> [String] {
+        guard AXIsProcessTrusted() else { return [] }
+        let app = AXUIElementCreateApplication(processID)
+        var addresses: [String] = []
+        var next = element(kAXFocusedUIElementAttribute, of: app)
+        for _ in 0..<pageDepth {
+            guard let current = next, let role = value(kAXRoleAttribute, of: current) as? String
+            else { break }
+            if role == "AXWebArea",
+                let address = (value(kAXURLAttribute, of: current) as? URL)?.absoluteString
+            {
+                addresses.append(address)
+            }
+            if role == "AXWindow" { break }
+            next = element(kAXParentAttribute, of: current)
+        }
+        if addresses.isEmpty,
+            let window = element(kAXFocusedWindowAttribute, of: app),
+            let address = value(kAXDocumentAttribute, of: window) as? String, !address.isEmpty
+        {
+            addresses.append(address)
+        }
+        return addresses
     }
 
     private static func element(_ name: String, of parent: AXUIElement) -> AXUIElement? {

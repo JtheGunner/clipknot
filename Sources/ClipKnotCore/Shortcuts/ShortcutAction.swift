@@ -8,6 +8,11 @@ public enum ShortcutAction: String, CaseIterable, Codable, Sendable {
     case newNote
     case pastePreviousItem
     case pasteWithLastFilter
+    case pasteOriginal
+    case pastePlaceholders
+
+    /// Only available while safe paste is on.
+    public static let ofSafePaste: [ShortcutAction] = [.pasteOriginal, .pastePlaceholders]
 
     /// Tells the hotkeys of this process apart. The values are fixed, and new actions get new
     /// numbers.
@@ -19,6 +24,8 @@ public enum ShortcutAction: String, CaseIterable, Codable, Sendable {
         case .newNote: 79
         case .pastePreviousItem: 77
         case .pasteWithLastFilter: 78
+        case .pasteOriginal: 80
+        case .pastePlaceholders: 81
         }
     }
 
@@ -27,7 +34,9 @@ public enum ShortcutAction: String, CaseIterable, Codable, Sendable {
         switch self {
         case .openSnippetPalette: .snippets
         case .newNote: .notes
-        case .openPalette, .pasteNextQueued, .pastePreviousItem, .pasteWithLastFilter: nil
+        case .openPalette, .pasteNextQueued, .pastePreviousItem, .pasteWithLastFilter,
+            .pasteOriginal, .pastePlaceholders:
+            nil
         }
     }
 
@@ -40,6 +49,9 @@ public enum ShortcutAction: String, CaseIterable, Codable, Sendable {
         case .newNote: String(localized: "New note")
         case .pastePreviousItem: String(localized: "Paste previous item")
         case .pasteWithLastFilter: String(localized: "Paste current entry with last filter")
+        case .pasteOriginal: String(localized: "Paste the original (safe paste)")
+        case .pastePlaceholders:
+            String(localized: "Paste with placeholders (safe paste)")
         }
     }
 
@@ -54,6 +66,8 @@ public enum ShortcutAction: String, CaseIterable, Codable, Sendable {
             case .newNote: 40  // K
             case .pastePreviousItem: 35  // P
             case .pasteWithLastFilter: 3  // F
+            case .pasteOriginal: 31  // O
+            case .pastePlaceholders: 37  // L
             }
         return KeyShortcut(keyCode: keyCode, modifiers: controlOption)
     }

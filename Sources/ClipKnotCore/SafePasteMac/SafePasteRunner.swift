@@ -258,6 +258,34 @@ public final class SafePasteRunner: @unchecked Sendable {
         }
     }
 
+    /// Puts the version with placeholders on the pasteboard for one paste into the app in front,
+    /// also where the values would arrive. Calls back with whether the paste may follow.
+    public func preparePlaceholders(
+        lasting: TimeInterval = SafePasteClipboard.readingTime,
+        _ done: @escaping @Sendable (Bool) -> Void
+    ) {
+        queue.async { [self] in
+            guard isActive else { return done(false) }
+            advance()
+            whenReady({ [self] in
+                let rule = reader.current(forPaste: true)
+                return (clipboard.makePlaceholders(for: rule, lasting: lasting), rule)
+            }) { [self] result in
+                guard let (status, _) = result else {
+                    hooks.onNotice(.notPasted)
+                    return done(false)
+                }
+                saveSoon()
+                if status.isUnreadable {
+                    hooks.onNotice(.unreadable)
+                    return done(false)
+                }
+                announce(status, isPaste: true)
+                done(true)
+            }
+        }
+    }
+
     /// Repeats `step` until its status is not `readyIn`, as long as the same app is in front.
     private func whenReady(
         _ step: @escaping @Sendable () -> (SafePasteClipboard.Status, SafePasteTargetRule)?,

@@ -124,7 +124,7 @@ public final class SafePasteClipboard {
     private var writtenAt: TimeInterval = -.infinity
     /// What the pasteboard held before the last change, as long as that may turn out to be an echo.
     private var before: (clip: Clip, form: Form, until: TimeInterval)?
-    /// The user asked for the values in place of the placeholders, once.
+    /// The user asked for the values, or for the placeholders, once.
     private var exception: (form: Form, until: TimeInterval)?
 
     public init(
@@ -186,6 +186,21 @@ public final class SafePasteClipboard {
         exception = (form, .infinity)
         let status = bringAbout(for: target)
         exception = (form, now() + (status.readyIn ?? 0) + lasting)
+        return status
+    }
+
+    /// The next paste into this target gets placeholders, also where it would get the values.
+    public func makePlaceholders(
+        for target: SafePasteTargetRule, lasting: TimeInterval = readingTime
+    ) -> Status {
+        noteCopy(source: lastTarget ?? .other, isFromPasswordManager: false)
+        lastTarget = target
+        exception = (.protected, .infinity)
+        var status = bringAbout(for: target)
+        exception = (.protected, now() + lasting)
+        if protection() == nil { status.isUnreadable = true }
+        // Whatever happens next, a slow reader must not get the values.
+        if isShowingPlaceholders { hold() }
         return status
     }
 
@@ -420,16 +435,22 @@ public final class SafePasteClipboard {
         guard let clip else { return .original }
         if let exception {
             if exception.form == .original { return .original }
+            if exception.form == .protected { return safeForm() }
             return restoration()?.complete.clip == nil ? .original : .restoredWithLinks
         }
         if clip.isAnswer && !clip.isConcealed ? target.protectsAnswers : target.protectsClips {
-            switch protection() {
-            case nil, .clean: return .original
-            case .blocked: return .nothing
-            case .changed(let content, _, _): return content.isEmpty ? .nothing : .protected
-            }
+            return safeForm()
         }
         return clip.isAnswer && restoration()?.checked.clip != nil ? .restored : .original
+    }
+
+    /// The clip without its secrets; the clip itself when it has none or cannot be read.
+    private func safeForm() -> Form {
+        switch protection() {
+        case nil, .clean: .original
+        case .blocked: .nothing
+        case .changed(let content, _, _): content.isEmpty ? .nothing : .protected
+        }
     }
 
     private func bringAbout(for target: SafePasteTargetRule) -> Status {

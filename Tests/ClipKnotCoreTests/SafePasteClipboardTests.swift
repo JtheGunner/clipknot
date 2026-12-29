@@ -430,6 +430,54 @@ private final class Scene {
         #expect(!scene.test.holds("rosebud"))
     }
 
+    @Test func placeholdersComeAnywhereForOnePaste() {
+        let scene = Scene()
+        scene.goTo(.other)
+        scene.test.copy(config)
+        #expect(scene.clipboard.makePlaceholders(for: .other).form == .protected)
+        #expect(!scene.test.holds(SafePasteFixture.password))
+        scene.clock.advance(0.5)
+        scene.goTo(.other)
+        #expect(!scene.test.holds(SafePasteFixture.password), "a slow reader")
+        scene.clock.advance(0.6)
+        scene.goTo(.other)
+        #expect(scene.test.text == config)
+    }
+
+    /// Changing the app at once must not give the values to a slow reader.
+    @Test func placeholdersStayForTheSlowReaderAlsoAfterAChange() {
+        let scene = Scene()
+        scene.test.copy(config)
+        scene.goTo(.other)
+        _ = scene.clipboard.makePlaceholders(for: .other)
+        let login = SafePasteTargetRule(
+            kind: "login", protectsClips: false, protectsAnswers: false, isAIChat: false)
+        #expect(scene.goTo(login).readyIn != nil)
+        #expect(!scene.test.holds(SafePasteFixture.password))
+        scene.paste(into: .other)
+        #expect(scene.test.text == config)
+    }
+
+    @Test func placeholdersOfAnAnswerStayAsTheyAre() throws {
+        let scene = Scene()
+        scene.test.copy("token: " + SafePasteFixture.token)
+        scene.paste(into: .aiChat)
+        let answer = "Done: " + (try #require(scene.test.text))
+        scene.test.copy(answer)
+        scene.paste(into: .other)
+        #expect(scene.test.holds(SafePasteFixture.token))
+        _ = scene.clipboard.makePlaceholders(for: .other)
+        #expect(scene.test.text == answer)
+    }
+
+    @Test func aHarmlessClipIsPastedAsItIs() {
+        let scene = Scene()
+        scene.test.copy("hello")
+        let status = scene.clipboard.makePlaceholders(for: .other)
+        #expect(status.form == .original && !status.isUnreadable)
+        #expect(scene.test.text == "hello")
+    }
+
     @Test func anExceptionIsForOnePaste() {
         let scene = Scene()
         scene.test.copy(config)

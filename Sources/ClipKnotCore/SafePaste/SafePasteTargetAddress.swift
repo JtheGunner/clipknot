@@ -149,18 +149,15 @@ struct SafePasteAddress: Sendable, Equatable {
         "chat", "chats", "c", "conversation", "conversations", "assistant", "playground", "ask",
     ]
 
-    /// General signs: the first label of the host says so (`chat.acme.com`, `team-gpt.acme.com`),
-    /// or a `.ai` site has a chat. A label further inside counts for nothing.
+    /// General signs: the first label of the host says so (`ai.acme.com`, `team-gpt.acme.com`), or a
+    /// `.ai` site has a chat. A label further inside counts for nothing, and neither does `chat.`:
+    /// people talk to each other there as well.
     var looksLikeAI: Bool {
         let labels = labels.first == "www" ? labels.dropFirst() : labels[...]
         guard let first = labels.first else { return false }
         if labels.count > 2 || labels.count == 2 && labels.last != "ai" && isInternal {
             let words = first.split(separator: "-").map(String.init)
-            if first == "chat" || words.contains("ai")
-                || words.contains(where: Self.aiLabels.contains)
-            {
-                return true
-            }
+            if words.contains("ai") || words.contains(where: Self.aiLabels.contains) { return true }
         }
         return labels.last == "ai" && path.prefix(2).contains(where: Self.chatSegments.contains)
     }

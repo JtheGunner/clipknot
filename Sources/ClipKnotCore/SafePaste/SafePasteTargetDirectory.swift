@@ -515,6 +515,15 @@ enum SafePasteTargetDirectory {
         "onyx": "Onyx", "khoj": "Khoj", "page assist": "Page Assist", "big agi": "big-AGI",
     ]
 
+    /// How well-known AI sites sign their titles. Only for a page whose address cannot be read: any
+    /// page may be called `Claude`.
+    static let titleNamesOfSites: [String: String] = [
+        "claude": "Claude", "gemini": "Gemini", "google gemini": "Gemini", "grok": "Grok",
+        "perplexity": "Perplexity", "deepseek": "DeepSeek", "le chat": "Le Chat",
+        "microsoft copilot": "Microsoft Copilot", "github copilot": "GitHub Copilot",
+        "google ai studio": "Google AI Studio", "notebooklm": "NotebookLM",
+    ]
+
     /// The usual ports of local chat pages. Ports many programs use, such as 3000 and 8080, are
     /// left to the title.
     static let localPorts: [Int: String] = [

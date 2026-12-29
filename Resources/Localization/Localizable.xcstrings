@@ -209,22 +209,6 @@
         }
       }
     },
-    "%@ pastes the original. A browser tab counts as an AI chat as long as ClipKnot may not read its address; you allow that under General > System permissions." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ fügt das Original ein. Ein Browser-Tab gilt als KI-Chat, solange ClipKnot seine Adresse nicht lesen darf; das erlaubst du unter Allgemein > Systemberechtigungen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ pastes the original. A browser tab counts as an AI chat as long as ClipKnot may not read its address; you allow that under General > System permissions."
-          }
-        }
-      }
-    },
     "%@ paused" : {
       "localizations" : {
         "de" : {
@@ -5845,22 +5829,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Imports"
-          }
-        }
-      }
-    },
-    "In AI chats and terminals, also in those inside a code editor, keys and passwords arrive as numbered placeholders. The text window of an editor and the address bar of a browser get the original; that needs Accessibility. In what you copy from an AI chat, the real values come back. Everything happens on this Mac." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In KI-Chats und Terminals, auch in denen innerhalb eines Code-Editors, kommen Schlüssel und Passwörter als nummerierte Platzhalter an. Das Textfenster eines Editors und die Adressleiste eines Browsers erhalten das Original; dafür braucht es die Bedienungshilfen. In dem, was du aus einem KI-Chat kopierst, kommen die echten Werte zurück. Alles geschieht auf diesem Mac."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In AI chats and terminals, also in those inside a code editor, keys and passwords arrive as numbered placeholders. The text window of an editor and the address bar of a browser get the original; that needs Accessibility. In what you copy from an AI chat, the real values come back. Everything happens on this Mac."
           }
         }
       }
@@ -13793,22 +13761,6 @@
         }
       }
     },
-    "Without Accessibility, the clipboard follows the app in front, within a quarter of a second. Not covered: pasting right after copying, right after changing the browser tab, and into floating AI windows. Within a second after leaving a protected app, a paste may still give placeholders." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ohne die Bedienungshilfen folgt die Zwischenablage der App im Vordergrund innerhalb einer Viertelsekunde. Nicht abgedeckt: Einfügen direkt nach dem Kopieren, direkt nach einem Wechsel des Browser-Tabs und in schwebende KI-Fenster. In der ersten Sekunde nach dem Verlassen einer geschützten App kann ein Einfügen noch Platzhalter liefern."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without Accessibility, the clipboard follows the app in front, within a quarter of a second. Not covered: pasting right after copying, right after changing the browser tab, and into floating AI windows. Within a second after leaving a protected app, a paste may still give placeholders."
-          }
-        }
-      }
-    },
     "Without a topic of its own, it is read from the text: program, table or key" : {
       "localizations" : {
         "de" : {
@@ -14429,6 +14381,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⚠︎ The %lld secret entries make up %lld %% of the text and are dropped entirely. A different split mode (for example blank lines) cuts smaller blocks."
+          }
+        }
+      }
+    },
+    "Shortcut that pastes the original" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehl, der das Original einfügt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shortcut that pastes the original"
+          }
+        }
+      }
+    },
+    "Paste the original (safe paste)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original einfügen (sicheres Einfügen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste the original (safe paste)"
+          }
+        }
+      }
+    },
+    "Choose …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswählen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose …"
+          }
+        }
+      }
+    },
+    "In AI chats and terminals, also in those inside a code editor, keys and passwords arrive as numbered placeholders. The text window of an editor and the address bar of a browser get the original. In what you copy from an AI chat, the real values come back. Everything happens on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In KI-Chats und Terminals, auch in denen innerhalb eines Code-Editors, kommen Schlüssel und Passwörter als nummerierte Platzhalter an. Das Textfenster eines Editors und die Adressleiste eines Browsers erhalten das Original. In dem, was du aus einem KI-Chat kopierst, kommen die echten Werte zurück. Alles geschieht auf diesem Mac."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In AI chats and terminals, also in those inside a code editor, keys and passwords arrive as numbered placeholders. The text window of an editor and the address bar of a browser get the original. In what you copy from an AI chat, the real values come back. Everything happens on this Mac."
+          }
+        }
+      }
+    },
+    "A web page gets placeholders only when ClipKnot recognises it as an AI chat; every other page gets the original." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Webseite bekommt nur dann Platzhalter, wenn ClipKnot sie als KI-Chat erkennt; jede andere Seite bekommt das Original."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A web page gets placeholders only when ClipKnot recognises it as an AI chat; every other page gets the original."
+          }
+        }
+      }
+    },
+    "Without Accessibility nothing is replaced: ClipKnot cannot see where you paste, so every place gets the original. The shortcut for placeholders works all the same." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne die Bedienungshilfen wird nichts ersetzt: ClipKnot sieht dann nicht, wo du einfügst, und jede Stelle bekommt das Original. Der Kurzbefehl für Platzhalter geht trotzdem."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without Accessibility nothing is replaced: ClipKnot cannot see where you paste, so every place gets the original. The shortcut for placeholders works all the same."
+          }
+        }
+      }
+    },
+    "Shortcut that pastes placeholders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehl, der Platzhalter einfügt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shortcut that pastes placeholders"
+          }
+        }
+      }
+    },
+    "Paste with placeholders (safe paste)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Platzhaltern einfügen (sicheres Einfügen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste with placeholders (safe paste)"
+          }
+        }
+      }
+    },
+    "The text with placeholders is on the clipboard for 10 seconds. Paste it with ⌘V." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text mit Platzhaltern liegt 10 Sekunden in der Zwischenablage. Füge ihn mit ⌘V ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text with placeholders is on the clipboard for 10 seconds. Paste it with ⌘V."
+          }
+        }
+      }
+    },
+    "Safe paste needs Accessibility. Until then nothing is replaced." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicheres Einfügen braucht die Bedienungshilfen. Bis dahin wird nichts ersetzt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safe paste needs Accessibility. Until then nothing is replaced."
           }
         }
       }

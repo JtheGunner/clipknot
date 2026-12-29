@@ -80,6 +80,7 @@ public final class SettingsModel {
     public private(set) var expansionAccessibilityGranted = false
     public private(set) var isSafePasteEnabled = false
     public private(set) var isSafePasteKeyTapRunning = false
+    public private(set) var safePasteShortcuts: [ShortcutAction: String] = [:]
     public private(set) var queueCount = 0
     public private(set) var isSequenceMode = false
     public private(set) var readsSafari = true
@@ -150,6 +151,9 @@ public final class SettingsModel {
         exceptions = (try? services.secrets?.exceptions()) ?? []
         isSafePasteEnabled = services.safePaste.control.isEnabled
         isSafePasteKeyTapRunning = services.safePaste.isKeyTapRunning()
+        safePasteShortcuts = ShortcutAction.ofSafePaste.reduce(into: [:]) {
+            $0[$1] = services.safePaste.shortcut($1)
+        }
         queueCount = services.queue.count
         isSequenceMode = services.queue.isSequenceMode
         readsSafari = services.defaults.object(forKey: services.readsSafariKey) as? Bool ?? true
@@ -402,7 +406,6 @@ public final class SettingsModel {
     // MARK: - Safe paste
 
     public var isSafePasteKeyTapSupported: Bool { services.safePaste.isKeyTapSupported }
-    public var safePasteOriginalShortcut: String { services.safePaste.originalShortcut() }
 
     /// Switches safe paste on or off. Only switching it on asks for the permission.
     public func setSafePaste(_ value: Bool) {

@@ -37,6 +37,14 @@ import Testing
         #expect(system.requests == 1)
     }
 
+    @Test func theShortcutsShownAreThoseTheUserSet() {
+        let model = SettingsModel(
+            services: SettingsServices(
+                safePaste: .init(shortcut: { $0 == .pasteOriginal ? "⌃⌥B" : nil })))
+        model.refresh()
+        #expect(model.safePasteShortcuts == [.pasteOriginal: "⌃⌥B"])
+    }
+
     private final class NoTap: SafePasteKeyTapping {
         let isRunning = false
         func start() -> Bool { false }

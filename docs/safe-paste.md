@@ -60,19 +60,35 @@ identifier or the name of an executable, `processes` are the programs that run i
 | `login`, `other` | real values | real values |
 
 The last column is what makes the round trip useful: a configuration an assistant rewrote arrives in
-the editor with its real values. A browser tab that cannot be read counts as `ai-chat`.
+the editor with its real values. A web page is `ai-chat` only
+when something says so: its address, or the name with which an AI tool signs its title. Every other
+page gets the original, and so does one whose address cannot be read, unless its title is signed by a
+known AI (`… - Claude`). A mail, a form or a ticket with placeholders in it would be wrong, and that
+is what people paste into most. The price: an AI chat at an address nobody listed gets the original,
+for example one on a company's own `chat.` host.
 TextEdit is `other`: it has no AI panel.
 
 A file, the terminal and a chat share the window of an editor. On the Mac, `SafePasteEditorFocus` asks
 Accessibility where the keyboard is, and only what is known to be a file gets the original: in VS Code
 and what is made from it, in the JetBrains editors and Android Studio, and in Xcode. Everything else in
-an editor counts as its terminal, also when Accessibility is not allowed or the editor tells nothing
-(Zed). Sublime Text, TextMate, CotEditor and Script Editor have neither terminal nor chat and get the
+an editor counts as its terminal, also when the editor tells nothing (Zed). Sublime Text, TextMate, CotEditor and Script Editor have neither terminal nor chat and get the
 original as a whole.
 
 The address bar of a browser is told from the page in the same way. It gets the original, except in
 Atlas, Comet and Dia, where it is the field of a chat. An app that has just come to the front may need
 a moment before it answers; it gets a fifth of a second before it counts as one that cannot be read.
+
+On the Mac, the address comes from Accessibility, from the page with the keyboard and the pages around
+it; a chat among them counts. That works in every browser and in private windows, too. Only where
+Accessibility names no address is the browser asked with AppleScript. The address is used to tell the
+target and then forgotten: it is neither stored nor logged.
+
+Without the permission for Accessibility nothing is replaced: every place gets the original, and a
+notice says so once. Not knowing where the keyboard is would put placeholders everywhere.
+
+Two shortcuts overrule the target for one paste: one pastes the original (⌃⌥O), one pastes with
+placeholders (⌃⌥L). Both can be changed under Settings > General > Shortcuts and are held only while
+safe paste is on.
 
 ## Clipboard model
 

@@ -60,6 +60,11 @@ final class RunnerRig: @unchecked Sendable {
             runner.prepareOriginal { continuation.resume(returning: $0) }
         }
     }
+    func placeholders() async -> Bool {
+        await withCheckedContinuation { continuation in
+            runner.preparePlaceholders { continuation.resume(returning: $0) }
+        }
+    }
 }
 
 @Suite(.timeLimit(SafePasteTests.timeLimit)) struct SafePasteRunnerTests {
@@ -234,6 +239,40 @@ final class RunnerRig: @unchecked Sendable {
         // The next paste is an ordinary one again.
         #expect(await rig.paste() == .ready)
         #expect(!rig.test.holds(SafePasteFixture.password))
+    }
+
+    @Test func placeholdersComeWhenAsked() async {
+        for isAllowed in [true, false] {
+            let rig = RunnerRig()
+            rig.front.set { $0.isAllowed = isAllowed }
+            rig.start()
+            rig.test.copy(SafePasteFixture.config)
+            rig.front.showOther()
+            rig.look()
+            #expect(rig.test.text == SafePasteFixture.config)
+            #expect(await rig.placeholders())
+            #expect(!rig.test.holds(SafePasteFixture.password))
+            #expect(rig.notices == [.replaced(1)])
+            #expect(await rig.paste() == .ready)
+            #expect(rig.test.text == SafePasteFixture.config)
+        }
+    }
+
+    @Test func whileItIsOffNoPlaceholdersCome() async {
+        let rig = RunnerRig()
+        #expect(await !rig.placeholders())
+    }
+
+    @Test func withoutThePermissionAChatGetsTheOriginal() async {
+        let rig = RunnerRig()
+        rig.front.set { $0.isAllowed = false }
+        rig.start()
+        rig.test.copy(SafePasteFixture.config)
+        rig.front.showChat()
+        rig.look()
+        #expect(await rig.paste() == .ready)
+        #expect(rig.test.text == SafePasteFixture.config)
+        #expect(rig.notices.isEmpty)
     }
 
     @Test func anAnswerFromAnEditorWithAChatGetsItsValuesBack() async throws {

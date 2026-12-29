@@ -25,6 +25,9 @@ public final class SafePasteSwitch {
     private let activations: [Notification.Name]
     private let mayTap: @MainActor () -> Bool
     private let onSwitched: @MainActor (Bool) -> Void
+    private let onNotAllowed: @MainActor () -> Void
+    /// Whether the tap was allowed at the last look; nil before the first.
+    private var wasAllowed: Bool?
     private var observers: [NSObjectProtocol] = []
     private var timer: Timer?
 
@@ -32,11 +35,13 @@ public final class SafePasteSwitch {
     ///   - activations: told by `center` when another app may be in front.
     ///   - mayTap: whether the tap is allowed right now.
     ///   - onSwitched: runs after safe paste went on or off.
+    ///   - onNotAllowed: runs once when the tap is not allowed although safe paste is on.
     public init(
         control: SafePasteControl, runner: SafePasteRunner, tap: any SafePasteKeyTapping,
         center: NotificationCenter, activations: [Notification.Name],
         mayTap: @escaping @MainActor () -> Bool,
-        onSwitched: @escaping @MainActor (Bool) -> Void = { _ in }
+        onSwitched: @escaping @MainActor (Bool) -> Void = { _ in },
+        onNotAllowed: @escaping @MainActor () -> Void = {}
     ) {
         self.control = control
         self.runner = runner
@@ -45,6 +50,7 @@ public final class SafePasteSwitch {
         self.activations = activations
         self.mayTap = mayTap
         self.onSwitched = onSwitched
+        self.onNotAllowed = onNotAllowed
     }
 
     /// Whether anything watches the system.
@@ -105,11 +111,15 @@ public final class SafePasteSwitch {
         observers = []
         timer?.invalidate()
         timer = nil
+        wasAllowed = nil
         tap.stop()
     }
 
     private func refreshTap() {
-        if mayTap() {
+        let isAllowed = mayTap()
+        if !isAllowed, wasAllowed != false { onNotAllowed() }
+        wasAllowed = isAllowed
+        if isAllowed {
             if tap.isRunning { tap.revive() } else { tap.start() }
         } else {
             tap.stop()

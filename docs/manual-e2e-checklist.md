@@ -341,7 +341,7 @@ Switch and permission:
 
 - [ ] After an update "Safe paste" under Settings > Clipboard is off, the menu bar menu and the shortcuts window are unchanged, and pasting is as before.
 - [ ] Switching it on asks for Accessibility if it is missing. After allowing it, the row says "Allowed" within a few seconds, without a restart. Taking the permission away in System Settings while ClipKnot runs does not block the keyboard, and the row offers "Allow …" again.
-- [ ] While safe paste is off, ⌃⌥O can be given to another action and works there. If it is taken, Settings names ⌃⌥⇧O for the original once safe paste is on.
+- [ ] The shortcuts window lists "Paste the original (safe paste)" and "Paste with placeholders (safe paste)" only while safe paste is on. Both can be changed there, the new combination works at once and after a restart, and Settings and the notices name it. While safe paste is off, ⌃⌥O and ⌃⌥L can be given to another action and work there; once it is on, its own actions have moved to ⌃⌥⇧O and ⌃⌥⇧L.
 - [ ] With safe paste on, copy a very large image and a long formatted document, with a chat in front as well: ClipKnot does not crash, and its windows stall for a moment at most. Leave it on for a day of ordinary work: no crash.
 - [ ] Typing fast, holding a key down, and shortcuts of other apps feel the same with the switch on and off. Activity Monitor shows no steady load.
 
@@ -350,7 +350,7 @@ Pasting (each once with ⌘V):
 - [ ] Copy the line in TextEdit, paste it into the ChatGPT app, the Claude app, and claude.ai in Safari, Chrome, Edge, Brave, Arc: each time a placeholder arrives, a notice counts "1 secret replaced", and the rest of the text is unchanged.
 - [ ] Copy and paste as fast as you can (⌘C, ⌘Tab, ⌘V in one go), 20 times: never the secret.
 - [ ] In one browser window, switch with ⌃Tab from an ordinary page to claude.ai and paste at once, 20 times: never the secret.
-- [ ] A browser that may not be read (Automation refused, or Firefox) counts as a chat. A private window does too.
+- [ ] In Gmail, Outlook, a form, a ticket and a search field the original arrives, in Chrome, Safari and Firefox, also in a private window and with Automation refused. In claude.ai, chatgpt.com and gemini.google.com a placeholder arrives in all of these cases.
 - [ ] Open the floating window of ChatGPT (⌥Space) or Claude over another app and paste: a placeholder arrives.
 - [ ] Terminal, iTerm2, Warp, Ghostty: a placeholder arrives at the prompt and in `claude`, also inside `tmux`.
 - [ ] In a file in VS Code, Cursor, PhpStorm, Android Studio and Xcode the original arrives, also while `claude` runs in the terminal of the same window.
@@ -374,7 +374,8 @@ Answers:
 
 Original, passwords and other content:
 
-- [ ] ⌃⌥O pastes the original into a chat once; the next ⌘V gives a placeholder again. Without Accessibility a notice says that the original is on the clipboard for 10 seconds.
+- [ ] ⌃⌥O pastes the original into a chat once; the next ⌘V gives a placeholder again. ⌃⌥L pastes placeholders into TextEdit once; the next ⌘V gives the original again.
+- [ ] Without Accessibility the original arrives everywhere, also in a terminal and a chat, and a notice says once that nothing is replaced. ⌃⌥L puts the placeholders on the clipboard for 10 seconds and says so. After allowing it, chats get placeholders within a few seconds.
 - [ ] Copy a short password from 1Password, Bitwarden and Apple Passwords and paste it into a chat: a placeholder arrives. In the login form of a website the password arrives. After the time the password manager gives, or a minute after a replacement, the clipboard is empty.
 - [ ] Copy a screenshot of the line and paste it into a chat: nothing is pasted, and a notice says why. Any other picture arrives.
 - [ ] Copy files in Finder and paste them into a chat: they arrive (their contents are not checked).

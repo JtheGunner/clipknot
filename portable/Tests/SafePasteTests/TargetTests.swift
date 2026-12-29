@@ -23,7 +23,7 @@ import Testing
         "https://github.com/copilot/c/1", "https://huggingface.co/chat/",
         "https://www.google.com/search?q=x&udm=50", "https://www.google.co.uk/search?udm=50&q=x",
         "https://m365.cloud.microsoft/chat", "https://www.office.com/chat",
-        "https://chat.acme-corp.com/", "https://ai.acme.com/", "https://team-gpt.acme.com/",
+        "https://ai.acme-corp.com/", "https://ai.acme.com/", "https://team-gpt.acme.com/",
         "http://llm.local/", "https://something.ai/chat/12", "http://localhost:11434/",
         "https://app.devin.ai/sessions/12", "https://jules.google.com/session/12",
         "https://replit.com/@someone/login", "https://chatgpt.com/g/login",
@@ -64,12 +64,29 @@ import Testing
         #expect(page(url) == .login)
     }
 
-    @Test func protectsATabThatCannotBeRead() {
-        #expect(page(nil, title: "Sign in - Google Accounts") == .aiChat)
-        #expect(page("") == .aiChat)
-        #expect(page("not an address") == .aiChat)
-        #expect(page(nil, app: "chrome.exe") == .aiChat)
-        #expect(page(nil, app: "com.google.Chrome.app.fmgjjmmmlfnkbppncabfkddbjimcfncm") == .aiChat)
+    @Test(arguments: [
+        "https://mail.google.com/mail/u/0/#inbox?compose=new", "https://outlook.office.com/mail/",
+        "https://mail.proton.me/u/0/inbox", "https://acme.slack.com/archives/C1",
+        "https://chat.google.com/room/1", "https://chat.acme.com/", "https://web.whatsapp.com/",
+        "https://teams.microsoft.com/v2/", "https://acme.atlassian.net/browse/A-1",
+        "https://github.com/acme/api/issues/new", "http://localhost:8080/",
+    ])
+    func givesAnyOtherPageTheOriginal(_ url: String) {
+        #expect(!page(url).isProtectedPage, "\(page(url))")
+    }
+
+    @Test func leavesATabThatCannotBeReadToItsTitle() {
+        #expect(page(nil, title: "Inbox (3) - Gmail") == .other)
+        #expect(page(nil) == .other)
+        #expect(page("") == .other)
+        #expect(page(nil, app: "com.google.Chrome.app.fmgjjmmmlfnkbppncabfkddbjimcfncm") == .other)
+        #expect(page(nil, title: "Deploy script - Claude") == .aiChat)
+        #expect(page(nil, title: "ChatGPT — Mozilla Firefox") == .aiChat)
+        #expect(page(nil, title: "Gemini - Google Chrome - Jane") == .aiChat)
+        #expect(page(nil, title: "Claude Monet - Wikipedia") == .other)
+        #expect(page("https://example.com/", title: "Claude") == .other)
+        // A new tab of such a browser is a chat.
+        #expect(page(nil, app: "com.openai.atlas") == .aiChat)
         #expect(SafePasteTarget().classified().targetClass == .aiChat)
     }
 
@@ -174,4 +191,8 @@ import Testing
                 == "Claude Code")
         #expect(SafePasteTarget(app: "com.example.app").classified().tool == nil)
     }
+}
+
+extension SafePasteTargetClass {
+    fileprivate var isProtectedPage: Bool { self == .aiChat || self == .terminal }
 }

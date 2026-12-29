@@ -26,6 +26,10 @@ public struct ShortcutStore: Sendable {
         for (name, shortcut) in decoded {
             if let action = ShortcutAction(rawValue: name) { chosen[action] = shortcut }
         }
+        for action in ShortcutAction.ofSafePaste where chosen[action] == nil {
+            chosen[action] = ShortcutConfiguration.freeShortcut(
+                for: action, besides: Set(chosen.values))
+        }
         do {
             return try ShortcutConfiguration(chosen: chosen)
         } catch {

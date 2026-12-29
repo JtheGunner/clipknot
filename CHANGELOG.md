@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - `./scripts/eval.sh --secrets` counts what the secret detection would find in your stored clipboard history. It reads only and prints numbers, never a text.
-- Safe paste, optional and off by default: when text goes into an AI chat or a terminal, every recognised secret becomes a numbered placeholder, and the real values come back when the answer is copied. The text window of a code editor and the address bar of a browser get the original. Everything stays on your Mac. See [docs/safe-paste.md](docs/safe-paste.md).
+- Safe paste, optional and off by default: when text goes into an AI chat or a terminal, every recognised secret becomes a numbered placeholder, and the real values come back when the answer is copied. The text window of a code editor, the address bar of a browser and every web page that is no AI chat get the original. Two shortcuts, which you can change, paste the original or the placeholders wherever you are. It needs Accessibility; without it nothing is replaced. Everything stays on your Mac. See [docs/safe-paste.md](docs/safe-paste.md).
 
 ### Changed
 

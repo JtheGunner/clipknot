@@ -29,6 +29,27 @@ import Testing
             activations: [Self.activated], mayTap: { true })
     }
 
+    @Test func aMissingPermissionIsToldOnce() async throws {
+        var isAllowed = false
+        var told = 0
+        let control = SafePasteControl()
+        let safePaste = SafePasteSwitch(
+            control: control, runner: rig.runner, tap: tap, center: center,
+            activations: [Self.activated], mayTap: { isAllowed }, onNotAllowed: { told += 1 })
+        safePaste.start()
+        #expect(told == 0)
+        try control.setEnabled(true)
+        #expect(told == 1)
+        await activate()
+        #expect(told == 1 && !tap.isRunning)
+        isAllowed = true
+        await activate()
+        #expect(told == 1 && tap.isRunning)
+        isAllowed = false
+        await activate()
+        #expect(told == 2 && !tap.isRunning)
+    }
+
     private func activate() async {
         center.post(name: Self.activated, object: nil)
         // The observer has its turn, also if the center does not call it right away.

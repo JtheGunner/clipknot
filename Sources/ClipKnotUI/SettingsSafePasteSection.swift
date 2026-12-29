@@ -13,7 +13,7 @@ struct SettingsSafePasteSection: View {
             ) {
                 Text("Replace secrets when pasting")
                 Text(
-                    "In AI chats and terminals, also in those inside a code editor, keys and passwords arrive as numbered placeholders. The text window of an editor and the address bar of a browser get the original; that needs Accessibility. In what you copy from an AI chat, the real values come back. Everything happens on this Mac."
+                    "In AI chats and terminals, also in those inside a code editor, keys and passwords arrive as numbered placeholders. The text window of an editor and the address bar of a browser get the original. In what you copy from an AI chat, the real values come back. Everything happens on this Mac."
                 )
             }
             if model.isSafePasteEnabled {
@@ -27,10 +27,20 @@ struct SettingsSafePasteSection: View {
                     }
                 }
                 Text(coverage).font(AreaFont.note).foregroundStyle(.secondary)
+                shortcut("Shortcut that pastes the original", for: .pasteOriginal)
+                shortcut("Shortcut that pastes placeholders", for: .pastePlaceholders)
                 Text(
-                    "\(model.safePasteOriginalShortcut) pastes the original. A browser tab counts as an AI chat as long as ClipKnot may not read its address; you allow that under General > System permissions."
+                    "A web page gets placeholders only when ClipKnot recognises it as an AI chat; every other page gets the original."
                 )
                 .font(AreaFont.note).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func shortcut(_ title: LocalizedStringKey, for action: ShortcutAction) -> some View {
+        LabeledContent(title) {
+            Button(model.safePasteShortcuts[action] ?? String(localized: "Choose …")) {
+                model.showShortcuts()
             }
         }
     }
@@ -43,7 +53,7 @@ struct SettingsSafePasteSection: View {
             )
             : String(
                 localized:
-                    "Without Accessibility, the clipboard follows the app in front, within a quarter of a second. Not covered: pasting right after copying, right after changing the browser tab, and into floating AI windows. Within a second after leaving a protected app, a paste may still give placeholders."
+                    "Without Accessibility nothing is replaced: ClipKnot cannot see where you paste, so every place gets the original. The shortcut for placeholders works all the same."
             )
     }
 }

@@ -26,15 +26,17 @@ final class SafePasteController {
     private let tap: SafePasteTap
     private let notice = NoticeHUD()
     private let safePasteSwitch: SafePasteSwitch
-    /// Held only while safe paste is on, so that nobody loses a combination to it.
-    private var originalHotKey: GlobalHotKey?
-    private var originalShortcut: KeyShortcut?
+    /// The shortcut the user set for an action; nil when it does not work.
+    private let shortcut: @MainActor (ShortcutAction) -> KeyShortcut?
     private var hasAskedForAccessibility = false
 
     init(
-        control: SafePasteControl, readAhead: @escaping @Sendable () -> Void
+        control: SafePasteControl, readAhead: @escaping @Sendable () -> Void,
+        shortcut: @escaping @MainActor (ShortcutAction) -> KeyShortcut?,
+        onSwitched: @escaping @MainActor () -> Void
     ) {
         self.control = control
+        self.shortcut = shortcut
         // The runner calls back from its own queue; the controller exists only after it.
         let relay = Relay()
         let runner = SafePasteRunner(
@@ -59,7 +61,8 @@ final class SafePasteController {
                 NSWorkspace.didActivateApplicationNotification, NSWorkspace.didWakeNotification,
             ],
             mayTap: { Self.mayReadKeys && AXIsProcessTrusted() },
-            onSwitched: { isOn in relay.controller?.holdShortcut(isOn) })
+            onSwitched: { _ in onSwitched() },
+            onNotAllowed: { relay.controller?.tellThatNothingIsReplaced() })
         relay.controller = self
     }
 
@@ -73,42 +76,41 @@ final class SafePasteController {
     /// The user's clip comes back to the pasteboard. For the end of the app.
     func stop() { safePasteSwitch.quit() }
 
-    // MARK: - Paste original
-
-    /// ⌃⌥O, or with a further modifier when that belongs to another action or app.
-    private func holdShortcut(_ isOn: Bool) {
-        originalHotKey = nil
-        originalShortcut = nil
-        guard isOn else { return }
-        for extra in [ShortcutModifiers(), .shift, .command, [.shift, .command]] {
-            let shortcut = KeyShortcut(
-                keyCode: 31, modifiers: ShortcutModifiers([.control, .option]).union(extra))
-            originalHotKey = GlobalHotKey(
-                identifier: 80, keyCode: shortcut.keyCode, modifiers: shortcut.modifiers.rawValue,
-                action: { [weak self] in self?.pasteOriginal() })
-            if originalHotKey != nil {
-                originalShortcut = shortcut
-                return
-            }
-        }
-        Self.logger.error("The shortcut for the original could not be registered")
-    }
+    // MARK: - Pastes on demand
 
     /// Pastes the user's clip as it was copied, or an answer with every value, into the app in
     /// front.
-    private func pasteOriginal() {
-        let canPaste = AXIsProcessTrusted()
+    func pasteOriginal() {
         runner.prepareOriginal(
-            lasting: canPaste ? SafePasteClipboard.readingTime : Self.manualPasteTime
-        ) { [weak self] isReady in
+            lasting: Self.pasteTime,
+            paste(
+                orTell: String(
+                    localized: "The original is on the clipboard for 10 seconds. Paste it with ⌘V.")
+            ))
+    }
+
+    /// Pastes the user's clip with placeholders into the app in front, whatever that is.
+    func pastePlaceholders() {
+        runner.preparePlaceholders(
+            lasting: Self.pasteTime,
+            paste(
+                orTell: String(
+                    localized:
+                        "The text with placeholders is on the clipboard for 10 seconds. Paste it with ⌘V."
+                )))
+    }
+
+    private static var pasteTime: TimeInterval {
+        AXIsProcessTrusted() ? SafePasteClipboard.readingTime : manualPasteTime
+    }
+
+    /// Presses ⌘V once the clipboard is ready, or says that the user has to.
+    private func paste(orTell message: String) -> @Sendable (Bool) -> Void {
+        { [weak self] isReady in
             guard isReady else { return }
             Task { @MainActor in
-                if canPaste { return SystemPaste().sendPaste() }
-                self?.notice.show(
-                    String(
-                        localized:
-                            "The original is on the clipboard for 10 seconds. Paste it with ⌘V."),
-                    for: .seconds(5))
+                if AXIsProcessTrusted() { return SystemPaste().sendPaste() }
+                self?.notice.show(message, for: .seconds(5))
             }
         }
     }
@@ -119,8 +121,16 @@ final class SafePasteController {
         self.notice.show(text(for: notice), for: .seconds(4))
     }
 
+    /// Without the permission every place gets the original. That must not go unnoticed.
+    private func tellThatNothingIsReplaced() {
+        guard !AXIsProcessTrusted() else { return }
+        notice.show(
+            String(localized: "Safe paste needs Accessibility. Until then nothing is replaced."),
+            for: .seconds(6))
+    }
+
     private func text(for notice: SafePasteNotice) -> String {
-        let shortcut = originalShortcut?.display ?? "–"
+        let shortcut = self.shortcut(.pasteOriginal)?.display ?? "–"
         switch notice {
         case .replaced(let count):
             return String(localized: "\(count) secrets replaced – \(shortcut) pastes the original")
@@ -156,7 +166,7 @@ final class SafePasteController {
         SettingsServices.SafePasteAccess(
             control: control, isKeyTapSupported: Self.mayReadKeys,
             isKeyTapRunning: { [tap] in tap.isRunning },
-            originalShortcut: { [weak self] in self?.originalShortcut?.display ?? "–" },
+            shortcut: { [shortcut] in shortcut($0)?.display },
             requestAccessibility: { [weak self] in self?.requestAccessibility() })
     }
 

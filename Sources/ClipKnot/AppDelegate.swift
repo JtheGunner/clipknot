@@ -449,9 +449,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.modules = modules
         self.scriptInterface = scriptInterface
         let safePaste = SafePasteController(
-            control: safePasteControl, readAhead: { watcher.readAhead() })
+            control: safePasteControl, readAhead: { watcher.readAhead() },
+            shortcut: { [hotKeys] action in
+                hotKeys.isRegistered(action) ? hotKeys.configuration.shortcut(for: action) : nil
+            },
+            onSwitched: { [hotKeys] in hotKeys.refreshAvailability() })
         self.safePaste = safePaste
-        hotKeys.availability = { action in action.module.map(modules.isEnabled) ?? true }
+        // Held only while safe paste is on, so that nobody loses a combination to it.
+        hotKeys.availability = { action in
+            ShortcutAction.ofSafePaste.contains(action)
+                ? safePasteControl.isEnabled : action.module.map(modules.isEnabled) ?? true
+        }
         statusItemController?.attach(modules: modules)
         modules.observe { [weak self] in
             Task { @MainActor in self?.modulesChanged() }
@@ -486,6 +494,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeys.bind(.pastePreviousItem) { [weak quickPaste] in quickPaste?.pastePrevious() }
         hotKeys.bind(.pasteWithLastFilter) { [weak quickPaste] in quickPaste?.pasteWithLastFilter()
         }
+        hotKeys.bind(.pasteOriginal) { [weak safePaste] in safePaste?.pasteOriginal() }
+        hotKeys.bind(.pastePlaceholders) { [weak safePaste] in safePaste?.pastePlaceholders() }
         let expansion = ExpansionController(
             control: expansionControl, store: expansions, modules: modules)
         self.expansion = expansion

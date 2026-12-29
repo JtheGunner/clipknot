@@ -185,12 +185,16 @@ public struct SecretDetector: Sendable {
         }
     }
 
-    private func detect(inContiguous text: String, includingEntropyTokens: Bool) -> [SecretMatch] {
-        guard let straightened = StraightenedText(text) else {
+    private func detect(
+        inContiguous text: String, includingEntropyTokens: Bool,
+        levels: Int = StraightenedText.maximumLevels
+    ) -> [SecretMatch] {
+        guard levels > 0, let straightened = StraightenedText(text) else {
             return detect(inStraight: text, includingEntropyTokens: includingEntropyTokens)
         }
         let read: [SecretMatch] = detect(
-            inStraight: straightened.text, includingEntropyTokens: includingEntropyTokens
+            inContiguous: straightened.text, includingEntropyTokens: includingEntropyTokens,
+            levels: levels - 1
         ).compactMap {
             let range = straightened.originalRange(of: $0.range)
             guard !isAllowed(text[range]), !isAllowedWithQuotes(range, in: text) else { return nil }
@@ -206,8 +210,7 @@ public struct SecretDetector: Sendable {
                 }
                 let overlaps =
                     index < read.count && read[index].range.lowerBound < match.range.upperBound
-                let value = StraightenedText.trimmingQuotes(match.range, in: text)
-                return !overlaps && !SnippetAnonymizer.placeholders.contains(String(text[value]))
+                return !overlaps && !StraightenedText.isPlaceholderInQuotes(text[match.range])
             }
         return (read + literal).sorted { $0.range.lowerBound < $1.range.lowerBound }
     }

@@ -287,7 +287,9 @@ the same. Not every message is replaced: a value with parentheses reads as code,
 
 Pairs of typographic quotes on one line (`“…”`, `„…“`, `‘…’`, `‚…‘`, `«…»`, `‹…›`) are read like
 straight ones, and the text keeps its own quotes: `DB_PASSWORD=“Ab3 pass phrase”` becomes
-`DB_PASSWORD=“<VALUE>”`. The limits of straight quotes apply too. Not read as quotes are
+`DB_PASSWORD=“<VALUE>”`. A pair in another pair is read too, up to four levels deep, and a text that
+also has straight quotes is read once more as it stands. The limits of straight quotes apply as
+well. Not read as quotes are
 
 - a pair whose content holds both `"` and `'`, or one of them inside a string in the other, unless
   the pair stands behind `=`, `:` or an option such as `-p` or `--password`,

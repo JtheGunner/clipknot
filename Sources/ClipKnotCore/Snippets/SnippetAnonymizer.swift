@@ -42,18 +42,15 @@ public struct SnippetAnonymizer: Sendable {
     }
 
     private func redacted(_ text: String) -> String {
-        guard let straightened = StraightenedText(text) else {
-            return Self.applying(redactions(in: text, matches: detector.detect(in: text)), to: text)
-        }
-        let read = redactions(
-            in: straightened.text, matches: detector.detectLiterally(in: straightened.text))
-        return Self.applying(read, of: straightened, to: text) {
-            redactions(in: $0, matches: detector.detectLiterally(in: $0))
-        }
+        var text = text
+        text.makeContiguousUTF8()
+        return Self.applying(Self.reading(text, by: redactions), to: text)
     }
 
-    private func redactions(in text: String, matches: [SecretMatch]) -> [Redaction] {
-        let matches = matches.map {
+    /// Finds the redactions of a text that has contiguous bytes. Typographic quotes are characters
+    /// like any other here; `reading` takes care of them.
+    private func redactions(in text: String) -> [Redaction] {
+        let matches = detector.detectLiterally(in: text).map {
             Redaction(
                 range: Self.redactedRange(of: $0, in: text),
                 placeholder: Self.placeholder(for: $0.kind), isKeyValue: $0.kind == .keyValueSecret)
@@ -75,22 +72,42 @@ public struct SnippetAnonymizer: Sendable {
         from text: String, ignoringPlaceholderCase: Bool = false
     ) -> String {
         Self.settled(text) { current in
-            func remainders(in text: String) -> [Redaction] {
+            var current = current
+            current.makeContiguousUTF8()
+            let remainders = Self.reading(current) { text in
                 AssignedValueScanner(
                     text: text, detector: detector, remaindersOnly: true,
                     ignoringPlaceholderCase: ignoringPlaceholderCase
                 ).scan().values.map(Redaction.init)
             }
             guard let straightened = StraightenedText(current) else {
-                return Self.applying(remainders(in: current), to: current)
+                return Self.applying(remainders, to: current)
             }
-            let quoted = redactions(
-                in: straightened.text, matches: detector.detectLiterally(in: straightened.text)
-            ).filter { straightened.touchesQuoted($0.range) }
-            return Self.applying(
-                remainders(in: straightened.text) + quoted, of: straightened, to: current,
-                literal: remainders)
+            let quoted = Self.reading(current, by: redactions).filter {
+                straightened.touchesQuoted($0.range)
+            }
+            return Self.applying(remainders + quoted, to: current)
         }
+    }
+
+    /// What `find` finds in a text, with pairs of typographic quotes read like straight ones,
+    /// level by level. Where that may hide something, the text is read as it stands too.
+    private static func reading(
+        _ text: String, levels: Int = StraightenedText.maximumLevels,
+        by find: (String) -> [Redaction]
+    ) -> [Redaction] {
+        guard levels > 0, let straightened = StraightenedText(text) else { return find(text) }
+        let read = reading(straightened.text, levels: levels - 1, by: find).map { redaction in
+            var mapped = redaction
+            mapped.range = straightened.originalRange(of: redaction.range)
+            mapped.closing = redaction.closing.map {
+                let index = straightened.originalIndex(of: $0.index)
+                return AssignedValueScanner.ClosingQuote(
+                    index: index, quote: text.unicodeScalars[index])
+            }
+            return mapped
+        }
+        return straightened.isAmbiguous ? read + uncovered(find(text), by: read, in: text) : read
     }
 
     private struct Redaction {
@@ -129,29 +146,6 @@ public struct SnippetAnonymizer: Sendable {
         }
     }
 
-    /// Applies what was found in the straightened text to the text it stands for, together with
-    /// what `literal` finds in the text itself, if the straightened quotes may have hidden that.
-    private static func applying(
-        _ redactions: [Redaction], of straightened: StraightenedText, to text: String,
-        literal: (String) -> [Redaction]
-    ) -> String {
-        var text = text
-        text.makeContiguousUTF8()
-        let read = redactions.map { redaction in
-            var mapped = redaction
-            mapped.range = straightened.originalRange(of: redaction.range)
-            mapped.closing = redaction.closing.map {
-                let index = straightened.originalIndex(of: $0.index)
-                return AssignedValueScanner.ClosingQuote(
-                    index: index, quote: text.unicodeScalars[index])
-            }
-            return mapped
-        }
-        guard straightened.isAmbiguous else { return applying(read, to: text) }
-        let hidden = uncovered(literal(text), by: read, in: text)
-        return applying(read + hidden, to: text)
-    }
-
     /// The redactions that hold more than those in `others` do, besides typographic quotes at
     /// their ends.
     private static func uncovered(
@@ -172,7 +166,7 @@ public struct SnippetAnonymizer: Sendable {
             while index < covered.count, covered[index].upperBound <= $0.range.lowerBound {
                 index += 1
             }
-            if placeholders.contains(String(text[value])) { return false }
+            if StraightenedText.isPlaceholderInQuotes(text[$0.range]) { return false }
             return !covered[index...].prefix { $0.lowerBound <= value.lowerBound }
                 .contains { $0.upperBound >= value.upperBound }
         }

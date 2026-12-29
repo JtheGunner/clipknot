@@ -6,7 +6,11 @@
 struct StraightenedText {
     let text: String
 
-    /// Whether straight quotes stand in or around a pair, or a pair is not closed. The quotes of
+    /// How many levels of pairs in pairs are read. `text` keeps the pairs inside a pair, so
+    /// reading it goes on with the next level.
+    static let maximumLevels = 4
+
+    /// Whether the original text has straight quotes too, or a pair is not closed. The quotes of
     /// `text` can then hide what the original text shows, so that has to be read as well.
     let isAmbiguous: Bool
 
@@ -67,7 +71,9 @@ struct StraightenedText {
             }
         }
         straight.append(contentsOf: source[cursor...])
-        isAmbiguous = pairs.contains(where: \.isAmbiguous)
+        isAmbiguous =
+            pairs.contains { $0.closing == nil }
+            || source.contains { $0 == UInt8(ascii: "\"") || $0 == UInt8(ascii: "'") }
         text = String(decoding: straight, as: UTF8.self)
         self.original = original
     }
@@ -89,12 +95,11 @@ struct StraightenedText {
         return original.utf8.index(original.startIndex, offsetBy: originalOffset)
     }
 
-    /// Whether a part of `range` of `text` lies between two straightened quotes, or behind an
-    /// unclosed one.
+    /// Whether a part of `range` of the original text lies between two straightened quotes, or
+    /// behind an unclosed one.
     func touchesQuoted(_ range: Range<String.Index>) -> Bool {
-        let found = originalRange(of: range)
-        let lower = original.utf8.distance(from: original.startIndex, to: found.lowerBound)
-        let upper = original.utf8.distance(from: original.startIndex, to: found.upperBound)
+        let lower = original.utf8.distance(from: original.startIndex, to: range.lowerBound)
+        let upper = original.utf8.distance(from: original.startIndex, to: range.upperBound)
         let before = Self.count(of: contents) { $0.lowerBound < upper }
         return before > 0 && contents[before - 1].upperBound > lower
     }
@@ -106,16 +111,28 @@ struct StraightenedText {
     ) -> Range<String.Index> {
         let scalars = original.unicodeScalars
         var (lower, upper) = (range.lowerBound, range.upperBound)
-        while lower < upper, "“”„‘’‚«»‹›".unicodeScalars.contains(scalars[lower]) {
-            lower = scalars.index(after: lower)
-        }
+        while lower < upper, marks.contains(scalars[lower]) { lower = scalars.index(after: lower) }
         while lower < upper {
             let last = scalars.index(before: upper)
-            guard "“”„‘’‚«»‹›".unicodeScalars.contains(scalars[last]) else { break }
+            guard marks.contains(scalars[last]) else { break }
             upper = last
         }
         return lower..<upper
     }
+
+    /// Whether `value`, read without knowing typographic quotes, is a placeholder in such quotes,
+    /// also with something behind them (`“<VALUE>”;`). There is nothing left to replace.
+    static func isPlaceholderInQuotes(_ value: Substring) -> Bool {
+        let content = value.unicodeScalars.drop(while: marks.contains)
+        guard content.startIndex > value.startIndex, content.first == "<" else { return false }
+        return SnippetAnonymizer.placeholders.contains { placeholder in
+            guard content.starts(with: placeholder.unicodeScalars) else { return false }
+            let behind = content.dropFirst(placeholder.unicodeScalars.count).first
+            return behind.map(marks.contains) ?? true
+        }
+    }
+
+    private static let marks = Set("“”„‘’‚«»‹›".unicodeScalars)
 
     /// How many elements at the front of a sorted list satisfy `condition`.
     private static func count<Element>(
@@ -143,8 +160,6 @@ private struct QuotePairs {
         let quote: UInt8
         /// Whether the content holds that quote itself, which must not end the value.
         var masksQuote = false
-        /// Whether straight quotes stand in or around the pair, or the quote is not closed.
-        let isAmbiguous: Bool
     }
 
     private static let double = UInt8(ascii: "\"")
@@ -176,7 +191,8 @@ private struct QuotePairs {
             } else if byte == Self.double || byte == Self.single {
                 if openQuote == byte {
                     openQuote = nil
-                } else if openQuote == nil, !followsWord(index) {
+                } else if openQuote == nil, byte == Self.double || !followsWord(index) {
+                    // `'` in a word is an apostrophe; `"` opens a string there too (`-p"…"`).
                     openQuote = byte
                 }
             } else if let mark = mark(at: index) {
@@ -217,13 +233,12 @@ private struct QuotePairs {
             if let free = usable.first(where: { !holds.contains($0) }) {
                 pairs.append(
                     Pair(
-                        opening: index..<start, closing: end..<next, contentEnd: end, quote: free,
-                        isAmbiguous: openQuote != nil || !holds.isEmpty))
+                        opening: index..<start, closing: end..<next, contentEnd: end, quote: free))
             } else if isValue(at: index) {
                 pairs.append(
                     Pair(
                         opening: index..<start, closing: end..<next, contentEnd: end,
-                        quote: usable[0], masksQuote: true, isAmbiguous: true))
+                        quote: usable[0], masksQuote: true))
             }
             return next
         }
@@ -236,8 +251,7 @@ private struct QuotePairs {
         let quote = openQuote == Self.double ? Self.single : Self.double
         pairs.append(
             Pair(
-                opening: index..<start, closing: nil, contentEnd: lineEnd, quote: quote,
-                isAmbiguous: true))
+                opening: index..<start, closing: nil, contentEnd: lineEnd, quote: quote))
         openQuote = openQuote ?? quote
         return start
     }

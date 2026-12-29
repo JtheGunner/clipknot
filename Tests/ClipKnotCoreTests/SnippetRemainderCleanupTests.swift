@@ -74,6 +74,7 @@ import Testing
     @Test(arguments: [
         ("DB_PASSWORD=“Fake0passphrase”Rest9 ./run.sh", "DB_PASSWORD=“<VALUE>” ./run.sh"),
         ("mysql -p“Fake0 pass phrase” db", "mysql -p“<VALUE>” db"),
+        ("bash -c “X_TOKEN=‘Fake0 pass phrase’; ls”", "bash -c “X_TOKEN=‘<VALUE>’; ls”"),
         ("x=“abc\nDB_PASSWORD=Fake0passphrase", "x=“abc\nDB_PASSWORD=Fake0passphrase"),
         ("x=“a „b“ „c“\nDB_PASSWORD=Fake0passphrase", "x=“a „b“ „c“\nDB_PASSWORD=Fake0passphrase"),
     ])

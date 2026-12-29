@@ -43,11 +43,35 @@ import Testing
         // An earlier quote without a partner on the line.
         ("say “hi; DB_PASSWORD=“Fake0 pass phrase\nls", "say “hi; DB_PASSWORD=“<VALUE>\nls"),
         ("x=“abc password=„Fake0 pass phrase“ y", "x=“abc password=„<VALUE>“ y"),
+        // A pair in another one, as macOS writes `bash -c "export X='…'"`.
+        (
+            "bash -c “export DB_PASSWORD=‘Fake0 pass phrase’; ls”",
+            "bash -c “export DB_PASSWORD=‘<VALUE>’; ls”"
+        ),
+        (
+            "bash -c „export DB_PASSWORD=‚Fake0 pass phrase‘; ls“",
+            "bash -c „export DB_PASSWORD=‚<VALUE>‘; ls“"
+        ),
+        (
+            "bash -c «export DB_PASSWORD=‹Fake0 pass phrase›; ls»",
+            "bash -c «export DB_PASSWORD=‹<VALUE>›; ls»"
+        ),
         // What is glued to the closing quote goes too.
         ("DB_PASSWORD=“Fake0passphrase”Rest9 ./run.sh", "DB_PASSWORD=“<VALUE>” ./run.sh"),
     ])
     func theWholeValueIsReplaced(text: String, expected: String) {
         #expect(SnippetAnonymizer().anonymize(text) == expected)
+        #expect(!found(in: text).isEmpty)
+    }
+
+    /// Pairs in pairs are read level by level, but not without end.
+    @Test func deepNestingIsReadInBoundedTime() {
+        let depth = 2_000
+        let text =
+            String(repeating: "x=“‘", count: depth) + "a" + String(repeating: "’”", count: depth)
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        _ = SnippetAnonymizer().anonymize(text)
+        #expect(Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e9 < 10)
     }
 
     @Test(arguments: [
@@ -90,12 +114,15 @@ import Testing
         "echo 'x=“abc password=„Fake0 pass phrase“ y'",
         "echo 'x=“abc' DB_PASSWORD=\"Fake0 pass phrase\" „y“",
         "echo \"x=“it's\" DB_PASSWORD='Fake0 pass phrase'",
+        "mysql -p\"Fake0 “a b” “pass d” phrase\" db",
+        "sshpass -p\"Fake0 “a b” “pass d” phrase\" ssh host",
     ])
     func straightQuotesNextToTypographicOnesAreStillRead(text: String) {
         #expect(!found(in: text).isEmpty)
         let result = SnippetAnonymizer().anonymize(text)
         for part in ["Fake0", "pass", "phrase"] {
-            #expect(!result.replacing("password", with: "").contains(part), "\(result)")
+            let rest = result.replacing("password", with: "").replacing("sshpass", with: "")
+            #expect(!rest.contains(part), "\(result)")
         }
         #expect(SnippetAnonymizer().anonymize(result) == result)
     }

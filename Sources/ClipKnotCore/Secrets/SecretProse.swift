@@ -49,7 +49,7 @@ struct SecretProse {
             guard offset == noun.word.count else { continue }
             // Two letters could end any word, and `pass` ends `bypass`.
             if noun.word.count == 2 || noun.word.last == UInt8(ascii: "s") && noun.word.count == 4,
-                range.count > 2, isLetter(bytes[start - 1])
+                start > range.lowerBound, isLetter(bytes[start - 1])
             {
                 return nil
             }

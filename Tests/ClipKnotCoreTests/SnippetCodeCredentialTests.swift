@@ -85,7 +85,108 @@ import Testing
         Form(.ruby, "items.each do |item|\n  password ||= '§'\nend"),
     ]
 
-    @Test(arguments: arrow + calls + typed + plain)
+    /// Something stands between the name and the value: accessors, a longer type or an accessor body.
+    static let declarations: [Form] = [
+        property("{ get; set; } = \"§\";"),
+        property("{ get; init; } = \"§\";"),
+        property("{ get; } = \"§\";"),
+        property("{ get; private set; } = @\"§\";"),
+        property("\n    {\n        get;\n        set;\n    } = \"§\";"),
+        property("{ get; set; } = Settings.Current ?? \"§\";"),
+        property("{ get => \"§\"; }"),
+        property("{ get { return \"§\"; } }"),
+        property("=> \"§\";"),
+        Form(.swift, "import SwiftUI\n\nstruct Card: View {\n  var password: String { \"§\" }\n}"),
+        Form(
+            .swift,
+            "import SwiftUI\n\nstruct Card: View {\n  var token: String {\n    return \"§\"\n  }\n}"
+        ),
+        kotlin("val password: String by lazy { \"§\" }"),
+        kotlin("val password: String\n    get() = \"§\""),
+        kotlin("val tokens: Map<String, String> = \"§\""),
+        Form(.typescript, "interface A {\n  name: string;\n}\nlet password!: string = '§';"),
+        Form(
+            .typescript,
+            "interface A {\n  name: string;\n}\nlet password: string | undefined = '§';"),
+        python("password: Annotated[str, Field(min_length=8)] = \"§\""),
+        python("password: Annotated[str, Field(alias=\"pw\")] = \"§\""),
+        python("password: Optional[Union[str, List[str]]] = \"§\""),
+        Form(.c, "#include <stdio.h>\nchar password[MAXIMUM_PASSWORD_LENGTH] = \"§\";"),
+    ]
+
+    static let fallbacks: [Form] = [
+        javascript("const password = process.env.DB_PASSWORD || '§';"),
+        javascript("const password = process.env.DB_PASSWORD ?? '§';"),
+        javascript("const password =\n  process.env.DB_PASSWORD ||\n  '§';"),
+        javascript("const password = process.env.DB_PW2 || '§';"),
+        javascript("const password = settings.read('db', true)\n  || '§';"),
+        javascript("const password = isLocal ? '§' : settings.value;"),
+        javascript("const password = isLocal ? '' : '§';"),
+        javascript("connect({ user: 'a', password: options.db ?? '§' });"),
+        Form(.php, "<?php\n$password = getenv('DB_PASSWORD') ?: '§';"),
+        Form(.php, "<?php\nreturn ['password' => $_ENV['DB_PASSWORD'] ?? '§'];"),
+        Form(.php, "<?php\nreturn ['password' => $settings['db'] ?? '§'];"),
+        Form(.php, "<?php\n$password = isset($_ENV['DB']) ? $_ENV['DB'] : '§';"),
+        Form(.php, "<?php\nconnect($password ?? '§');"),
+        python("password = os.environ.get(\"DB_PASSWORD\") or \"§\""),
+        python("password = os.environ.get(\"DB_PASSWORD\", \"§\")"),
+        python("connect(os.environ.get(\"DB_PASSWORD\", \"§\"))"),
+        python("password = os.getenv(\"DB_PASSWORD\", \"§\")"),
+        python("password = env(\"DB_PASSWORD\", default=\"§\")"),
+        python("password = os.environ.get(\"DB\", None) or \"§\""),
+        python("password = given if given else \"§\""),
+        ruby("password = ENV['DB_PASSWORD'] || '§'"),
+        ruby("connect(ENV.fetch('DB_PASSWORD', '§'))"),
+        ruby("connect(ENV.fetch('DB_PASSWORD') { '§' })"),
+        kotlin("val password = System.getenv(\"DB_PASSWORD\") ?: \"§\""),
+        kotlin("val password: String = settings.read(\"db\") ?: \"§\""),
+        Form(
+            .swift,
+            "import SwiftUI\n\nstruct Card: View {\n"
+                + "  let password = environment[\"DB_PASSWORD\"] ?? \"§\"\n}"),
+        Form(
+            .java,
+            "import java.util.List;\n\nclass A {\n"
+                + "  String value = System.getenv().getOrDefault(\"DB_PASSWORD\", \"§\");\n}"),
+        Form(
+            .csharp,
+            "using System;\n\nnamespace Demo.App;\n\n"
+                + "var value = Environment.GetEnvironmentVariable(\"DB_PASSWORD\") ?? \"§\";"),
+        Form(
+            .rust,
+            "fn main() {\n    let mut x = 5;\n"
+                + "    let y = env::var(\"DB_PASSWORD\").unwrap_or_else(|_| \"§\".to_string());\n}"),
+    ]
+
+    private static func property(_ rest: String) -> Form {
+        Form(
+            .csharp,
+            "using System;\n\nnamespace Demo.App;\n\npublic class Options\n{\n"
+                + "    public string Password \(rest)\n}")
+    }
+
+    private static func javascript(_ line: String) -> Form {
+        Form(.javascript, "import fs from 'fs';\n" + line)
+    }
+
+    private static func python(_ line: String) -> Form {
+        Form(.python, "from flask import Flask\n" + line)
+    }
+
+    private static func ruby(_ line: String) -> Form {
+        Form(.ruby, "items.each do |item|\n  \(line)\nend")
+    }
+
+    private static func kotlin(_ line: String) -> Form {
+        Form(.kotlin, "data class User(val name: String)\n\n" + line)
+    }
+
+    static let forms: [Form] = {
+        let groups: [[Form]] = [arrow, calls, typed, plain, declarations, fallbacks]
+        return groups.flatMap { $0 }
+    }()
+
+    @Test(arguments: forms)
     func aLiteralValueOfACredentialIsNotCaptured(form: Form) {
         // The same code without a value is captured, so it is the value that decides.
         #expect(SnippetCaptureLanguage.evaluate(form.holding("")) == form.language)
@@ -129,11 +230,38 @@ import Testing
         "'url' => 'https://example.com/?token=' . $token",
         "'text' => 'Token: ' . $token",
         "'defined' => defined('DB_PASSWORD')",
+        "'password' => $password ?? null", "'password' => $password ?? ''",
+        "'password' => getenv('DB_PASSWORD') ?: ''", "'password' => $_ENV['DB_PASSWORD'] ?? ''",
+        "'password' => $isNew ? 'required|min:8' : 'nullable|min:8'",
+        "'password' => $input, 'title' => $title ?? 'Unknown'",
+        "'class' => $token == $current ? 'active' : 'inactive'",
+        "'type' => $showPassword ? 'text' : 'password'",
+        "'text' => 'Token: ' . ($isValid ? 'valid' : 'invalid')",
     ])
     func harmlessPHPIsCaptured(entry: String) {
         #expect(
             SnippetCaptureLanguage.evaluate("<?php\nreturn [\n    \(entry),\n    'a' => 'b',\n];")
                 == .php)
+    }
+
+    @Test(arguments: [
+        "return ['password' => 12345678];", "$password = 123456;", "$config['db_passwd'] = 1234;",
+        "define('DB_PASSWORD', 12345678);", "$pwd = $given ?? 123456;",
+        "$password = getenv('DB') ?: 123456;", "return ['sshPassphrase' => (12345678)];",
+        "return ['Passwort' => 123456, 'KENNWORT' => ''];",
+    ])
+    func aNumberAsPasswordIsNotCaptured(line: String) {
+        #expect(SnippetCaptureLanguage.evaluate("<?php\n\(line)") == nil)
+    }
+
+    @Test(arguments: [
+        "$password = 123;", "$password = 0;", "$password = 1234.5;", "$password = $1234;",
+        "const TOKEN_LENGTH = 2048;", "$token_count = 12345;", "$password_min_length = 1000;",
+        "$passwordExpiry = 86400;", "return ['token' => 123456];", "$pass = 123456;",
+        "define('PASSWORD_TIMEOUT', 10800);", "$passwordExpiry = $given ?? 86400;",
+    ])
+    func otherNumbersAreCaptured(line: String) {
+        #expect(SnippetCaptureLanguage.evaluate("<?php\n\(line)") == .php)
     }
 
     /// Only whole rules and types are harmless, not a value that merely starts like one.
@@ -161,6 +289,27 @@ import Testing
         LanguageExample(.c, "#include <stdio.h>\n#define TOKEN_LENGTH 20\nputs(\"a\");"),
         LanguageExample(
             .typescript, "interface User {\n  password: string;\n  name: string;\n}"),
+        LanguageExample(
+            .csharp,
+            "using System;\n\nnamespace Demo.App;\n\npublic class Options\n{\n"
+                + "    public string Password { get; set; }\n"
+                + "    public string Token { get; set; } = string.Empty;\n"
+                + "    public string Name { get; set; } = \"Demo\";\n}"),
+        LanguageExample(
+            .swift,
+            "import SwiftUI\n\nstruct Card: View {\n  var token: String?\n"
+                + "  var title: String = name ?? \"Unknown\"\n}"),
+        LanguageExample(
+            .swift,
+            "import SwiftUI\n\nstruct Card: View {\n"
+                + "  var password: String { fields[\"text\"] }\n}"),
+        LanguageExample(
+            .python,
+            "from flask import Flask\nif not token:\n    name = given or \"unknown\""),
+        LanguageExample(
+            .kotlin,
+            "data class User(val name: String)\n\nfun login(password: String?, title: String) {\n"
+                + "    show(title ?: \"Unknown\")\n}"),
     ])
     func harmlessCodeInOtherLanguagesIsCaptured(example: LanguageExample) {
         #expect(SnippetCaptureLanguage.evaluate(example.text) == example.language)
@@ -183,14 +332,32 @@ import Testing
         #expect(SnippetCaptureLanguage.evaluate(text) == SnippetFilter.evaluate(text))
     }
 
-    /// Text full of near misses: names without a value, open quotes, blanks and harmless values.
-    @Test(arguments: [
+    /// Near misses: names without a value, open quotes and brackets, blanks and harmless values.
+    static let nearMisses: [String] = [
         "'password' => ", "'password' => 'hashed', ", "password: String ", "password = \"",
         "define('DB_PASSWORD', ", "$config['password'", "\"Password: \" ", "api_key_",
-        "password" + String(repeating: " ", count: 80),
-        "'token' => '" + String(repeating: "\\", count: 80),
         "#define ", "pass", "-", "(",
-    ])
+        "Password { get; set; } = ", "Password { get; ", "password {", "password: String { return ",
+        "password: Annotated[str, ", "password: a[b[c[", "password: Map<String, ", "password: a, ",
+        "$password ?? ", "$password ?? '' ", "password = x || ", "password = x ?? '' ",
+        "password = f(a(b(", "password = (x ? '' : ", "password: x ? ", "password = x\n || ",
+        "getenv('DB_PASSWORD') ?: ", "os.environ.get('DB_PASSWORD', ", "password)))",
+        "password = [",
+        "password = 1234_ ",
+    ]
+
+    /// Long runs of one character around a name.
+    static let longRuns: [String] = {
+        let blanks = String(repeating: " ", count: 80)
+        let backslashes = String(repeating: "\\", count: 80)
+        let digits = String(repeating: "1", count: 80)
+        return [
+            "password\(blanks)", "'token' => '\(backslashes)", "password = \(digits)x ",
+            "password = x\(blanks)?", "password: a\(blanks)",
+        ]
+    }()
+
+    @Test(arguments: nearMisses + longRuns)
     func theCheckIsLinear(unit: String) {
         func text(_ bytes: Int) -> String {
             String(repeating: unit, count: bytes / unit.utf8.count)

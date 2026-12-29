@@ -7,50 +7,6 @@ import Foundation
 /// It only decides whether code is captured without asking. When in doubt it reports a value,
 /// because leaving code out costs less than storing a password.
 enum CodeCredentialCheck {
-    /// The names of the secret detection and those that only count here, because they are too
-    /// common outside code. `pass` and `pw` have to be words of their own: `DB_PASS`, `dbPass`.
-    private static let name: String = {
-        let additionalWords =
-            "|pwd|passphrase|dbpass|(?:private|access|auth|encryption|signing)[_-]?key"
-            + "|(?-i:(?:(?<![A-Za-z])p(?:ass|w)|P(?:ass|w)|(?<![A-Z])P(?:ASS|W)(?![A-Z]))(?![a-z]))"
-        let pattern = SecretDetector.credentialNamePattern(
-            holding: SecretDetector.credentialKeyWords + additionalWords)
-        return "(" + pattern + ")"
-    }()
-
-    /// A string literal: its prefix (`f"`, `@"`, `r#"`), its quote and its value. The value is
-    /// only looked at, so that the search goes on right behind the quote: that quote may close a
-    /// string, as in `input("Password: ")`.
-    private static let literal =
-        #"(?:(?:String::from|new\s{1,4}String)\s{0,4})?(?:\(\s{0,64}+)?[A-Za-z$@]{0,3}#{0,3}"#
-        + #"("""|'''|["'`])(?=((?:\\[\s\S]|(?!\2)[^\\]){0,512}+))"#
-
-    /// The rest of the key (`'password']`, `password[]`), then an assignment, `=>`, a type with
-    /// `=` (`: String =`, Go's ` string =`) or the brace of C++.
-    private static let assignment =
-        #"["']?(?:\s{0,4}\])?(?:\[[^\[\]\r\n]{0,16}\])?(?:\s{0,64}+(?:=>|(?:\|\||\?\?|[.+?])?"#
-        + SecretDetector.assignmentOperatorPattern
-        + #"|[?!]?:[ \t]{0,8}[A-Za-z_&*][A-Za-z0-9_.<>\[\]|?!&:*' \t]{0,64}?=(?![=>])"#
-        + #"|(?<=\s)string[ \t]{0,8}=)\s{0,64}+|\{)"#
-
-    /// Calls that define a constant or variable, or name a fallback for one. Other calls with a
-    /// name and a text (`input('password', 'x')`) say nothing about a value.
-    private static let definingCall =
-        #"(?<![A-Za-z0-9_])(?:define|const_set|setenv|setProperty|env|getenv)\s{0,4}\("#
-        + #"\s{0,64}+["':]"#
-
-    /// Each captures the name, the quote and the value.
-    private static let forms: [NSRegularExpression] = {
-        let call: String = definingCall + name + #"["']?\s{0,8},\s{0,64}+"#
-        // `#define DB_PASSWORD "…"` and the parameter of a PowerShell command: `-Password '…'`.
-        let start = #"(?:#[ \t]{0,8}define[ \t]{1,8}|(?<!\S)(?=-))"#
-        let directive: String = start + name + #"[ \t]{1,64}+"#
-        return [name + assignment, call, directive].map {
-            // The patterns are constants covered by tests, so a failure is a programmer error.
-            try! NSRegularExpression(pattern: "(?i)" + $0 + literal)
-        }
-    }()
-
     private static let scheme = try! NSRegularExpression(
         pattern: #"^(?i:bearer|basic|token)(?:\s+|$)"#)
 
@@ -69,23 +25,67 @@ enum CodeCredentialCheck {
         pattern: #"^([a-z_]+)(?::(?:[0-9]+|[a-z_.]+)(?:,(?:[0-9]+|[a-z_.]+)){0,16})?$"#)
     /// The modes of the option `credentials` of `fetch`.
     private static let fetchModes: Set<String> = ["include", "omit", "same-origin"]
+    /// A number is only a password when the name ends in one of these: `PASSWORD_LENGTH = 2048`
+    /// is none.
+    private static let passwordWords = [
+        "password", "passwd", "pwd", "passphrase", "passwort", "kennwort",
+    ]
 
     static func holdsLiteralValue(_ text: String) -> Bool {
         let whole = NSRange(text.startIndex..., in: text)
-        return forms.contains { form in
-            var isFound = false
-            form.enumerateMatches(in: text, range: whole) { match, _, stop in
-                guard let match, let name = Range(match.range(at: 1), in: text),
-                    let quote = Range(match.range(at: 2), in: text),
-                    let value = Range(match.range(at: 3), in: text),
-                    let literal = literalValue(text[value], quote: quote, name: name, in: text),
-                    !isHarmless(literal, name: text[name])
-                else { return }
-                isFound = true
-                stop.pointee = true
+        return CodeCredentialPatterns.forms.contains { form in
+            hasMatch(of: form, in: text, range: whole) { match in
+                guard let name = Range(match.range(at: 1), in: text) else { return false }
+                return holdsValue(match, name: name, in: text)
             }
-            return isFound
+        } || holdsAlternativeValue(text, range: whole)
+    }
+
+    /// `password = settings.read('db') ?? '…'`: the value stands behind an operator.
+    private static func holdsAlternativeValue(_ text: String, range: NSRange) -> Bool {
+        hasMatch(of: CodeCredentialPatterns.assignedExpression, in: text, range: range) { match in
+            guard let name = Range(match.range(at: 1), in: text),
+                let expression = Range(match.range(at: 2), in: text)
+            else { return false }
+            return hasMatch(
+                of: CodeCredentialPatterns.alternative, in: text, range: match.range(at: 2)
+            ) { alternative in
+                // `'Token: ' . ($isValid ? 'yes' : 'no')` has the name in a string of its own.
+                SecretDetector.openQuote(at: expression.lowerBound, in: text) == nil
+                    && holdsValue(alternative, name: name, in: text)
+            }
         }
+    }
+
+    private static func hasMatch(
+        of regex: NSRegularExpression, in text: String, range: NSRange,
+        where isValue: (NSTextCheckingResult) -> Bool
+    ) -> Bool {
+        var isFound = false
+        // With transparent bounds a value is read to its end, also beyond the range.
+        regex.enumerateMatches(in: text, options: .withTransparentBounds, range: range) {
+            match, _, stop in
+            guard let match, isValue(match) else { return }
+            isFound = true
+            stop.pointee = true
+        }
+        return isFound
+    }
+
+    /// Group 2 is the quote and group 3 the value of a string; without them it is a number.
+    private static func holdsValue(
+        _ match: NSTextCheckingResult, name: Range<String.Index>, in text: String
+    ) -> Bool {
+        guard let quote = Range(match.range(at: 2), in: text),
+            let value = Range(match.range(at: 3), in: text)
+        else {
+            let name = text[name].lowercased()
+            return passwordWords.contains { name.hasSuffix($0) }
+        }
+        guard let literal = literalValue(text[value], quote: quote, name: name, in: text) else {
+            return false
+        }
+        return !isHarmless(literal, name: text[name])
     }
 
     /// The value as far as it lies in the string it starts in: `"password = '" + pw + "'"` holds

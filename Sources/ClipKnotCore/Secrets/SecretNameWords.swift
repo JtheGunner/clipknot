@@ -43,7 +43,7 @@ struct NameWords {
             + "masterkey sharedkey sessiontoken personaltoken deploytoken bottoken appkey pass pw "
             + "passwrd passwd pswd psswd pword passw psw userpwd dbpwd dbpass "
             + "cred creds skey serverkey secretaccesskey projectkey writekey licencekey apptoken "
-            + "psk wpapsk sudopass sshpass bindpw rootpw senha contrasena clave motdepasse "
+            + "psk wpapsk sudopass sshpass bindpw rootpw senha contrasena clave motdepasse otp totp "
             + "mdp wachtwoord haslo parola lozinka "
             + "apipassword rootpassword adminpassword")
     /// These only count next to one of the words that follow.

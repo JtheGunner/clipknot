@@ -122,7 +122,7 @@ struct SecretDetectorTableTests {
     }
 
     @Test func aKeyOfFewLettersIsNoOutline() {
-        let key = "897z956a2z7zzzzz" + "5783z458zz3z7556"
+        let key = "461z902a7z3zzzzz" + "8125z670zz9z4381"
         #expect(detector.detect(in: "@secret = \"\(key)\"").count == 1)
     }
 

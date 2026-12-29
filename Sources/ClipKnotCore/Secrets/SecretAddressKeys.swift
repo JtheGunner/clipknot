@@ -377,14 +377,6 @@ struct SecretAddressKeys {
         return nil
     }
 
-    private static func isHexID(_ part: Slice<Bytes>) -> Bool {
-        guard part.count >= 8, part.count.isMultiple(of: 2),
-            part.allSatisfy(ASCIISet.hex.contains)
-        else { return false }
-        let digits = part.filter(ASCIISet.decimal.contains).count
-        return digits > 0 && digits < part.count
-    }
-
     /// A token in the place of the user: `https://<token>@host`, `https://<token>:x-oauth-basic@`.
     private func user(_ range: Range<Int>) -> Range<Int>? {
         let colon = bytes[range].firstIndex(of: UInt8(ascii: ":"))

@@ -223,20 +223,13 @@ extension SecretSurroundings {
     private static let constraints = ["FK_", "PK_", "UQ_", "IX_", "DF_", "CK_", "IDX_", "UNIQ_"]
         .map { Array($0.utf8) }
 
-    /// How images, fonts, documents and archives start in Base64.
-    private static let files = [
-        "iVBORw0KGgo", "/9j/4", "R0lGODlh", "R0lGODdh", "UklGR", "PHN2Zy", "PD94bWwg", "JVBERi0",
-        "d09GR", "d09GMg", "AAEAAAA", "T1RUTw", "UEsDBB", "AAABAAEA", "AGFzbQ",
-    ]
-    .map { Array($0.utf8) }
-
     /// The names of the parts of a PNG with the start of the packed data, at each of the three
     /// places they can have within Base64.
     private static let parts = ["lEQVR4", "JREFUe", "SURBVH", "ElFTkSu", "SUkVORK"]
         .map { Array($0.utf8) }
 
     private func isFile(_ run: Value) -> Bool {
-        Self.files.contains(where: run.starts)
+        SecretContext.files.contains(where: run.starts)
             || run.count <= 512
                 && run.indices.contains { index in
                     "lJSE".utf8.contains(run[index])

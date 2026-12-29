@@ -34,14 +34,20 @@ struct SecretContext {
         }
     }
 
-    /// Images, fonts, archives, documents, certificates and public keys in Base64. A private key
-    /// starts with `MII` as well, but goes on with the number of its version.
-    private static let fileStarts: [[UInt8]] = [
-        "iVBORw0KGgo", "R0lGOD", "/9j/", "PHN2Zy", "PD94bWwg", "UklGR", "AAABAA", "d09GR", "JVBERi",
-        "H4sI", "UEsDB", "T2dnUw", "AAAAB3NzaC1", "AAAAC3NzaC1", "AAAAE2VjZHNh", "LS0tLS1CRUdJTiBD",
-        "LS0tLS1CRUdJTiBQVUJ", "MIIBIjAN", "MIICIjAN", "MIGfMA0G", "MFkwEwYH", "MCowBQYDK2Vw",
-        "AGFzbQ", "eyJ2ZXJzaW9uIjoz",
+    /// How images, fonts, documents, archives and programs start in Base64.
+    static let files: [[UInt8]] = [
+        "iVBORw0KGgo", "R0lGOD", "/9j/", "PHN2Zy", "PD94bWwg", "UklGR", "AAABAA", "d09GR", "d09GMg",
+        "JVBERi", "H4sI", "UEsDB", "T2dnUw", "AGFzbQ", "AAEAAAA", "T1RUTw",
     ].map { Array($0.utf8) }
+
+    /// The same with certificates and public keys. A private key starts with `MII` as well, but
+    /// goes on with the number of its version.
+    private static let fileStarts: [[UInt8]] =
+        files
+        + [
+            "AAAAB3NzaC1", "AAAAC3NzaC1", "AAAAE2VjZHNh", "LS0tLS1CRUdJTiBD", "LS0tLS1CRUdJTiBQVUJ",
+            "MIIBIjAN", "MIICIjAN", "MIGfMA0G", "MFkwEwYH", "MCowBQYDK2Vw", "eyJ2ZXJzaW9uIjoz",
+        ].map { Array($0.utf8) }
 
     private func startsLikeFile(_ run: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
         Self.fileStarts.contains { run.starts(with: $0) }

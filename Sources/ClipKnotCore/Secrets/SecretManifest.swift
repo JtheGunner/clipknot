@@ -41,7 +41,7 @@ struct SecretManifest {
                 name.elementsEqual("data".utf8) || name.elementsEqual("stringData".utf8)
                 ? text - line : nil
         }
-        return (values, max(limit, index + 1))
+        return (values, max(line, index + 1))
     }
 
     private func isDivider(at index: Int) -> Bool {

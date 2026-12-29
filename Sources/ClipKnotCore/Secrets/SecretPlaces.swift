@@ -187,6 +187,7 @@ struct SecretPlaces {
     func standard(behind end: Int) -> Range<Int>? {
         var index = end
         let limit = min(bytes.count, end + 160)
+        var isFound = false
         while index + 8 < limit, bytes[index] != 0x0A {
             guard bytes[index] | 0x20 == UInt8(ascii: "d"),
                 bytes[(index + 1)...].starts(with: Self.standard)
@@ -196,9 +197,10 @@ struct SecretPlaces {
             }
             index += 7
             if index < limit, bytes[index] == UInt8(ascii: "s") { index += 1 }
+            isFound = true
             break
         }
-        guard index < limit, " :".utf8.contains(bytes[index]) else { return nil }
+        guard isFound, index < limit, " :".utf8.contains(bytes[index]) else { return nil }
         var isLinked = false
         while index < limit {
             while index < limit, " :*(".utf8.contains(bytes[index]) {

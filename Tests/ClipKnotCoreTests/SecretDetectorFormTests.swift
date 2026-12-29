@@ -47,9 +47,15 @@ private struct LargeInput: Sendable, CustomTestStringConvertible {
     var testDescription: String { "\(head)\(unit.debugDescription) × \(count)\(tail)" }
 }
 
+/// A row of a table without separators, in which most cells lie behind the last column.
+private let wideRow =
+    String(repeating: " ", count: 1_100) + String(repeating: "a  ", count: 990) + "\n"
+
 /// Texts built to make a costly rule show, most by repeating a piece that opens a match and never
 /// closes it.
 private let largeInputs: [LargeInput] = [
+    LargeInput("éPIN", count: 60_000),
+    LargeInput(wideRow, count: 40, after: String(repeating: "password  ", count: 99) + "\n"),
     LargeInput("curl ", count: 40_000),
     LargeInput("curl -s url ", count: 15_000),
     LargeInput("-H x ", count: 40_000, after: "curl "),
@@ -1221,6 +1227,18 @@ private let positiveForms: [Form] = [
     @Test(arguments: largeInputs)
     fileprivate func timeGrowsLinearlyWithTheInput(input: LargeInput) {
         PerformanceBudget.expectLinearGrowth(from: input.text(times: 1), to: input.text(times: 2)) {
+            _ = detector.detect(in: $0)
+        }
+    }
+
+    /// The margin in front of the words grows as well.
+    @Test(arguments: [" ", ",", "\""])
+    func timeGrowsLinearlyWithTheMargin(margin: String) {
+        func text(_ count: Int) -> String {
+            String(repeating: margin, count: count * 18)
+                + String(repeating: String(repeating: "a", count: 17) + " ", count: count)
+        }
+        PerformanceBudget.expectLinearGrowth(from: text(12_000), to: text(24_000)) {
             _ = detector.detect(in: $0)
         }
     }

@@ -262,9 +262,14 @@ struct SecretValueReader {
             && SecretPosition(bytes: bytes).encodedText(range) == nil
     }
 
+    /// More blanks than that around a value are no longer looked at.
+    private static let widestMargin = 1_024
+
     /// Whether the text consists of this value, perhaps in quotes.
     private func isAlone(_ range: Range<Int>) -> Bool {
-        bytes[..<range.lowerBound].allSatisfy(Self.isBlankOrQuote)
+        range.lowerBound <= Self.widestMargin
+            && bytes.count - range.upperBound <= Self.widestMargin
+            && bytes[..<range.lowerBound].allSatisfy(Self.isBlankOrQuote)
             && bytes[range.upperBound...].allSatisfy(Self.isBlankOrQuote)
     }
 

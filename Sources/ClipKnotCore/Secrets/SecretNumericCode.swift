@@ -46,7 +46,9 @@ struct SecretNumericCode {
                 return number
             } else {
                 var end = index
-                while end < bytes.count, bytes[end] >= 0x80 || ASCIISet.word.contains(bytes[end]) {
+                // No word that links the two is longer, and the text may be one endless word.
+                let longest = min(bytes.count, index + 48)
+                while end < longest, bytes[end] >= 0x80 || ASCIISet.word.contains(bytes[end]) {
                     end += 1
                 }
                 guard end > index else { return nil }

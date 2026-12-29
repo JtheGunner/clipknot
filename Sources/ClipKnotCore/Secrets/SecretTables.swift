@@ -42,7 +42,8 @@ struct SecretTable {
         for (index, cell) in header.enumerated() {
             guard cell.count <= 48 else { return nil }
             if let cue = Self.cue(of: cell, in: bytes) {
-                columns.append(Column(index: index, place: place(of: cell, in: line), cue: cue))
+                let place = places(of: [cell], in: line)[0]
+                columns.append(Column(index: index, place: place, cue: cue))
             }
         }
         guard !columns.isEmpty else { return nil }
@@ -79,11 +80,12 @@ struct SecretTable {
             let cells = cells(of: row, separator: separator)
             // Without a separator only the place tells the columns apart.
             guard separator == nil ? cells.count > 1 : cells.count == header.count else { return }
+            let places = separator == nil ? places(of: cells, in: row) : []
             for column in columns {
                 let cell =
                     separator != nil
                     ? cells[column.index]
-                    : cells.first { place(of: $0, in: row).overlaps(column.place) }
+                    : places.firstIndex { $0.overlaps(column.place) }.map { cells[$0] }
                 if let cell, let value = value(in: cell, cue: column.cue) { values.append(value) }
             }
             end = row.upperBound
@@ -160,12 +162,20 @@ struct SecretTable {
         return start..<end
     }
 
-    /// The place of a cell in its line, counted in characters.
-    private func place(of cell: Range<Int>, in line: Range<Int>) -> Range<Int> {
-        func characters(_ range: Range<Int>) -> Int {
-            bytes[range].reduce(0) { $1 & 0xC0 == 0x80 ? $0 : $0 + 1 }
+    /// The places of the cells in their line, counted in characters. The cells are in order.
+    private func places(of cells: [Range<Int>], in line: Range<Int>) -> [Range<Int>] {
+        var index = line.lowerBound
+        var characters = 0
+        func count(to end: Int) -> Int {
+            while index < end {
+                if bytes[index] & 0xC0 != 0x80 { characters += 1 }
+                index += 1
+            }
+            return characters
         }
-        let start = characters(line.lowerBound..<cell.lowerBound)
-        return start..<start + characters(cell)
+        return cells.map { cell in
+            let start = count(to: cell.lowerBound)
+            return start..<count(to: cell.upperBound)
+        }
     }
 }

@@ -148,7 +148,7 @@ private let placedPasswords = [
     Sample("smtp.login('me@example.com', '", "Blau+" + "Meer77", "')"),
     Sample("redis-cli -h cache -a ", "Blau+" + "Meer77", " ping"),
     Sample("username bob password 7 ", "0822455D" + "0A16"),
-    Sample("BUNDLE_GEMS__EXAMPLE__COM=", "27ec5ba1:" + "68d13f79"),
+    Sample("BUNDLE_GEMS__EXAMPLE__COM=", "5c0e91ab:" + "7f24d6b3"),
 ]
 
 private let privateKeys: [Sample] = {
@@ -235,7 +235,7 @@ private let distantNames = [
     Sample("默认密码为 ", "k9" + "Tr3vBq2x"),
     Sample("password: <code>", "k9" + "Tr3vBq2xWe", "</code>"),
     Sample("Pre-shared key: ", "k9" + "Tr3vBq2xWe"),
-    Sample("role id: " + Key.uuid + "\nsecret-id: ", "1696536f-1976-73b1-b241-" + "0b4213908d39"),
+    Sample("role id: " + Key.uuid + "\nsecret-id: ", "b7e40c52-83da-4f16-9c2e-" + "51d09af7863b"),
     Sample("CheckPassphrase(hash, []byte(\"", marked, "\"))"),
     Sample("username=johndoe&password=", "A3d" + "dj3w"),
     Sample("const password = '", "MyGarden" + "GrowsEverGreen", "';"),
@@ -354,6 +354,20 @@ private let harmlessNeighbours = [
         }
         for front in ["heroku --api-key ", "heroku -k ", "postmark: "] {
             #expect(SecretDetector().detect(in: front + id).count == 1)
+        }
+    }
+
+    @Test func everyKubernetesSecretOfAFileIsRead() {
+        let values = [Key.base64("admin:" + "hunter2x"), Key.base64("root:" + "hunter3y")]
+        let text = values.map { "kind: Secret\ndata:\n  extra: \($0)\n" }.joined(separator: "---\n")
+        let found = SecretDetector().detect(in: text).map { String(text[$0.range]) }
+        #expect(found == values)
+    }
+
+    @Test func onlyASentenceAboutTheDefaultGivesIt() {
+        let gap = String(repeating: "of the user is kept in a safe place ", count: 5).prefix(151)
+        for text in ["password \(gap): Bob7!", "password \(gap.prefix(140)): Bob7!"] {
+            #expect(SecretDetector().detect(in: text).isEmpty)
         }
     }
 }

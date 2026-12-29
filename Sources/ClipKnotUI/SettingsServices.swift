@@ -86,39 +86,27 @@ public struct SettingsServices {
         }
     }
 
-    /// Safe paste: what holds, what is going on, and what it needs from the system.
+    /// Safe paste: its switch and what it needs from the system.
     public struct SafePasteAccess: Sendable {
         let control: SafePasteControl
-        let rules: @MainActor @Sendable () -> SafePasteRules
-        let state: @MainActor @Sendable () -> SafePasteState
         /// False in a sandbox run, where no key is ever read.
         let isKeyTapSupported: Bool
         /// Whether the paste keys are held back until the clipboard is ready.
         let isKeyTapRunning: @MainActor @Sendable () -> Bool
         let originalShortcut: @MainActor @Sendable () -> String
         let requestAccessibility: @MainActor @Sendable () -> Void
-        let forgetAll: @MainActor @Sendable () -> Void
 
         public init(
-            control: SafePasteControl = SafePasteControl(),
-            rules: @escaping @MainActor @Sendable () -> SafePasteRules = { SafePasteRules() },
-            state: @escaping @MainActor @Sendable () -> SafePasteState = { SafePasteState() },
-            isKeyTapSupported: Bool = false,
+            control: SafePasteControl = SafePasteControl(), isKeyTapSupported: Bool = false,
             isKeyTapRunning: @escaping @MainActor @Sendable () -> Bool = { false },
-            originalShortcut: @escaping @MainActor @Sendable () -> String = {
-                ShortcutAction.pasteOriginal.defaultShortcut.display
-            },
-            requestAccessibility: @escaping @MainActor @Sendable () -> Void = {},
-            forgetAll: @escaping @MainActor @Sendable () -> Void = {}
+            originalShortcut: @escaping @MainActor @Sendable () -> String = { "⌃⌥O" },
+            requestAccessibility: @escaping @MainActor @Sendable () -> Void = {}
         ) {
             self.control = control
-            self.rules = rules
-            self.state = state
             self.isKeyTapSupported = isKeyTapSupported
             self.isKeyTapRunning = isKeyTapRunning
             self.originalShortcut = originalShortcut
             self.requestAccessibility = requestAccessibility
-            self.forgetAll = forgetAll
         }
     }
 

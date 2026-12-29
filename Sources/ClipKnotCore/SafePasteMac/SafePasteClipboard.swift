@@ -98,9 +98,9 @@ public final class SafePasteClipboard {
     private static let concealedMarker = "org.nspasteboard.ConcealedType"
 
     private let board: any SafePasteBoard
-    private var forms: SafePasteForms
+    private let forms: SafePasteForms
     private let now: () -> TimeInterval
-    private var vaultLifetime: TimeInterval
+    private let vaultLifetime: TimeInterval
     /// Called before the pasteboard loses a clip for the first time, for the clipboard history to
     /// read it: its next look at the pasteboard would come too late.
     private let willReplace: () -> Void
@@ -302,29 +302,6 @@ public final class SafePasteClipboard {
 
     public func forgetAll() {
         vault.removeAll()
-    }
-
-    /// Takes over other patterns or another lifetime; the clip is looked at again.
-    public func configure(forms: SafePasteForms, vaultLifetime: TimeInterval) {
-        self.forms = forms
-        self.vaultLifetime = vaultLifetime
-        clip?.protection = nil
-        clip?.restoration = nil
-        vault.expire(lifetime: vaultLifetime)
-    }
-
-    /// How many secrets of each kind the clip holds, such as `GITHUB_TOKEN`.
-    public var labels: [String: Int] {
-        var content = clip?.original
-        if case .changed(let safe, _, _) = clip?.protection?.result { content = safe }
-        var found: [String: Set<String>] = [:]
-        for text in content?.items.compactMap(\.text) ?? [] {
-            let known = SafePastePlaceholder.occurrences(in: text) { vault.entry(for: $0) != nil }
-            for placeholder in known.map(\.placeholder) {
-                found[placeholder.label, default: []].insert(placeholder.text)
-            }
-        }
-        return found.mapValues(\.count)
     }
 
     // MARK: - Deciding

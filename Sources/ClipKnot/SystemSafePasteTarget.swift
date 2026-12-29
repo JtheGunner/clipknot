@@ -12,7 +12,9 @@ extension SafePasteTargetSource {
         let environment = SystemContext().environment
         return SafePasteTargetSource(
             frontmostApp: { NSWorkspace.shared.frontmostApplication.map(app) },
-            focusedApp: { focusedProcess().flatMap(NSRunningApplication.init).map(app) },
+            focusedApp: {
+                focusedProcess().flatMap { NSRunningApplication(processIdentifier: $0) }.map(app)
+            },
             windowTitle: environment.windowTitle,
             browserAddress: { bundleID in
                 guard let script = BrowserCatalog.script(forBundleID: bundleID),

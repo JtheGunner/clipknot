@@ -1,118 +1,62 @@
 import Foundation
 
-/// What the user chose for safe paste: whether it runs and which targets it protects. Off until
-/// the user switches it on. Kept in the settings table. Safe to use from any thread.
+/// Whether safe paste is on. Off until the user switches it on. Kept in the settings table. Safe
+/// to use from any thread.
 public final class SafePasteControl: @unchecked Sendable {
-    /// When an ordinary terminal counts as protected. One in which an AI tool runs always does.
-    public enum Terminals: String, CaseIterable, Sendable {
-        case always
-        case withAITool
-    }
-
-    public struct Choices: Sendable, Equatable {
-        public var terminals = Terminals.always
-        public var protectsEditors = true
-
-        public init(terminals: Terminals = .always, protectsEditors: Bool = true) {
-            self.terminals = terminals
-            self.protectsEditors = protectsEditors
-        }
-    }
-
-    private static let enabledKey = "safePaste.enabled"
-    private static let terminalsKey = "safePaste.terminals"
-    private static let editorsKey = "safePaste.editors"
+    private static let key = "safePaste.enabled"
 
     private let settings: SettingsStore?
     private let lock = NSLock()
-    private var enabled: Bool?
-    private var chosen: Choices
+    private var enabled: Bool
     private var observers: [@Sendable () -> Void] = []
 
-    /// Loads the saved choices. A value that cannot be read throws.
+    /// Loads the saved choice. A value that cannot be read throws.
     public init(settings: SettingsStore) throws {
         self.settings = settings
-        enabled = try Self.flag(Self.enabledKey, in: settings)
-        chosen = Choices(protectsEditors: try Self.flag(Self.editorsKey, in: settings) ?? true)
-        if let saved = try settings.string(Self.terminalsKey) {
-            guard let terminals = Terminals(rawValue: saved) else {
-                throw CaptureControlError.corruptSetting(Self.terminalsKey)
-            }
-            chosen.terminals = terminals
+        switch try settings.string(Self.key) {
+        case nil, "0": enabled = false
+        case "1": enabled = true
+        case .some: throw CaptureControlError.corruptSetting(Self.key)
         }
     }
 
     /// In-memory control without persistence, for tests and previews.
-    public init(isEnabled: Bool? = nil, choices: Choices = Choices()) {
+    public init(isEnabled: Bool = false) {
         settings = nil
         enabled = isEnabled
-        chosen = choices
     }
 
-    /// Loads the saved choices. When they cannot be read, the switch is taken as it is, if that can
-    /// be read, and everything is protected.
-    public static func loadOrDefault(
+    private init(savingTo settings: SettingsStore) {
+        self.settings = settings
+        enabled = false
+    }
+
+    /// Loads the saved choice, or off (reported to `onError`) when it cannot be read.
+    public static func loadOrDisabled(
         settings: SettingsStore, onError: (Error) -> Void
     ) -> SafePasteControl {
         do {
             return try SafePasteControl(settings: settings)
         } catch {
             onError(error)
-            return SafePasteControl(fallbackFor: settings)
+            return SafePasteControl(savingTo: settings)
         }
     }
 
-    private init(fallbackFor settings: SettingsStore) {
-        self.settings = settings
-        // A switch in an unknown state counts as on: the user may rely on it.
-        do {
-            enabled = try Self.flag(Self.enabledKey, in: settings)
-        } catch {
-            enabled = true
-        }
-        chosen = Choices()
-    }
-
-    private static func flag(_ key: String, in settings: SettingsStore) throws -> Bool? {
-        switch try settings.string(key) {
-        case nil: nil
-        case "0": false
-        case "1": true
-        case .some: throw CaptureControlError.corruptSetting(key)
-        }
-    }
-
-    /// What the user decided; nil as long as they did not. Whether safe paste runs depends on the
-    /// policy too, see `SafePasteRules`.
-    public var isSwitchedOn: Bool? { lock.withLock { enabled } }
-    public var choices: Choices { lock.withLock { chosen } }
+    public var isEnabled: Bool { lock.withLock { enabled } }
 
     /// Saves the choice first; if saving fails the current state stays and the error is thrown.
     public func setEnabled(_ value: Bool) throws {
-        try settings?.set(value, for: Self.enabledKey)
-        publish { enabled = value }
-    }
-
-    public func setTerminals(_ value: Terminals) throws {
-        try settings?.set(value.rawValue, for: Self.terminalsKey)
-        publish { chosen.terminals = value }
-    }
-
-    public func setProtectsEditors(_ value: Bool) throws {
-        try settings?.set(value, for: Self.editorsKey)
-        publish { chosen.protectsEditors = value }
+        try settings?.set(value, for: Self.key)
+        let toNotify: [@Sendable () -> Void] = lock.withLock {
+            enabled = value
+            return observers
+        }
+        for observer in toNotify { observer() }
     }
 
     /// Runs `observer` after every change, on the calling thread.
     public func observe(_ observer: @escaping @Sendable () -> Void) {
         lock.withLock { observers.append(observer) }
-    }
-
-    private func publish(_ change: () -> Void) {
-        let toNotify: [@Sendable () -> Void] = lock.withLock {
-            change()
-            return observers
-        }
-        for observer in toNotify { observer() }
     }
 }

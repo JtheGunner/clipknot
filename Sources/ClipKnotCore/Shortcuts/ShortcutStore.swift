@@ -26,24 +26,11 @@ public struct ShortcutStore: Sendable {
         for (name, shortcut) in decoded {
             if let action = ShortcutAction(rawValue: name) { chosen[action] = shortcut }
         }
-        chosen[.pasteOriginal] = chosen[.pasteOriginal] ?? Self.freeShortcut(besides: chosen)
         do {
             return try ShortcutConfiguration(chosen: chosen)
         } catch {
             throw CaptureControlError.corruptSetting(Self.key)
         }
-    }
-
-    /// For `pasteOriginal`, which came later than the first saved configurations: its default, or
-    /// a neighbour of it if the user gave that to another action. Otherwise the collision would
-    /// cost the user every shortcut.
-    private static func freeShortcut(besides chosen: [ShortcutAction: KeyShortcut]) -> KeyShortcut {
-        let standard = ShortcutAction.pasteOriginal.defaultShortcut
-        let candidates = [[], .shift, .command, [.shift, .command]].map {
-            (extra: ShortcutModifiers) in
-            KeyShortcut(keyCode: standard.keyCode, modifiers: standard.modifiers.union(extra))
-        }
-        return candidates.first { !chosen.values.contains($0) } ?? standard
     }
 
     /// The saved configuration, or the standard one (reported to `onError`) when it cannot be read.

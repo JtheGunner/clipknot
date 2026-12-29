@@ -163,39 +163,21 @@ import Testing
         #expect(try store.load() == nil)
     }
 
-    @Test func theChoicesAreSaved() throws {
+    @Test func theSwitchIsSavedAndOffInDoubt() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }
         let settings = SettingsStore(database: try temp.open())
         let control = try SafePasteControl(settings: settings)
-        #expect(control.isSwitchedOn == nil)
-        #expect(control.choices == .init())
+        #expect(!control.isEnabled)
         try control.setEnabled(true)
-        try control.setTerminals(.withAITool)
-        try control.setProtectsEditors(false)
-        let again = try SafePasteControl(settings: settings)
-        #expect(again.isSwitchedOn == true)
-        #expect(again.choices == .init(terminals: .withAITool, protectsEditors: false))
+        #expect(try SafePasteControl(settings: settings).isEnabled)
         try settings.set("maybe", for: "safePaste.enabled")
         var reported = 0
-        let fallback = SafePasteControl.loadOrDefault(settings: settings) { _ in reported += 1 }
+        let fallback = SafePasteControl.loadOrDisabled(settings: settings) { _ in reported += 1 }
         #expect(reported == 1)
-        #expect(fallback.isSwitchedOn == true, "in doubt it stays on")
-        #expect(fallback.choices == .init())
-    }
-
-    @Test func theNewShortcutGivesWayToASavedOne() throws {
-        let temp = try TemporaryDatabase()
-        defer { temp.remove() }
-        let settings = SettingsStore(database: try temp.open())
-        let store = ShortcutStore(settings: settings)
-        #expect(try store.load().shortcut(for: .pasteOriginal).display == "⌃⌥O")
-        // Saved before there was a shortcut for the original.
-        let json = #"{"newNote":{"keyCode":31,"modifiers":6144}}"#
-        try settings.set(json, for: ShortcutStore.key)
-        let loaded = try store.load()
-        #expect(loaded.shortcut(for: .newNote).display == "⌃⌥O")
-        #expect(loaded.shortcut(for: .pasteOriginal).display == "⌃⌥⇧O")
+        #expect(!fallback.isEnabled)
+        try fallback.setEnabled(true)
+        #expect(try SafePasteControl(settings: settings).isEnabled)
     }
 
     // MARK: - The system calls

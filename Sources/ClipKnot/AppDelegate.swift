@@ -276,11 +276,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         Self.logger.error(
                             "Capture failed: \(String(describing: error), privacy: .public)")
                     })
-                let safePasteControl = SafePasteControl.loadOrDefault(
+                let safePasteControl = SafePasteControl.loadOrDisabled(
                     settings: SettingsStore(database: database),
                     onError: { error in
                         Self.logger.error(
-                            "Safe paste settings not loaded: \(String(describing: error), privacy: .public)"
+                            "Safe paste disabled: \(String(describing: error), privacy: .public)"
                         )
                     })
                 let copyNotification = CopyNotificationControl.loadOrOn(
@@ -449,17 +449,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.modules = modules
         self.scriptInterface = scriptInterface
         let safePaste = SafePasteController(
-            control: safePasteControl, readAhead: { watcher.readAhead() },
-            originalShortcut: { [weak hotKeys = self.hotKeys] in
-                hotKeys?.configuration.shortcut(for: .pasteOriginal).display ?? ""
-            },
-            onSwitched: { [weak hotKeys = self.hotKeys] in hotKeys?.refreshAvailability() })
+            control: safePasteControl, readAhead: { watcher.readAhead() })
         self.safePaste = safePaste
-        hotKeys.availability = { [weak safePaste] action in
-            if action == .pasteOriginal { return safePaste?.isEnabled ?? false }
-            return action.module.map(modules.isEnabled) ?? true
-        }
-        statusItemController?.attach(safePaste: safePaste)
+        hotKeys.availability = { action in action.module.map(modules.isEnabled) ?? true }
         statusItemController?.attach(modules: modules)
         modules.observe { [weak self] in
             Task { @MainActor in self?.modulesChanged() }
@@ -499,7 +491,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.expansion = expansion
         expansion.attach(protection: safePaste.runner)
         expansion.start()
-        hotKeys.bind(.pasteOriginal) { [weak safePaste] in safePaste?.pasteOriginal() }
         safePaste.start()
         let shortcutsWindow = ShortcutsWindowController(registry: hotKeys)
         settingsServices = SettingsServices(

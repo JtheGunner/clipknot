@@ -78,9 +78,7 @@ public final class SettingsModel {
     public private(set) var expansionExcludedApps: [IgnoredApp] = []
     public private(set) var inputMonitoringGranted = false
     public private(set) var expansionAccessibilityGranted = false
-    public private(set) var safePasteRules = SafePasteRules()
-    public private(set) var safePasteState = SafePasteState()
-    public private(set) var safePasteChoices = SafePasteControl.Choices()
+    public private(set) var isSafePasteEnabled = false
     public private(set) var isSafePasteKeyTapRunning = false
     public private(set) var queueCount = 0
     public private(set) var isSequenceMode = false
@@ -150,9 +148,7 @@ public final class SettingsModel {
             .map { IgnoredApp(id: $0, name: names.name(for: $0)) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         exceptions = (try? services.secrets?.exceptions()) ?? []
-        safePasteRules = services.safePaste.rules()
-        safePasteState = services.safePaste.state()
-        safePasteChoices = services.safePaste.control.choices
+        isSafePasteEnabled = services.safePaste.control.isEnabled
         isSafePasteKeyTapRunning = services.safePaste.isKeyTapRunning()
         queueCount = services.queue.count
         isSequenceMode = services.queue.isSequenceMode
@@ -411,25 +407,13 @@ public final class SettingsModel {
     /// Switches safe paste on or off. Only switching it on asks for the permission.
     public func setSafePaste(_ value: Bool) {
         perform { try services.safePaste.control.setEnabled(value) }
-        guard safePasteRules.isEnabled, value, isSafePasteKeyTapSupported else { return }
-        if !isSafePasteKeyTapRunning { askForSafePasteAccessibility() }
-    }
-
-    public func setSafePasteTerminals(_ value: SafePasteControl.Terminals) {
-        perform { try services.safePaste.control.setTerminals(value) }
-    }
-
-    public func setSafePasteEditors(_ value: Bool) {
-        perform { try services.safePaste.control.setProtectsEditors(value) }
+        guard value, isSafePasteEnabled, isSafePasteKeyTapSupported, !isSafePasteKeyTapRunning
+        else { return }
+        askForSafePasteAccessibility()
     }
 
     public func askForSafePasteAccessibility() {
         services.safePaste.requestAccessibility()
-    }
-
-    public func forgetSafePasteSecrets() {
-        services.safePaste.forgetAll()
-        safePasteState.secrets = 0
     }
 
     // MARK: - Abbreviation expansion

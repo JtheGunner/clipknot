@@ -73,7 +73,8 @@ public struct SafePasteForms: Sendable {
             }
             if isSecret {
                 let placeholder = vault.placeholder(
-                    for: text, label: "PASSWORD", avoiding: text, now: now)
+                    for: text, label: "PASSWORD",
+                    avoiding: SafePastePlaceholder.possibleTags(in: text), now: now)
                 items.append(.plain(placeholder.text))
                 replaced += 1
                 isChanged = true

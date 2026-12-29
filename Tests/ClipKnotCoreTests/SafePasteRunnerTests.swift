@@ -10,18 +10,14 @@ final class RunnerRig: @unchecked Sendable {
     let store: any SafePasteVaultStore
     private(set) var runner: SafePasteRunner!
     private let lock = NSLock()
-    private var gathered: (notices: [SafePasteNotice], events: [SafePasteEvent], errors: Int) =
-        ([], [], 0)
+    private var gathered: (notices: [SafePasteNotice], errors: Int) = ([], 0)
     private var history: [String?] = []
 
-    init(
-        store: any SafePasteVaultStore = InMemorySafePasteVaultStore(),
-        rules: SafePasteRules = SafePasteRules(isSwitchedOn: true)
-    ) {
+    init(store: any SafePasteVaultStore = InMemorySafePasteVaultStore()) {
         self.store = store
         runner = SafePasteRunner(
             board: test.board, forms: TestBoard.forms,
-            reader: SafePasteTargetReader(source: front.source, classify: { rules.rule(for: $0) }),
+            reader: SafePasteTargetReader(source: front.source, classify: SafePasteTargetRule.init),
             store: store,
             hooks: .init(
                 willReplace: { [unowned self] in
@@ -31,9 +27,6 @@ final class RunnerRig: @unchecked Sendable {
                 onNotice: { [unowned self] notice in
                     lock.withLock { gathered.notices.append(notice) }
                 },
-                onEvent: { [unowned self] event in
-                    lock.withLock { gathered.events.append(event) }
-                },
                 onError: { [unowned self] _ in lock.withLock { gathered.errors += 1 } }),
             watches: false)
         runner.setAnnouncesSwaps(false)
@@ -42,7 +35,6 @@ final class RunnerRig: @unchecked Sendable {
     deinit { runner.waitUntilIdle() }
 
     var notices: [SafePasteNotice] { lock.withLock { gathered.notices } }
-    var events: [SafePasteEvent] { lock.withLock { gathered.events } }
     var errors: Int { lock.withLock { gathered.errors } }
     var seenByHistory: [String?] { lock.withLock { history } }
 
@@ -60,13 +52,9 @@ final class RunnerRig: @unchecked Sendable {
             runner.preparePaste { continuation.resume(returning: $0) }
         }
     }
-    func original(
-        _ permission: SafePastePolicy.Original = .allowed, reason: SafePasteAudit.Reason? = nil
-    ) async -> SafePasteOriginalOutcome {
+    func original() async -> Bool {
         await withCheckedContinuation { continuation in
-            runner.prepareOriginal(permission: permission, reason: reason) {
-                continuation.resume(returning: $0)
-            }
+            runner.prepareOriginal { continuation.resume(returning: $0) }
         }
     }
 }
@@ -78,7 +66,7 @@ final class RunnerRig: @unchecked Sendable {
         func save(_ vault: SafePasteVault) throws { throw Failure() }
     }
 
-    @Test func aPasteIntoAChatIsSafeAnnouncedAndCounted() async {
+    @Test func aPasteIntoAChatIsSafeAndAnnounced() async {
         let rig = RunnerRig()
         rig.start()
         rig.test.copy("token: " + Fixture.token)
@@ -87,11 +75,6 @@ final class RunnerRig: @unchecked Sendable {
         #expect(!rig.test.holds(Fixture.token))
         #expect(rig.notices == [.replaced(1)])
         #expect(rig.seenByHistory == ["token: " + Fixture.token])
-        let event = rig.events.first
-        #expect(event?.labels == ["GITHUB_TOKEN": 1])
-        #expect(event?.target.kind == "ai-chat")
-        #expect(event?.auditEvents.map(\.kind) == ["protected"])
-        #expect(event?.auditEvents.first?.app == "com.openai.chat")
     }
 
     @Test func aHarmlessPasteTellsNothing() async {
@@ -101,7 +84,7 @@ final class RunnerRig: @unchecked Sendable {
         rig.test.copy("hello")
         #expect(await rig.paste() == .ready)
         #expect(await rig.paste() == .ready)
-        #expect(rig.notices.isEmpty && rig.events.isEmpty)
+        #expect(rig.notices.isEmpty)
     }
 
     /// With the real time: the second paste waits until the chat had time to read.
@@ -124,12 +107,10 @@ final class RunnerRig: @unchecked Sendable {
         rig.test.copy(Fixture.config)
         rig.front.showChat()
         rig.look()
-        #expect(rig.runner.state.isProtecting)
         #expect(!rig.test.holds(Fixture.password))
         rig.runner.stop()
         #expect(rig.test.text == Fixture.config)
         #expect(!rig.runner.isActive)
-        #expect(!rig.runner.state.isActive)
     }
 
     @Test func whileItIsOffNothingHappens() async {
@@ -142,7 +123,7 @@ final class RunnerRig: @unchecked Sendable {
         #expect(rig.test.text == Fixture.config)
     }
 
-    @Test func theVaultOutlivesTheAppUntilItIsForgotten() async throws {
+    @Test func theVaultOutlivesTheAppButNotTheSwitch() async throws {
         let store = InMemorySafePasteVaultStore()
         let first = RunnerRig(store: store)
         first.start()
@@ -160,10 +141,9 @@ final class RunnerRig: @unchecked Sendable {
         second.front.showOther()
         #expect(await second.paste() == .ready)
         #expect(second.test.text == "Here: token: " + Fixture.token)
-        #expect(second.runner.state.secrets == 1)
-        second.runner.forgetAll()
-        second.runner.waitUntilIdle()
-        #expect(second.runner.state.secrets == 0)
+        #expect(try store.load() != nil)
+        second.runner.stop(forgets: true)
+        #expect(second.test.text == "Here: " + sent)
         #expect(try store.load() == nil)
     }
 
@@ -175,36 +155,20 @@ final class RunnerRig: @unchecked Sendable {
         #expect(await rig.paste() == .ready)
         #expect(!rig.test.holds(Fixture.password))
         #expect(rig.errors == 1)
-        #expect(rig.runner.state.isVaultVolatile)
     }
 
-    @Test func theOriginalComesWhenAskedAndIsCounted() async {
+    @Test func theOriginalComesWhenAsked() async {
         let rig = RunnerRig()
         rig.start()
         rig.test.copy(Fixture.config)
         rig.front.showTerminal()
         rig.look()
-        #expect(await rig.original() == .ready)
-        #expect(rig.test.text == Fixture.config)
-        #expect(rig.events.map(\.action) == [.original])
-        #expect(rig.events.first?.auditEvents.map(\.kind) == ["original-pasted"])
-    }
-
-    /// Also right after the copy, before anything looked at it.
-    @Test func thePolicyDecidesAboutTheOriginal() async {
-        let rig = RunnerRig()
-        rig.start()
-        rig.front.showTerminal()
-        rig.look()
-        rig.test.copy(Fixture.config)
-        #expect(await rig.original(.forbidden) == .refused)
         #expect(!rig.test.holds(Fixture.password))
-        #expect(rig.notices == [.originalForbidden])
-        #expect(await rig.original(.reason) == .needsReason)
-        #expect(!rig.test.holds(Fixture.password))
-        #expect(await rig.original(.reason, reason: .testValue) == .ready)
+        #expect(await rig.original())
         #expect(rig.test.text == Fixture.config)
-        #expect(rig.events.last?.auditEvents.first?.reason == "test-value")
+        // The next paste is an ordinary one again.
+        #expect(await rig.paste() == .ready)
+        #expect(!rig.test.holds(Fixture.password))
     }
 
     @Test func anAnswerFromAnEditorWithAChatGetsItsValuesBack() async throws {
@@ -220,7 +184,6 @@ final class RunnerRig: @unchecked Sendable {
         rig.front.showTerminal()
         #expect(await rig.paste() == .ready)
         #expect(rig.test.text == "Done: token: " + Fixture.token)
-        #expect(rig.events.last?.auditEvents.map(\.kind) == ["restored"])
 
         // What is no answer stays a clip.
         rig.front.show("com.todesktop.230313mzl4w4u92", processID: 5)

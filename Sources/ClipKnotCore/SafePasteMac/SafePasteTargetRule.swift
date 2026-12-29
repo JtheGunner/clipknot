@@ -21,10 +21,8 @@ public struct SafePasteFacts: Sendable, Equatable {
 
 /// What a target gets. The classification behind it is plugged in, see `SafePasteTargetReader`.
 public struct SafePasteTargetRule: Sendable, Equatable {
-    /// The kind of target, for the log: `ai-chat`, `terminal`, `editor`, `login`, `other`.
+    /// The kind of target: `ai-chat`, `terminal`, `editor`, `login`, `other`.
     public var kind: String
-    /// The AI tool in it, if one was recognised.
-    public var tool: String?
     /// An ordinary clip arrives with placeholders.
     public var protectsClips: Bool
     /// An answer copied from an AI chat arrives with placeholders as well.
@@ -32,21 +30,28 @@ public struct SafePasteTargetRule: Sendable, Equatable {
     /// What is copied here is an answer. In another place that keeps answers with placeholders,
     /// such as an editor with an AI chat in it, only a text with known placeholders is one.
     public var isAIChat: Bool
-    /// For the log: the app, and the host of the page in a browser.
-    public var app: String?
-    public var host: String?
 
     public init(
-        kind: String, tool: String? = nil, protectsClips: Bool, protectsAnswers: Bool,
-        isAIChat: Bool, app: String? = nil, host: String? = nil
+        kind: String, protectsClips: Bool, protectsAnswers: Bool,
+        isAIChat: Bool
     ) {
         self.kind = kind
-        self.tool = tool
         self.protectsClips = protectsClips
         self.protectsAnswers = protectsAnswers
         self.isAIChat = isAIChat
-        self.app = app
-        self.host = host
+    }
+
+    /// The rule for a target. It follows the decision, not the class: an editor with an AI chat in
+    /// it is an editor and keeps the placeholders of an answer all the same.
+    public init(_ facts: SafePasteFacts) {
+        let decision = SafePasteTarget(
+            app: facts.bundleID, url: facts.url, title: facts.title,
+            processes: facts.processes.isEmpty ? nil : facts.processes
+        ).decision()
+        self.init(
+            kind: decision.target.targetClass.rawValue,
+            protectsClips: decision.protectsClips, protectsAnswers: decision.protectsAnswers,
+            isAIChat: decision.target.targetClass == .aiChat)
     }
 
     /// For a target that cannot be told: nothing real gets there.

@@ -24,6 +24,8 @@ struct SecretScan {
     private let bytes: Bytes
     private var valuesUpTo = 0
     private var tokensUpTo = 0
+    /// Up to here the entries of a Kubernetes secret are read.
+    private var manifestUpTo = 0
     /// Where the latest lines start.
     private var lineStarts = [0]
     private var open: OpenRegion?
@@ -42,14 +44,18 @@ struct SecretScan {
     /// What the first two characters of a word can start.
     private struct Triggers: Sendable {
         /// Index into `lists` for two bytes, 0 for none.
-        var table = [UInt8](repeating: 0, count: 1 << 16)
+        var table = [UInt16](repeating: 0, count: 1 << 16)
         var lists: [[Trigger]] = [[]]
     }
 
     private enum Trigger: Sendable {
         case format(SecretTokenFormat)
+        /// A fixed piece of a key with several parts.
+        case composite(SecretCompositeKeys.Anchor, [UInt8])
         /// A word in lower case, found inside longer words and in any letter case.
         case word([UInt8], Word)
+        /// The same for what stands next to a password.
+        case argument([UInt8], SecretArguments.Form)
     }
 
     private enum Word: Sendable {
@@ -61,6 +67,14 @@ struct SecretScan {
         case command
         case privateKey
         case jwt
+        /// The same, but so short that it counts only as a word of its own: `db_pw`.
+        case shortName
+        /// The password of a network device that answers to SNMP.
+        case community
+        /// An address, which may be a credential as a whole.
+        case address
+        /// The kind of a Kubernetes object, which may be a secret.
+        case kubernetes
     }
 
     private static let triggers: Triggers = {
@@ -72,9 +86,14 @@ struct SecretScan {
             if index == triggers.lists.count {
                 triggers.lists.append([])
                 indices[key] = index
-                triggers.table[key] = UInt8(index)
+                triggers.table[key] = UInt16(index)
             }
             triggers.lists[index].append(trigger)
+        }
+        for anchor in SecretCompositeKeys.Anchor.allCases {
+            for literal in anchor.literals.map({ Array($0.utf8) }) {
+                add(.composite(anchor, literal), first: literal[0], second: literal[1])
+            }
         }
         let formats = SecretTokenFormat.all.sorted { $0.prefix.count > $1.prefix.count }
         for format in formats {
@@ -86,18 +105,27 @@ struct SecretScan {
             ("kennwort", .credential), ("credential", .credential), ("auth", .credential),
             ("key", .credential), ("pass", .credential), ("bearer", .credential),
             ("signature", .credential), ("dsn", .credential), ("pat", .credential),
+            ("snmp-server community", .community), ("bundle_", .credential), ("cred", .credential),
+            ("mdp", .shortName),
+            ("pswd", .credential), ("pword", .credential), ("senha", .credential),
+            ("clave", .credential), ("contrase", .credential), ("motdepasse", .credential),
+            ("psw", .shortName), ("psk", .shortName), ("pw", .shortName), ("kind", .kubernetes),
+            ("://", .address),
             ("://", .position), ("dentified", .position), ("curl", .command),
             ("mysql", .command), ("mariadb", .command), ("sshpass", .command),
             ("--password", .command), ("-----begin", .privateKey), ("eyj", .jwt),
         ]
-        for (word, kind) in words {
-            let bytes = Array(word.utf8)
+        let named = words.map { (Array($0.0.utf8), Trigger.word(Array($0.0.utf8), $0.1)) }
+        let placed = SecretArguments.anchors.map {
+            (Array($0.0.utf8), Trigger.argument(Array($0.0.utf8), $0.1))
+        }
+        for (bytes, trigger) in named + placed {
             func cases(_ byte: UInt8) -> [UInt8] {
                 (0x61...0x7A).contains(byte) ? [byte, byte - 0x20] : [byte]
             }
             for first in cases(bytes[0]) {
                 for second in cases(bytes[1]) {
-                    add(.word(bytes, kind), first: first, second: second)
+                    add(trigger, first: first, second: second)
                 }
             }
         }
@@ -148,15 +176,34 @@ struct SecretScan {
         switch trigger {
         case .format(let format):
             matchFormat(format, at: index)
+        case .composite(let anchor, let literal):
+            matchComposite(anchor, literal, at: index)
+        case .argument(let word, let form):
+            guard matches(word, at: index),
+                let range = SecretArguments(bytes: bytes)
+                    .password(form, from: index, end: index + word.count)
+            else { return }
+            appendValue(range)
         case .word(let word, let kind):
             guard matches(word, at: index) else { return }
             let end = index + word.count
             switch kind {
             case .credential: credentialName(at: index, end: end)
+            case .shortName:
+                guard index == 0 || !ASCIISet.alphanumeric.contains(bytes[index - 1]),
+                    end == bytes.count || !ASCIISet.alphanumeric.contains(bytes[end])
+                else { return }
+                credentialName(at: index, end: end)
             case .position: addRegion(around: index, before: 3, after: 3)
             case .command: addRegion(around: index, before: 1, after: 1, reach: 4_096)
             case .privateKey: addRegion(around: index, before: 0, after: 0, reach: 17_000)
             case .jwt: matchJWT(at: index)
+            case .community:
+                if let name = SecretPosition(bytes: bytes).community(behind: end) {
+                    appendValue(name)
+                }
+            case .address: matchAddress(at: index)
+            case .kubernetes: readKubernetesSecret(at: index)
             }
         }
     }
@@ -203,12 +250,52 @@ struct SecretScan {
         return start > 0 && bytes[start - 1] == UInt8(ascii: "[")
     }
 
+    private mutating func matchComposite(
+        _ anchor: SecretCompositeKeys.Anchor, _ literal: [UInt8], at index: Int
+    ) {
+        guard index >= tokensUpTo, index + literal.count <= bytes.count else { return }
+        for offset in 2..<max(2, literal.count)
+        where bytes[index + offset] != literal[offset] { return }
+        guard let key = SecretCompositeKeys(bytes: bytes).key(anchor, at: index),
+            key.range.lowerBound >= tokensUpTo
+        else { return }
+        tokens.append(Finding(range: key.range, kind: key.kind, confidence: .high))
+        tokensUpTo = key.range.upperBound
+    }
+
+    private mutating func matchAddress(at index: Int) {
+        guard index >= tokensUpTo, let key = SecretAddressKeys(bytes: bytes).key(at: index),
+            key.range.lowerBound >= tokensUpTo
+        else { return }
+        tokens.append(Finding(range: key.range, kind: key.kind, confidence: .high))
+        tokensUpTo = key.range.upperBound
+    }
+
+    private mutating func readKubernetesSecret(at index: Int) {
+        guard index >= manifestUpTo,
+            let secret = SecretManifest(bytes: bytes).values(kindAt: index)
+        else { return }
+        manifestUpTo = secret.end
+        for range in secret.values {
+            values.append(Finding(range: range, kind: .keyValueSecret, confidence: .medium))
+        }
+    }
+
+    /// A prefix long enough to be no part of a word may follow `_` or `-`: `MY_tskey-…`.
+    private func isBoundary(before index: Int, of prefix: [UInt8]) -> Bool {
+        if isBoundary(before: index) { return true }
+        let last = prefix[prefix.count - 1]
+        return prefix.count >= 5 && !ASCIISet.alphanumeric.contains(last)
+            && "_-".utf8.contains(bytes[index - 1])
+    }
+
     private mutating func matchFormat(_ format: SecretTokenFormat, at index: Int) {
-        guard index >= tokensUpTo, isBoundary(before: index),
+        guard index >= tokensUpTo,
             index + format.prefix.count + format.length.lowerBound <= bytes.count
         else { return }
         for offset in 2..<max(2, format.prefix.count)
         where bytes[index + offset] != format.prefix[offset] { return }
+        guard isBoundary(before: index, of: format.prefix) else { return }
         let start = index + format.prefix.count
         var end = start
         while end < bytes.count, end - start < format.length.upperBound,
@@ -223,8 +310,9 @@ struct SecretScan {
         if goesOn, !isOwnKind || format.kind == .awsAccessKeyID || format.kind == .googleAPIKey {
             return
         }
-        let rest = SecretRandomness(bytes[start..<end])
-        if format.needsRandomRest,
+        let rest = SecretRandomness(Self.core(of: bytes[start..<end]))
+        // Behind `_` or `-` the prefix may be a coincidence.
+        if format.needsRandomRest || !isBoundary(before: index),
             rest.bitsPerCharacter < 2.7 || rest.digits == 0 && rest.wordShare > 0.55
                 || rest.longestRepeat > 5
         {
@@ -234,6 +322,18 @@ struct SecretScan {
         if rest.longestRepeat * 2 > rest.count { return }
         tokens.append(Finding(range: index..<end, kind: format.kind, confidence: .high))
         tokensUpTo = end
+    }
+
+    /// The part between `-`, `_` and `.` that decides whether a key is random: an ID in front of it
+    /// may be regular. A key of many short parts, such as a UUID, is judged as a whole.
+    private static func core(of rest: Slice<Bytes>) -> Slice<Bytes> {
+        let parts = rest.split(whereSeparator: { "-_.".utf8.contains($0) })
+        guard parts.count > 1, let longest = parts.max(by: { $0.count < $1.count }),
+            longest.count >= 16
+        else { return rest }
+        // Of two parts of nearly the same length, the last one is the secret.
+        if let last = parts.last, last.count >= 16 { return last }
+        return longest
     }
 
     private mutating func matchJWT(at index: Int) {
@@ -255,7 +355,17 @@ struct SecretScan {
                 return
             }
         }
-        tokens.append(Finding(range: index..<end, kind: .jwt, confidence: .high))
+        // `prod:name-of-project|eyJ…`: what names the project belongs to the key.
+        var start = index
+        if start > 1, bytes[start - 1] == UInt8(ascii: "|") {
+            start -= 1
+            while start > tokensUpTo, index - start < 80,
+                ASCIISet.url.contains(bytes[start - 1]) || bytes[start - 1] == UInt8(ascii: ":")
+            {
+                start -= 1
+            }
+        }
+        tokens.append(Finding(range: start..<end, kind: .jwt, confidence: .high))
         tokensUpTo = end
     }
 
@@ -339,22 +449,32 @@ struct SecretScan {
         while nameEnd < bytes.count, nameEnd - wordEnd < 48, Self.isNameByte(bytes[nameEnd]) {
             nameEnd += 1
         }
+        if readBundlerCredential(nameStart..<nameEnd) { return }
         let strength = Self.strength(of: bytes[nameStart..<nameEnd])
         guard strength > .none else { return }
+        if let secret = SecretPosition(bytes: bytes).deviceSecret(behind: nameEnd) {
+            appendValue(secret)
+            return
+        }
         let isParameter = nameStart > 0 && "?&;".utf8.contains(bytes[nameStart - 1])
         let name = NameWords(bytes[nameStart..<nameEnd])
         if isParameter, name.isPageToken { return }
         if strength == .strong, mayBeAssigned(behind: nameEnd) {
             addRegion(around: index, before: 0, after: 2)
         }
-        guard let value = SecretValueReader(bytes: bytes).value(behind: nameEnd),
+        guard let value = value(of: nameStart..<nameEnd, isStrong: strength == .strong),
             value.range.lowerBound >= valuesUpTo || value.isQuoted
         else { return }
         // The signature of a link opens it to everyone.
         let isSignature =
             isParameter && name.isSignature && value.range.count >= 32
             && bytes[value.range].prefix(32).allSatisfy(ASCIISet.hex.contains)
-        if isSignature || SecretValueReader.isCredential(value, in: bytes, name: strength) {
+        if isSignature || SecretValueReader.isCredential(value, in: bytes, name: strength)
+            || strength == .strong
+                && SecretPosition(bytes: bytes).isPassword(value, name: nameStart..<nameEnd)
+            || name.speaksOfPair && value.isAssigned
+                && SecretPosition(bytes: bytes).isEncodedPair(value.range)
+        {
             let isLong = value.range.count >= 30
             values.append(
                 Finding(
@@ -362,6 +482,54 @@ struct SecretScan {
                     confidence: .medium))
             valuesUpTo = value.range.upperBound
         }
+    }
+
+    private mutating func appendValue(_ range: Range<Int>) {
+        guard range.lowerBound >= valuesUpTo else { return }
+        values.append(Finding(range: range, kind: .keyValueSecret, confidence: .medium))
+        valuesUpTo = range.upperBound
+    }
+
+    /// `BUNDLE_GEMS__EXAMPLE__COM=user:password`: Bundler names the setting after the host of the
+    /// gem server, and its value is always a credential.
+    private mutating func readBundlerCredential(_ name: Range<Int>) -> Bool {
+        let slice = bytes[name]
+        guard slice.starts(with: "BUNDLE_".utf8), slice.count >= 12,
+            zip(slice, slice.dropFirst()).contains(where: { $0 == 0x5F && $1 == 0x5F }),
+            let value = SecretValueReader(bytes: bytes).value(behind: name.upperBound),
+            value.isAssigned, value.range.count >= 8, value.range.lowerBound >= valuesUpTo,
+            !SecretValueReader.standsForValue(bytes[value.range]),
+            !SecretCodeShape.isCode(bytes[value.range], isQuoted: value.isQuoted),
+            !bytes[value.range].elementsEqual("username:password".utf8),
+            bytes[value.range].contains(where: ASCIISet.decimal.contains)
+                || bytes[value.range].contains(UInt8(ascii: ":"))
+        else { return false }
+        appendValue(value.range)
+        return true
+    }
+
+    private func value(of name: Range<Int>, isStrong: Bool) -> SecretValueReader.Value? {
+        let reader = SecretValueReader(bytes: bytes)
+        var end = name.upperBound
+        // `<Pass encoding="base64">`: the attributes belong to the name.
+        if name.lowerBound > 0, bytes[name.lowerBound - 1] == UInt8(ascii: "<"), end < bytes.count,
+            bytes[end] == 0x20
+        {
+            let tag = bytes[end..<min(bytes.count, end + 48)]
+            if let close = tag.firstIndex(of: UInt8(ascii: ">")) { end = close }
+        }
+        guard let value = reader.value(behind: end) else { return nil }
+        // An env file takes any character up to the blank, and generated keys use them.
+        if isStrong, !value.isQuoted, value.range.lowerBound == name.upperBound + 1,
+            bytes[name.upperBound] == UInt8(ascii: "="),
+            name.lowerBound == 0 || bytes[name.lowerBound - 1] <= 0x20
+        {
+            let line = value.range.lowerBound..<reader.endOfLineValue(from: value.range.lowerBound)
+            if line.count > value.range.count, SecretValueReader.isDense(bytes[line]) {
+                return .init(range: line, isQuoted: false, isAssigned: true)
+            }
+        }
+        return value
     }
 
     /// Whether `:` or `=` follows, perhaps behind a quote and blanks.
@@ -402,6 +570,57 @@ struct SecretScan {
         return value != run && SecretValueReader.isHashOrIdentifier(slice, SecretRandomness(slice))
     }
 
+    /// `715268876851676:V-ffw…`, `1477036645700765|wRPf…`: the number of an account in front of a
+    /// random value belongs to the key.
+    private func joinedKey(_ value: Range<Int>) -> Range<Int>? {
+        guard value.lowerBound > 1, value.count >= 20, value.count <= 256 else { return nil }
+        let joint = bytes[value.lowerBound - 1]
+        if joint == UInt8(ascii: ".") { return dottedKey(value) }
+        guard joint == UInt8(ascii: ":") || joint == UInt8(ascii: "|") else { return nil }
+        var start = value.lowerBound - 1
+        while start > 0, ASCIISet.decimal.contains(bytes[start - 1]), value.lowerBound - start < 24
+        {
+            start -= 1
+        }
+        let digits = value.lowerBound - 1 - start
+        guard digits >= (joint == UInt8(ascii: ":") ? 8 : 1),
+            start == 0 || !ASCIISet.dotted.contains(bytes[start - 1])
+        else { return nil }
+        let slice = bytes[value]
+        let randomness = SecretRandomness(slice)
+        guard randomness.bits >= 80, randomness.bitsPerCharacter >= 3.3, randomness.digits > 0,
+            randomness.longestRepeat < 6, !randomness.isHex, isPlausible(value) || !isDocument,
+            !slice.contains(UInt8(ascii: "/"))
+        else { return nil }
+        return start..<value.upperBound
+    }
+
+    /// `XnLAIs3k.8lUSGw…`, `s2s.jtyj4us.bl62fb…`: an ID, perhaps behind a short word, and the
+    /// secret. Names tied by dots are code or a host.
+    private func dottedKey(_ value: Range<Int>) -> Range<Int>? {
+        guard !isDocument,
+            value.upperBound == bytes.count || !"._-/(".utf8.contains(bytes[value.upperBound])
+        else { return nil }
+        let slice = bytes[value]
+        let secret = SecretRandomness(slice)
+        guard secret.bits >= 70, secret.bitsPerCharacter >= 3.2, secret.longestRepeat < 6,
+            secret.digits > 1 || secret.upper > 2 && secret.lower > 2, secret.wordShare < 0.6,
+            !secret.isHex, !slice.contains(where: { "/+=".utf8.contains($0) })
+        else { return nil }
+        var start = value.lowerBound - 1
+        while start > 0, ASCIISet.dotted.contains(bytes[start - 1]), value.lowerBound - start < 80 {
+            start -= 1
+        }
+        guard start == 0 || !"/@$%#".utf8.contains(bytes[start - 1]) else { return nil }
+        let parts = bytes[start..<(value.lowerBound - 1)].split(separator: UInt8(ascii: "."))
+        guard let id = parts.last, parts.count <= 2, id.count >= 6 else { return nil }
+        let randomness = SecretRandomness(id)
+        guard !SecretCodeShape.isName(id) || randomness.digits > 1,
+            randomness.bitsPerCharacter >= 2.8
+        else { return nil }
+        return start..<value.upperBound
+    }
+
     private mutating func examine(run: Range<Int>) {
         var run = run
         // `=` in front belongs to an assignment, not to the value.
@@ -420,13 +639,20 @@ struct SecretScan {
             longRuns.append(run)
         }
         guard value.count <= 4_096 else { return }
+        if value.lowerBound >= max(tokensUpTo, valuesUpTo), let key = joinedKey(value) {
+            values.append(Finding(range: key, kind: .highEntropyToken, confidence: .medium))
+            valuesUpTo = key.upperBound
+            return
+        }
         guard value.count >= 16, value.lowerBound >= valuesUpTo, value.lowerBound >= tokensUpTo
         else { return }
         let reader = SecretValueReader(bytes: bytes)
-        if reader.isRandomToken(value, isDocument: isDocument) {
+        let key = SecretNamedRun(bytes: bytes, isDocument: isDocument).key(in: value)
+        if key != nil || reader.isRandomToken(value, isDocument: isDocument) {
+            let range = key ?? value
             values.append(
-                Finding(range: value, kind: .highEntropyToken, confidence: .medium))
-            valuesUpTo = value.upperBound
+                Finding(range: range, kind: .highEntropyToken, confidence: .medium))
+            valuesUpTo = range.upperBound
         }
     }
 }

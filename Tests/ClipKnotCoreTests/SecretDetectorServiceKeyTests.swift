@@ -1,0 +1,172 @@
+import Foundation
+import Testing
+
+@testable import ClipKnotCore
+
+/// Values as a service would draw them, always the same ones. They are put together at run time,
+/// so that no literal in this file looks like a real key.
+private enum Key {
+    static let alphanumeric = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+    static func chars(_ count: Int, _ alphabet: String = alphanumeric) -> String {
+        let letters = Array(alphabet)
+        var state: UInt64 = 0x9E37_79B9_7F4A_7C15 &+ UInt64(count)
+        return String(
+            (0..<count).map { _ in
+                state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                return letters[Int(state >> 33) % letters.count]
+            })
+    }
+
+    static func hex(_ count: Int) -> String { chars(count, "0123456789abcdef") }
+    static let uuid = [8, 4, 4, 4, 12].map { hex($0) }.joined(separator: "-")
+    static func base64(_ text: String) -> String { Data(text.utf8).base64EncodedString() }
+}
+
+/// A text with a secret in it: what stands in front of it, the secret, what follows.
+private struct Sample: Sendable, CustomTestStringConvertible {
+    let before: String
+    let secret: String
+    let after: String
+
+    init(_ before: String, _ secret: String, _ after: String = "") {
+        self.before = before
+        self.secret = secret
+        self.after = after
+    }
+
+    var text: String { before + secret + after }
+    var testDescription: String { text }
+}
+
+private let compositeKeys = [
+    Sample("bot = Bot(\"", "7299363101:AA" + Key.chars(33), "\")"),
+    Sample("", Key.chars(14) + ".atlas" + "v1." + Key.chars(67)),
+    Sample("", "1/1202602427851672:" + Key.hex(32)),
+    Sample("", "2/1202602427851672/1991191758838876:" + Key.hex(32)),
+    Sample("key: ", Key.chars(11) + ":APA" + "91b" + Key.chars(134)),
+    Sample("", "MT" + Key.chars(22) + ".G4b" + "x7Q." + Key.chars(38)),
+    Sample("", "00D" + Key.chars(12) + "!" + Key.chars(96)),
+    Sample("facebook ", "1477036645700765|" + Key.chars(27)),
+    Sample("client secret ", Key.chars(3) + "8Q~" + Key.chars(34)),
+    Sample(
+        "CONVEX_KEY=",
+        "prod:calm-otter-123|ey" + "J" + Key.chars(20) + ".ey" + "J2Ij8xfQ9.Zk"
+            + Key.chars(20)),
+    Sample(
+        "\"", "https://hooks.slack" + ".com/workflows/T0ABCDEFG/A0ABCDEFG/" + Key.chars(24), "\""),
+    Sample("url: ", "https://discord" + ".com/api/webhooks/112233445566778899/" + Key.chars(68)),
+    Sample("", "http://chat.example.com:8065/hooks/" + Key.chars(26)),
+    Sample("", "jdbc:oracle:thin:app/x9K" + "mQ2@db.example.com:1521/ORCL"),
+]
+
+private let prefixedKeys = [
+    Sample("", "dp.audit." + Key.chars(43)),
+    Sample("", "tskey" + "-api-AAAAAAAAAAAA-" + Key.chars(24)),
+    Sample("", "sk-" + Key.hex(32)),
+    Sample("", "bpk-" + Key.hex(32)),
+    Sample("", "sdk-" + Key.uuid),
+    // Services nobody knows: the shape of the key has to do.
+    Sample("", "zentro_live_" + Key.chars(24)),
+    Sample("", "zen-" + Key.hex(32)),
+    Sample("see ", "zentro_" + Key.hex(40), " there"),
+    Sample("", "ze_pat_" + Key.chars(36)),
+]
+
+private let namedKeys = [
+    Sample("customerio_key = ", Key.hex(20)),
+    Sample("Pepipost access key: ", Key.hex(32)),
+    Sample("mailjet = ", Key.uuid),
+    Sample("API Key\n", Key.hex(32)),
+    Sample("Using Key=", Key.hex(32)),
+    Sample("ZENTRO_KEY=", Key.hex(40)),
+    Sample("the zentro api key ", Key.hex(40), " is old"),
+    Sample("new ZentroClient(\"", Key.hex(32), "\")"),
+    Sample("https://mainnet.infura.io/v3/", Key.hex(32)),
+    Sample("PRIVATE_KEY=0x", Key.hex(64)),
+]
+
+private let placedPasswords = [
+    Sample("pymysql.connect(host='db', user='app', passwd='", "s3cr" + "et", "')"),
+    Sample("Server=db;Uid=sa;Pwd=", "P@ss" + "w0rd", ";"),
+    Sample("<add key=\"MailPassword\" value=\"", "Clear" + "text1", "\" />"),
+    Sample("<Pass encoding=\"base64\">", Key.base64("TestPass" + "word"), "</Pass>"),
+    Sample("<Password><Value>", Key.base64("Blau" + "Meer77x"), "</Value></Password>"),
+    Sample("ldap_pwd = '", "Tr0ub" + "4dor&3!", "'"),
+    Sample("{\"name\":\"Authorization\",\"value\":\"Basic ", Key.base64("bob:hunter2x"), "\"}"),
+    Sample("{\"auths\":{\"ghcr.io\":{\"auth\":\"", Key.base64("bob:hunter2x"), "\"}}}"),
+    Sample("kind: Secret\ndata:\n  extra: ", Key.base64("admin:" + "hunter2x"), "\n"),
+    Sample("machine example.com login bob password ", "hunter" + "2x"),
+    Sample("db.example.com:5432:app:bob:", "hunter" + "2x"),
+    Sample("smtp.login('me@example.com', '", "Blau+" + "Meer77", "')"),
+    Sample("redis-cli -h cache -a ", "Blau+" + "Meer77", " ping"),
+    Sample("username bob password 7 ", "0822455D" + "0A16"),
+    Sample("BUNDLE_GEMS__EXAMPLE__COM=", "27ec5ba1:" + "68d13f79"),
+]
+
+private let privateKeys: [Sample] = {
+    let body = "MIIEvQIBADANBgkqh" + "kiG9w0BAQEFAASC" + Key.chars(1_500)
+    let file = Key.base64("-----BEGIN RSA " + "PRIVATE KEY-----\n" + Key.chars(1_600))
+    return [Sample("String key = \"", body, "\";"), Sample("PRIVATE_KEY_B64=", file, "\n")]
+}()
+
+private let harmless = [
+    "GIT_COMMIT=" + Key.hex(40),
+    "\"etag\": \"" + Key.hex(32) + "\"",
+    "cache_key = \"" + Key.hex(32) + "\"",
+    "slack-go/slack v0.6.4 h1:" + Key.chars(43) + "=",
+    "release_" + Key.hex(40),
+    "main-" + Key.hex(20) + ".js",
+    "https://" + Key.hex(32) + "@o1.ingest.example.com/2",
+    "https://api.example.com/hooks/overview-of-the-interface",
+    "kind: ConfigMap\ndata:\n  extra: " + Key.base64("something long"),
+    "connect(user, password=password)",
+    "Server=db;Uid=sa;Pwd={password};",
+    "smtp.login(user, 'hunter2x')",
+    "redis-cli -a $REDIS_PASSWORD ping",
+    "requires password 7 times",
+    "Token: see 7299363101:AA",
+]
+
+@Suite struct SecretDetectorServiceKeyTests {
+    private let detector = SecretDetector()
+
+    /// One finding has to cover the whole secret.
+    private func expectWhole(_ sample: Sample) {
+        let text = sample.text
+        let start = text.utf8.index(text.startIndex, offsetBy: sample.before.utf8.count)
+        let end = text.utf8.index(start, offsetBy: sample.secret.utf8.count)
+        #expect(
+            detector.detect(in: text).contains {
+                $0.range.lowerBound <= start && $0.range.upperBound >= end
+            }, "\(text)")
+    }
+
+    @Test(arguments: compositeKeys)
+    fileprivate func keyOfSeveralPartsIsFoundWhole(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: prefixedKeys)
+    fileprivate func prefixGivesAKeyAway(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: namedKeys)
+    fileprivate func nameGivesAHashLikeKeyAway(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: placedPasswords)
+    fileprivate func placeGivesAShortPasswordAway(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: privateKeys)
+    fileprivate func privateKeyWithoutItsFrameIsFoundWhole(_ sample: Sample) {
+        expectWhole(sample)
+        #expect(detector.detect(in: sample.text).map(\.kind) == [.privateKey])
+    }
+
+    @Test(arguments: harmless)
+    func hashesReferencesAndIDsStayHarmless(_ text: String) {
+        #expect(detector.detect(in: text).map { String(text[$0.range]) } == [])
+    }
+
+    @Test func tableOfFormatsIsReadCompletely() {
+        #expect(SecretServiceFormats.all.count > 250)
+        #expect(SecretTokenFormat.all.allSatisfy { $0.prefix.count > 1 })
+    }
+}

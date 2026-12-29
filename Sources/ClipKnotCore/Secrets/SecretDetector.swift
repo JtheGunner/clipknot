@@ -192,6 +192,8 @@ public struct SecretDetector: Sendable {
         let tokens = claims(scan.tokens)
         var found: [Claim] = []
         var tokenIndex = 0
+        // Keys that reach over an end of a region, such as a whole private key on one line.
+        var crossing: [Claim] = []
         for region in scan.regions {
             let part = String(text[range(region)])
             // Known formats come first: a value that holds one is matched around it.
@@ -201,13 +203,22 @@ public struct SecretDetector: Sendable {
             {
                 let token = scan.tokens[tokenIndex]
                 tokenIndex += 1
-                guard token.range.lowerBound >= region.lowerBound else { continue }
+                guard token.range.lowerBound >= region.lowerBound else {
+                    if token.range.upperBound > region.lowerBound {
+                        crossing.append(tokens[tokenIndex - 1])
+                    }
+                    continue
+                }
+                let end = min(token.range.upperBound, region.upperBound)
+                if end < token.range.upperBound { crossing.append(tokens[tokenIndex - 1]) }
                 let lower = part.utf8.index(
                     part.startIndex, offsetBy: token.range.lowerBound - region.lowerBound)
                 known.append(
                     claim(
                         kind: token.kind, confidence: token.confidence,
-                        range: lower..<part.utf8.index(lower, offsetBy: token.range.count), in: part
+                        range:
+                            lower..<part.utf8.index(
+                                lower, offsetBy: end - token.range.lowerBound), in: part
                     ))
             }
             found += ruleClaims(in: part, known: known).map {
@@ -222,7 +233,8 @@ public struct SecretDetector: Sendable {
                     })
             }
         }
-        var result = Self.merge(found, adding: tokens)
+        var result = Self.merge(crossing, adding: found)
+        result = Self.merge(result, adding: tokens)
         result = Self.merge(
             result, adding: Self.withoutOverlaps(claims(scan.values)))
         if includingEntropyTokens {

@@ -1,0 +1,147 @@
+/// Decides about a random run that looks like a hash or an ID, or that is too short to count by
+/// itself: a key by its own prefix, or by the name in front of it.
+struct SecretNamedRun {
+    let bytes: UnsafeBufferPointer<UInt8>
+    let isDocument: Bool
+
+    /// The key `run` is or holds; nil when nothing speaks for one.
+    func key(in run: Range<Int>) -> Range<Int>? {
+        let slice = bytes[run]
+        // Half of all runs are plain words; they end here.
+        var digits = 0
+        var upper = 0
+        for byte in slice {
+            if ASCIISet.decimal.contains(byte) {
+                digits += 1
+            } else if byte >= 0x41 && byte <= 0x5A {
+                upper += 1
+            }
+        }
+        guard digits > 1 || upper > 2, run.count <= 512 else { return nil }
+        if isWord(run), SecretPrefixedKey.isKey(slice, isDocument: isDocument) { return run }
+        guard isWord(run), isRandom(slice), let name = name(before: run.lowerBound) else {
+            return nil
+        }
+        return isKeyName(name, value: slice) && !SecretContext(bytes: bytes).isData(run) ? run : nil
+    }
+
+    /// Whether the run is all of the word it stands in, not a part of an address or a file name.
+    private func isWord(_ run: Range<Int>) -> Bool {
+        if run.lowerBound > 0, "/.@#%$~".utf8.contains(bytes[run.lowerBound - 1]) { return false }
+        guard run.upperBound + 1 < bytes.count else { return true }
+        let next = bytes[run.upperBound]
+        let isFollowed = ASCIISet.alphanumeric.contains(bytes[run.upperBound + 1])
+        return !(next == UInt8(ascii: ".") && isFollowed) && next != UInt8(ascii: "@")
+    }
+
+    private func isRandom(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        let randomness = SecretRandomness(value)
+        guard randomness.longestRepeat < 6, randomness.letters > 1,
+            !SecretCodeShape.isSequence(value)
+        else { return false }
+        if randomness.isHex { return value.count >= 20 && randomness.bits >= 50 }
+        if value.contains(UInt8(ascii: "/")), randomness.bits < 120 || randomness.wordShare > 0.5 {
+            return false
+        }
+        // One digit in twenty characters or none is no rare case, but names look like that too.
+        if randomness.digits < 2 {
+            return randomness.bits >= 65 && randomness.wordShare < 0.5
+                && randomness.longestRepeat < 4 && randomness.symbols < 3
+        }
+        return randomness.bits >= 60 && randomness.bitsPerCharacter >= 3
+    }
+
+    // MARK: - The name
+
+    private struct Name {
+        /// The words in front of the value: `Pepipost access key`.
+        let phrase: NameWords
+        /// The last of them, up to a blank: `customer.io_key`.
+        let last: NameWords
+        let isAssigned: Bool
+        /// Whether the value is the first argument of what the name calls.
+        let isArgument: Bool
+    }
+
+    private static let longestGap = 24
+    private static let fillers = NameWords.set(
+        "is value oauth bearer basic token ist lautet string")
+
+    private func name(before start: Int) -> Name? {
+        var index = start
+        let limit = max(0, start - Self.longestGap)
+        var isAssigned = false
+        var breaks = 0
+        while index > limit {
+            let byte = bytes[index - 1]
+            if ASCIISet.alphanumeric.contains(byte) || byte == UInt8(ascii: "_") {
+                guard index < start else { return nil }
+                var word = index
+                while word > limit, ASCIISet.word.contains(bytes[word - 1]) { word -= 1 }
+                // `key is …`, `OAuth …`: the name stands further in front.
+                guard word > 0, bytes[word - 1] == 0x20,
+                    Self.fillers.contains(bytes[word..<index].map { $0 | 0x20 }),
+                    word > limit + 1, !isAssigned || index - word > 3
+                else { break }
+                let before = bytes[word - 2]
+                guard ":=>".utf8.contains(before) || ASCIISet.alphanumeric.contains(before) else {
+                    break
+                }
+                index = word
+                continue
+            }
+            switch byte {
+            case 0x0A:
+                breaks += 1
+                if breaks > 1 { return nil }
+            case UInt8(ascii: ":"), UInt8(ascii: "="), UInt8(ascii: ","), UInt8(ascii: "("),
+                UInt8(ascii: ">"), UInt8(ascii: "|"):
+                isAssigned = true
+            case 0x20, 0x09, 0x0D, UInt8(ascii: "\""), UInt8(ascii: "'"), UInt8(ascii: "`"),
+                UInt8(ascii: "\\"), UInt8(ascii: "["), UInt8(ascii: "]"), UInt8(ascii: "{"),
+                UInt8(ascii: "*"), UInt8(ascii: "-"), UInt8(ascii: ")"):
+                break
+            default: return nil
+            }
+            index -= 1
+        }
+        guard index > limit, index > 0 else { return nil }
+        let end = index
+        while index > 0, end - index < 64, ASCIISet.dotted.contains(bytes[index - 1]) {
+            index -= 1
+        }
+        let last = index
+        // Up to three more words in front of it.
+        var words = 0
+        while index > 0, end - index < 64, words < 3 {
+            let byte = bytes[index - 1]
+            guard ASCIISet.dotted.contains(byte) || byte == 0x20 else { break }
+            if byte == 0x20 { words += 1 }
+            index -= 1
+        }
+        // On the line before the value only a label counts, not the end of a sentence.
+        if breaks > 0, !isAssigned, index > 0, bytes[index - 1] != 0x0A { return nil }
+        return Name(
+            phrase: NameWords(bytes[index..<end]), last: NameWords(bytes[last..<end]),
+            isAssigned: isAssigned,
+            isArgument: end + 2 == start && bytes[end] == UInt8(ascii: "("))
+    }
+
+    private func isKeyName(_ name: Name, value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        // OpenWeather calls its key so.
+        if name.last.isApplicationID, value.count == 32,
+            value.startIndex > 6, "?&".utf8.contains(bytes[value.startIndex - 7])
+        {
+            return true
+        }
+        guard !name.last.isHarmless, !name.phrase.namesHash, !name.last.isPageToken else {
+            return false
+        }
+        if name.last.strength() == .strong, name.isAssigned || !isDocument { return true }
+        if isDocument { return false }
+        if name.phrase.strength() == .strong { return true }
+        // `new AcmeClient("…")`, `Bot("…")`.
+        if name.isArgument, name.last.namesClient { return true }
+        return name.phrase.namesService || name.isAssigned && name.last.endsWithKey
+    }
+}

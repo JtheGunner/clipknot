@@ -6,7 +6,7 @@ import Foundation
 //   clipknot-eval                              synthetic corpus, compared with eval/baseline.json
 //   clipknot-eval --write-baseline             store the current values as the baseline
 //   clipknot-eval --text notes.txt --gold g.json   an imported text file and your own gold set
-//   clipknot-eval --snippets [--report FILE]   judge the snippet filter on your real clipboard history
+//   clipknot-eval --snippets [--report FILE]   judge the snippet capture on your real clipboard history
 //   clipknot-eval --suggestions                judge the next-paste suggestions on fictional pastes
 //   clipknot-eval --suggestions --real         the same on your real clipboard history (read-only, numbers only)
 //   options: --corpus FILE  --gold FILE  --baseline FILE  --report FILE
@@ -149,8 +149,8 @@ func runSuggestionEvaluation(_ options: Options) -> Never {
     exit(regressions.isEmpty ? 0 : 1)
 }
 
-/// Runs the snippet filter over the real clipboard history through a read-only connection: nothing is
-/// created, migrated or written. The report holds copied content, so it is written owner-only
+/// Runs the snippet capture decision over the real clipboard history through a read-only
+/// connection: nothing is created, migrated or written. The report holds copied content, so it is written owner-only
 /// and refused inside the repository.
 func runSnippetEvaluation(reportPath: String?) -> Never {
     let output = EvaluationOutput.decide(

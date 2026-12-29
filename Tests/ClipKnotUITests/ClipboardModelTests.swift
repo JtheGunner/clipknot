@@ -866,7 +866,7 @@ import Testing
 
     @Test(arguments: [
         ("{\"name\": \"demo\"}", SnippetLanguage.json),
-        ("def add(a, b):\n    return a + b", .python),
+        ("from flask import Flask", .python),
         ("ls", .plaintext),
         ("Let us meet tomorrow at noon.", .plaintext),
     ])
@@ -881,6 +881,17 @@ import Testing
         #expect(fixture.model.saveAsSnippet())
         #expect(fixture.model.suggestedSnippetLanguage == expected)
         #expect(try SnippetStore(database: fixture.database).count() == 0)
+    }
+
+    @Test func savingCodeInACapturedLanguageAsASnippetDoesNotAsk() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["def add(a, b):\n    return a + b"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+
+        #expect(!fixture.model.saveAsSnippet())
+        let stored = try SnippetStore(database: fixture.database).list(limit: 10)
+        #expect(stored.map(\.language) == [.python])
     }
 
     @Test func secretFailuresGetAReadableMessage() {

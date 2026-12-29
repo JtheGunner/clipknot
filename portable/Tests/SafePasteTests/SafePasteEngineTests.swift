@@ -29,6 +29,7 @@ private enum Sample {
         "CK-notes-\(Sample.github) CK_SECRET_1_BCDFG",
         "\(Sample.github)_suffix \(Sample.github)",
         "password: \"\(Sample.password)\"-old",
+        "set index-url https://__token__:\(Sample.github)@pypi.corp.io/simple\n",
     ])
     func givesBackTheSameBytes(_ text: String) {
         var vault = SafePasteVault()

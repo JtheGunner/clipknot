@@ -69,9 +69,11 @@ public struct SafePasteEngine: Sendable {
         }
         guard !issued.isEmpty else { return .init(text: original, placeholders: [], isBlocked: false) }
         vault.note(hosts: SafePasteLinks.hosts(in: result))
+        // As the engine reads them: a value may reach over the host of its address.
+        vault.note(hosts: SafePasteLinks.addresses(in: result).map(\.host))
         // The way back is checked before anything leaves.
-        let back = restore(result, vault: vault, checksLinks: false).text
-        guard back.utf8.elementsEqual(restore(text, vault: vault, checksLinks: false).text.utf8)
+        let back = restore(result, vault: vault).text
+        guard back.utf8.elementsEqual(restore(text, vault: vault).text.utf8)
         else { return blocked }
         return .init(text: result, placeholders: issued, isBlocked: false)
     }

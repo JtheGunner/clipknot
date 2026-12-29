@@ -8,15 +8,16 @@ extension SecretSurroundings {
             || isVariableOfShell(range) || isMarkedName(value) || isFileName(value)
             || isNumber(value) || isNameAgain(range) || isMemberOfObject(value)
             || isCommand(range) || isLabel(range) || isScript(range) || isBudget(range)
-            || isProofOfDomain(range) || isRequirement(value) || isPlaceInList(range)
+            || isProofOfDomain(range) || isRequirement(value)
             || isOtherSetting(range) || isStartOfRecord(value) || isBehindKeyType(range)
-            || isPlaceOfRecord(value)
+            || isPlaceOfRecord(value) || isPattern(value) || isTemplate(value)
             || Self.isAlgorithmName(value)
         {
             return true
         }
         guard document.isLong, document.isCode || document.isManual else { return false }
-        return isNumberedConstant(value) || isPieceOfProgram(value) || isNameWithNumber(value)
+        return isPlaceInList(range) || isNumberedConstant(value) || isPieceOfProgram(value)
+            || isNameWithNumber(value)
             || isShortText(value) || Self.isCounted(value) || isChoice(value)
             || Self.holds(value, Self.emphasis)
     }
@@ -204,6 +205,27 @@ extension SecretSurroundings {
         return name.filter { $0 == UInt8(ascii: ".") }.count >= 2
     }
 
+    /// `^[a-f0-9]{32}$`: the form of a value.
+    private func isPattern(_ value: Value) -> Bool {
+        guard value.contains(UInt8(ascii: "[")) else { return false }
+        return value.indices.dropLast(3).contains { index in
+            bytes[index] == UInt8(ascii: "]") && bytes[index + 1] == UInt8(ascii: "{")
+                && ASCIISet.decimal.contains(bytes[index + 2])
+                && value[(index + 2)...].first { !ASCIISet.decimal.contains($0) && $0 != 0x2C }
+                    == UInt8(ascii: "}")
+        }
+    }
+
+    /// `Router - ${user}`: words around the name of a variable.
+    private func isTemplate(_ value: Value) -> Bool {
+        guard value.contains(0x20) || value.first == UInt8(ascii: "`"),
+            let sign = value.firstIndex(of: UInt8(ascii: "$")),
+            byte(at: sign + 1) == UInt8(ascii: "{")
+        else { return false }
+        let name = value[(sign + 1)...].dropFirst().prefix { ASCIISet.dotted.contains($0) }
+        return !name.isEmpty && byte(at: name.endIndex) == UInt8(ascii: "}")
+    }
+
     private static let runners = ["npm ", "run ", "yarn "].map { Array($0.utf8) }
 
     /// `pnpm secrets:migrate-env`: the name of a script.
@@ -265,7 +287,8 @@ extension SecretSurroundings {
             }
     }
 
-    /// `"nextPageToken": "…"` marks a place in a list.
+    /// `"nextPageToken": "…"` marks a place in a list. Only in code and manuals: a short text may
+    /// hold the token of somebody's list.
     private func isPlaceInList(_ range: Range<Int>) -> Bool {
         name(before: range.lowerBound).isPageToken
     }

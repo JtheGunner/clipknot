@@ -48,7 +48,8 @@ extension SecretSurroundings {
     private static let defaults = Set(
         ("root admin password 1234 12345 123456 12345678 123456789 test secret changeme changeit "
             + "postgres mysql guest user example foobar dummy default toor letmein qwerty hunter2 1q2w3e "
-            + "admin123 password123 secret123 test123 password1 passw0rd p@ssw0rd p@ssword 1q2w3e4r 1qaz2wsx 123qwe qwe123 qwe123qwe demo")
+            + "admin123 password123 secret123 test123 password1 passw0rd p@ssw0rd p@ssword 1q2w3e4r "
+            + "1qaz2wsx 123qwe qwe123 qwe123qwe demo")
             .split(separator: " ").map { Array($0.utf8) })
 
     /// What images and tutorials use before someone sets a password.
@@ -103,9 +104,12 @@ extension SecretSurroundings {
     /// `your-smtp-password`, `mock-key` in a text of any length: small letters only.
     private static func isPlaceOfOwn(_ value: Value) -> Bool {
         let words = value.split { "-_".utf8.contains($0) }
-        return words.count >= 2 && NameWords(words[0]).holds(any: owners)
-            && value.allSatisfy { ASCIISet.lowercase.contains($0) || "-_".utf8.contains($0) }
-            && NameWords(value).speakOfCredential
+        guard words.count >= 2,
+            value.allSatisfy({ ASCIISet.lowercase.contains($0) || "-_".utf8.contains($0) })
+        else { return false }
+        // `change-me-in-production`
+        return words[0].elementsEqual("change".utf8) && words[1].elementsEqual("me".utf8)
+            || NameWords(words[0]).holds(any: owners) && NameWords(value).speakOfCredential
     }
 
     /// A salt lies next to the hash and is no secret.

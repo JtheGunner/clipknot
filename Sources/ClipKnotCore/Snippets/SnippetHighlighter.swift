@@ -81,6 +81,7 @@ enum Char {
     static let newline: UInt16 = 10
     static let carriageReturn: UInt16 = 13
     static let space: UInt16 = 32
+    static let exclamation: UInt16 = 33
     static let doubleQuote: UInt16 = 34
     static let hash: UInt16 = 35
     static let dollar: UInt16 = 36
@@ -115,6 +116,12 @@ enum Char {
     static func isDigit(_ unit: UInt16) -> Bool { unit >= 48 && unit <= 57 }
     static func isASCIILetter(_ unit: UInt16) -> Bool {
         (unit >= 65 && unit <= 90) || (unit >= 97 && unit <= 122)
+    }
+    static func isOpeningBracket(_ unit: UInt16) -> Bool {
+        unit == openParen || unit == openBracket || unit == openBrace
+    }
+    static func isClosingBracket(_ unit: UInt16) -> Bool {
+        unit == closeParen || unit == closeBracket || unit == closeBrace
     }
     /// Letters, digits, underscore and every non-ASCII unit (accented letters, emoji).
     static func isWordUnit(_ unit: UInt16) -> Bool {

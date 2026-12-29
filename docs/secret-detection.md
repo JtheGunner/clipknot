@@ -194,23 +194,34 @@ the same. Not every message is replaced: a value with parentheses reads as code,
     example a view name below `$password = …` or a message such as `"Invalid password"`.
   - Names are those of the secret detection and others such as `pwd`, `DB_PASS`, `passphrase` and
     `private_key`. They count in strings and comments too.
-  - A whole number of four or more digits counts behind the name on the same line, or at the start of
-    the next one when the line ends in an operator such as `=` or an opening bracket. The name has to
-    end in `password`, `passwd`, `pwd`, `passphrase`, `passwort` or `kennwort`: `$password = 123456;`,
-    but not `TOKEN_LENGTH = 2048` or `$passwordExpiry = 86400`.
+  - Strings inside an interpolation are judged like any other: `"Bearer ${token ?? '…'}"` counts,
+    `"Bearer ${token}"` does not. A string without an end counts as well.
+  - A whole number of four or more digits, also with a suffix such as `L` or `u64`, counts behind the
+    name on the same line, or at the start of the next one when the line ends in an operator such as
+    `=` or an opening bracket. The name has to end in `password`, `passwd`, `pwd`, `passphrase`,
+    `passwort` or `kennwort`: `$password = 123456;`, but not `TOKEN_LENGTH = 2048` or
+    `$passwordExpiry = 86400`.
   - A string does not count when it
     - is empty or has no letter or digit,
     - is a placeholder, a mask or made of references only (`"$password"`),
     - is a type or validation rule (`'required|string|min:8'`, `'hashed'`),
     - repeats a name that stands nearby outside strings (`accessToken = "access_token"`),
-    - is only the name of a credential, without digits, blanks or hyphens, and stands as an argument,
-      element or index: `input('password')`, `['password', 'remember_token']`. Behind `=`, `=>`, `:`,
-      a comparison, a fallback such as `??` or `return` it counts: `'password' => 'secret'`,
+    - is only the name of a credential, without digits, blanks or hyphens, and stands by itself as an
+      argument, list element or index: `input('password')`, `['password', 'remember_token']`,
+      `row["token"]`. Anywhere else it counts: `'password' => 'secret'`, `$given ?? 'secret'`,
+      `{ "secret" }`, also in `setPassword('secret')`,
     - is only a key: `$row['name']`, `{ 'name': … }` or, in arrays and hashes of PHP and Ruby,
       `'name' => …`. In a `match` or `switch` the string in front of `=>` counts.
-  - Not covered are a value more than five lines below the name, one above it on another line
-    (`[DefaultValue("…")]` over a property), values without quotes, and names that do not speak of a
-    credential.
+  - Not covered are
+    - a value more than five lines below the name, or above it on another line
+      (`[DefaultValue("…")]` over a property),
+    - a number in front of the name: `login(12345678, $password)`,
+    - values without quotes, and names that do not speak of a credential,
+    - a string in brackets right behind a type name, which reads as an index: `Set["…"]`,
+    - the name of a credential as a value in an argument or list: `Hash::make('secret')`,
+      `env('DB_PASSWORD', 'secret')`, `$passwords = ['secret']`,
+    - a value that reads as a placeholder or rule (`'changeme'`, `'$ummer'`, `'hidden'`) or repeats a
+      name nearby.
   - Shell, SQL and YAML are captured as before, also with such a value.
 - What is glued to the closing quote of a value goes with it, because it may be the rest of a
   password. This also takes code: `password="Ab3xyz9q"?b:c` becomes `password="<VALUE>"`. When the

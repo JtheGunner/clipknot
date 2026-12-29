@@ -607,6 +607,96 @@ import Testing
         #expect(SnippetCaptureLanguage.evaluate(example.text) == nil)
     }
 
+    /// Strings inside an interpolation, also with the quotes of the string around it.
+    @Test(arguments: [
+        javascript("const h = { Authorization: `Bearer ${process.env.API_TOKEN ?? '§'}` };"),
+        javascript("const password = `${a ? `${b ?? '§'}` : c}`;"),
+        ruby("password = \"#{ENV['DB_PASSWORD'] || '§'}\""),
+        python("password = f\"{os.getenv('DB_PASSWORD', '§')}\""),
+        python("password = f\"{'§':>10}\""),
+        kotlin("val password = \"${x ?: \"§\"}\""),
+        swift("let password = \"\\(x ?? \"§\")\""),
+        Form(.csharp, "using System;\n\nnamespace Demo.App;\n\nvar password = $\"{x ?? \"§\"}\";"),
+        Form(.php, "<?php\n$password = \"{$x->get('§')}\";"),
+        powershell("$Password = \"$($x ?? '§')\""),
+    ])
+    func aValueInsideAnInterpolationCounts(form: Form) {
+        #expect(SnippetLanguageDetector.detect(form.holding("geheim")) == form.language)
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("geheim")) == nil)
+    }
+
+    @Test(arguments: [
+        javascript("const password = `${token§}`;"),
+        javascript("const password = `${a}:${row['password§']}`;"),
+        ruby("password = \"#{ENV['DB_PASSWORD§']}\""),
+        ruby("password = \"#{ENV['DB'] || '§'}\""),
+        Form(.php, "<?php\n$password = \"{$row['password§']}\";"),
+        Form(.php, "<?php\n$password = \"{$row['name§']}\";"),
+        python("password = f\"{os.getenv('DB_PASSWORD§')}\""),
+    ])
+    func anInterpolationWithoutAValueIsHarmless(form: Form) {
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("")) == form.language)
+    }
+
+    /// A credential name is only excused where it is an argument, an element or an index.
+    @Test(arguments: [
+        Form(.c, "#include <stdio.h>\n#define DB_PASSWORD \"§\""),
+        Form(.cpp, "#include <iostream>\nstd::string password(\"§\");"),
+        Form(.cpp, "#include <iostream>\nstd::string password{\"§\"};"),
+        swift("var password: String { \"§\" }"),
+        ruby("def password\n    \"§\"\n  end"),
+        kotlin("val password: String by lazy { \"§\" }"),
+        rust("let password = if is_local { \"§\" } else { given };"),
+        python("password = (\"§\")"),
+        python("password = (\n    \"§\"\n)"),
+        python("password = f(x or \"§\")"),
+        javascript("const password = () =>(\"§\");"),
+        Form(.php, "<?php\n$password = f($x ?? '§');"),
+        Form(.php, "<?php\nfunction password() {\n    return('§');\n}"),
+        Form(.php, "<?php\n$user->setPassword('§');"),
+        Form(.php, "<?php\n$password = $prefix . '§';"),
+        powershell("Connect-Demo -Password '§'"),
+    ])
+    func aCredentialNameOutsideOfArgumentsCounts(form: Form) {
+        #expect(SnippetLanguageDetector.detect(form.holding("")) == form.language)
+        for value in ["secret", "admin_password", "Password!"] {
+            #expect(SnippetCaptureLanguage.evaluate(form.holding(value)) == nil, "\(value)")
+        }
+    }
+
+    @Test(arguments: [
+        Form(.php, "<?php\n$password = $request->input($a, '§');"),
+        Form(.php, "<?php\n$password = $request->only(['id' => $a], [$b, '§']);"),
+        Form(.php, "<?php\n$password = array('§', 'token');"),
+        rust("println!(\"§\"); let password = given;"),
+        python("password = data[\"§\"]"),
+        python("password = getpass(\"§\")"),
+    ])
+    func aCredentialNameAsAnArgumentIsHarmless(form: Form) {
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("remember_token")) == form.language)
+    }
+
+    /// A string without an end on its line: cut off, or continued with a backslash.
+    @Test(arguments: [
+        javascript("const password = \"§"), javascript("const password = \"§\\\nabc\";"),
+        Form(.c, "#include <stdio.h>\nchar *password = \"§\\\nabc\";"),
+        python("password = '§"),
+    ])
+    func aStringWithoutAnEndCounts(form: Form) {
+        #expect(SnippetLanguageDetector.detect(form.holding("geheim")) == form.language)
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("geheim")) == nil)
+    }
+
+    @Test(arguments: [
+        rust("let password = §u64;"), rust("let password = §_usize;"),
+        javascript("const password = §n;"), javascript("const password = `${x ?? §}`;"),
+        Form(.java, "import java.util.List;\n\nclass A {\n  long password = §L;\n}"),
+    ])
+    func aNumberWithASuffixCounts(form: Form) {
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("12")) == form.language)
+        #expect(SnippetCaptureLanguage.evaluate(form.holding("12345678")) == nil)
+    }
+
     /// In a pattern the string in front of `=>` is compared with the credential.
     @Test(arguments: [
         LanguageExample(
@@ -736,7 +826,10 @@ import Testing
         "password\n", "password\n\n\n", "'a'\n", "\"\"\"", "'''", "password \"\"\"\n", "#\"", "@\"",
         "password ['a'", "password $a['password']", "password a[\"b\"][", "password return[''] ",
         "{ 'token': ", "password: a, 'token': b, ", "password , '': ", "a:a:a:password,'token':",
-        "password = 1234_ ", "password =\n", "password =\n1 ", "['a' => ", "{'a' => ", "(]", "[)",
+        "password = 1234_ ", "password \"{", "\"{'a'}\" password ", "\"{'\" password ",
+        "password \"{\" ", "password \"${x(\"", "\"\\(", "password `${`", "\"{\"{\"",
+        "password f('token', ",
+        "password =\n", "password =\n1 ", "['a' => ", "{'a' => ", "(]", "[)",
         "match{'password' => ", "password or'", "return'", "password_length = 12345 ", "123'456'",
         "1'",
         "password <<<EOT ", "<<<A\nA\n", "<<A", "<< ", "-", "(", "pass", " ", "\\", "\"", "'",

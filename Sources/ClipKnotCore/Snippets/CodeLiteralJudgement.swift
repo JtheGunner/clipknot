@@ -48,16 +48,17 @@ enum CodeLiteralJudgement {
         return passwordWords.contains { name.hasSuffix($0) }
     }
 
-    /// - Parameter isGiven: whether the string is given as a value, so that `'secret'` may be one.
-    ///   As an argument, element or index it only names a credential.
-    static func isHarmless(_ value: Substring, isGiven: Bool) -> Bool {
+    /// - Parameter isReference: whether the string stands where code refers to a credential by its
+    ///   name. Anywhere else, `'secret'` may be the value.
+    static func isHarmless(_ value: Substring, isReference: Bool) -> Bool {
         guard holdsLetterOrDigit(value) else { return true }
         // Nothing this long is a placeholder or a name.
         guard value.utf8.count <= SecretDetector.maximumValueLength else { return false }
         let content = withoutScheme(trimmed(value, of: \.isWhitespace))
         if isFieldDescription(content) { return true }
-        // In front of the placeholders, because `password` is one of them.
-        if isCredentialName(content) { return !isGiven }
+        // In front of the placeholders, because `password` and `Password!` are among them.
+        let word = trimmed(content, of: SecretDetector.trailingPunctuation.contains)
+        if isCredentialName(word) { return isReference }
         return !holdsLetterOrDigit(content) || SecretDetector.isPlaceholder(content)
             || SecretDetector.isComposedOfReferences(content) || SecretDetector.isMask(content)
     }

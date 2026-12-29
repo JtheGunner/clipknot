@@ -12,6 +12,8 @@ struct CodeLiteralScanner {
 
     struct Found {
         var texts: [Text] = []
+        /// The strings inside the interpolations of these texts.
+        var nested: [Text] = []
         /// Where a whole number of four or more digits starts.
         var numbers: [Int] = []
     }
@@ -21,6 +23,10 @@ struct CodeLiteralScanner {
         pattern: #"<<(?:<[ \t]{0,8}|[~-]?)["'`]?([A-Za-z_][A-Za-z0-9_]*+)[^\r\n]*+\s*+"#
             + #"(?:(?!\1\b)([^\r\n]++))?"#)
     private static let minimumDigits = 4
+    /// `_usize` in Rust.
+    private static let longestSuffix = 6
+    /// How deep interpolations in the strings of interpolations are read.
+    private static let nestingLimit = 4
     /// What may stand glued to the quote of a string: `b'…'`, `rf'…'`.
     static let stringPrefixes: Set<String> = ["b", "f", "r", "u", "br", "fr", "rb", "rf"]
 
@@ -43,12 +49,47 @@ struct CodeLiteralScanner {
 
     /// The literals of one line, read as if nothing were open in front of it.
     func literals(inLine line: Range<Int>) -> Found {
-        scan(line, isWholeText: false)
+        var search = Search(quotes: quotes.count, lineEnd: line.upperBound)
+        var found = scan(line, search: &search).found
+        var outer = found.texts
+        for _ in 0..<Self.nestingLimit where !outer.isEmpty {
+            let inner = interpolations(in: outer, line: line)
+            found.nested += inner.texts
+            found.numbers += inner.numbers
+            outer = inner.texts
+        }
+        return found
+    }
+
+    /// Reads what follows a bracket such as `${`, `#{`, `\(` or `{` in a string as code, up to its
+    /// counterpart. That may lie behind the end of the string, because the first quote inside an
+    /// interpolation seems to close it: `"${name ?: "…"}"`.
+    private func interpolations(in texts: [Text], line: Range<Int>) -> Found {
+        var search = Search(quotes: quotes.count, lineEnd: line.upperBound)
+        var found = Found()
+        var end = line.lowerBound
+        for text in texts {
+            for index in text.content where index >= end && opensInterpolation(at: index) {
+                let inner = scan(
+                    index + 1..<line.upperBound, search: &search, stopsAtBracket: true)
+                found.texts += inner.found.texts
+                found.numbers += inner.found.numbers
+                end = inner.end
+            }
+        }
+        return found
+    }
+
+    private func opensInterpolation(at index: Int) -> Bool {
+        if units[index] == Char.openBrace { return true }
+        return units[index] == Char.openParen && index > 0
+            && [Char.backslash, Char.dollar, Char.hash].contains(units[index - 1])
     }
 
     /// The strings of the whole text, also those over several lines.
     func texts(in text: String) -> [Text] {
-        let strings = scan(units.indices, isWholeText: true).texts
+        var search = Search(quotes: quotes.count)
+        let strings = scan(units.indices, search: &search, keepsUnclosed: true).found.texts
         guard hasHeredocs else { return strings }
         let whole = NSRange(text.startIndex..., in: text)
         return strings
@@ -59,13 +100,34 @@ struct CodeLiteralScanner {
             }
     }
 
-    private func scan(_ range: Range<Int>, isWholeText: Bool) -> Found {
-        var found = Found()
+    /// What is known about the rest of a line, so that it is not searched again.
+    private struct Search {
         /// Up to where each quote is known to have no counterpart.
-        var unclosedUntil = [Int](repeating: 0, count: quotes.count)
-        var lineEnd = range.lowerBound
+        var unclosedUntil: [Int]
+        var lineEnd: Int
+
+        init(quotes: Int, lineEnd: Int = 0) {
+            unclosedUntil = [Int](repeating: 0, count: quotes)
+            self.lineEnd = lineEnd
+        }
+    }
+
+    /// - Parameters:
+    ///   - keepsUnclosed: whether a string without an end counts, up to where it could go on.
+    ///   - stopsAtBracket: whether a closing bracket without its counterpart ends the scan.
+    private func scan(
+        _ range: Range<Int>, search: inout Search, keepsUnclosed: Bool = false,
+        stopsAtBracket: Bool = false
+    ) -> (found: Found, end: Int) {
+        var found = Found()
+        var depth = 0
         var index = range.lowerBound
         scanning: while index < range.upperBound {
+            if stopsAtBracket {
+                if Char.isOpeningBracket(units[index]) { depth += 1 }
+                if Char.isClosingBracket(units[index]) { depth -= 1 }
+                if depth < 0 { return (found, index + 1) }
+            }
             if startsNumber(at: index) {
                 let number = endOfNumber(from: index)
                 if number.isWhole { found.numbers.append(index) }
@@ -76,10 +138,11 @@ struct CodeLiteralScanner {
                 index += 1
                 continue
             }
-            if index >= lineEnd { lineEnd = units.endOfLine(from: index) }
+            if index >= search.lineEnd { search.lineEnd = units.endOfLine(from: index) }
             for (kind, quote) in quotes.enumerated()
-            where index >= unclosedUntil[kind] && opens(quote, at: index) {
-                let limit = quote.spansLines ? range.upperBound : min(lineEnd, range.upperBound)
+            where index >= search.unclosedUntil[kind] && opens(quote, at: index) {
+                let limit =
+                    quote.spansLines ? range.upperBound : min(search.lineEnd, range.upperBound)
                 let start = index + quote.open.count
                 if let close = closing(quote, from: start, limit: limit) {
                     let end = close + quote.close.count
@@ -87,14 +150,14 @@ struct CodeLiteralScanner {
                     index = end
                     continue scanning
                 }
-                unclosedUntil[kind] = limit
-                if isWholeText, quote.spansLines, start <= limit {
+                search.unclosedUntil[kind] = limit
+                if keepsUnclosed, start <= limit {
                     found.texts.append(Text(range: index..<limit, content: start..<limit))
                 }
             }
             index += 1
         }
-        return found
+        return (found, range.upperBound)
     }
 
     /// The word that ends in front of `end`, if it is not longer than a keyword.
@@ -169,7 +232,8 @@ struct CodeLiteralScanner {
         return !Char.isWordUnit(before) && before != Char.dot && before != Char.dollar
     }
 
-    /// Digits with separators (`12_345_678`, `12'345'678` in C++) and a suffix such as `UL`.
+    /// Digits with separators (`12_345_678`, `12'345'678` in C++) and a suffix such as `UL`, `n`
+    /// or `u64`.
     private func endOfNumber(from start: Int) -> (end: Int, isWhole: Bool) {
         var end = start
         var digits = 0
@@ -184,10 +248,15 @@ struct CodeLiteralScanner {
             end += 1
         }
         var suffix = end
-        while suffix < units.count, suffix - end < 2, "luLU".utf16.contains(units[suffix]) {
+        while suffix < units.count, suffix - end <= Self.longestSuffix,
+            Char.isWordUnit(units[suffix])
+        {
             suffix += 1
         }
-        let isGlued = suffix < units.count && Char.isWordUnit(units[suffix])
+        let suffixStart = units[end..<suffix].first { $0 != UInt16(ascii: "_") }
+        let isGlued =
+            suffix - end > Self.longestSuffix
+            || (suffix > end && !(suffixStart.map("uUlLnim".utf16.contains) ?? false))
         let isFraction =
             suffix + 1 < units.count && units[suffix] == Char.dot
             && Char.isDigit(units[suffix + 1])

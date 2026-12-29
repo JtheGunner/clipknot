@@ -18,11 +18,6 @@ struct CodeCredentialCheck {
         let text: Substring
     }
 
-    /// Words that hand on the value behind them, or compare with it.
-    private static let givingWords: Set<String> = [
-        "return", "or", "else", "then", "is", "eq", "ne", "ceq", "cne",
-    ]
-
     private let text: String
     private let language: SnippetLanguage
     private let scanner: CodeLiteralScanner
@@ -58,14 +53,18 @@ struct CodeCredentialCheck {
 
         let namedLines = Set(names.map(\.line))
         let identifiers = identifiers(among: names)
-        let brackets = hasArrowKeys ? innermostBrackets() : []
-        return (found.flatMap(\.texts) + scanner.texts(in: text)).contains { literal in
+        let nameEnds = Set(names.map(\.range.upperBound))
+        let brackets = innermostBrackets()
+        return (found.flatMap(\.texts) + found.flatMap(\.nested) + scanner.texts(in: text)).contains
+        { literal in
             let line = line(at: literal.range.lowerBound)
             let nearby = (line - Self.reach)...line
             guard nearby.contains(where: namedLines.contains), !isKey(literal, brackets: brackets),
                 let content = substring(literal.content)
             else { return false }
-            return !CodeLiteralJudgement.isHarmless(content, isGiven: isGiven(literal))
+            return !CodeLiteralJudgement.isHarmless(
+                content,
+                isReference: isReference(literal, brackets: brackets, nameEnds: nameEnds))
                 && !nearby.contains {
                     identifiers[$0]?.contains(CodeLiteralJudgement.letters(of: content)) ?? false
                 }
@@ -106,7 +105,7 @@ struct CodeCredentialCheck {
                 units[lines[line + 1].lowerBound..<number].allSatisfy(Char.isBlank),
                 let last = lines[line].last(where: { !Char.isBlank(units[$0]) })
             else { return false }
-            return isGivingOperator(endingWith: last) || Self.isOpening(units[last])
+            return isGivingOperator(endingWith: last) || Char.isOpeningBracket(units[last])
         }
     }
 
@@ -138,21 +137,30 @@ struct CodeCredentialCheck {
 
     // MARK: Values
 
-    /// Whether the string stands behind an assignment, a comparison, a choice or `return`.
-    private func isGiven(_ literal: CodeLiteralScanner.Text) -> Bool {
-        var end = literal.range.lowerBound
-        // The prefix of the string: `b"…"`, `$"…"`.
-        if let word = scanner.word(endingAt: end),
-            CodeLiteralScanner.stringPrefixes.contains(word.text.lowercased())
-        {
-            end = word.start
+    /// Whether the string is an argument of a call, an element of a list or an index, all by
+    /// itself: `input('password')`, `['name', 'token']`, `row["secret"]`. The arguments of
+    /// `std::string password("…")` and `setPassword("…")` are values.
+    private func isReference(
+        _ literal: CodeLiteralScanner.Text, brackets: [Int], nameEnds: Set<Int>
+    ) -> Bool {
+        guard let before = lastFilled(before: literal.range.lowerBound) else { return false }
+        var bracket = before
+        if units[before] == Char.comma {
+            // The brackets inside a string are not known.
+            guard !isInText[before] else { return false }
+            bracket = brackets[before]
         }
-        while end > 0, [Char.dollar, Char.at, Char.hash].contains(units[end - 1]) { end -= 1 }
-        guard let last = lastFilled(before: end) else { return false }
-        if isGivingOperator(endingWith: last) { return true }
-        return scanner.word(endingAt: last + 1).map {
-            Self.givingWords.contains($0.text.lowercased())
-        } ?? false
+        guard bracket >= 0 else { return false }
+        if units[bracket] == Char.openBracket { return true }
+        return units[bracket] == Char.openParen && opensCall(at: bracket)
+            && !nameEnds.contains(bracket)
+    }
+
+    /// `input(`, `println!(` and PHP's `array(`, but not `= (` or `return(`.
+    private func opensCall(at bracket: Int) -> Bool {
+        let isMacro = bracket > 1 && units[bracket - 1] == Char.exclamation
+        let end = isMacro ? bracket - 1 : bracket
+        return endsOperand(at: end) || isArrayCall(at: bracket)
     }
 
     /// `=`, `=>`, `:`, `:=`, `==`, `??`, `||`, `?:` and the like. The `>` of a tag or of `->name`
@@ -181,10 +189,6 @@ struct CodeCredentialCheck {
     /// Whether `=>` stands behind keys; in the other languages it stands behind patterns.
     private var hasArrowKeys: Bool { language == .php || language == .ruby }
 
-    private static func isOpening(_ unit: UInt16) -> Bool {
-        [Char.openParen, Char.openBracket, Char.openBrace].contains(unit)
-    }
-
     /// For each unit the bracket that is open there, or -1. A closing bracket without its
     /// counterpart is passed over, and one that has it closes all brackets in between.
     private func innermostBrackets() -> [Int] {
@@ -198,7 +202,7 @@ struct CodeCredentialCheck {
             let innermost = open.last ?? -1
             let unit = units[index]
             if isInText[index] { return innermost }
-            if Self.isOpening(unit) {
+            if Char.isOpeningBracket(unit) {
                 open.append(index)
                 counts[unit, default: 0] += 1
             } else if let counterpart = counterparts[unit], counts[counterpart, default: 0] > 0 {
@@ -216,7 +220,12 @@ struct CodeCredentialCheck {
     private func holdsArrowKeys(_ bracket: Int) -> Bool {
         guard bracket >= 0 else { return false }
         if language == .ruby || units[bracket] == Char.openBracket { return true }
-        guard units[bracket] == Char.openParen, let last = lastFilled(before: bracket),
+        return units[bracket] == Char.openParen && isArrayCall(at: bracket)
+    }
+
+    /// `array(` and `list(` of PHP.
+    private func isArrayCall(at bracket: Int) -> Bool {
+        guard language == .php, let last = lastFilled(before: bracket),
             let word = scanner.word(endingAt: last + 1)?.text.lowercased()
         else { return false }
         return word == "array" || word == "list"
@@ -228,13 +237,15 @@ struct CodeCredentialCheck {
     private func isKey(_ literal: CodeLiteralScanner.Text, brackets: [Int]) -> Bool {
         var next = literal.range.upperBound
         while next < units.count, Char.isBlank(units[next]) { next += 1 }
-        guard next < units.count else { return false }
-        if units.matches([Char.equals, Char.greaterThan], at: next) {
-            return hasArrowKeys && holdsArrowKeys(brackets[literal.range.lowerBound])
-        }
-        guard let before = lastFilled(before: literal.range.lowerBound) else { return false }
+        guard next < units.count, let before = lastFilled(before: literal.range.lowerBound)
+        else { return false }
         if units[next] == Char.closeBracket {
             return units[before] == Char.openBracket && opensSubscript(at: before)
+        }
+        // The brace of an interpolation holds no keys: `f"{'…':>10}"`.
+        guard !isInText[before] else { return false }
+        if units.matches([Char.equals, Char.greaterThan], at: next) {
+            return hasArrowKeys && holdsArrowKeys(brackets[literal.range.lowerBound])
         }
         guard units[next] == Char.colon, next + 1 == units.count || units[next + 1] != Char.colon
         else { return false }
@@ -246,9 +257,13 @@ struct CodeCredentialCheck {
     private func opensSubscript(at bracket: Int) -> Bool {
         guard bracket > 0 else { return false }
         let last = units[bracket - 1]
-        if last == Char.closeBracket || last == Char.closeParen { return true }
-        guard Char.isWordUnit(last) else { return false }
-        guard let word = scanner.word(endingAt: bracket) else { return true }
+        return last == Char.closeBracket || last == Char.closeParen || endsOperand(at: bracket)
+    }
+
+    /// Whether a name ends here that is no keyword.
+    private func endsOperand(at end: Int) -> Bool {
+        guard end > 0, Char.isWordUnit(units[end - 1]) else { return false }
+        guard let word = scanner.word(endingAt: end) else { return true }
         let isVariableOrMember =
             word.start > 0
             && [Char.dollar, Char.dot, Char.greaterThan].contains(units[word.start - 1])

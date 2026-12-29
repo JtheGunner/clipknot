@@ -202,7 +202,9 @@ public struct SecretDetector: Sendable {
         var document: SecretDocument?
         /// Leaves out what the code around it explains.
         func credentials(_ claims: [Claim]) -> [Claim] {
-            claims.filter { !isExplained($0, in: text, document: &document) }
+            claims.filter {
+                !isExplained($0, in: text, passwords: scan.passwords, document: &document)
+            }
         }
         func claims(_ findings: [SecretScan.Finding]) -> [Claim] {
             findings.map {
@@ -296,7 +298,7 @@ public struct SecretDetector: Sendable {
     /// Whether what stands around a finding shows that it is no credential. `text` has contiguous
     /// bytes. Known formats speak for themselves, except for a header without its key.
     private func isExplained(
-        _ claim: Claim, in text: String, document: inout SecretDocument?
+        _ claim: Claim, in text: String, passwords: Set<Int>, document: inout SecretDocument?
     ) -> Bool {
         guard let match = claim.match else { return false }
         let start = text.utf8.distance(from: text.startIndex, to: match.range.lowerBound)
@@ -318,7 +320,8 @@ public struct SecretDetector: Sendable {
                 guard match.confidence == .medium else { return false }
                 if surroundings.isPublished(range) { return true }
             }
-            return surroundings.isHarmless(range) || surroundings.isSample(range, in: kind)
+            return surroundings.isHarmless(range, isPassword: passwords.contains(start))
+                || surroundings.isSample(range, in: kind)
                 || surroundings.isIdentifier(range, in: kind)
                 || surroundings.isPartOfCode(range, in: kind)
         } ?? false

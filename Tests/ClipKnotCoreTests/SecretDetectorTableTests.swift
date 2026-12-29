@@ -169,12 +169,17 @@ struct SecretDetectorTableTests {
     /// A word with a number is a password behind its label, whatever follows it or uses it again.
     @Test(arguments: [
         "gar" + "ten42", "Gar" + "ten42", "Gar" + "ten7", "haus" + "_42", "tas" + "se21",
+        "Ab" + "12", "hu" + "nd7",
     ])
     func keepsAWordWithANumberInASentence(password: String) {
         for form in [
             "Passwort: #, bitte nicht weitergeben", "Benutzer: anna, Passwort: #, Port: 22",
             "Gast-WLAN (Passwort: #)", "Passwort: #; danke", "ssh #@nas\npassword: #",
             "Passwort: #\n\nMit # kommst du auch ins WLAN.",
+            "Das Passwort ist #. Mit # kommst du auch ins WLAN.",
+            "Passwort f\u{FC}r das NAS: #, bitte nicht weitergeben",
+            "Passphrase: #, bitte nicht weitergeben", "the password is #, thanks",
+            "name,password,role\nanna,#,admin", "| Name | Passwort |\n|---|---|\n| # | # |",
         ] {
             let text = form.replacingOccurrences(of: "#", with: password)
             let found = detector.detect(in: text).map { String(text[$0.range]) }

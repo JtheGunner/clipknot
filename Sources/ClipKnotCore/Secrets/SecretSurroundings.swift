@@ -8,8 +8,9 @@ struct SecretSurroundings {
 
     private static let longestName = 512
 
-    /// Whether what stands at `range` is code or a word instead of a credential.
-    func isHarmless(_ range: Range<Int>) -> Bool {
+    /// Whether what stands at `range` is code or a word instead of a credential. `isPassword` says
+    /// that a sentence or a table calls it one.
+    func isHarmless(_ range: Range<Int>, isPassword: Bool) -> Bool {
         let value = bytes[range]
         guard let first = value.first else { return true }
         // Names are short, and the work on each finding stays the same in a text of any size.
@@ -27,7 +28,8 @@ struct SecretSurroundings {
         }
         if holdsSlots(value) { return true }
         if first == UInt8(ascii: "$") { return isVariable(range) }
-        return isQuoted(range) ? isWords(range) || isProse(range) : isCode(range)
+        return isQuoted(range)
+            ? isWords(range) || isProse(range) : isCode(range, isPassword: isPassword)
     }
 
     // MARK: - Around the value
@@ -179,7 +181,7 @@ struct SecretSurroundings {
     ]
     .map { Array($0.utf8) }
 
-    private func isCode(_ range: Range<Int>) -> Bool {
+    private func isCode(_ range: Range<Int>, isPassword: Bool) -> Bool {
         let value = bytes[range]
         let first = value[value.startIndex]
         // The second colon of `Token::Name`, or a symbol of Ruby: `:tLBRACK`.
@@ -207,7 +209,8 @@ struct SecretSurroundings {
                 || following(range).map { "&|?".utf8.contains($0) } ?? false
         }
         if Self.holds(value, Self.codeMarks), Self.holdsOnlyNames(value) { return true }
-        return isType(range) || isIdentifier(range) || isProse(range) || isUnion(value)
+        return isType(range) || isIdentifier(range, isPassword: isPassword) || isProse(range)
+            || isUnion(value)
     }
 
     /// The rest of `Name::Other`.
@@ -312,21 +315,25 @@ struct SecretSurroundings {
 
     /// `refresh_token_2`, `goodSecret3`: a name that speaks of a credential itself, that stands
     /// where code has a variable, or that the text uses elsewhere as well.
-    private func isIdentifier(_ range: Range<Int>) -> Bool {
+    private func isIdentifier(_ range: Range<Int>, isPassword: Bool) -> Bool {
         let value = bytes[range]
         guard !ASCIISet.decimal.contains(value[value.startIndex]),
             value.allSatisfy({ ASCIISet.word.contains($0) || $0 == UInt8(ascii: ".") }),
             Self.holdsOnlyNames(value)
         else { return false }
         if isConstant(value) { return true }
-        if isWordWithNumber(value), name(before: range.lowerBound).namesPassword { return false }
+        if isWordWithNumber(value),
+            isPassword || value.count >= 6 && name(before: range.lowerBound).namesPassword
+        {
+            return false
+        }
         return isStatement(range) || isUsedElsewhere(range)
     }
 
     /// `garten42`: what people choose for a password. The name of a variable speaks of the
     /// credential it holds: `token2`, `dbPassword12`.
     private func isWordWithNumber(_ value: Value) -> Bool {
-        value.count >= 6 && value.contains(where: ASCIISet.decimal.contains)
+        value.contains(where: ASCIISet.decimal.contains)
             && !value.contains(UInt8(ascii: ".")) && !NameWords(value).speakOfCredential
     }
 

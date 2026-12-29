@@ -12,6 +12,8 @@ struct SecretScan {
 
     /// Keys of a known format, in order and without overlap.
     private(set) var tokens: [Finding] = []
+    /// Where values start that a sentence or a table calls a password.
+    private(set) var passwords: Set<Int> = []
     /// Values their name or their look gives away, in order of the place that found them.
     private(set) var values: [Finding] = []
     /// Runs of 30 characters or more that a random token may consist of.
@@ -729,11 +731,13 @@ struct SecretScan {
             behind: name.upperBound, cue: cue,
             allowsShort: !isDocument && prose.isPasswordLabel(name))
         if let value {
+            if cue == .password { passwords.insert(value.lowerBound) }
             append(spoken: value)
         } else if cue == .password,
             let value = prose.value(before: name.lowerBound)
                 ?? SecretPlaces(bytes: bytes).standard(behind: name.upperBound)
         {
+            passwords.insert(value.lowerBound)
             append(spoken: value)
         }
     }
@@ -744,7 +748,10 @@ struct SecretScan {
         headerLine = start
         guard let table = SecretTable(bytes, headerAt: start) else { return }
         tableEnd = table.end
-        for value in table.values { append(spoken: value) }
+        for value in table.values {
+            passwords.insert(value.lowerBound)
+            append(spoken: value)
+        }
     }
 
     private mutating func append(spoken value: Range<Int>) {

@@ -15,11 +15,15 @@ enum SafePasteProviderRules {
     private static let boundary = #"(?<![A-Za-z0-9_\-])"#
 
     static let rules: [Rule] = [
-        Rule(label: "HUGGINGFACE_TOKEN", literals: ["hf_"], pattern: boundary + #"hf_[A-Za-z0-9]{30,64}"#),
+        Rule(
+            label: "HUGGINGFACE_TOKEN", literals: ["hf_"],
+            pattern: boundary + #"hf_[A-Za-z0-9]{30,64}"#),
         Rule(
             label: "DIGITALOCEAN_TOKEN", literals: ["_v1_"],
             pattern: boundary + #"do[opr]_v1_[A-Fa-f0-9]{64}"#),
-        Rule(label: "SHOPIFY_TOKEN", literals: ["shp"], pattern: boundary + #"shp(?:at|ca|pa|ss|tka)_[A-Fa-f0-9]{32}"#),
+        Rule(
+            label: "SHOPIFY_TOKEN", literals: ["shp"],
+            pattern: boundary + #"shp(?:at|ca|pa|ss|tka)_[A-Fa-f0-9]{32}"#),
     ]
 
     private static let compiled = rules.map { ($0, try! NSRegularExpression(pattern: $0.pattern)) }

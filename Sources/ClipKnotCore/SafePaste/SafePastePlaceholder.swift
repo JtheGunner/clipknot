@@ -96,7 +96,8 @@ public struct SafePastePlaceholder: Sendable, Equatable, Hashable, Codable {
     private static func nextStart(in bytes: Bytes, from start: Int) -> Int? {
         var index = start
         while index + 1 < bytes.count {
-            if bytes[index] | 0x20 == UInt8(ascii: "c"), bytes[index + 1] | 0x20 == UInt8(ascii: "k")
+            if bytes[index] | 0x20 == UInt8(ascii: "c"),
+                bytes[index + 1] | 0x20 == UInt8(ascii: "k")
             {
                 return index
             }

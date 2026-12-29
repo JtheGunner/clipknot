@@ -70,9 +70,12 @@ enum SafePasteLinks {
             return numbers[0] == 10 || numbers[0] == 127 || numbers[0] == 192 && numbers[1] == 168
                 || numbers[0] == 172 && (16...31).contains(numbers[1])
         }
-        guard host.unicodeScalars.allSatisfy({
-            $0.isASCII && ($0.properties.isAlphabetic || "0123456789-_.".unicodeScalars.contains($0))
-        }), host.contains(where: \.isLetter) else { return false }
+        guard
+            host.unicodeScalars.allSatisfy({
+                $0.isASCII
+                    && ($0.properties.isAlphabetic || "0123456789-_.".unicodeScalars.contains($0))
+            }), host.contains(where: \.isLetter)
+        else { return false }
         // A number alone, also `0x7f000001`, is an address.
         if parts.count == 1 { return host.first?.isLetter == true && !host.hasPrefix("ck_") }
         return ["localhost", "local", "internal", "test", "example", "svc", "lan"].contains(
@@ -187,7 +190,8 @@ enum SafePasteLinks {
                 var found: (address: Address, end: Int)?
                 if byte == UInt8(ascii: ":") {
                     found = withScheme(colon: index)
-                } else if Self.isSlash(byte), index + 1 < bytes.count, Self.isSlash(bytes[index + 1]),
+                } else if Self.isSlash(byte), index + 1 < bytes.count,
+                    Self.isSlash(bytes[index + 1]),
                     index == 0 || isOpening(bytes[index - 1])
                 {
                     found = address(from: index, authority: skippingSlashes(index), isMail: false)
@@ -327,7 +331,8 @@ enum SafePasteLinks {
             let limit = min(bytes.count, authority + SafePasteLinks.maximumLength)
             if Self.isQuote(opening) || opening == 0x3C {
                 let closing = opening == 0x3C ? 0x3E : opening
-                if authority <= limit, let close = bytes[authority..<limit].firstIndex(of: closing) {
+                if authority <= limit, let close = bytes[authority..<limit].firstIndex(of: closing)
+                {
                     return opening == 0x3C ? close : throughConcatenation(close)
                 }
             }
@@ -361,8 +366,9 @@ enum SafePasteLinks {
                 while index < bytes.count, Self.isSpace(bytes[index]) { index += 1 }
                 guard index < bytes.count, Self.isQuote(bytes[index]) else { return end }
                 let limit = min(bytes.count, index + SafePasteLinks.maximumLength)
-                guard let next = bytes[(index + 1)..<max(limit, index + 1)]
-                    .firstIndex(of: bytes[index])
+                guard
+                    let next = bytes[(index + 1)..<max(limit, index + 1)]
+                        .firstIndex(of: bytes[index])
                 else { return end }
                 end = next
             }

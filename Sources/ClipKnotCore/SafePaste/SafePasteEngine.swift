@@ -141,17 +141,20 @@ public struct SafePasteEngine: Sendable {
                 continue
             }
             guard !address.isBareHost else { continue }
-            let isNear = [next > 0 ? places[next - 1] : nil, next < places.count ? places[next] : nil]
-                .contains { place in
-                    guard let place, place.isNew else { return false }
-                    let gap =
-                        place.range.upperBound <= address.range.lowerBound
-                        ? place.range.upperBound..<address.range.lowerBound
-                        : min(address.range.upperBound, place.range.lowerBound)..<place.range
-                            .lowerBound
-                    return gap.count <= maximumLine
-                        && !bytes[gap].contains { $0 == 0x0A || $0 == 0x0D }
-                }
+            let isNear = [
+                next > 0 ? places[next - 1] : nil, next < places.count ? places[next] : nil,
+            ]
+            .contains { place in
+                guard let place, place.isNew else { return false }
+                let gap =
+                    place.range.upperBound <= address.range.lowerBound
+                    ? place.range.upperBound..<address.range.lowerBound
+                    : min(
+                        address.range.upperBound, place.range.lowerBound)..<place.range
+                        .lowerBound
+                return gap.count <= maximumLine
+                    && !bytes[gap].contains { $0 == 0x0A || $0 == 0x0D }
+            }
             if isNear { vault.note(hosts: [address.host]) }
         }
     }

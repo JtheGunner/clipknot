@@ -255,6 +255,8 @@ private final class Scene {
         scene.paste(into: .aiChat)
         let text = try #require(scene.test.text)
         scene.paste(into: .other)
+        // Sooner it could not be told from an echo.
+        scene.clock.advance(SafePasteClipboard.echoTime)
         scene.test.copy(text)
         #expect(scene.paste(into: .other).restored == 0)
         #expect(scene.test.text == text)

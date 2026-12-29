@@ -374,7 +374,7 @@ Answers:
 
 Original, passwords and other content:
 
-- [ ] ⌃⌥O pastes the original into a chat once; the next ⌘V gives a placeholder again. ⌃⌥L pastes placeholders into TextEdit once; the next ⌘V gives the original again.
+- [ ] ⌃⌥O pastes the original into a chat once; the next ⌘V gives a placeholder again. ⌃⌥L pastes placeholders into TextEdit once; the next ⌘V gives the original again. That holds 20 times in a row, also while a virtual machine that shares the clipboard runs.
 - [ ] Without Accessibility the original arrives everywhere, also in a terminal and a chat, and a notice says once that nothing is replaced. ⌃⌥L puts the placeholders on the clipboard for 10 seconds and says so. After allowing it, chats get placeholders within a few seconds.
 - [ ] Copy a short password from 1Password, Bitwarden and Apple Passwords and paste it into a chat: a placeholder arrives. In the login form of a website the password arrives. After the time the password manager gives, or a minute after a replacement, the clipboard is empty.
 - [ ] Copy a screenshot of the line and paste it into a chat: nothing is pasted, and a notice says why. Any other picture arrives.

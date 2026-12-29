@@ -18,17 +18,24 @@ enum CodeCredentialPatterns {
     static let assignedExpression: NSRegularExpression = {
         let equals = #"(?:=>|(?:\|\||\?\?|:)?=(?![=~>])|"# + accessors + #")\s{0,64}+"#
         let colon = #"[?!]?:(?![:=])[ \t]{0,64}+"#
+        let value: String = "(" + conditional + "|" + expression + ")"
         return compile(
-            name + keyEnd + #"\s{0,64}+(?:"# + equals + "|" + colon + ")(?=(" + expression + "))")
+            name + keyEnd + #"\s{0,64}+(?:"# + equals + "|" + colon + ")(?=" + value + ")")
     }()
 
-    /// A value behind an operator that chooses between values. The groups are those of `forms`.
+    /// A value behind an operator that chooses between values, in a branch of an `if` expression or
+    /// as the last argument of a lookup. The groups are those of `forms`.
     static let alternative: NSRegularExpression = {
-        let word = #"(?<![A-Za-z0-9_$])(?:or|else)(?![A-Za-z0-9_])"#
+        let word = wordStart + #"(?:(?:or|else)(?![A-Za-z0-9_])(?:\s{0,64}+\{)?|then(?=\s))"#
         // A blank in front tells the colon of `a ? b : c` from that of a label or a type, and
         // `include?` is a method of Ruby.
         let sign = #"\|\||\?\?|\?:|(?<![A-Za-z_])\?|(?<=\s):"#
-        return compile("(" + sign + "|" + word + #")\s{0,64}+"# + literal)
+        // `if (a) "…"`, `if (a) { "…" }` and `if a { "…" }`.
+        let branch =
+            ifWord + #"(?:\s{0,8}+"# + nested("(", ")") + #"(?:\s{0,64}+\{)?|[^{}\r\n]{1,256}+\{)"#
+        let lookup = definingCall + #"[^"',\r\n]{0,128}+"# + argumentGap
+        let options: [String] = [sign, word, branch, lookup, defaultArgument, fallbackMethod]
+        return compile("(" + options.joined(separator: "|") + #")\s{0,64}+"# + literal)
     }()
 
     private static func compile(_ pattern: String) -> NSRegularExpression {
@@ -88,17 +95,21 @@ enum CodeCredentialPatterns {
         + nested("[", "]") + "){0,64}?"
 
     /// The brackets behind the name and an operator that names the value to fall back to:
-    /// `getenv('DB_PASSWORD') ?: '…'`, `ENV.fetch('DB_PASSWORD') { '…' }`.
+    /// `getenv('DB_PASSWORD') ?: '…'`, `ENV.fetch('DB_PASSWORD') { '…' }`. Or the default of a Swift
+    /// subscript: `environment["DB_PASSWORD", default: "…"]`.
     private static let fallback: String = {
         let end = #"["']?(?:\s{0,4}+[\])]){0,3}+"#
         let sign = #"\s{0,64}+(?:\|\||\?\?|\?:)"#
         let word = #"\s{1,64}+or(?=[\s("'])"#
-        let method =
-            #"\s{0,64}+\.(?:unwrap_or(?:_else)?|orElse)\(\s{0,4}(?:\|[a-z_]{0,16}\|)?"#
+        let method = #"\s{0,64}+"# + fallbackMethod
         let block = #"["']\s{0,4}\)\s{0,4}\{"#
         return "(?:" + end + "(?:" + sign + "|" + word + "|" + method + ")|" + block
-            + #")\s{0,64}+"#
+            + #"|["']?"# + defaultArgument + #")\s{0,64}+"#
     }()
+
+    private static let fallbackMethod =
+        #"\.(?:unwrap_or(?:_else)?|orElse)\(\s{0,4}(?:\|[a-z_]{0,16}\|)?"#
+    private static let defaultArgument = #"\s{0,8},\s{0,64}+default\s{0,4}:"#
 
     /// Calls that define a constant or variable, or name a fallback for one. Other calls with a
     /// name and a text (`input('password', 'x')`) say nothing about a value.
@@ -109,11 +120,30 @@ enum CodeCredentialPatterns {
         #"["']?\s{0,8},\s{0,64}+(?:default\s{0,4}[=:]\s{0,4})?"#
 
     /// The rest of a statement or argument. It goes on in the next line only next to an operator.
-    private static let expression: String = {
+    private static let expression: String = "(?:" + expressionPart + "){0,256}+"
+
+    private static let expressionPart: String = {
         let continuation = #"\r?\n[ \t]{0,64}+(?=\?|\|\||:)|(?<=\|\||\?\?|\?:)\r?\n"#
-        return #"(?:[^()\[\],;{}\r\n]|"# + nested("(", ")") + "|" + nested("[", "]") + "|"
-            + continuation + "){0,256}+"
+        return #"[^()\[\],;{}\r\n]|"# + nested("(", ")") + "|" + nested("[", "]") + "|"
+            + continuation
     }()
+
+    /// An `if` expression, also behind a type: `String = if (a) "…" else b`. Its branches may stand
+    /// in braces and on lines of their own.
+    private static let conditional: String = {
+        let condition: String = ifWord + #"\s{0,8}+"# + nested("(", ")") + #"\s{0,64}+"#
+        let otherwise: String =
+            #"\s{1,64}+(?=else(?![A-Za-z0-9_]))|"# + wordStart + #"else(?![A-Za-z0-9_])\s{0,64}+"#
+        // Few and small blocks, or each name would read much of the text. A block without an end in
+        // reach is read as far as it goes.
+        let block = #"\{[^{}]{0,256}+(?:\{[^{}]{0,64}+\}[^{}]{0,64}+){0,4}+\}?"#
+        let parts: String = "(?:" + condition + "|" + otherwise + "|" + expressionPart + ")"
+        return "(?:" + type + #"=\s{0,64}+)?"# + "(?=" + ifWord + ")" + parts + "{0,256}+(?:"
+            + block + parts + "{0,64}+){0,6}+"
+    }()
+
+    private static let wordStart = "(?<![A-Za-z0-9_$])"
+    private static let ifWord = wordStart + "if(?![A-Za-z0-9_])"
 
     /// Brackets on one line with up to two more levels of the same kind inside.
     private static func nested(_ open: String, _ close: String) -> String {

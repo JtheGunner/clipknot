@@ -195,13 +195,18 @@ the same. Not every message is replaced: a value with parentheses reads as code,
     `passphrase` and `private_key`.
   - Properties count too: C# with an initial value (`Password { get; set; } = "…"`) and bodies that
     only return a value (`Password { get => "…"; }`, `var password: String { "…" }`,
-    `by lazy { "…" }`, `get() = "…"`).
+    `by lazy { "…" }`, `val password: String get() = "…"`).
   - So do values to fall back to or to choose from: `process.env.DB_PASSWORD || '…'`,
     `$password ?? '…'`, `getenv('DB_PASSWORD') ?: '…'`, `os.environ.get("DB_PASSWORD") or "…"`,
     `os.environ.get("DB_PASSWORD", "…")`, `ENV.fetch('DB_PASSWORD', '…')`, `.unwrap_or("…")`,
     `$password = $isLocal ? '…' : $given` and Python's `password = given if given else "…"`. The
-    expression is read up to the end of the statement or argument, at most 256 parts, and goes on in
-    the next line only next to an operator.
+    default of a Swift subscript counts as well: `environment["DB_PASSWORD", default: "…"]`. Either
+    the key of the lookup or the variable it is assigned to has to name the credential.
+  - Both branches of an `if` expression count, with or without braces and on lines of their own:
+    `val password = if (isLocal) "…" else given`, `let password = if isLocal { "…" } else { given }`
+    and Ruby's `password = if local then "…" else given end`.
+  - Such an expression is read up to the end of the statement or argument, at most 256 parts.
+    Outside an `if` expression it goes on in the next line only next to an operator.
   - A whole number of four or more digits without quotes counts when the name ends in `password`,
     `passwd`, `pwd`, `passphrase`, `passwort` or `kennwort`: `$password = 123456;`. Other names with
     a number do not count: `TOKEN_LENGTH = 2048`, `$passwordExpiry = 86400`, `$pass = 123456`.
@@ -210,8 +215,18 @@ the same. Not every message is replaced: a value with parentheses reads as code,
   - Not covered are values handed over by other calls (`setPassword("…")`, `Hash::make('…')`,
     `config.get("password", "…")`), methods that return one (`getPassword() { return "…"; }`),
     attributes in front of the name (`[DefaultValue("…")]`), Go types other than `string`
-    (`const password Secret = "…"`) and the last value of a choice written without blanks
-    (`password = a?b:"…"`).
+    (`const password Text = "…"`) and a choice written without blanks (`password = a?b:"…"`,
+    `password = a?"…":b`).
+  - Not covered among values to fall back to or to choose from are:
+    - `when`, `match` and `switch` expressions (`password = match a { 1 => "…", _ => given }`),
+    - an `if` expression in Ruby over several lines without `then`, one whose condition holds
+      braces or goes over several lines, a branch with other statements in front of the value
+      (`if a { log(); "…" }`), and what follows a branch in braces of more than about 256
+      characters or the sixth branch in braces,
+    - a choice inside the body of a property (`var password: String { given ?? "…" }`,
+      `by lazy { given ?: "…" }`),
+    - a lookup whose key is a variable (`os.environ.get(KEY, "…")`), and a block behind a lookup
+      when only the variable names the credential (`password = ENV.fetch('DB') { '…' }`).
   - Shell, SQL and YAML are captured as before, also with such a value.
 - What is glued to the closing quote of a value goes with it, because it may be the rest of a
   password. This also takes code: `password="Ab3xyz9q"?b:c` becomes `password="<VALUE>"`. When the

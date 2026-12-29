@@ -158,6 +158,59 @@ import Testing
                 + "    let y = env::var(\"DB_PASSWORD\").unwrap_or_else(|_| \"§\".to_string());\n}"),
     ]
 
+    /// The value to fall back to is an argument of the lookup or of a Swift subscript.
+    static let lookups: [Form] = [
+        swift(
+            "let password = ProcessInfo.processInfo.environment[\"DB_PASSWORD\", default: \"§\"]"),
+        swift("let value = ProcessInfo.processInfo.environment[\"DB_PASSWORD\", default: \"§\"]"),
+        swift("let value = config[\"password\", default: \"§\"]"),
+        swift("let value = config[.password, default: \"§\"]"),
+        swift("let value = config[\n    \"password\",\n    default: \"§\"\n  ]"),
+        swift("let password = config[\"db\", default: \"§\"]"),
+        python("password = os.environ.get(\"DB\", \"§\")"),
+        python("password = env(\"DB\", default=\"§\")"),
+        ruby("password = ENV.fetch('DB', '§')"),
+        rust("let password = env::var(\"DB\").unwrap_or(\"§\".to_string());"),
+        rust("let password = env::var(\"DB\").unwrap_or_else(|_| \"§\".to_string());"),
+        Form(.php, "<?php\nreturn ['password' => env('DB', '§')];"),
+    ]
+
+    /// `if` as an expression, with the value in either branch.
+    static let conditionals: [Form] = [
+        kotlin("val password = if (isLocal) \"§\" else given"),
+        kotlin("val password = if (isLocal) given else \"§\""),
+        kotlin("val password = if (isLocal) \"\" else \"§\""),
+        kotlin("val password = if (isLocal) \"§\" else { \"\" }"),
+        kotlin("val password: String = if (mode.of(\"db\") == \"local\") \"§\" else given"),
+        kotlin("val password =\n    if (isLocal)\n        \"§\"\n    else\n        given"),
+        kotlin("val password = if (isLocal)\n    given\nelse\n    \"§\""),
+        kotlin("val password = if (isLocal) { \"§\" } else { given }"),
+        kotlin("val password = if (isLocal) given else if (isTest) \"§\" else other"),
+        rust("let password = if is_local { \"§\" } else { given };"),
+        rust("let password = if is_local { given } else { \"§\" };"),
+        rust("let password: &str = if is_local { \"\" } else { \"§\" };"),
+        rust("let password = if is_local {\n        \"§\"\n    } else {\n        given\n    };"),
+        rust("let password = if (a || b) && c { \"§\".to_string() } else { given };"),
+        rust("let password = if a { given } else if b == \"x\" { \"§\" } else { other };"),
+        swift("let password = if isLocal { \"§\" } else { given }"),
+        swift("let password: String = if let given { given } else { \"§\" }"),
+        swift("let password = if isLocal {\n    \"§\"\n  } else {\n    given\n  }"),
+        ruby("password = if local then '§' else given end"),
+        ruby("password = if local then given else '§' end"),
+        Form(
+            .powershell,
+            "$items = Get-Process\nforeach ($i in $items) { }\n"
+                + "$Password = if ($isLocal) { '§' } else { $given }"),
+    ]
+
+    private static func swift(_ line: String) -> Form {
+        Form(.swift, "import SwiftUI\n\nstruct Card: View {\n  \(line)\n}")
+    }
+
+    private static func rust(_ line: String) -> Form {
+        Form(.rust, "fn main() {\n    let mut x = 5;\n    \(line)\n}")
+    }
+
     private static func property(_ rest: String) -> Form {
         Form(
             .csharp,
@@ -182,7 +235,9 @@ import Testing
     }
 
     static let forms: [Form] = {
-        let groups: [[Form]] = [arrow, calls, typed, plain, declarations, fallbacks]
+        let groups: [[Form]] = [
+            arrow, calls, typed, plain, declarations, fallbacks, lookups, conditionals,
+        ]
         return groups.flatMap { $0 }
     }()
 
@@ -310,6 +365,27 @@ import Testing
             .kotlin,
             "data class User(val name: String)\n\nfun login(password: String?, title: String) {\n"
                 + "    show(title ?: \"Unknown\")\n}"),
+        LanguageExample(
+            .swift,
+            "import SwiftUI\n\nstruct Card: View {\n"
+                + "  let password = environment[\"DB_PASSWORD\", default: fallback]\n"
+                + "  let title = names[\"title\", default: \"Unknown\"]\n}"),
+        LanguageExample(
+            .swift,
+            "import SwiftUI\n\nstruct Card: View {\n"
+                + "  let type = if showPassword { \"text\" } else { \"password\" }\n"
+                + "  let token = if isNew { given } else { stored }\n"
+                + "  let title = if isNew { \"New\" } else { \"Old\" }\n}"),
+        LanguageExample(
+            .kotlin,
+            "data class User(val name: String)\n\n"
+                + "val password = if (mode == \"local\") given else stored\n"
+                + "val title = if (isNew) \"New\" else \"Old\""),
+        LanguageExample(
+            .rust,
+            "fn main() {\n    let mut x = 5;\n"
+                + "    let token = if is_new { given } else { stored };\n"
+                + "    if x > 1 { \"many\" } else { \"one\" };\n}"),
     ])
     func harmlessCodeInOtherLanguagesIsCaptured(example: LanguageExample) {
         #expect(SnippetCaptureLanguage.evaluate(example.text) == example.language)
@@ -344,6 +420,14 @@ import Testing
         "getenv('DB_PASSWORD') ?: ", "os.environ.get('DB_PASSWORD', ", "password)))",
         "password = [",
         "password = 1234_ ",
+        "config['password', default: ", "config['password', default: '' ", "password, ",
+        "password = a.unwrap_or(", "password = c['a', default: ",
+        "password = env('DB', ", "password = env(",
+        "password = if ", "if ", "password = if (", "password = if (a) ", "password = if (a) '' ",
+        "password = if a { ", "password = if a { '' } else { ", "password = if a { b } else ",
+        "password = if a { {b} ", "password = if a then ",
+        "password: String = if a {{ ", "password = if a {}\n",
+        "password = if (a)\n", "password = if a\nelse\n", "{ if ", "else ",
     ]
 
     /// Long runs of one character around a name.
@@ -354,6 +438,11 @@ import Testing
         return [
             "password\(blanks)", "'token' => '\(backslashes)", "password = \(digits)x ",
             "password = x\(blanks)?", "password: a\(blanks)",
+            "password = if (a)\(blanks)", "password = if a {\(blanks)",
+            "password = if " + String(repeating: "if ", count: 80),
+            "password = if " + String(repeating: "(if ", count: 80),
+            "password = if " + String(repeating: "{ if a ", count: 80),
+            "password = if a { " + String(repeating: "if b ", count: 80) + "} ",
         ]
     }()
 

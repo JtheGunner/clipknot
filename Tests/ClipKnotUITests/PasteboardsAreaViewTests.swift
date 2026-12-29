@@ -70,9 +70,7 @@ private struct HostedRoot: View {
     }
 
     static func settle(_ window: NSWindow) async throws {
-        window.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(300))
-        window.layoutIfNeeded()
+        try await TurnWait.settle(window, for: .milliseconds(300))
     }
 
     private static func tables(in view: NSView) -> [NSTableView] {

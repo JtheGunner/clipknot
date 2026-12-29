@@ -71,16 +71,10 @@ struct KeptAreaTablesTests {
 
         for area in [AppArea.notes, .clipboard] {
             state.selected = area
-            let deadline = ContinuousClock.now + .seconds(60)
-            repeat {
-                window.layoutIfNeeded()
-                try await Task.sleep(for: .milliseconds(10))
-            } while state.presences[area] != .settled && ContinuousClock.now < deadline
-            try #require(state.presences[area] == .settled)
-            for _ in 0..<20 {
-                window.layoutIfNeeded()
-                try await Task.sleep(for: .milliseconds(10))
+            try await TurnWait.require("\(area) to settle", layingOut: window) {
+                state.presences[area] == .settled
             }
+            try await TurnWait.settle(window, for: .milliseconds(200))
         }
 
         var found: [AppArea: NSTableView] = [:]

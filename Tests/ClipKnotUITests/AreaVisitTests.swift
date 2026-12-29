@@ -68,23 +68,22 @@ private struct DismissalRoot: View {
         let host = NSHostingView(rootView: ProbeRoot(state: state))
         host.sizingOptions = []
         window.contentView = host
-        try await wait { state.seenPresence == presence }
+        try await wait(for: "the view to see \(presence)") { state.seenPresence == presence }
     }
 
     func show(_ presence: AreaPresence) async throws {
         state.presence = presence
-        try await wait { state.seenPresence == presence }
+        try await wait(for: "the view to see \(presence)") { state.seenPresence == presence }
     }
 
-    /// Lays the window out until `condition` holds, for at most a minute: other tests can hold the
-    /// main actor for seconds.
-    func wait(until condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(60)
-        repeat {
-            window.layoutIfNeeded()
-            try await Task.sleep(for: .milliseconds(10))
-        } while !condition() && ContinuousClock.now < deadline
-        try #require(condition())
+    /// Lays the window out until `condition` holds, and fails the test if the `TurnWait` gives up
+    /// first.
+    func wait(
+        for expectation: String, sourceLocation: SourceLocation = #_sourceLocation,
+        until condition: () -> Bool
+    ) async throws {
+        try await TurnWait.require(
+            expectation, layingOut: window, sourceLocation: sourceLocation, until: condition)
     }
 }
 
@@ -127,7 +126,7 @@ struct AreaVisitTests {
     @Test func removingAShownViewLeaves() async throws {
         let probe = try await HostedProbe(presence: .settled)
         probe.state.isRemoved = true
-        try await probe.wait { probe.state.calls.last == "leave" }
+        try await probe.wait(for: "the removed view to leave") { probe.state.calls.last == "leave" }
         #expect(probe.state.calls == ["arrive", "leave"])
     }
 
@@ -135,7 +134,7 @@ struct AreaVisitTests {
         let probe = try await HostedProbe(presence: .settled)
         try await probe.show(.hidden)
         probe.state.isRemoved = true
-        try await probe.wait { probe.state.hasReplacedProbe }
+        try await probe.wait(for: "the view to be replaced") { probe.state.hasReplacedProbe }
         #expect(probe.state.calls == ["arrive", "leave"])
     }
 
@@ -159,24 +158,18 @@ struct AreaVisitTests {
             rootView: DismissalRoot(state: state, isShown: binding))
         host.sizingOptions = []
         window.contentView = host
-        func wait(until condition: () -> Bool) async throws {
-            let deadline = ContinuousClock.now + .seconds(60)
-            repeat {
-                window.layoutIfNeeded()
-                try await Task.sleep(for: .milliseconds(10))
-            } while !condition() && ContinuousClock.now < deadline
-            try #require(condition())
+        try await TurnWait.require("the view to see settled", layingOut: window) {
+            state.seenPresence == .settled
         }
-        try await wait { state.seenPresence == .settled }
         #expect(isShown)
 
         state.presence = .hidden
-        try await wait { !isShown }
+        try await TurnWait.require("the dismissal", layingOut: window) { !isShown }
     }
 
     @Test func pollingRunsOnlyWhileSettled() async throws {
         let probe = try await HostedProbe(presence: .settled)
-        try await probe.wait { probe.state.pollCount > 0 }
+        try await probe.wait(for: "the first poll") { probe.state.pollCount > 0 }
 
         for presence in [AreaPresence.hidden, .arriving] {
             try await probe.show(presence)
@@ -187,7 +180,7 @@ struct AreaVisitTests {
 
         let count = probe.state.pollCount
         try await probe.show(.settled)
-        try await probe.wait { probe.state.pollCount > count }
+        try await probe.wait(for: "a poll after the return") { probe.state.pollCount > count }
     }
 
     /// Leaving an area cancels its polling. On a busy main actor, an interval can end before that
@@ -195,11 +188,7 @@ struct AreaVisitTests {
     @Test func aPollThatIsDueWhenThePollingIsCancelledDoesNotRun() async throws {
         var pollCount = 0
         let polling = Task { await pollUntilCancelled(every: .milliseconds(10)) { pollCount += 1 } }
-        let wait = try await TurnWait.run {
-            try await Task.sleep(for: .milliseconds(10))
-            return pollCount > 0
-        }
-        try #require(wait.holds, "No poll in \(wait)")
+        try await TurnWait.require("the first poll") { pollCount > 0 }
 
         // No await until the task is cancelled: the interval ends, but the poll has to wait.
         holdMainThread(for: 0.1)

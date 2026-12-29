@@ -105,6 +105,14 @@ import Testing
         #expect(terminal(["-zsh", process]) == .terminal)
     }
 
+    @Test(arguments: [
+        "org.electerm.electerm", "org.contourterminal.Contour", "com.emtec.zoc8",
+        "org.the-meiers.coolterm", "org.xquartz.X11",
+    ])
+    func knowsLessCommonTerminals(_ app: String) {
+        #expect(SafePasteTarget(app: app, title: "x").classified().targetClass == .terminal)
+    }
+
     @Test func readsTheTitleOfATerminal() {
         #expect(terminal(nil, title: "✳ Fix the build") == .aiChat)
         #expect(terminal([], title: "api — claude — 80×24") == .aiChat)

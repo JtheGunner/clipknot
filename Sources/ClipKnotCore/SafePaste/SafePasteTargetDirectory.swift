@@ -147,6 +147,12 @@ enum SafePasteTargetDirectory {
         ("Royal TSX", ["com.lemonmojo.royaltsx.app", "royalts"]),
         ("Prompt", ["com.panic.prompt.3", "com.panic.prompt"]),
         ("cmux", ["com.cmuxterm.app"]),
+        ("electerm", ["org.electerm.electerm", "electerm"]),
+        ("Contour", ["org.contourterminal.contour", "contour"]),
+        ("ZOC", ["com.emtec.zoc7", "com.emtec.zoc8", "com.emtec.zoc9"]),
+        ("CoolTerm", ["org.the-meiers.coolterm"]),
+        // Its windows belong to other programs, most of the time to xterm.
+        ("XQuartz", ["org.xquartz.x11", "org.macosforge.xquartz.x11"]),
         (
             "Windows Terminal",
             ["windowsterminal", "windowsterminalpreview", "wt", "openconsole", "conhost"]

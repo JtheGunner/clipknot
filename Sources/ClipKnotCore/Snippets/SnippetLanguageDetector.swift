@@ -1,9 +1,9 @@
 import Foundation
 
 /// Suggests the language of a text the user is about to keep as a snippet. It knows every
-/// language of `SnippetLanguage` and answers `nil` when the text proves none of them. It only
-/// preselects a language: what is captured automatically is decided by `SnippetFilter` alone.
-/// Strict, pure and deterministic, with the size limits of the filter.
+/// language of `SnippetLanguage` and answers `nil` when the text proves none of them. What is
+/// captured automatically is decided by `SnippetCaptureLanguage`, which trusts only some of the
+/// languages found here. Strict, pure and deterministic, with the size limits of the filter.
 public enum SnippetLanguageDetector {
     /// Each line is cut to this length, which bounds every per-line rule.
     static let maximumLineLength = 500

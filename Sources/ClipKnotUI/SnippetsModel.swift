@@ -147,7 +147,7 @@ public final class SnippetsModel {
             return
                 String(
                     localized:
-                        "No snippets yet. Copied shell, SQL and YAML code appears here automatically."
+                        "No snippets yet. Copied code in Shell, SQL, YAML and common programming languages appears here automatically."
                 )
         }
         return shown.isEmpty ? String(localized: "No snippet matches the filters.") : ""

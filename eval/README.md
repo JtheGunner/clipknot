@@ -68,16 +68,18 @@ name one with `--baseline`.
 > Modes: `automatic`, `separators`, `blank-lines`, `every-line`. Choose gold targets that are not
 > secrets, because those entries never reach the database.
 
-## ✂️ Evaluating the snippet filter
+## ✂️ Evaluating the snippet capture
 
 ```bash
 swift run clipknot-eval --snippets --report ~/Desktop/snippet-report.txt
 ```
 
-Runs the snippet anonymiser and filter over your real clipboard history (deleted entries and
-parked secrets are skipped) and lists the accepted snippets and the code-like texts that were
-rejected. The tool opens the encrypted database with the key from the Keychain, so macOS asks
-once to allow the eval binary.
+Runs the snippet anonymiser and the decision of automatic capture over your real clipboard history
+(deleted entries and parked secrets are skipped) and lists the accepted snippets with their
+language and the code-like texts that were rejected. Accepted are Shell, SQL and YAML, and from two
+lines on the programming languages that ClipKnot captures; languages such as CSS or JSON count as
+rejected, because they are only added by hand. The tool opens the encrypted database with the key
+from the Keychain, so macOS asks once to allow the eval binary.
 
 The database is opened read-only; nothing is created, migrated or written.
 

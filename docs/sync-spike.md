@@ -71,8 +71,9 @@ They are not part of this evaluation.
   parked them. `DataExporter` leaves out parked entries, entries of the kind `secret`, and
   clipboard entries whose text, window title or address the detector flags. `BackupImporter` runs
   the detector again on the text of each entry that is not an image.
-- **Notes and templates are exported without a secret check.** The comment on `DataExporter` says
-  so. The parameters of filters are not checked either.
+- **Notes and templates are exported with their secrets.** `DataExporter` only counts those the
+  detector flags, so the app can ask before it writes a file. A sync that runs by itself cannot ask
+  each time. The parameters of filters are not checked at all.
 - **Images are not checked.** The exporter skips the text check for image entries, so a screenshot
   of a password would leave the Mac, encrypted.
 - **A secret the detector missed travels as well**, see
@@ -339,13 +340,14 @@ This report changes neither file. If an option is built, these statements of the
 | "Its key is stored in the macOS Keychain." (encrypted clipboard history) | Add the separate sync key | Same | Same if the app encrypts itself |
 | "A deleted history entry is only hidden at first and is removed for good by the maintenance run after 30 days" | Change: a deletion record stays, other Macs delete only after the next exchange, and the provider may keep old encrypted versions | Change: same, without the provider | Change: same, with Apple as the provider |
 | "Images are encrypted too, but not scanned for secrets." | Add: synchronised images leave the Mac | Same | Same |
-| "Some passwords are not recognised." and "Stored entries are not scanned again." | Add: such entries are synchronised; notes and filters are not checked at all | Same | Same |
+| "Some passwords are not recognised." and "Stored entries are not scanned again." | Add: such entries are synchronised; secrets in notes and templates are not left out, and filters are not checked at all | Same | Same |
 | Permissions table, Keychain: "Database key and parked secrets" | Add the sync key | Add the sync key and a row for local network access | Add the sync key if used |
 | "there is no Apple Developer ID yet" (Installation) | No change | No change | Has to change first |
 | CONTRIBUTING: "ClipKnot makes no network connections; changes must not add any." | No change | Needs an exception for this feature | Needs an exception for this feature |
 
-"Parked secrets and detected secrets are never exported" stays true for all options to the extent
-it is today, as long as the sync uses the same filter as `DataExporter`.
+"Parked secrets and secrets detected in the clipboard history or in snippets are never exported"
+stays true for all options to the extent it is today, as long as the sync uses the same filter as
+`DataExporter`.
 
 ## Recommendation
 

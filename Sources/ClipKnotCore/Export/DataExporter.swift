@@ -112,7 +112,9 @@ public struct DataExporter: Sendable {
         return PreparedExport(
             variant: variant, document: document,
             notesWithSecrets: document.notes.count(where: holdsSecret),
-            templatesWithSecrets: document.templates.count { flagged($0.name, $0.body) })
+            templatesWithSecrets: document.templates.count {
+                writtenTextIsFlagged($0.name) || writtenTextIsFlagged($0.body)
+            })
     }
 
     /// Writes the export into `directory` and returns where it went. The names carry the date.
@@ -161,8 +163,7 @@ public struct DataExporter: Sendable {
     /// Whether what the export writes of a note holds a secret: its text and, in the backup, the
     /// targets of its links. Formatted text that cannot be read counts, as nobody can check it.
     private func holdsSecret(_ note: ExportDocument.Note) -> Bool {
-        // An exception is stored without surrounding whitespace, which a note can have.
-        if flagged(note.text.trimmingCharacters(in: .whitespacesAndNewlines)) { return true }
+        if writtenTextIsFlagged(note.text) { return true }
         guard let rtf = note.rtf, !rtf.isEmpty else { return false }
         guard let formatted = NSAttributedString(rtf: rtf, documentAttributes: nil) else {
             return true
@@ -175,6 +176,12 @@ public struct DataExporter: Sendable {
             stop.pointee = ObjCBool(found)
         }
         return found
+    }
+
+    /// `flagged` for a text the user wrote. It can have surrounding whitespace that the exception
+    /// for the same text lacks.
+    private func writtenTextIsFlagged(_ text: String) -> Bool {
+        flagged(text) && !isException(text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     private func flagged(_ texts: String?...) -> Bool {

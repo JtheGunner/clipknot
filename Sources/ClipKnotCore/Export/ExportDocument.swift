@@ -1,7 +1,7 @@
 import Foundation
 
 /// Everything ClipKnot stores for the user, as one value: the shape of the backup file and of the
-/// JSON export. Only notes and templates can hold secrets, see `DataExporter`.
+/// JSON export. `DataExporter` says how secrets are handled.
 public struct ExportDocument: Codable, Sendable, Equatable {
     /// Marks the file as a ClipKnot export.
     public static let formatName = "clipknot-export"

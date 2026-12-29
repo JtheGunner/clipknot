@@ -52,13 +52,30 @@ import Testing
         let temp = try TemporaryDatabase()
         defer { temp.remove() }
         let database = try temp.open()
-        // Capture trims a text before it becomes an exception; a note keeps its line break.
+        // An exception is usually stored trimmed; notes and templates keep their line breaks.
         try addNote("\(secret)\n", to: database)
         try addNote("harmless", to: database)
-        _ = try TemplateStore(database: database).add(name: "Key", body: secret)
+        let templates = TemplateStore(database: database)
+        _ = try templates.add(name: "Key", body: secret)
+        _ = try templates.add(name: "Key with a line break", body: "\(secret)\n")
 
         let secret = secret
         let prepared = try DataExporter(database: database, isException: { $0 == secret })
+            .prepare(.backup)
+
+        #expect(!prepared.containsSecrets)
+    }
+
+    /// With trimming switched off, a captured text becomes an exception with its line break.
+    @Test func anExceptionWithALineBreakIsRespected() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let database = try temp.open()
+        let excepted = "\(secret)\n"
+        try addNote(excepted, to: database)
+        _ = try TemplateStore(database: database).add(name: "Key", body: excepted)
+
+        let prepared = try DataExporter(database: database, isException: { $0 == excepted })
             .prepare(.backup)
 
         #expect(!prepared.containsSecrets)

@@ -157,7 +157,42 @@ private let privateKeys: [Sample] = {
     return [Sample("String key = \"", body, "\";"), Sample("PRIVATE_KEY_B64=", file, "\n")]
 }()
 
+/// Links that let everyone in who has them, and what their parameters say about it.
+private let openLinks: [Sample] = [
+    Sample("https://example.com/f/report.pdf?expires=1735689600&sign=", Key.hex(64)),
+    Sample("https://example.com/f?e=1&sig=sha256%3A", Key.hex(64), "\n"),
+    Sample("https://example.com/f?signature=", Key.chars(43), "&page=2"),
+    Sample("https://example.com/invite/", Key.chars(24)),
+    Sample("https://example.com/account/reset-password/", Key.hex(40), "?lang=en"),
+    Sample("open https://example.com/magic-link/", Key.chars(32), " now"),
+    Sample("https://example.com/join?code=", Key.chars(32), "&from=mail"),
+    Sample("wss://example.com/live?ticket=", Key.chars(40)),
+]
+
+/// Keys whose rest follows a pattern, as documentation likes to write them, next to a cue.
+private let plainKeys: [Sample] = [
+    Sample("Your new API key is acme_live_", "abc123def456" + "ghi789jkl012", " - keep it safe"),
+    Sample("let k = \"acme_sk_", "abc123def456" + "ghi789jkl012", "\" // api key"),
+]
+
+/// Tools that take a key in a place without a name.
+private let toolKeys: [Sample] = [
+    Sample("curl https://api.example.com/v1/x -u ", Key.chars(32), ":"),
+    Sample("curl https://api.example.com/v1/x \\\n  -u ", Key.hex(40), ":"),
+    Sample("printf x | openssl dgst -sha256 -hmac \"", Key.chars(40), "\""),
+    Sample("login(\"admin\", \"", "tR7x" + "!q92Lm", "\")"),
+    Sample("echo \"", "tR7x" + "!q92Lm", "\" | docker login -u me --password-stdin"),
+    Sample("tokens: [\"", Key.hex(32), "\"]"),
+    Sample("one-time otp = \"", Key.chars(22) + "==", "\""),
+]
+
 private let harmless = [
+    "https://example.com/share/how-to-write-a-good-invitation-2024",
+    "https://example.com/verify/overview-of-the-interface",
+    "https://example.com/list?code=DE&page=2",
+    "https://example.com/reset/" + String(repeating: "a1", count: 12),
+    "tokens: 4096",
+    "secret_key => \"sk_" + "abcdefghijklm" + "nopqrstuvwxyz123\"",
     "GIT_COMMIT=" + Key.hex(40),
     "\"etag\": \"" + Key.hex(32) + "\"",
     "cache_key = \"" + Key.hex(32) + "\"",
@@ -224,6 +259,21 @@ private let harmless = [
 
     @Test(arguments: placedPasswords)
     fileprivate func placeGivesAShortPasswordAway(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: openLinks)
+    fileprivate func linkThatOpensSomethingIsASecret(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: plainKeys)
+    fileprivate func clearPrefixNextToACueIsEnough(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: toolKeys)
+    fileprivate func callOfAToolGivesAKeyAway(_ sample: Sample) { expectWhole(sample) }
+
+    @Test func signatureOfALinkEndsAtTheNextParameter() {
+        let key = Key.chars(40)
+        let text = "https://example.com/f?auth_key=" + key + "&page=2"
+        #expect(detector.detect(in: text).map { String(text[$0.range]) } == [key])
+    }
 
     @Test(arguments: privateKeys)
     fileprivate func privateKeyWithoutItsFrameIsFoundWhole(_ sample: Sample) {

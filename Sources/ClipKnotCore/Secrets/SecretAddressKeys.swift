@@ -46,6 +46,7 @@ struct SecretAddressKeys {
         case .webhook:
             guard holdsRandomPart(hostEnd..<end) else { return nil }
             return Key(range: start..<end, kind: .highEntropyToken)
+        case .opener: return Key(range: start..<end, kind: .highEntropyToken)
         case .keyInPath:
             return randomPart(hostEnd..<end).map { Key(range: $0, kind: .highEntropyToken) }
         case .version(let key):
@@ -72,11 +73,80 @@ struct SecretAddressKeys {
         return false
     }
 
+    /// The signature of a link, which opens it to everyone: `…&sign=<hex>`,
+    /// `…&sig=sha256%3A<hex>`. Its name says so, whatever a digest looks like elsewhere.
+    func signature(namedAt name: Int, end: Int) -> Range<Int>? {
+        guard name > 0, "?&;-_".utf8.contains(bytes[name - 1]), isWithin(name) else { return nil }
+        var start = end
+        while start < bytes.count, start - end < 12, ASCIISet.alphanumeric.contains(bytes[start]) {
+            start += 1
+        }
+        // The name of the algorithm in front of the digest.
+        if start < bytes.count, bytes[start] == UInt8(ascii: ":") {
+            start += 1
+        } else if start + 2 < bytes.count, bytes[start..<(start + 3)].elementsEqual("%3A".utf8) {
+            start += 3
+        } else {
+            start = end
+        }
+        var stop = start
+        while stop < bytes.count, stop - start <= 128, ASCIISet.hex.contains(bytes[stop]) {
+            stop += 1
+        }
+        if (32...128).contains(stop - start),
+            stop == bytes.count || !ASCIISet.url.contains(bytes[stop]),
+            SecretRandomness(bytes[start..<stop]).bits >= 80
+        {
+            return end..<stop
+        }
+        // Not only hex: the whole parameter, also where it starts with `-` or `_`.
+        stop = end
+        while stop < bytes.count, stop - end <= 1_024,
+            ASCIISet.url.contains(bytes[stop]) || "%~+/=".utf8.contains(bytes[stop])
+        {
+            stop += 1
+        }
+        let randomness = SecretRandomness(bytes[end..<stop])
+        guard stop - end >= 20, stop - end <= 1_024, randomness.bits >= 75,
+            randomness.isMixedCase, randomness.digits > 0, randomness.longestRepeat < 6
+        else { return nil }
+        return end..<stop
+    }
+
+    /// The parameter that lets its holder in, such as the code of an invitation: `…?code=<random>`.
+    func opener(namedAt name: Int, end: Int) -> Range<Int>? {
+        guard name > 0, "?&#;".utf8.contains(bytes[name - 1]),
+            let part = opener(at: end), isWithin(name)
+        else { return nil }
+        return part
+    }
+
+    /// The random word at `index`, if it is as long as something nobody may guess.
+    private func opener(at index: Int) -> Range<Int>? {
+        var stop = index
+        while stop < bytes.count, stop - index <= 256, ASCIISet.url.contains(bytes[stop]) {
+            stop += 1
+        }
+        let part = bytes[index..<stop]
+        guard (20...256).contains(part.count),
+            stop == bytes.count || Self.ends(bytes[stop]) || "/?#&.".utf8.contains(bytes[stop])
+        else { return nil }
+        let randomness = SecretRandomness(part)
+        guard randomness.bits >= 70, randomness.digits > 1, randomness.letters > 1,
+            randomness.longestRepeat < 6, !SecretCodeShape.isSequence(part)
+        else { return nil }
+        // Otherwise it is a title of several words and numbers.
+        return randomness.isHex && part.count >= 32
+            || randomness.isMixedCase || randomness.digitChanges > 4 && randomness.wordShare < 0.6
+            ? index..<stop : nil
+    }
+
     // MARK: - Forms
 
     private enum Form {
         case slack, webhook, keyInPath
         case version(Int)
+        case opener
     }
 
     /// Services that only take webhooks, whatever the path looks like.
@@ -95,7 +165,16 @@ struct SecretAddressKeys {
         "hook hooks webhook webhooks webhookb2 incomingwebhook incoming-webhook incoming "
             + "trigger triggers ingest notify robot catch")
     /// The first part of a host that takes nothing but webhooks.
-    private static let hookLabels = list("hook hooks webhook webhooks")
+    private static let hookLabels = list("hook hooks webhook webhooks ingest")
+    /// The part of a path whose next part lets everyone in who has it: `/invite/<random>`,
+    /// `/reset-password/<random>`. A public thing is not addressed that way.
+    private static let openers = Set(
+        list(
+            "share shared sharing invite invites invitation invitations join reset resets "
+                + "reset-password reset_password password-reset password_reset resetpassword "
+                + "recover recovery verify verify-email verify_email verification confirm "
+                + "confirmation activate activation magic magic-link magiclink unsubscribe push "
+                + "one-time-login passwordless"))
 
     private static func list(_ words: String) -> [[UInt8]] {
         words.split(separator: " ").map { Array($0.utf8) }
@@ -139,6 +218,11 @@ struct SecretAddressKeys {
                 return .webhook
             }
             segment = end + 1
+            if (4...15).contains(word.count), "sijrvcamupo".utf8.contains(word[word.startIndex]),
+                Self.openers.contains(Array(word))
+            {
+                return opener(at: segment) == nil ? nil : .opener
+            }
             // `https://host/v2/<key>`: behind a version stands what is asked for, and a random
             // word that ends the address there is the account it is asked for.
             if (2...3).contains(word.count), word.first == UInt8(ascii: "v"),

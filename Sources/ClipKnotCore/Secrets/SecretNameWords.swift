@@ -43,7 +43,7 @@ struct NameWords {
             + "masterkey sharedkey sessiontoken personaltoken deploytoken bottoken appkey pass pw "
             + "passwrd passwd pswd psswd pword passw psw userpwd dbpwd dbpass "
             + "cred creds skey serverkey secretaccesskey projectkey writekey licencekey apptoken "
-            + "psk wpapsk sudopass sshpass bindpw rootpw senha contrasena clave motdepasse "
+            + "psk wpapsk sudopass sshpass bindpw rootpw senha contrasena clave motdepasse otp totp "
             + "mdp wachtwoord haslo parola lozinka "
             + "apipassword rootpassword adminpassword")
     /// These only count next to one of the words that follow.
@@ -95,6 +95,12 @@ struct NameWords {
 
     /// Whether the name is only `key`, or `key` behind words that leave open what it opens.
     var endsWithKey: Bool { words.last == Self.keyWord }
+
+    private static let tokensWord = SecretWord("tokens".utf8)
+
+    /// `tokens: …` mostly counts them, so only a value that is no number makes it a list of keys.
+    var endsWithTokens: Bool { words.last == Self.tokensWord }
+
     private static let passwordWords = set(
         "password passwd passwort pwd pswd psw passw passwrd pword pass pw kennwort senha clave "
             + "contrasena mdp motdepasse passphrase dbpassword userpassword rootpassword "

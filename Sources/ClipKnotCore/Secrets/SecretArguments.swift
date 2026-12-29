@@ -11,6 +11,8 @@ struct SecretArguments {
         case option(UInt8)
         /// The same, but the option takes `user%password`.
         case userOption(UInt8)
+        /// The same for `-u <key>:`, the key of an API as a user without a password.
+        case keyOption(UInt8)
         /// A call, whose argument with this number is the password.
         case argument(Int)
         /// The literal in front of `-AsPlainText`.
@@ -24,19 +26,21 @@ struct SecretArguments {
         ("requirepass ", .directive), ("masterauth ", .directive), ("bindpw ", .directive),
         ("rootpw ", .directive), ("olcrootpw: ", .directive), ("-passin pass:", .directive),
         ("-passout pass:", .directive), ("-pass pass:", .directive),
-        ("storepassword ", .directive), ("keypassword ", .directive),
+        ("-hmac ", .directive), ("storepassword ", .directive), ("keypassword ", .directive),
         ("redis-cli ", .option(UInt8(ascii: "a"))), ("docker login ", .option(UInt8(ascii: "p"))),
         ("podman login ", .option(UInt8(ascii: "p"))), ("helm registry login ", .option(0x70)),
         ("ldapsearch ", .option(UInt8(ascii: "w"))), ("ldapmodify ", .option(UInt8(ascii: "w"))),
         ("ldapadd ", .option(UInt8(ascii: "w"))), ("sqlcmd ", .option(UInt8(ascii: "P"))),
         ("mongodump ", .option(UInt8(ascii: "p"))), ("mongosh ", .option(UInt8(ascii: "p"))),
+        ("curl ", .keyOption(UInt8(ascii: "u"))),
         ("smbclient ", .userOption(UInt8(ascii: "U"))),
         ("rpcclient ", .userOption(UInt8(ascii: "U"))),
         ("mysqli_connect(", .argument(3)), ("new mysqli(", .argument(3)),
-        ("getconnection(", .argument(3)), ("new pdo(", .argument(3)), (".login(", .argument(2)),
+        ("getconnection(", .argument(3)), ("new pdo(", .argument(3)), ("login(", .argument(2)),
         ("basicauth(", .argument(2)), ("basic_auth(", .argument(2)), ("auth=(", .argument(2)),
         ("networkcredential(", .argument(2)), ("-asplaintext", .literalBefore),
-        ("| sudo -s", .echoBefore),
+        ("| sudo -s", .echoBefore), ("| passwd", .echoBefore), ("| chpasswd", .echoBefore),
+        ("| docker login", .echoBefore), ("| podman login", .echoBefore),
     ]
 
     let bytes: Bytes
@@ -50,6 +54,7 @@ struct SecretArguments {
                 option(letter, from: end).flatMap { word in
                     bytes[word].firstIndex(of: UInt8(ascii: "%")).map { $0 + 1..<word.upperBound }
                 }
+            case .keyOption(let letter): option(letter, from: end).flatMap(key)
             case .argument(let number): argument(number, from: end)
             case .literalBefore: literal(before: index)
             case .echoBefore: echoed(before: index)
@@ -100,7 +105,9 @@ struct SecretArguments {
     private func option(_ letter: UInt8, from start: Int) -> Range<Int>? {
         var index = start
         let limit = min(bytes.count, start + 256)
-        while index + 3 < limit, bytes[index] != 0x0A, !"|;".utf8.contains(bytes[index]) {
+        while index + 3 < limit, bytes[index] != 0x0A || bytes[index - 1] == UInt8(ascii: "\\"),
+            !"|;".utf8.contains(bytes[index])
+        {
             if bytes[index] == UInt8(ascii: "-"), bytes[index + 1] == letter,
                 bytes[index - 1] == 0x20
             {
@@ -109,6 +116,16 @@ struct SecretArguments {
             index += 1
         }
         return nil
+    }
+
+    /// What stands in front of the `:` that ends a word.
+    private func key(_ user: Range<Int>) -> Range<Int>? {
+        guard user.count > 20, bytes[user.upperBound - 1] == UInt8(ascii: ":") else { return nil }
+        let key = user.lowerBound..<(user.upperBound - 1)
+        let randomness = SecretRandomness(bytes[key])
+        return bytes[key].allSatisfy(ASCIISet.url.contains) && randomness.bits >= 60
+            && randomness.digits > 1 && (randomness.isHex || randomness.wordShare < 0.7)
+            ? key : nil
     }
 
     // MARK: - Arguments of a call

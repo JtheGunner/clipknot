@@ -82,6 +82,24 @@ enum SecretPrefixedKey {
             isShort: letters <= 5, separator: separator)
     }
 
+    /// The same for a key as documentation and tests invent it, whose rest follows a pattern:
+    /// `acme_live_1234567890abcdef…`. The prefix has to speak of a key, and only what nobody
+    /// would take for one, such as `xxxx`, is left out. The caller knows of another reason.
+    static func isPlainKey(_ run: Value) -> Bool {
+        guard run.count >= 20, run.count <= 200,
+            run.allSatisfy({ ASCIISet.word.contains($0) || $0 == UInt8(ascii: "-") }),
+            let mark = run.lastIndex(where: { "_-".utf8.contains($0) })
+        else { return false }
+        let rest = run[(mark + 1)...]
+        let labels = run[..<mark].split(whereSeparator: { "_-".utf8.contains($0) })
+        guard rest.count >= 16, (1...4).contains(labels.count), labels.allSatisfy(isLabel),
+            labels.contains(where: { keyWords.contains($0.map { $0 | 0x20 }) })
+        else { return false }
+        let randomness = SecretRandomness(rest)
+        return randomness.digits > 1 && randomness.letters > 1 && randomness.longestRepeat < 6
+            && Set(rest).count >= 8 && !SecretValueReader.holdsPlaceholder(rest)
+    }
+
     /// Letters, in a single letter case or with one capital, and at most one digit.
     private static func isLabel(_ label: Value) -> Bool {
         guard (1...12).contains(label.count) else { return false }

@@ -65,6 +65,20 @@ import Testing
             "say “\"it's\" DB_PASSWORD=“Fake0 pass phrase” ls",
             "say “\"it's\" DB_PASSWORD=“<VALUE>” ls"
         ),
+        // The closing quote of such a pair may be the opening one of a value.
+        (
+            "say ”\"it's\" DB_PASSWORD=”Fake0 pass phrase” ls",
+            "say ”\"it's\" DB_PASSWORD=”<VALUE>” ls"
+        ),
+        (
+            "say ’\"a\" 'b' DB_PASSWORD=’Fake0 pass phrase’ ls",
+            "say ’\"a\" 'b' DB_PASSWORD=’<VALUE>’ ls"
+        ),
+        (
+            "say „\"it's\" DB_PASSWORD=”Fake0 pass phrase” ls",
+            "say „\"it's\" DB_PASSWORD=”<VALUE>” ls"
+        ),
+        ("say ”\"it's\" mysql -p”Fake0 pass phrase” ls", "say ”\"it's\" mysql -p”<VALUE>” ls"),
         // A single quote glued to a short option is no apostrophe.
         ("mysql -p‘Fake0 pass phrase’ db", "mysql -p‘<VALUE>’ db"),
         ("mysql -p’Fake0 pass phrase’ db", "mysql -p’<VALUE>’ db"),

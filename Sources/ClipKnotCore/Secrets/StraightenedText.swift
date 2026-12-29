@@ -171,7 +171,7 @@ private struct QuotePairs {
     /// The last search for a closing quote, by opening quote. It holds for every such opening
     /// quote in front of its end, so no part of a line is searched twice.
     private var searches: [Unicode.Scalar: Search] = [:]
-    /// Closing quotes of pairs that were left out. They open nothing.
+    /// Closing quotes of pairs that were left out. They open nothing, unless a value starts there.
     private var skippedClosings: Set<Int> = []
 
     private struct Search {
@@ -240,7 +240,7 @@ private struct QuotePairs {
         let free = usable.first { (search.straightQuotes[$0] ?? 0) < start }
         guard free != nil || isValue(at: index) else {
             // The pairs in its content are read instead.
-            skippedClosings.insert(closing.lowerBound)
+            if !isValue(at: closing.lowerBound) { skippedClosings.insert(closing.lowerBound) }
             return start
         }
         pairs.append(

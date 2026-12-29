@@ -6,6 +6,7 @@ extension SecretSurroundings {
     func isSample(_ range: Range<Int>, in document: SecretDocument) -> Bool {
         var value = bytes[range]
         guard !value.isEmpty, value.count <= 512 else { return false }
+        if Self.isRowOfBytes(value) { return true }
         // `?secret=base32secret3232&issuer=Example`: the rest of the link belongs to it.
         if let sign = value.firstIndex(of: UInt8(ascii: "&")), sign > value.startIndex,
             value[sign...].contains(UInt8(ascii: "="))
@@ -132,11 +133,30 @@ extension SecretSurroundings {
     /// not alone.
     func isDocumentedKey(_ range: Range<Int>, in document: SecretDocument) -> Bool {
         (document.isLong || document.isCode)
-            && (Self.isMarkedAsExample(bytes[range]) || Self.isRow(bytes[range])
+            && (isDeclared(range) || Self.isMarkedAsExample(bytes[range])
+                || Self.isRow(bytes[range])
+                || bytes[range].contains(0x5F) && Self.isWeak(bytes[range].dropFirst(5))
                 || Self.holds(bytes[range], Self.placesToFill))
     }
 
+    /// `def test_utf8_data_from_a_to_b`: the name of a function.
+    private func isDeclared(_ range: Range<Int>) -> Bool {
+        let front = bytes[max(0, range.lowerBound - 5)..<range.lowerBound]
+        return front.suffix(4).elementsEqual("def ".utf8) || front.elementsEqual("func ".utf8)
+    }
+
     // MARK: - Rows
+
+    /// `707172737475…`: at least 16 bytes of which each follows the one before. No key is made so.
+    private static func isRowOfBytes(_ value: Value) -> Bool {
+        guard value.count >= 32, value.allSatisfy(ASCIISet.hex.contains) else { return false }
+        let digits = value.compactMap(digit)
+        let numbers = stride(from: 0, to: digits.count - 1, by: 2).map {
+            digits[$0] << 4 | digits[$0 + 1]
+        }
+        let steps = zip(numbers, numbers.dropFirst()).filter { $1 == $0 &+ 1 }.count
+        return steps * 10 >= (numbers.count - 1) * 9
+    }
 
     /// `abcd1234efgh5678`, `00010203040506`, also as the bytes that Base64 or hexadecimal digits
     /// stand for.

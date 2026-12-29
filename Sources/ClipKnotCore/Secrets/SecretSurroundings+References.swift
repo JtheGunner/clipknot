@@ -53,6 +53,7 @@ extension SecretSurroundings {
             return capitals >= 2 && type.allSatisfy(ASCIISet.letters.contains)
                 && " ,)\n\r".utf8.contains(next) && Self.holdsOnlyNames(type)
         }
+        if value.count <= 100, isExpression(value, at: range) { return true }
         // `inertiaDeceleration:3400,` in packed code
         if value.count <= 48, next == UInt8(ascii: ","),
             let colon = value.firstIndex(of: UInt8(ascii: ":")), colon - value.startIndex > 5,
@@ -90,6 +91,39 @@ extension SecretSurroundings {
                 $0.first.map { (0x41...0x5A).contains($0) } ?? false
                     && $0.allSatisfy(ASCIISet.alphanumeric.contains)
             }
+    }
+
+    /// `v.ajax=Zt=!!Zt`, `db=self.db`, `aws_iam_access_key.cache.secret`,
+    /// `config.age.secrets."key".path`, `+s.AccessToken`, `UITextField!`
+    private func isExpression(_ value: Value, at range: Range<Int>) -> Bool {
+        if Self.holds(value, [Array("=!!".utf8), Array("=self.".utf8), Array("=this.".utf8)]) {
+            return true
+        }
+        if value.first == UInt8(ascii: "+"), value.contains(UInt8(ascii: ".")) {
+            return Self.holdsOnlyNames(value.dropFirst())
+                && value.dropFirst().allSatisfy { ASCIISet.word.contains($0) || $0 == 0x2E }
+        }
+        // A type behind the name of a variable, on a line of its own.
+        if value.last == UInt8(ascii: "!"), range.lowerBound > 0,
+            bytes[range.lowerBound - 1] == 0x20,
+            let first = value.first, (0x41...0x5A).contains(first), next(range) == 0x0A
+        {
+            let name = value.dropLast()
+            return name.allSatisfy(ASCIISet.letters.contains)
+                && name.filter { $0 < 0x61 }.count >= 3 && Self.isCodeName(name)
+        }
+        guard range.lowerBound > 1, bytes[range.lowerBound - 1] == 0x20,
+            "=".utf8.contains(bytes[range.lowerBound - 2])
+        else { return false }
+        let ends = [".secret", ".path", ".id", ".arn", ".result"].map { Array($0.utf8) }
+        guard ends.contains(where: { value.suffix($0.count).elementsEqual($0) }),
+            value.allSatisfy({ ASCIISet.dotted.contains($0) || $0 == UInt8(ascii: "\"") })
+        else { return false }
+        return value.split(separator: UInt8(ascii: ".")).count >= 3 && Self.holdsOnlyNames(value)
+    }
+
+    private func next(_ range: Range<Int>) -> UInt8? {
+        range.upperBound < bytes.count ? bytes[range.upperBound] : nil
     }
 
     private static let calls = ["setTimeout(", "Records[", "![", "!gh ", "!git "]

@@ -258,7 +258,9 @@ public struct SecretDetector: Sendable {
             result = Self.merge(
                 result, adding: credentials(randomTokens(scan, in: text, bytes: bytes)))
         }
-        return Self.withoutRepeated(result.compactMap(\.match), in: text)
+        return Self.withoutTables(
+            Self.withoutRepeated(result.compactMap(\.match), in: text), in: text,
+            document: document)
     }
 
     /// Drops random runs that stand in the text again and again. A key stands in one place, or in

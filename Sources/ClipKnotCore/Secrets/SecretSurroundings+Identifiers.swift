@@ -8,6 +8,11 @@ extension SecretSurroundings {
         if Self.isPrintedInSpecification(value) || isBadgeImage(range) || isAction(range) {
             return true
         }
+        if isSettingOfAnother(value) || isPublicForm(value) || isPath(range)
+            || isBehindHost(range) || isOption(value)
+        {
+            return true
+        }
         if isUnfinished(value) || isDrawing(value) || isNumberedType(value) { return true }
         if Self.isPasswordHash(value) || isTemplate(value) { return true }
         let name = plainName(before: range.lowerBound)
@@ -22,7 +27,7 @@ extension SecretSurroundings {
 
     /// The name in front of `start` in small letters without `_` and `-`: `clienttoken` for
     /// `"clientToken": "`. Empty when no operator stands between them.
-    private func plainName(before start: Int) -> [UInt8] {
+    func plainName(before start: Int) -> [UInt8] {
         var end = start
         var isAssigned = false
         while end > 0, start - end < 16, "\"' \t:=>([\\,".utf8.contains(bytes[end - 1]) {
@@ -45,7 +50,8 @@ extension SecretSurroundings {
             + "sha512 md5 commit revision digest checksum integrity etag nonce state issuer "
             + "audience cursor fileid roletoassume xhubsignature passwordhash passwordhashed "
             + "hashedpassword tokenhash minisignkey publickey pubkey sshkey hostkey sitekey "
-            + "integritysha contenthash filehash uses secure")
+            + "integritysha contenthash filehash uses secure "
+            + "publickeytoken oauthclientid xamzcredential")
 
     private static let endings = [
         "id", "ids", "uuid", "guid", "arn", "signature", "fingerprint", "digest", "checksum",
@@ -152,6 +158,83 @@ extension SecretSurroundings {
             && rest.allSatisfy(ASCIISet.letters.contains) && Self.isCodeName(rest)
     }
 
+    // MARK: - Other things
+
+    /// `REDIS_HOST=127.0.0.1` in a list of variables: a setting whose name does not speak of a
+    /// credential.
+    private func isSettingOfAnother(_ value: Value) -> Bool {
+        let name = value.prefix { (0x41...0x5A).contains($0) || $0 == 0x5F }
+        return name.count > 5 && name.contains(0x5F)
+            && value.dropFirst(name.count).first == UInt8(ascii: "=")
+            && NameWords(name).strength() == .none
+            && value.dropFirst(name.count + 1).allSatisfy {
+                ASCIISet.dotted.contains($0) || $0 == UInt8(ascii: ":")
+            } && value.count < name.count + 24
+    }
+
+    private static let payments = ["EC-", "EC%2d", "PAY-", "PAYID-"].map { Array($0.utf8) }
+    private static let publicForms = ["public.", "pid.", "sid.", "lid."].map { Array($0.utf8) }
+
+    /// `k4.pid.…` and `v4.public.…` of PASETO: an identifier, a public key or signed text. The
+    /// address of an account or contract, `0x` and 20 bytes, is known to everyone as well.
+    private func isPublicForm(_ value: Value) -> Bool {
+        if value.count == 42, value.starts(with: "0x".utf8) {
+            return value.dropFirst(2).allSatisfy(ASCIISet.hex.contains)
+        }
+        // The number of a payment or checkout at PayPal.
+        for start in Self.payments where value.starts(with: start) {
+            let number = value.dropFirst(start.count).prefix { $0 != UInt8(ascii: "&") }
+            return 17...24 ~= number.count
+                && number.allSatisfy {
+                    (0x41...0x5A).contains($0) || ASCIISet.decimal.contains($0)
+                }
+        }
+        guard value.count > 20, let first = value.first, "kv".utf8.contains(first) else {
+            return false
+        }
+        let rest = value.dropFirst()
+        return rest.first.map(ASCIISet.decimal.contains) ?? false
+            && rest.dropFirst().first == UInt8(ascii: ".")
+            && Self.publicForms.contains(where: rest.dropFirst(2).starts)
+    }
+
+    /// `/data/.secret/api-key`: where the credential lies.
+    private func isPath(_ range: Range<Int>) -> Bool {
+        let value = bytes[range]
+        guard value.first == UInt8(ascii: "/"), value.count <= 200,
+            value.allSatisfy({ ASCIISet.dotted.contains($0) || $0 == UInt8(ascii: "/") })
+        else { return false }
+        let parts = value.split(separator: UInt8(ascii: "/"))
+        return parts.count >= 3 && Self.holdsOnlyNames(value)
+            && SecretRandomness(value).wordShare >= 0.6
+    }
+
+    private static let publicMark = Array("public".utf8)
+
+    /// `"cache.example.org-1:6NCH…="`: the public key of a cache of Nix with the name of its host.
+    private func isBehindHost(_ range: Range<Int>) -> Bool {
+        guard range.count == 44, range.lowerBound > 8, bytes[range.upperBound - 1] == 0x3D,
+            bytes[range.lowerBound - 1] == UInt8(ascii: ":")
+        else { return false }
+        let front = bytes[max(0, range.lowerBound - 64)..<(range.lowerBound - 1)]
+        let host = front.reversed().prefix { ASCIISet.dotted.contains($0) }.reversed()
+        return host.contains(UInt8(ascii: "."))
+    }
+
+    /// `--module-type=none`, `HelmDeploy@0`
+    private func isOption(_ value: Value) -> Bool {
+        if value.starts(with: "--".utf8), let sign = value.firstIndex(of: UInt8(ascii: "=")) {
+            return Self.holdsOnlyNames(value[..<sign]) && Self.isWeak(value[(sign + 1)...])
+                && NameWords(value[..<sign]).strength() == .none
+        }
+        guard let sign = value.firstIndex(of: UInt8(ascii: "@")), value.endIndex - sign == 2,
+            ASCIISet.decimal.contains(value[sign + 1])
+        else { return false }
+        let name = value[..<sign]
+        return name.count > 5 && name.allSatisfy(ASCIISet.letters.contains)
+            && name.filter { $0 < 0x61 }.count > 1 && Self.isCodeName(name)
+    }
+
     private static let pen = Set("MmLlHhVvCcSsQqTtAaZz0123456789.-, ".utf8)
 
     /// `9v3H9v1h1v6H5v-6h1v-1H5V9c0-2.21`: the outline of an icon.
@@ -159,7 +242,7 @@ extension SecretSurroundings {
         value.count >= 16 && value.allSatisfy(Self.pen.contains)
             && value.contains(where: ASCIISet.letters.contains)
             // Hexadecimal digits hold some of the letters as well.
-            && value.filter({ ".-".utf8.contains($0) }).count > 1
+            && value.filter({ "HhVvMmLlZzSsQqTt".utf8.contains($0) }).count > 3
             && value.filter(ASCIISet.letters.contains).count * 3 < value.count * 2
             && !zip(value, value.dropFirst()).contains {
                 ASCIISet.letters.contains($0) && ASCIISet.letters.contains($1) && $0 | 0x20 != 0x7A

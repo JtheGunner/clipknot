@@ -126,7 +126,8 @@ public struct DataExporter: Sendable {
             })
     }
 
-    /// Writes the export into `directory` and returns where it went. The names carry the date.
+    /// Writes the export into `directory` and returns where it went. The names carry the date. Only
+    /// the user can read the files.
     public func write(
         _ prepared: PreparedExport, to directory: URL, now: Date = Date()
     ) throws -> ExportResult {
@@ -143,14 +144,14 @@ public struct DataExporter: Sendable {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .secondsSince1970
             let data = try encoder.encode(document)
-            try data.write(to: target, options: .atomic)
+            try PrivateFiles.write(data, to: target)
             exceedsImportLimit = data.count > maximumBackupBytes
         case .json:
             target = directory.appendingPathComponent("clipknot-export-\(stamp).json")
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try encoder.encode(document).write(to: target, options: .atomic)
+            try PrivateFiles.write(encoder.encode(document), to: target)
         case .csv:
             target = directory.appendingPathComponent("clipknot-csv-\(stamp)")
             try CSVWriter.write(document, to: target)

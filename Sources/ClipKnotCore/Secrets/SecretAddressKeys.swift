@@ -46,10 +46,7 @@ struct SecretAddressKeys {
         case .webhook:
             guard holdsRandomPart(hostEnd..<end) else { return nil }
             return Key(range: start..<end, kind: .highEntropyToken)
-        case .opener(let part):
-            return opener(at: part, end: end).map { _ in
-                Key(range: start..<end, kind: .highEntropyToken)
-            }
+        case .opener: return Key(range: start..<end, kind: .highEntropyToken)
         case .keyInPath:
             return randomPart(hostEnd..<end).map { Key(range: $0, kind: .highEntropyToken) }
         case .version(let key):
@@ -118,14 +115,18 @@ struct SecretAddressKeys {
 
     /// The parameter that lets its holder in, such as the code of an invitation: `…?code=<random>`.
     func opener(namedAt name: Int, end: Int) -> Range<Int>? {
-        guard name > 0, "?&#;".utf8.contains(bytes[name - 1]), isWithin(name) else { return nil }
-        return opener(at: end, end: bytes.count)
+        guard name > 0, "?&#;".utf8.contains(bytes[name - 1]),
+            let part = opener(at: end), isWithin(name)
+        else { return nil }
+        return part
     }
 
     /// The random word at `index`, if it is as long as something nobody may guess.
-    private func opener(at index: Int, end: Int) -> Range<Int>? {
+    private func opener(at index: Int) -> Range<Int>? {
         var stop = index
-        while stop < end, stop - index <= 256, ASCIISet.url.contains(bytes[stop]) { stop += 1 }
+        while stop < bytes.count, stop - index <= 256, ASCIISet.url.contains(bytes[stop]) {
+            stop += 1
+        }
         let part = bytes[index..<stop]
         guard (20...256).contains(part.count),
             stop == bytes.count || Self.ends(bytes[stop]) || "/?#&.".utf8.contains(bytes[stop])
@@ -145,7 +146,7 @@ struct SecretAddressKeys {
     private enum Form {
         case slack, webhook, keyInPath
         case version(Int)
-        case opener(Int)
+        case opener
     }
 
     /// Services that only take webhooks, whatever the path looks like.
@@ -220,7 +221,7 @@ struct SecretAddressKeys {
             if (4...15).contains(word.count), "sijrvcamupo".utf8.contains(word[word.startIndex]),
                 Self.openers.contains(Array(word))
             {
-                return .opener(segment)
+                return opener(at: segment) == nil ? nil : .opener
             }
             // `https://host/v2/<key>`: behind a version stands what is asked for, and a random
             // word that ends the address there is the account it is asked for.

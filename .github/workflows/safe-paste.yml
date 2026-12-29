@@ -23,6 +23,7 @@ jobs:
 
   macos:
     runs-on: macos-15
+    timeout-minutes: 40
     # Every commit has a group of its own: Macs are scarce, and in a shared group a newer push
     # would replace the run that waits for one.
     concurrency:
@@ -38,11 +39,13 @@ jobs:
       - name: Build
         run: swift build --build-tests
       - name: Test safe paste
-        run: ./scripts/test.sh --filter SafePaste
+        timeout-minutes: 10
+        run: .github/scripts/run-with-watchdog.py 240 ./scripts/test.sh --filter SafePaste
       # Also when the step above failed, so that one run on a Mac shows everything.
       - name: Test
         if: "!cancelled()"
-        run: ./scripts/test.sh
+        timeout-minutes: 12
+        run: .github/scripts/run-with-watchdog.py 540 ./scripts/test.sh
       - name: Install swift-format
         if: "!cancelled()"
         run: brew install swift-format

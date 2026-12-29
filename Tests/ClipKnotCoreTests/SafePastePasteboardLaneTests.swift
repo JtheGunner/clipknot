@@ -6,7 +6,7 @@ import Testing
 
 /// The pasteboard with everybody at it at once, as in the running app. A mistake here is no failed
 /// expectation: AppKit ends the process.
-@Suite struct SafePastePasteboardLaneTests {
+@Suite(.timeLimit(.minutes(1))) struct SafePastePasteboardLaneTests {
     private final class Results<T: Sendable>: @unchecked Sendable {
         private let lock = NSLock()
         private var values: [T] = []
@@ -121,6 +121,29 @@ import Testing
         #expect(!rig.test.holds(SafePasteFixture.token))
         rig.runner.stop()
     }
+
+    /// Quitting waits on the main thread for the request of a script, which may be about to copy.
+    @MainActor
+    @Test func quittingDuringACopyOfAScriptDoesNotWaitForEver() async throws {
+        let rig = RunnerRig()
+        rig.start()
+        rig.test.copy("before")
+        let script = SystemScriptClipboard(
+            writer: OwnCopyWriter(pasteboard: rig.test.pasteboard), patience: 0.3)
+        let results = Results<Bool>()
+        let requests = DispatchQueue(label: "requests")
+        requests.async { results.add(script.write("from a script")) }
+        let start = ProcessInfo.processInfo.systemUptime
+        Self.shutDown(requests)
+        #expect(ProcessInfo.processInfo.systemUptime - start < 2)
+        #expect(results.all == [false])
+        // What was given up does not happen later either.
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rig.test.text == "before")
+        rig.runner.stop()
+    }
+
+    private static func shutDown(_ queue: DispatchQueue) { queue.sync {} }
 
     private static func block(for seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 

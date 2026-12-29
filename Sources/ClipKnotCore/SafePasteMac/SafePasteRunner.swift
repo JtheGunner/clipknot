@@ -144,8 +144,9 @@ public final class SafePasteRunner: @unchecked Sendable {
         queue.async { [self] in announcesSwaps = value }
     }
 
-    /// Returns once everything asked for so far is done.
-    func waitUntilIdle() { PasteboardLane.shared.run(on: queue) }
+    /// Returns once everything asked for so far is done, for tests. False when that takes too long.
+    @discardableResult
+    func waitUntilIdle() -> Bool { PasteboardLane.shared.run(on: queue, timeout: 20) {} }
 
     // MARK: - Following
 

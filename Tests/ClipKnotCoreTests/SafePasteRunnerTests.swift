@@ -20,19 +20,22 @@ final class RunnerRig: @unchecked Sendable {
             reader: SafePasteTargetReader(source: front.source, classify: SafePasteTargetRule.init),
             store: store,
             hooks: .init(
-                willReplace: { [unowned self] in
+                willReplace: { [weak self] in
+                    guard let self else { return }
                     let text = test.text
-                    lock.withLock { history.append(text) }
+                    lock.withLock { self.history.append(text) }
                 },
-                onNotice: { [unowned self] notice in
-                    lock.withLock { gathered.notices.append(notice) }
+                onNotice: { [weak self] notice in
+                    guard let self else { return }
+                    lock.withLock { self.gathered.notices.append(notice) }
                 },
-                onError: { [unowned self] _ in lock.withLock { gathered.errors += 1 } }),
+                onError: { [weak self] _ in
+                    guard let self else { return }
+                    lock.withLock { self.gathered.errors += 1 }
+                }),
             watches: watches)
         runner.setAnnouncesSwaps(false)
     }
-
-    deinit { runner.waitUntilIdle() }
 
     var notices: [SafePasteNotice] { lock.withLock { gathered.notices } }
     var errors: Int { lock.withLock { gathered.errors } }
@@ -59,7 +62,7 @@ final class RunnerRig: @unchecked Sendable {
     }
 }
 
-@Suite struct SafePasteRunnerTests {
+@Suite(.timeLimit(.minutes(1))) struct SafePasteRunnerTests {
     private struct BrokenStore: SafePasteVaultStore {
         struct Failure: Error {}
         func load() throws -> SafePasteVault? { throw Failure() }
@@ -101,6 +104,9 @@ final class RunnerRig: @unchecked Sendable {
         #expect(rig.test.text == SafePasteFixture.config)
     }
 
+    /// On the main thread, as in the app: there `stop` serves the pasteboard while it waits, so
+    /// other tests that keep the main thread busy cannot use up its time.
+    @MainActor
     @Test func switchingOffAndQuittingReturnTheOriginal() {
         let rig = RunnerRig()
         rig.start()
@@ -123,6 +129,7 @@ final class RunnerRig: @unchecked Sendable {
         #expect(rig.test.text == SafePasteFixture.config)
     }
 
+    @MainActor
     @Test func theVaultOutlivesTheAppButNotTheSwitch() async throws {
         let store = InMemorySafePasteVaultStore()
         let first = RunnerRig(store: store)

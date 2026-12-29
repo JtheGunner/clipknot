@@ -78,11 +78,9 @@ public final class SafePasteSwitch {
     private func follow() {
         for name in activations {
             observers.append(
-                center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated {
-                        self?.runner.applicationDidChange()
-                        self?.refreshTap()
-                    }
+                // Not with the main queue, for which the sender would wait.
+                center.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                    Task { @MainActor [weak self] in self?.applicationDidChange() }
                 })
         }
         // The permission can come and go at any time, and nothing tells.
@@ -92,6 +90,13 @@ public final class SafePasteSwitch {
         timer.tolerance = Self.checkInterval / 3
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        refreshTap()
+    }
+
+    private func applicationDidChange() {
+        // It may have been switched off since.
+        guard runner.isActive else { return }
+        runner.applicationDidChange()
         refreshTap()
     }
 

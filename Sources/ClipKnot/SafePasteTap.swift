@@ -15,6 +15,9 @@ final class SafePasteTap: @unchecked Sendable {
         let event: CGEvent
     }
 
+    /// How long the main thread waits for the thread of the tap.
+    private static let startTimeout: TimeInterval = 1
+
     private let gate: SafePasteKeyGate<Held>
     /// Guards the two below.
     private let lock = NSLock()
@@ -59,9 +62,8 @@ final class SafePasteTap: @unchecked Sendable {
 
         let started = DispatchSemaphore(value: 0)
         let work = RunLoopWork(source: source)
-        let thread = Thread { [self] in
-            // Set before `start` returns, which holds the lock until then.
-            runLoop = CFRunLoopGetCurrent()
+        let thread = Thread {
+            work.runLoop = CFRunLoopGetCurrent()
             CFRunLoopAddSource(CFRunLoopGetCurrent(), work.source, .commonModes)
             started.signal()
             // Ends when the source is gone.
@@ -70,7 +72,13 @@ final class SafePasteTap: @unchecked Sendable {
         thread.name = "li.wuermli.clipknot.safe-paste-tap"
         thread.qualityOfService = .userInteractive
         thread.start()
-        started.wait()
+        guard started.wait(timeout: .now() + Self.startTimeout) == .success else {
+            // The thread ends by itself once its source is invalid. The next check tries again.
+            CFMachPortInvalidate(port)
+            self.port = nil
+            return false
+        }
+        runLoop = work.runLoop
         CGEvent.tapEnable(tap: port, enable: true)
         return true
     }
@@ -94,8 +102,11 @@ final class SafePasteTap: @unchecked Sendable {
         }
     }
 
-    private struct RunLoopWork: @unchecked Sendable {
+    private final class RunLoopWork: @unchecked Sendable {
         let source: CFRunLoopSource
+        /// Set by the thread before it says that it started, read only after that.
+        var runLoop: CFRunLoop?
+        init(source: CFRunLoopSource) { self.source = source }
     }
 
     private static let callback: CGEventTapCallBack = { _, type, event, userInfo in

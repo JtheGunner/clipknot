@@ -6,7 +6,9 @@ struct SecretContext {
     /// Whether the run at `range` is data that is published on purpose.
     func isData(_ range: Range<Int>) -> Bool {
         let run = bytes[range]
-        if isAlphabet(run) || startsLikeFile(run) || isAddress(run) { return true }
+        if isAlphabet(run) || isRepeated(run) || startsLikeFile(run) || isAddress(run) {
+            return true
+        }
         if isBehindMarker(range.lowerBound) || isPartOfBlock(range) { return true }
         return isNamedAsPublic(range.lowerBound)
     }
@@ -22,6 +24,14 @@ struct SecretContext {
             previous = byte
         }
         return steps * 5 >= run.count * 3
+    }
+
+    /// `aB3dE6aB3dE6aB3dE6`: a piece written three times or more is no random value.
+    func isRepeated(_ run: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        guard run.count >= 12 else { return false }
+        return (1...min(16, run.count / 3)).contains {
+            run.dropFirst($0).elementsEqual(run.dropLast($0))
+        }
     }
 
     /// Images, fonts, archives, documents, certificates and public keys in Base64. A private key

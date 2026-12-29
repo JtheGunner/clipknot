@@ -307,6 +307,7 @@ public struct SecretDetector: Sendable {
             }
             return surroundings.isHarmless(range) || surroundings.isSample(range, in: kind)
                 || surroundings.isIdentifier(range, in: kind)
+                || surroundings.isPartOfCode(range, in: kind)
         } ?? false
     }
 

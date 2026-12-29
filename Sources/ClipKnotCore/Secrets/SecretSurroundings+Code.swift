@@ -1,0 +1,104 @@
+/// Values that are none: the next name of a list, the name of a user, an expression of a program.
+extension SecretSurroundings {
+    /// Whether the position of `range`, or its form in a program, shows that no value stands there.
+    func isPartOfCode(_ range: Range<Int>, in document: SecretDocument) -> Bool {
+        let value = bytes[range]
+        guard !value.isEmpty, value.count <= 256 else { return false }
+        if isNextEntry(range) || isNameOfUser(range) || isBehindVerb(range) { return true }
+        guard document.isLong, document.isCode || document.isManual else { return false }
+        return isNumberedConstant(value) || isPieceOfProgram(value)
+    }
+
+    /// The name on the line below an empty one: `password:` and then `host: ""`, or a comment.
+    private func isNextEntry(_ range: Range<Int>) -> Bool {
+        var start = range.lowerBound
+        while start > 0, " \t".utf8.contains(bytes[start - 1]) { start -= 1 }
+        guard start > 0, bytes[start - 1] == 0x0A else { return false }
+        var end = start - 1
+        while end > 0, " \t\r".utf8.contains(bytes[end - 1]) { end -= 1 }
+        guard end > 0, ":=".utf8.contains(bytes[end - 1]) else { return false }
+        let value = bytes[range]
+        if value.first == UInt8(ascii: "#") { return true }
+        guard value.allSatisfy({ ASCIISet.dotted.contains($0) }),
+            let sign = byte(at: range.upperBound), sign == UInt8(ascii: ":")
+        else { return false }
+        return byte(at: range.upperBound + 1).map { $0 <= 0x20 } ?? true
+    }
+
+    /// `CREATE USER 'app'@'localhost'`
+    private func isNameOfUser(_ range: Range<Int>) -> Bool {
+        guard range.lowerBound > 5, let quote = byte(at: range.upperBound),
+            "'`\"".utf8.contains(quote),
+            bytes[range.lowerBound - 1] == quote,
+            byte(at: range.upperBound + 1) == UInt8(ascii: "@")
+        else { return false }
+        let front = bytes[..<(range.lowerBound - 1)].suffix(5).map { $0 | 0x20 }
+        return front == Array("user ".utf8) || front.suffix(3) == Array("to ".utf8)
+    }
+
+    /// "to join a server, pass `NODE_URL2` as well": what is passed, not a password.
+    private func isBehindVerb(_ range: Range<Int>) -> Bool {
+        let front = bytes[..<range.lowerBound].suffix(7)
+        return front.count == 7 && front.dropFirst().elementsEqual("pass `".utf8)
+            && front.first == 0x20
+    }
+
+    /// `K8S_TOKEN`, `RKE2_URL`: words in capitals with a small number in them.
+    private func isNumberedConstant(_ value: Value) -> Bool {
+        guard value.contains(UInt8(ascii: "_")), let first = value.first,
+            ASCIISet.letters.contains(first)
+        else { return false }
+        var digits = 0
+        var letters = 0
+        for byte in value {
+            if ASCIISet.decimal.contains(byte) {
+                digits += 1
+            } else if (0x41...0x5A).contains(byte) {
+                letters += 1
+            } else if byte != UInt8(ascii: "_") {
+                return false
+            }
+        }
+        let words = value.split(separator: UInt8(ascii: "_"))
+        return digits <= 3 && letters >= 5 && letters >= digits * 3
+            && words.contains { word in
+                word.count >= 3 && word.allSatisfy(ASCIISet.letters.contains)
+                    && SecretRandomness(word).wordShare >= 0.5
+            }
+    }
+
+    private static let marks = [
+        "){", ")return", "}{", "?o.", "=function", "=>", "&&", "||", "===", "!==",
+    ]
+    .map { Array($0.utf8) }
+
+    /// `cfg[key77]`, `list[~models.Item`, `:$emptyTokens`, `t)return{type:t`, `app.Cfg.Key`.
+    private func isPieceOfProgram(_ value: Value) -> Bool {
+        guard value.count <= 100 else { return false }
+        if value.starts(with: "this.".utf8) || value.starts(with: "self.".utf8) {
+            return value.allSatisfy { ASCIISet.word.contains($0) || $0 == UInt8(ascii: ".") }
+        }
+        if value.starts(with: ":$".utf8) { return Self.holdsOnlyNames(value.dropFirst(2)) }
+        if Self.holds(value, Self.marks), value.contains(where: ASCIISet.letters.contains),
+            Self.parts(value).allSatisfy({ $0.count <= 2 || Self.isCodeName($0) })
+        {
+            return true
+        }
+        let head = value.prefix { ASCIISet.dotted.contains($0) && $0 != UInt8(ascii: "-") }
+        guard head.count > 1, let first = head.first, ASCIISet.letters.contains(first) else {
+            return false
+        }
+        if head.count == value.count {
+            let parts = value.split(separator: UInt8(ascii: "."), omittingEmptySubsequences: false)
+            return parts.count >= 3 && !value.contains(where: ASCIISet.decimal.contains)
+                && parts.allSatisfy { !$0.isEmpty } && Self.holdsOnlyNames(value)
+        }
+        let rest = value.dropFirst(head.count)
+        guard rest.first == UInt8(ascii: "["), rest.count > 2 else { return false }
+        let inner = rest.dropFirst().filter { $0 != UInt8(ascii: "]") }
+        return inner.allSatisfy { ASCIISet.dotted.contains($0) || "~'\"[]*".utf8.contains($0) }
+            && Self.parts(rest).allSatisfy {
+                Self.isCodeName($0) || SecretNumberedNames.isNumbered($0)
+            } && (Self.isCodeName(head) || Self.holdsOnlyNames(head))
+    }
+}

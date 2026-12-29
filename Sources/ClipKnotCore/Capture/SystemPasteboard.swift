@@ -10,9 +10,13 @@ public struct SystemPasteboard: PasteboardReading, @unchecked Sendable {
         self.pasteboard = pasteboard
     }
 
-    public var changeCount: Int { pasteboard.changeCount }
+    public var changeCount: Int { PasteboardLane.shared.access { pasteboard.changeCount } }
 
     public func snapshot() -> PasteboardSnapshot? {
+        PasteboardLane.shared.access { readSnapshot() }
+    }
+
+    private func readSnapshot() -> PasteboardSnapshot? {
         let before = pasteboard.changeCount
         let types = Set((pasteboard.types ?? []).map(\.rawValue))
         // Content that will be skipped anyway is not even read into memory.

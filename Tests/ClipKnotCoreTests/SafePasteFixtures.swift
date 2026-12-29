@@ -43,7 +43,11 @@ extension TestBoard {
     /// Everything on the pasteboard as bytes, to look for what must not be there.
     func holds(_ secret: String) -> Bool {
         contents.items.contains { item in
-            item.flavours.contains { $0.data.range(of: Data(secret.utf8)) != nil }
+            item.flavours.contains { flavour in
+                [String.Encoding.utf8, .utf16LittleEndian, .utf16BigEndian].contains {
+                    secret.data(using: $0).flatMap { flavour.data.range(of: $0) } != nil
+                }
+            }
         }
     }
 }

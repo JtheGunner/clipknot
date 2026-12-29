@@ -208,11 +208,51 @@ private final class Scene {
             clip.items[0].flavours[1] = .init(type: type, data: Data(wide))
         }
         scene.test.copy(clip)
+        // macOS makes a further plain text out of RTF, which then holds the secret as well.
+        let copied = scene.test.userContents
+        for flavour in clip.items[0].flavours {
+            #expect(copied.items.first?.flavours.contains(flavour) == true)
+        }
         scene.paste(into: .aiChat)
         #expect(scene.test.text == "all fine")
         #expect(scene.test.contents.items.first?.has(type) == false)
+        #expect(!scene.test.holds(SafePasteFixture.token))
         scene.paste(into: .other)
-        #expect(scene.test.userContents == clip)
+        #expect(scene.test.userContents == copied)
+    }
+
+    /// Between emptying the pasteboard and filling it, which one change count covers.
+    private final class HalfWrittenBoard: SafePasteBoard, @unchecked Sendable {
+        var content = SafePasteClip()
+        private(set) var changeCount = 1
+        func read(at changeCount: Int) -> SafePasteReading {
+            changeCount == self.changeCount ? .content(content) : .changed
+        }
+        func write(_ clip: SafePasteClip) -> Int {
+            changeCount += 1
+            content = clip
+            return changeCount
+        }
+    }
+
+    @Test func aCopyThatIsStillBeingWrittenIsLookedAtAgain() {
+        let board = HalfWrittenBoard()
+        let clipboard = SafePasteClipboard(board: board, forms: TestBoard.forms, now: { 0 })
+        _ = board.write(SafePasteClip())
+        #expect(!clipboard.update(for: .aiChat).isChanged)
+        #expect(!clipboard.isIndifferent)
+        board.content = SafePasteClip(text: "token: " + SafePasteFixture.token)
+        #expect(clipboard.update(for: .aiChat, isPaste: true).form == .protected)
+        #expect(board.content.items.first?.text?.contains(SafePasteFixture.token) == false)
+        clipboard.returnOriginal()
+        #expect(board.content.items.first?.text == "token: " + SafePasteFixture.token)
+    }
+
+    @Test func anEmptyPasteboardCanBePasted() {
+        let clipboard = SafePasteClipboard(
+            board: HalfWrittenBoard(), forms: TestBoard.forms, now: { 0 })
+        let status = clipboard.update(for: .aiChat, isPaste: true)
+        #expect(!status.isUnreadable && status.readyIn == nil)
     }
 
     @Test func harmlessFlavoursStay() {

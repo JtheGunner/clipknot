@@ -16,6 +16,6 @@ public struct SystemScriptClipboard: ScriptClipboard {
     }
 
     public func write(_ text: String) -> Bool {
-        writer.copy(text)
+        PasteboardLane.shared.access { [writer] in writer.copy(text) }
     }
 }

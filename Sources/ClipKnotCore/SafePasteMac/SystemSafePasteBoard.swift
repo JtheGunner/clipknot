@@ -1,7 +1,7 @@
 import AppKit
 
 /// `NSPasteboard` for safe paste. Reads are bracketed by the change count, as in
-/// `SystemPasteboard`.
+/// `SystemPasteboard`. Everything happens on the main thread, see `PasteboardLane`.
 public struct SystemSafePasteBoard: SafePasteBoard, @unchecked Sendable {
     private let pasteboard: NSPasteboard
 
@@ -9,9 +9,17 @@ public struct SystemSafePasteBoard: SafePasteBoard, @unchecked Sendable {
         self.pasteboard = pasteboard
     }
 
-    public var changeCount: Int { pasteboard.changeCount }
+    public var changeCount: Int { PasteboardLane.shared.onMain { pasteboard.changeCount } }
 
     public func read(at changeCount: Int) -> SafePasteReading {
+        PasteboardLane.shared.onMain { readNow(at: changeCount) }
+    }
+
+    public func write(_ clip: SafePasteClip) -> Int {
+        PasteboardLane.shared.onMain { writeNow(clip) }
+    }
+
+    private func readNow(at changeCount: Int) -> SafePasteReading {
         guard pasteboard.changeCount == changeCount else { return .changed }
         // Nil means that the pasteboard did not answer; an empty one gives an empty list.
         guard let found = pasteboard.pasteboardItems else {
@@ -33,7 +41,7 @@ public struct SystemSafePasteBoard: SafePasteBoard, @unchecked Sendable {
         return .content(SafePasteClip(items: items))
     }
 
-    public func write(_ clip: SafePasteClip) -> Int {
+    private func writeNow(_ clip: SafePasteClip) -> Int {
         let count = pasteboard.clearContents()
         let items = clip.items.filter { !$0.flavours.isEmpty }.map { content in
             let item = NSPasteboardItem()

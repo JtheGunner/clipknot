@@ -342,6 +342,7 @@ Switch and permission:
 - [ ] After an update "Safe paste" under Settings > Clipboard is off, the menu bar menu and the shortcuts window are unchanged, and pasting is as before.
 - [ ] Switching it on asks for Accessibility if it is missing. After allowing it, the row says "Allowed" within a few seconds, without a restart. Taking the permission away in System Settings while ClipKnot runs does not block the keyboard, and the row offers "Allow …" again.
 - [ ] While safe paste is off, ⌃⌥O can be given to another action and works there. If it is taken, Settings names ⌃⌥⇧O for the original once safe paste is on.
+- [ ] With safe paste on, copy a very large image and a long formatted document, with a chat in front as well: ClipKnot does not crash, and its windows stall for a moment at most. Leave it on for a day of ordinary work: no crash.
 - [ ] Typing fast, holding a key down, and shortcuts of other apps feel the same with the switch on and off. Activity Monitor shows no steady load.
 
 Pasting (each once with ⌘V):

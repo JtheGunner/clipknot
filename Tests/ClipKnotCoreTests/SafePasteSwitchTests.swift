@@ -29,18 +29,20 @@ import Testing
             activations: [Self.activated], mayTap: { true })
     }
 
-    private func activate() {
+    private func activate() async {
         center.post(name: Self.activated, object: nil)
+        // The observer has its turn, also if the center does not call it right away.
+        try? await Task.sleep(for: .milliseconds(50))
         rig.runner.waitUntilIdle()
     }
 
-    @Test func offByDefaultNothingRunsAndNothingIsReplaced() {
+    @Test func offByDefaultNothingRunsAndNothingIsReplaced() async {
         let control = SafePasteControl()
         let safePaste = makeSwitch(control)
         safePaste.start()
         rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
-        activate()
+        await activate()
         #expect(!control.isEnabled)
         #expect(!safePaste.isFollowing && !rig.runner.isActive)
         #expect(tap.starts == 0)
@@ -59,20 +61,20 @@ import Testing
         #expect(!rig.test.holds(SafePasteFixture.password))
     }
 
-    @Test func switchingOffReturnsTheClipAndStopsTapObserversAndTimers() throws {
+    @Test func switchingOffReturnsTheClipAndStopsTapObserversAndTimers() async throws {
         let control = SafePasteControl(isEnabled: true)
         let safePaste = makeSwitch(control)
         safePaste.start()
         rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
-        activate()
+        await activate()
         #expect(!rig.test.holds(SafePasteFixture.password))
 
         try control.setEnabled(false)
         // Without waiting: the clip is back when the switch has moved.
         #expect(rig.test.text == SafePasteFixture.config)
         #expect(!tap.isRunning && !safePaste.isFollowing && !rig.runner.isActive)
-        activate()
+        await activate()
         #expect(rig.test.text == SafePasteFixture.config)
         #expect(!tap.isRunning)
         #expect(tap.starts == 1)
@@ -97,7 +99,7 @@ import Testing
         #expect(!safePaste.isFollowing)
     }
 
-    @Test func itCanBeSwitchedOnAgain() throws {
+    @Test func itCanBeSwitchedOnAgain() async throws {
         let control = SafePasteControl(isEnabled: true)
         let safePaste = makeSwitch(control)
         safePaste.start()
@@ -105,7 +107,7 @@ import Testing
         try control.setEnabled(true)
         rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
-        activate()
+        await activate()
         #expect(tap.starts == 2)
         #expect(!rig.test.holds(SafePasteFixture.password))
         try control.setEnabled(false)
@@ -113,13 +115,13 @@ import Testing
         #expect(rig.test.text == SafePasteFixture.config)
     }
 
-    @Test func quittingReturnsTheClipAndKeepsTheChoice() {
+    @Test func quittingReturnsTheClipAndKeepsTheChoice() async {
         let control = SafePasteControl(isEnabled: true)
         let safePaste = makeSwitch(control)
         safePaste.start()
         rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
-        activate()
+        await activate()
         safePaste.quit()
         #expect(rig.test.text == SafePasteFixture.config)
         #expect(!safePaste.isFollowing)

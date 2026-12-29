@@ -36,7 +36,7 @@ public final class SafePasteRunner: @unchecked Sendable {
     private static let interval: DispatchTimeInterval = .milliseconds(250)
     private static let saveDelay: DispatchTimeInterval = .milliseconds(300)
     /// How long the end of the app waits for work that is under way.
-    private static let stopTimeout: DispatchTimeInterval = .seconds(2)
+    private static let stopTimeout: TimeInterval = 2
 
     private let queue = DispatchQueue(label: "li.wuermli.clipknot.safe-paste", qos: .userInitiated)
     private let clipboard: SafePasteClipboard
@@ -57,6 +57,7 @@ public final class SafePasteRunner: @unchecked Sendable {
     private var savedVault = SafePasteVault()
     private var isSaving = false
     private var isVaultVolatile = false
+    private var hasClaim = false
 
     /// - Parameter watches: false leaves the timer out, for tests.
     public init(
@@ -75,6 +76,10 @@ public final class SafePasteRunner: @unchecked Sendable {
         self.watches = watches
     }
 
+    deinit {
+        if hasClaim { PasteboardLane.shared.release() }
+    }
+
     // MARK: - Switch
 
     public var isActive: Bool { lock.withLock { active } }
@@ -82,6 +87,8 @@ public final class SafePasteRunner: @unchecked Sendable {
     public func start() {
         lock.withLock { active = true }
         queue.async { [self] in
+            if !hasClaim { PasteboardLane.shared.claim() }
+            hasClaim = true
             do {
                 if let vault = try store.load() {
                     clipboard.use(vault)
@@ -115,16 +122,15 @@ public final class SafePasteRunner: @unchecked Sendable {
                 return active
             })
         else { return }
-        let done = DispatchSemaphore(value: 0)
-        queue.async { [self] in
+        PasteboardLane.shared.run(on: queue, timeout: Self.stopTimeout) { [self] in
             timer?.cancel()
             timer = nil
             clipboard.returnOriginal()
             if forgets { clipboard.forgetAll() }
             save(always: forgets)
-            done.signal()
+            if hasClaim { PasteboardLane.shared.release() }
+            hasClaim = false
         }
-        _ = done.wait(timeout: .now() + Self.stopTimeout)
     }
 
     /// Another app came to the front.
@@ -139,7 +145,7 @@ public final class SafePasteRunner: @unchecked Sendable {
     }
 
     /// Returns once everything asked for so far is done.
-    func waitUntilIdle() { queue.sync {} }
+    func waitUntilIdle() { PasteboardLane.shared.run(on: queue) }
 
     // MARK: - Following
 

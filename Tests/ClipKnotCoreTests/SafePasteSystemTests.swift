@@ -6,6 +6,7 @@ import Testing
 
 /// Safe paste together with the real pasteboard, the clipboard history, the Keychain and the
 /// settings. Pasteboard, Keychain item and database are of the test's own.
+@MainActor
 @Suite struct SafePasteSystemTests {
     private struct EditorSource: SourceAppProviding {
         func sources(from start: Date, to end: Date) -> [CopyContext] {
@@ -111,21 +112,35 @@ import Testing
         let sent = try #require(test.text)
 
         // An answer goes into the history with its placeholders, and only once.
-        test.copy("Sure: " + sent)
+        let placeholder = sent.replacingOccurrences(of: "token: ", with: "")
+        let answer = "Use \(placeholder) here"
+        test.copy(answer)
         clipboard.update(for: .aiChat)
         _ = poller.poll()
         clock.advance(2)
         clipboard.update(for: .other)
         clock.advance(2)
         clipboard.update(for: .other)
-        #expect(test.text == "Sure: token: " + SafePasteFixture.token)
+        #expect(test.text == "Use \(SafePasteFixture.token) here")
         _ = poller.poll()
         clipboard.update(for: .aiChat, isPaste: true)
         _ = poller.poll()
         #expect(parked.texts.count == 1)
         #expect(try count("copy_events", database) == 1)
         let texts = try database.read { try $0.query("SELECT text FROM contents") { $0.text(0) } }
-        #expect(texts == ["Sure: " + sent])
+        #expect(texts == [answer])
+
+        // Behind a name like "token:" the detector takes a placeholder for a secret. The answer is
+        // parked then, as it was copied; its values never are.
+        test.copy("Sure: " + sent)
+        clipboard.update(for: .aiChat)
+        _ = poller.poll()
+        clock.advance(2)
+        clipboard.update(for: .other)
+        #expect(test.text == "Sure: token: " + SafePasteFixture.token)
+        _ = poller.poll()
+        #expect(parked.texts == ["token: " + SafePasteFixture.token, "Sure: " + sent])
+        #expect(try count("copy_events", database) == 1)
     }
 
     @Test func aCopyReadAheadIsNotRecordedTwice() throws {
@@ -163,7 +178,7 @@ import Testing
         #expect(try store.load() == nil)
     }
 
-    @MainActor @Test func theSwitchIsSavedAndOffInDoubt() throws {
+    @Test func theSwitchIsSavedAndOffInDoubt() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }
         let settings = SettingsStore(database: try temp.open())

@@ -182,7 +182,7 @@ public final class SafePasteClipboard {
     /// Whether every target gets the same, so that nothing has to be known about it.
     public var isIndifferent: Bool {
         guard board.changeCount == knownCount, form == .original, let clip, !clip.isAnswer,
-            let protection = clip.protection, protection.stamp == Stamp(vault)
+            isSettled, let protection = clip.protection, protection.stamp == Stamp(vault)
         else { return false }
         return protection.result == .clean
     }
@@ -422,7 +422,9 @@ public final class SafePasteClipboard {
     /// The version with placeholders, made once per clip and state of the vault; nil when the
     /// clip cannot be read.
     private func protection() -> SafePasteForms.Protection? {
-        if let known = clip?.protection, known.stamp == Stamp(vault) { return known.result }
+        if isSettled, let known = clip?.protection, known.stamp == Stamp(vault) {
+            return known.result
+        }
         guard readOriginal(), let clip, let original = clip.original else { return nil }
         vault.expire(lifetime: vaultLifetime)
         let result = forms.protect(
@@ -436,7 +438,7 @@ public final class SafePasteClipboard {
     private func restoration() -> (
         checked: SafePasteForms.Restoration, complete: SafePasteForms.Restoration
     )? {
-        if let known = clip?.restoration, known.stamp == Stamp(vault) {
+        if isSettled, let known = clip?.restoration, known.stamp == Stamp(vault) {
             return (known.checked, known.complete)
         }
         guard readOriginal(), let original = clip?.original else { return nil }
@@ -448,8 +450,15 @@ public final class SafePasteClipboard {
         return (checked, complete)
     }
 
+    /// False while the clip was empty when it was read: an app empties the pasteboard first and
+    /// fills it then, both with the same change count.
+    private var isSettled: Bool {
+        guard form == .original, let clip, !clip.wasReplaced else { return true }
+        return clip.original?.isEmpty != true
+    }
+
     private func readOriginal() -> Bool {
-        if clip?.original != nil { return true }
+        if isSettled, clip?.original != nil { return true }
         guard form == .original, clip != nil,
             case .content(let content) = board.read(at: knownCount)
         else { return false }

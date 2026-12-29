@@ -27,6 +27,9 @@ struct SecretScan {
     /// Where the latest lines start.
     private var lineStarts = [0]
     private var open: OpenRegion?
+    /// The line that was last read as the header of a table, and where the last table ends.
+    private var headerLine = -1
+    private var tableEnd = 0
 
     /// From this size on a copied text is a document or source file rather than a snippet.
     static let documentLength = 2_000
@@ -61,6 +64,8 @@ struct SecretScan {
         case command
         case privateKey
         case jwt
+        /// A word people use for a credential, of which only sentences and tables make use.
+        case spoken(SecretPasswordShape.Cue)
     }
 
     private static let triggers: Triggers = {
@@ -89,6 +94,12 @@ struct SecretScan {
             ("://", .position), ("dentified", .position), ("curl", .command),
             ("mysql", .command), ("mariadb", .command), ("sshpass", .command),
             ("--password", .command), ("-----begin", .privateKey), ("eyj", .jwt),
+            ("pw", .spoken(.password)), ("contraseña", .spoken(.password)),
+            ("mot de passe", .spoken(.password)), ("parola d'ordine", .spoken(.password)),
+            ("schlüssel", .spoken(.key)), ("login", .spoken(.login)),
+            ("log in", .spoken(.login)), ("logged in", .spoken(.login)),
+            ("anmeld", .spoken(.login)), ("einlogg", .spoken(.login)),
+            ("zugang", .spoken(.login)),
         ]
         for (word, kind) in words {
             let bytes = Array(word.utf8)
@@ -157,6 +168,7 @@ struct SecretScan {
             case .command: addRegion(around: index, before: 1, after: 1, reach: 4_096)
             case .privateKey: addRegion(around: index, before: 0, after: 0, reach: 17_000)
             case .jwt: matchJWT(at: index)
+            case .spoken(let cue): spokenName(at: index, end: end, cue: cue)
             }
         }
     }
@@ -341,6 +353,11 @@ struct SecretScan {
         }
         let strength = Self.strength(of: bytes[nameStart..<nameEnd])
         guard strength > .none else { return }
+        // A longer name may hold two of the words; the last one speaks for it.
+        if let cue = SecretProse.cue(named: nameStart..<nameEnd, in: bytes) {
+            readTable()
+            readSentence(around: nameStart..<nameEnd, cue: cue)
+        }
         let isParameter = nameStart > 0 && "?&;".utf8.contains(bytes[nameStart - 1])
         let name = NameWords(bytes[nameStart..<nameEnd])
         if isParameter, name.isPageToken { return }
@@ -362,6 +379,45 @@ struct SecretScan {
                     confidence: .medium))
             valuesUpTo = value.range.upperBound
         }
+    }
+
+    // MARK: - Sentences and tables
+
+    private mutating func spokenName(at index: Int, end: Int, cue: SecretPasswordShape.Cue) {
+        // `pw` is a word of its own, `Zugangsdaten` goes on.
+        var end = end
+        while end < bytes.count, ASCIISet.alphanumeric.contains(bytes[end]) {
+            if cue == .password { return }
+            end += 1
+        }
+        if cue == .password, index > 0, ASCIISet.word.contains(bytes[index - 1]) { return }
+        if cue != .login { readTable() }
+        readSentence(around: index..<end, cue: cue)
+    }
+
+    private mutating func readSentence(around name: Range<Int>, cue: SecretPasswordShape.Cue) {
+        let prose = SecretProse(bytes: bytes)
+        if let value = prose.value(behind: name.upperBound, cue: cue) {
+            append(spoken: value)
+        } else if cue == .password, let value = prose.value(before: name.lowerBound) {
+            append(spoken: value)
+        }
+    }
+
+    /// Reads the table whose header the current line may be.
+    private mutating func readTable() {
+        guard let start = lineStarts.last, start != headerLine, start >= tableEnd else { return }
+        headerLine = start
+        guard let table = SecretTable(bytes, headerAt: start) else { return }
+        tableEnd = table.end
+        for value in table.values { append(spoken: value) }
+    }
+
+    private mutating func append(spoken value: Range<Int>) {
+        values.append(
+            Finding(
+                range: value, kind: value.count >= 30 ? .highEntropyToken : .keyValueSecret,
+                confidence: .medium))
     }
 
     /// Whether `:` or `=` follows, perhaps behind a quote and blanks.

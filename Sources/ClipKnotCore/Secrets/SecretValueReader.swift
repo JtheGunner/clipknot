@@ -118,6 +118,7 @@ struct SecretValueReader {
         if randomness.digits == 0 {
             return randomness.bitsPerCharacter >= 3.5 && randomness.bits >= 45
         }
+        if SecretPasswordShape.isWordsWithSymbols(slice, randomness) { return true }
         if !value.isQuoted {
             return randomness.bits >= 40 && randomness.bitsPerCharacter >= 2.8
         }

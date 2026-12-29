@@ -65,6 +65,10 @@ struct NameWords {
     var isSignature: Bool { words.last == Self.signature }
     private static let signature = Array("signature".utf8)
 
+    /// `SMTP_PASS`: as the last word of a name, not as the verb of a sentence.
+    var endsWithPass: Bool { words.last == Self.pass }
+    private static let pass = Array("pass".utf8)
+
     func strength() -> SecretScan.NameStrength {
         guard let last = words.last else { return .none }
         if words.contains(where: Self.otherWords.contains) { return .none }

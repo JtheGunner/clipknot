@@ -60,12 +60,7 @@ import Testing
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// A shared folder can pass on an access list that lets others read in spite of the mode.
-    @Test(arguments: ExportVariant.allCases)
-    func anExportTakesNoAccessListFromItsFolder(_ variant: ExportVariant) throws {
-        let temp = try TemporaryDatabase()
-        defer { temp.remove() }
-        let folder = try sharedFolder(in: temp)
+    private func passOnReadAccess(from folder: URL) throws {
         let chmod = Process()
         chmod.executableURL = URL(fileURLWithPath: "/bin/chmod")
         chmod.arguments = [
@@ -74,6 +69,15 @@ import Testing
         try chmod.run()
         chmod.waitUntilExit()
         #expect(chmod.terminationStatus == 0)
+    }
+
+    /// A shared folder can pass on an access list that lets others read in spite of the mode.
+    @Test(arguments: ExportVariant.allCases)
+    func anExportTakesNoAccessListFromItsFolder(_ variant: ExportVariant) throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let folder = try sharedFolder(in: temp)
+        try passOnReadAccess(from: folder)
         let control = folder.appendingPathComponent("control")
         try Data().write(to: control)
         #expect(try listing(control).contains("everyone"))
@@ -131,6 +135,22 @@ import Testing
         }
 
         #expect(try names(in: folder).isEmpty)
+    }
+
+    /// The access list is gone before the first file is created: a file that inherited it could be
+    /// opened by others while it is still empty and read later.
+    @Test func aFileInheritsNoAccessListWhileItIsCreated() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let folder = try sharedFolder(in: temp)
+        try passOnReadAccess(from: folder)
+
+        try PrivateFiles.writeFolder(to: folder.appendingPathComponent("export")) { staging in
+            try #expect(!listing(staging).contains("everyone"))
+            let file = staging.appendingPathComponent("a.csv")
+            #expect(FileManager.default.createFile(atPath: file.path, contents: nil))
+            try #expect(!listing(file).contains("everyone"))
+        }
     }
 
     /// Creating never opens what is already there, such as a link somebody else placed.

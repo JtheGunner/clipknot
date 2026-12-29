@@ -218,6 +218,7 @@ struct SecretNamedRun {
         if name.last.strength() == .strong, name.isAssigned || !isDocument { return true }
         if isDocument { return false }
         if name.phrase.strength() == .strong { return true }
+        if name.isAssigned, name.last.endsWithTokens { return true }
         // `new AcmeClient("…")`, `Bot("…")`.
         if name.isArgument, name.last.namesClient { return true }
         return name.phrase.namesService || name.isAssigned && name.last.endsWithKey

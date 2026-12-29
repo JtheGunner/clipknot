@@ -36,10 +36,11 @@ struct SecretArguments {
         ("smbclient ", .userOption(UInt8(ascii: "U"))),
         ("rpcclient ", .userOption(UInt8(ascii: "U"))),
         ("mysqli_connect(", .argument(3)), ("new mysqli(", .argument(3)),
-        ("getconnection(", .argument(3)), ("new pdo(", .argument(3)), (".login(", .argument(2)),
+        ("getconnection(", .argument(3)), ("new pdo(", .argument(3)), ("login(", .argument(2)),
         ("basicauth(", .argument(2)), ("basic_auth(", .argument(2)), ("auth=(", .argument(2)),
         ("networkcredential(", .argument(2)), ("-asplaintext", .literalBefore),
-        ("| sudo -s", .echoBefore),
+        ("| sudo -s", .echoBefore), ("| passwd", .echoBefore), ("| chpasswd", .echoBefore),
+        ("| docker login", .echoBefore), ("| podman login", .echoBefore),
     ]
 
     let bytes: Bytes
@@ -123,7 +124,8 @@ struct SecretArguments {
         let key = user.lowerBound..<(user.upperBound - 1)
         let randomness = SecretRandomness(bytes[key])
         return bytes[key].allSatisfy(ASCIISet.url.contains) && randomness.bits >= 60
-            && randomness.digits > 1 && randomness.wordShare < 0.7 ? key : nil
+            && randomness.digits > 1 && (randomness.isHex || randomness.wordShare < 0.7)
+            ? key : nil
     }
 
     // MARK: - Arguments of a call

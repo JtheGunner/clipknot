@@ -104,6 +104,8 @@ struct SecretScan {
         case address
         /// The parameter of a link that holds its signature.
         case linkSignature
+        /// The parameter of a link that lets its holder in.
+        case linkOpener
         /// The kind of a Kubernetes object, which may be a secret.
         case kubernetes
     }
@@ -147,6 +149,8 @@ struct SecretScan {
             ("psw", .shortName), ("psk", .shortName), ("pw", .shortName), ("kind", .kubernetes),
             ("://", .address), ("sign=", .linkSignature), ("sig=", .linkSignature),
             ("signature=", .linkSignature), ("hmac=", .linkSignature),
+            ("code=", .linkOpener), ("magic=", .linkOpener), ("invite=", .linkOpener),
+            ("invitation=", .linkOpener), ("ticket=", .linkOpener),
             ("://", .position), ("dentified", .position), ("curl", .command),
             ("mysql", .command), ("mariadb", .command), ("sshpass", .command),
             ("--password", .command), ("-----begin", .privateKey), ("eyj", .jwt),
@@ -277,6 +281,10 @@ struct SecretScan {
             case .address: matchAddress(at: index)
             case .linkSignature:
                 if let range = SecretAddressKeys(bytes: bytes).signature(namedAt: index, end: end) {
+                    appendValue(range)
+                }
+            case .linkOpener:
+                if let range = SecretAddressKeys(bytes: bytes).opener(namedAt: index, end: end) {
                     appendValue(range)
                 }
             case .kubernetes: readKubernetesSecret(at: index)

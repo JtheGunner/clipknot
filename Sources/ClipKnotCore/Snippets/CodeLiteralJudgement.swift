@@ -11,7 +11,7 @@ enum CodeLiteralJudgement {
         + "|(?-i:(?:(?<![A-Za-z])p(?:ass|w)|P(?:ass|w)|(?<![A-Z])P(?:ASS|W)(?![A-Z]))(?![a-z]))"
 
     static let credentialName = try! NSRegularExpression(
-        pattern: "(?i)" + SecretDetector.credentialNamePattern(holding: credentialWords))
+        pattern: "(?i)" + SecretDetector.identifierPattern(holding: credentialWords))
 
     /// One of the words as a part of its own in a name: `remember_token`, `accessToken`. In
     /// `supersecret` it is none, so that one may be a password.

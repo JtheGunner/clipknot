@@ -126,11 +126,13 @@ public struct SecretDetector: Sendable {
     /// An identifier that names a credential. The parameter of a query that names the next page of
     /// a list is none; its first letter is asked for first, because most words fail there and the
     /// lookbehinds are slow.
-    static let credentialNamePattern = credentialNamePattern(holding: credentialKeyWords)
+    static let credentialNamePattern: String = identifierPattern(holding: credentialKeyWords)
     /// The words of which the name of a credential holds one.
-    static let credentialKeyWords =
+    static let credentialKeyWords: String =
         "api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?"
-    static func credentialNamePattern(holding words: String) -> String {
+    /// Not named like the constant: an overload in the long patterns is more than the compiler of
+    /// Xcode 16.4 resolves in time.
+    static func identifierPattern(holding words: String) -> String {
         #"(?<![A-Za-z0-9_\-.])(?!(?=[cnp])(?:(?<=[?&])|(?<=&amp;))"# + pageTokenNamePattern + "=)"
             + #"[A-Za-z0-9_\-.]{0,64}?(?:"# + words + #")[A-Za-z0-9_\-.]{0,32}"#
     }

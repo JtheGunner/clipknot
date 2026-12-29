@@ -83,3 +83,61 @@ struct SecretWordSet: Sendable {
         return false
     }
 }
+
+/// Pieces of text in lower case, to be found at any place in a value and in any letter case.
+struct SecretPhrases: Sendable {
+    private let phrases: [[UInt8]]
+    /// What they start with; most places in a value are ruled out by it.
+    private let starts: ASCIISet
+
+    init(_ phrases: [String]) {
+        self.phrases = phrases.map { Array($0.utf8) }
+        starts = ASCIISet(String(phrases.compactMap(\.first)))
+    }
+
+    func isAny(in value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        func lowered(_ byte: UInt8) -> UInt8 { byte >= 0x41 && byte <= 0x5A ? byte | 0x20 : byte }
+        for start in value.indices {
+            let first = lowered(value[start])
+            guard starts.contains(first) else { continue }
+            for phrase in phrases
+            where phrase[0] == first && phrase.count <= value.endIndex - start {
+                var offset = 1
+                while offset < phrase.count, lowered(value[start + offset]) == phrase[offset] {
+                    offset += 1
+                }
+                if offset == phrase.count { return true }
+            }
+        }
+        return false
+    }
+}
+
+/// The same for pieces that all end in the same character, which few places in a text have.
+struct SecretEndings: Sendable {
+    private let phrases: [[UInt8]]
+    private let last: UInt8
+
+    init(_ phrases: [String]) {
+        self.phrases = phrases.map { Array($0.utf8) }
+        last = self.phrases[0].last ?? 0
+        precondition(self.phrases.allSatisfy { [last] in $0.last == last })
+    }
+
+    func isAny(in value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        for end in value.indices where value[end] == last {
+            for phrase in phrases where phrase.count <= end - value.startIndex + 1 {
+                let start = end - phrase.count + 1
+                var offset = phrase.count - 2
+                while offset >= 0 {
+                    let byte = value[start + offset]
+                    let lowered = byte >= 0x41 && byte <= 0x5A ? byte | 0x20 : byte
+                    if lowered != phrase[offset] { break }
+                    offset -= 1
+                }
+                if offset < 0 { return true }
+            }
+        }
+        return false
+    }
+}

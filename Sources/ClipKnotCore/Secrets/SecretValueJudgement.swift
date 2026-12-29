@@ -361,10 +361,27 @@ extension SecretDetector {
         // `(x)`, `\(x)`, `$(x)`, `[](x)`, `*(x)`.
         if value.drop(while: { "!&*+-~.[]\\$".contains($0) }).first == "(" { return true }
         let text = String(value)
-        if ["()", "((", "func("].contains(where: text.contains) { return true }
+        if holdsCall(text) { return true }
         let range = NSRange(text.startIndex..., in: text)
         return memberCall.firstMatch(in: text, range: range) != nil
             || parenthesisInWord.firstMatch(in: text, range: range) == nil
+    }
+
+    private static func holdsCall(_ text: String) -> Bool {
+        // Next to characters outside ASCII, `(` may be a part of a longer character.
+        guard text.utf8.allSatisfy({ $0 >= 0x20 && $0 < 0x7F }) else {
+            return ["()", "((", "func("].contains(where: text.contains)
+        }
+        // The latest bytes, of which the last five may be `func(`.
+        var latest: UInt64 = 0
+        for byte in text.utf8 {
+            latest = latest << 8 | UInt64(byte)
+            switch latest & 0xFFFF {
+            case 0x2829, 0x2828: return true
+            default: if latest & 0xFF_FFFF_FFFF == 0x66_756E_6328 { return true }
+            }
+        }
+        return false
     }
 
     /// The part of the argument of `--password` that is judged. In quotes it is the whole value.

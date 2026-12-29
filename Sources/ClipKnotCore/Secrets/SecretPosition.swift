@@ -121,10 +121,10 @@ struct SecretPosition {
     private static let netrcMachine = Array("machine ".utf8)
     private static let valueAttribute = Array(" value=".utf8)
 
-    private static let connectionNames = [
+    private static let connectionNames = SecretEndings([
         "server=", "data source=", "uid=", "user id=", "userid=", "user=", "host=", "database=",
         "initial catalog=", "username=", "driver=",
-    ].map { Array($0.utf8) }
+    ])
 
     /// `Server=…;Uid=…;Pwd=…`.
     private func isConnectionString(_ name: Range<Int>, _ value: SecretValueReader.Value) -> Bool {
@@ -133,16 +133,17 @@ struct SecretPosition {
         else { return false }
         let line = lineStart(name.lowerBound, reach: 256)
         guard bytes[line..<name.lowerBound].contains(UInt8(ascii: ";")) else { return false }
-        return Self.connectionNames.contains { holds($0, in: line..<name.lowerBound) }
+        return Self.connectionNames.isAny(in: bytes[line..<name.lowerBound])
     }
 
-    private static let connects = ["connect(", "connection(", "createpool(", "connector("]
-        .map { Array($0.utf8) }
+    private static let connects = SecretEndings([
+        "connect(", "connection(", "createpool(", "connector(",
+    ])
 
     /// `connect(host='…', passwd='…')`, on one line or several.
     private func isArgument(_ name: Range<Int>) -> Bool {
         let from = max(0, name.lowerBound - 300)
-        return Self.connects.contains { holds($0, in: from..<name.lowerBound) }
+        return Self.connects.isAny(in: bytes[from..<name.lowerBound])
     }
 
     // MARK: - Configurations of network devices

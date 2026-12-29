@@ -282,16 +282,19 @@ struct SecretValueReader {
         return hashes > 0 && labels == 0
     }
 
-    private static let standIns: [[UInt8]] = [
-        "example", "your", "xxxx", "changeme", "placeholder", "dummy", "insert", "replace", "<",
-        "${", "{{", "$(", "%(", "***", "...", "#{", "(", "://", "\\(", "{", " ", ",", ";", "&",
-    ].map { Array($0.utf8) }
-
-    private static let placeholderWords = standIns.filter { ASCIISet.alphanumeric.contains($0[0]) }
+    /// Characters that make a value a reference or an expression: `${`, `{{`, `$(` have them too.
+    private static let expressionMarks = ASCIISet("<({ ,;")
+    private static let placeholderWords = SecretPhrases([
+        "example", "your", "xxxx", "changeme", "placeholder", "dummy", "insert", "replace",
+    ])
+    private static let standIns = SecretPhrases([
+        "example", "your", "xxxx", "changeme", "placeholder", "dummy", "insert", "replace",
+        "***", "...", "://",
+    ])
 
     /// Whether a word in a value says that it stands for another: `changeme2`, `your_…`.
     static func holdsPlaceholder(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
-        placeholderWords.contains { contains(value, $0) } || value.starts(with: "password".utf8)
+        placeholderWords.isAny(in: value) || value.starts(with: "password".utf8)
     }
 
     /// Whether a value is a placeholder, a reference or an expression.
@@ -305,25 +308,11 @@ struct SecretValueReader {
             return true
         }
         let isQuery = !inProse || value.contains(UInt8(ascii: "="))
-        return standIns.contains {
-            (isQuery || $0 != [UInt8(ascii: "&")]) && contains(value, $0)
+        if value.contains(where: expressionMarks.contains)
+            || isQuery && value.contains(UInt8(ascii: "&"))
+        {
+            return true
         }
-    }
-
-    private static func contains(_ value: Slice<UnsafeBufferPointer<UInt8>>, _ word: [UInt8])
-        -> Bool
-    {
-        guard value.count >= word.count else { return false }
-        for start in value.startIndex...(value.endIndex - word.count) {
-            var offset = 0
-            while offset < word.count {
-                let byte = value[start + offset]
-                let lowered = byte >= 0x41 && byte <= 0x5A ? byte | 0x20 : byte
-                if lowered != word[offset] { break }
-                offset += 1
-            }
-            if offset == word.count { return true }
-        }
-        return false
+        return standIns.isAny(in: value)
     }
 }

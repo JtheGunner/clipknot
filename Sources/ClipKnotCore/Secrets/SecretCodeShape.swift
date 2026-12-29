@@ -36,7 +36,7 @@ struct SecretCodeShape {
     }
 
     /// Characters code uses to connect or close names.
-    private static let connectors = Set("[]{}<>()\\:\"`,=".utf8)
+    private static let connectors = ASCIISet("[]{}<>()\\:\"`,=")
 
     /// Names tied together by dots, brackets and the like: `a.b[c]`, `Type<Other>`, `pkg.Name{`.
     private static func isChain(_ value: Value, isMarked: Bool = false) -> Bool {
@@ -77,7 +77,13 @@ struct SecretCodeShape {
         {
             return false
         }
-        return names.allSatisfy { isName($0) }
+        // Text that repeats itself brings the same name again and again.
+        var last: Value?
+        return names.allSatisfy { name in
+            if let last, last.count == name.count, last.elementsEqual(name) { return true }
+            last = name
+            return isName(name)
+        }
     }
 
     private static let generics = Set(

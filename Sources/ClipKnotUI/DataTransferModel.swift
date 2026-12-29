@@ -14,13 +14,17 @@ public final class DataTransferModel {
     private let retention: ClipboardRetention
     /// The backup read for an import that waits for the user.
     private var pendingDocument: ExportDocument?
-    /// The running backup import; tests wait for it.
+    /// The export that waits for the user, with its target folder.
+    private var pendingExport: (prepared: PreparedExport, directory: URL)?
+    /// The running export or backup import; tests wait for it.
     var currentTask: Task<Void, Never>?
 
-    /// True while a run is under way, also while an import waits for the user.
+    /// True while a run is under way, also while an export or import waits for the user.
     public private(set) var isWorking = false
     /// Set while a backup import waits for `confirmExpiringImport()`.
     public private(set) var retentionPrompt: ImportRetentionPrompt?
+    /// Set while an export waits for `confirmSecretsExport()`.
+    public private(set) var exportPrompt: ExportSecretsPrompt?
     /// What the last run did, or why it failed; empty before the first run.
     public private(set) var note = ""
     /// How `note` is shown.
@@ -40,17 +44,57 @@ public final class DataTransferModel {
         self.retention = retention
     }
 
-    /// Exports all data in `variant` into `directory`.
+    /// Exports all data in `variant` into `directory`. If notes, templates or pasteboards hold a
+    /// secret, nothing is written until `confirmSecretsExport()`.
     public func export(_ variant: ExportVariant, to directory: URL) {
         guard !isWorking else { return }
         begin(String(localized: "Exporting …"))
         let exporter = exporter
-        Task { [weak self] in
+        currentTask = Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) {
-                Result { try exporter.export(variant, to: directory) }
+                Result { try exporter.prepare(variant) }
             }.value
-            self?.finishExport(result)
+            switch result {
+            case .success(let prepared): await self?.checkSecrets(of: prepared, for: directory)
+            case .failure(let error): self?.finishExport(.failure(error))
+            }
         }
+    }
+
+    public func confirmSecretsExport() {
+        guard let pending = pendingExport else { return }
+        exportPrompt = nil
+        pendingExport = nil
+        begin(String(localized: "Exporting …"))
+        currentTask = Task { [weak self] in
+            await self?.write(pending.prepared, to: pending.directory)
+        }
+    }
+
+    /// Drops the prepared export without writing it.
+    public func cancelSecretsExport() {
+        guard pendingExport != nil else { return }
+        exportPrompt = nil
+        pendingExport = nil
+        isWorking = false
+        note = String(localized: "Export cancelled. Nothing was exported.")
+    }
+
+    private func checkSecrets(of prepared: PreparedExport, for directory: URL) async {
+        guard prepared.containsSecrets else { return await write(prepared, to: directory) }
+        pendingExport = (prepared, directory)
+        exportPrompt = ExportSecretsPrompt(
+            notes: prepared.notesWithSecrets, templates: prepared.templatesWithSecrets,
+            pasteboards: prepared.pasteboardsWithSecrets)
+        note = String(localized: "The export is waiting for your confirmation.")
+    }
+
+    private func write(_ prepared: PreparedExport, to directory: URL) async {
+        let exporter = exporter
+        let result = await Task.detached(priority: .userInitiated) {
+            Result { try exporter.write(prepared, to: directory) }
+        }.value
+        finishExport(result)
     }
 
     /// Imports a backup file, merging it into the stored data. With a retention period, entries

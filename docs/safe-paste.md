@@ -53,16 +53,22 @@ identifier or the name of an executable, `processes` are the programs that run i
 
 | Target | Ordinary clip | Answer copied from an AI chat |
 | --- | --- | --- |
-| `ai-chat`, also a terminal or editor in which an AI tool runs | placeholders | placeholders |
-| `editor` with an AI panel (Cursor, Windsurf, Zed, Kiro, Trae, Antigravity …) | placeholders | placeholders |
-| `terminal`, any other `editor` | placeholders | real values |
+| Text window of an `editor` | real values | real values |
+| `ai-chat`, also a terminal in which an AI tool runs, on its own or in an editor | placeholders | placeholders |
+| Anywhere else in an `editor` with an AI panel (Cursor, Windsurf, Zed, Kiro, Trae, Antigravity …) | placeholders | placeholders |
+| `terminal`, anywhere else in any other `editor` | placeholders | real values |
 | `login`, `other` | real values | real values |
 
 The last column is what makes the round trip useful: a configuration an assistant rewrote arrives in
 the editor with its real values. A browser tab that cannot be read counts as `ai-chat`.
 TextEdit is `other`: it has no AI panel.
-The AI panel of an editor cannot be told from the file next to it, so such an editor is protected as a
-whole.
+
+A file, the terminal and a chat share the window of an editor. On the Mac, `SafePasteEditorFocus` asks
+Accessibility where the keyboard is, and only what is known to be a file gets the original: in VS Code
+and what is made from it, in the JetBrains editors and Android Studio, and in Xcode. Everything else in
+an editor counts as its terminal, also when Accessibility is not allowed or the editor tells nothing
+(Zed). Sublime Text, TextMate, CotEditor and Script Editor have neither terminal nor chat and get the
+original as a whole.
 
 ## Clipboard model
 

@@ -24,7 +24,8 @@ extension SafePasteTargetSource {
                 else { return nil }
                 return address
             },
-            processes: { TerminalPrograms.inForeground(of: $0) })
+            processes: { TerminalPrograms.inForeground(of: $0) },
+            isInTextWindow: { SafePasteEditorFocus.isTextWindow(focusPath(of: $0)) })
     }
 
     /// A program without a bundle is known by the name of its file.
@@ -32,6 +33,40 @@ extension SafePasteTargetSource {
         App(
             bundleID: app.bundleIdentifier ?? app.executableURL?.lastPathComponent,
             processID: app.processIdentifier)
+    }
+
+    /// The element with the keyboard and those around it. Roles, labels and classes only: what is
+    /// written in them is not read.
+    private static func focusPath(of processID: pid_t) -> [SafePasteEditorFocus.Element] {
+        guard AXIsProcessTrusted() else { return [] }
+        var path: [SafePasteEditorFocus.Element] = []
+        var next = element(
+            kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(processID))
+        while let current = next, path.count < SafePasteEditorFocus.depth {
+            guard let role = value(kAXRoleAttribute, of: current) as? String else { break }
+            path.append(
+                SafePasteEditorFocus.Element(
+                    role: role,
+                    label: value(kAXDescriptionAttribute, of: current) as? String ?? "",
+                    classes: value("AXDOMClassList", of: current) as? [String] ?? []))
+            next = element(kAXParentAttribute, of: current)
+        }
+        return path
+    }
+
+    private static func element(_ name: String, of parent: AXUIElement) -> AXUIElement? {
+        guard let value = value(name, of: parent), CFGetTypeID(value) == AXUIElementGetTypeID()
+        else { return nil }
+        return (value as! AXUIElement)
+    }
+
+    private static func value(_ name: String, of element: AXUIElement) -> CFTypeRef? {
+        AXUIElementSetMessagingTimeout(element, accessibilityTimeout)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else {
+            return nil
+        }
+        return value
     }
 
     private static func focusedProcess() -> pid_t? {

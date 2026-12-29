@@ -137,6 +137,23 @@ import Testing
         #expect(app("com.apple.mail", title: "Claude") == .other)
     }
 
+    /// Clips and answers arrive as they are in a file; next to it they do not.
+    @Test func theTextWindowOfAnEditorGetsTheOriginal() {
+        func decision(_ app: String, _ isInTextWindow: Bool?) -> SafePasteDecision {
+            SafePasteTarget(app: app, processes: ["claude"], isInTextWindow: isInTextWindow)
+                .decision()
+        }
+        for app in ["com.microsoft.VSCode", "com.jetbrains.PhpStorm", "com.google.android.studio"] {
+            #expect(!decision(app, true).protectsClips)
+            #expect(!decision(app, true).protectsAnswers)
+            #expect(decision(app, false).protectsClips)
+            #expect(decision(app, nil).protectsClips)
+        }
+        #expect(!decision("com.todesktop.230313mzl4w4u92", true).protectsClips, "Cursor")
+        #expect(decision("com.openai.chat", true).protectsClips)
+        #expect(!SafePasteTarget(app: "com.sublimetext.4").decision().protectsClips)
+    }
+
     @Test func readsTheTitleOfAFile() {
         #expect(page("file:///srv/ui.html", title: "Rename a branch | Open WebUI") == .aiChat)
         #expect(page("file:///srv/report.html", title: "Report") == .other)

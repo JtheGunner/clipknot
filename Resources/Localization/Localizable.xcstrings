@@ -5849,18 +5849,18 @@
         }
       }
     },
-    "In AI chats, terminals and editors, keys and passwords arrive as numbered placeholders. In what you copy from an AI chat, the real values come back. Everything happens on this Mac." : {
+    "In AI chats and terminals, also in those inside a code editor, keys and passwords arrive as numbered placeholders. The text window of an editor gets the original; that needs Accessibility. In what you copy from an AI chat, the real values come back. Everything happens on this Mac." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In KI-Chats, Terminals und Editoren kommen Schlüssel und Passwörter als nummerierte Platzhalter an. In dem, was du aus einem KI-Chat kopierst, kommen die echten Werte zurück. Alles geschieht auf diesem Mac."
+            "value" : "In KI-Chats und Terminals, auch in denen innerhalb eines Code-Editors, kommen Schlüssel und Passwörter als nummerierte Platzhalter an. Das Textfenster eines Editors erhält das Original; dafür braucht es die Bedienungshilfen. In dem, was du aus einem KI-Chat kopierst, kommen die echten Werte zurück. Alles geschieht auf diesem Mac."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In AI chats, terminals and editors, keys and passwords arrive as numbered placeholders. In what you copy from an AI chat, the real values come back. Everything happens on this Mac."
+            "value" : "In AI chats and terminals, also in those inside a code editor, keys and passwords arrive as numbered placeholders. The text window of an editor gets the original; that needs Accessibility. In what you copy from an AI chat, the real values come back. Everything happens on this Mac."
           }
         }
       }

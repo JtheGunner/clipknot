@@ -353,7 +353,8 @@ Pasting (each once with ⌘V):
 - [ ] A browser that may not be read (Automation refused, or Firefox) counts as a chat. A private window does too.
 - [ ] Open the floating window of ChatGPT (⌥Space) or Claude over another app and paste: a placeholder arrives.
 - [ ] Terminal, iTerm2, Warp, Ghostty: a placeholder arrives at the prompt and in `claude`, also inside `tmux`.
-- [ ] Xcode, VS Code and Cursor get a placeholder.
+- [ ] In a file in VS Code, Cursor, PhpStorm, Android Studio and Xcode the original arrives, also while `claude` runs in the terminal of the same window.
+- [ ] In the terminal, in Claude Code and in the chat panel of the same editors, also in the inline chat inside a file, a placeholder arrives. Switch between file and terminal with the mouse and the keyboard and paste at once, 20 times: never the secret in the terminal.
 - [ ] Right after pasting into a chat, switch to TextEdit and paste within a second: the paste waits a moment and gives the original with its formatting.
 - [ ] Paste into a chat with Edit > Paste and with the context menu, a second after switching to it: a placeholder arrives.
 - [ ] On a German, a French and a Dvorak keyboard ⌘V, ⇧⌘V and ⌥⇧⌘V are held back too.

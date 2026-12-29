@@ -18,14 +18,19 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
     public var title: String?
     /// The programs that run in the terminal, as names or command lines.
     public var processes: [String]?
+    /// The keyboard is in the text window of an editor, not in its terminal or a chat. Nil when
+    /// that is unknown.
+    public var isInTextWindow: Bool?
 
     public init(
-        app: String? = nil, url: String? = nil, title: String? = nil, processes: [String]? = nil
+        app: String? = nil, url: String? = nil, title: String? = nil, processes: [String]? = nil,
+        isInTextWindow: Bool? = nil
     ) {
         self.app = app
         self.url = url
         self.title = title
         self.processes = processes
+        self.isInTextWindow = isInTextWindow
     }
 
     public struct Classification: Sendable, Equatable {
@@ -35,10 +40,16 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
         /// An editor whose AI panel is a text field like any other: from outside it cannot be told
         /// from the file next to it.
         public let hasAIPanel: Bool
+        /// A place in an editor that only holds text: no terminal, no chat.
+        public let isTextWindow: Bool
 
-        init(_ targetClass: SafePasteTargetClass, tool: String? = nil, hasAIPanel: Bool = false) {
+        init(
+            _ targetClass: SafePasteTargetClass, tool: String? = nil, hasAIPanel: Bool = false,
+            isTextWindow: Bool = false
+        ) {
             self.targetClass = targetClass
             self.hasAIPanel = hasAIPanel
+            self.isTextWindow = isTextWindow
             self.tool = tool.flatMap { $0.isEmpty ? nil : $0 }
         }
     }
@@ -56,6 +67,10 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
             return Self.page(address, title: title)
         }
         if let known, known.targetClass == .aiChat { return .init(.aiChat, tool: known.tool) }
+        // Before the programs in its terminal, which are not what gets the paste.
+        if let known, known.targetClass == .editor, known.isPlain || isInTextWindow == true {
+            return .init(.editor, tool: known.tool, isTextWindow: true)
+        }
         if let agent = agent { return agent }
         if let known {
             if known.targetClass == .terminal, let agent = agentInTitle { return agent }
@@ -72,6 +87,12 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
             return .init(.aiChat, tool: tool)
         }
         return .init(Self.looksLikeAI(app: name) ? .aiChat : .other)
+    }
+
+    /// Whether it depends on the place in this app what a paste gets, see `isInTextWindow`.
+    public static func hasTextWindow(app: String?) -> Bool {
+        let known = SafePasteTargetDirectory.apps[appName(app)]
+        return known?.targetClass == .editor && known?.isPlain == false
     }
 
     /// Lower case, without a folder and without `.exe`.

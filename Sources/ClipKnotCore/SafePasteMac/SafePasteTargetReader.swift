@@ -21,19 +21,23 @@ public struct SafePasteTargetSource: Sendable {
     public var browserAddress: @Sendable (_ bundleID: String) -> String?
     /// The programs in the foreground of the terminals of a process.
     public var processes: @Sendable (Int32) -> [String]
+    /// Whether the keyboard is in the text window of an editor, see `SafePasteEditorFocus`.
+    public var isInTextWindow: @Sendable (Int32) -> Bool
 
     public init(
         frontmostApp: @escaping @Sendable () -> App?,
         focusedApp: @escaping @Sendable () -> App? = { nil },
         windowTitle: @escaping @Sendable (Int32) -> String? = { _ in nil },
         browserAddress: @escaping @Sendable (String) -> String? = { _ in nil },
-        processes: @escaping @Sendable (Int32) -> [String] = { _ in [] }
+        processes: @escaping @Sendable (Int32) -> [String] = { _ in [] },
+        isInTextWindow: @escaping @Sendable (Int32) -> Bool = { _ in false }
     ) {
         self.frontmostApp = frontmostApp
         self.focusedApp = focusedApp
         self.windowTitle = windowTitle
         self.browserAddress = browserAddress
         self.processes = processes
+        self.isInTextWindow = isInTextWindow
     }
 }
 
@@ -53,6 +57,7 @@ public final class SafePasteTargetReader: @unchecked Sendable {
     private struct Known {
         let app: App
         let title: String?
+        let isInTextWindow: Bool
         let at: TimeInterval
         let rule: SafePasteTargetRule
     }
@@ -84,26 +89,39 @@ public final class SafePasteTargetReader: @unchecked Sendable {
         guard forPaste, let focused = source.focusedApp(), focused.processID != front.processID,
             focused.bundleID != nil
         else { return rule }
-        return rule.stricter(with: read(focused, title: source.windowTitle(focused.processID)))
+        return rule.stricter(
+            with: read(
+                focused, title: source.windowTitle(focused.processID),
+                isInTextWindow: isInTextWindow(focused)))
     }
 
     public func rule(for app: App, forPaste: Bool) -> SafePasteTargetRule {
         let title = source.windowTitle(app.processID)
-        if let known, known.app == app, known.title == title {
+        // Asked every time: nothing else tells that the keyboard went from a file to the terminal.
+        let isInTextWindow = isInTextWindow(app)
+        if let known, known.app == app, known.title == title,
+            known.isInTextWindow == isInTextWindow
+        {
             let limit =
                 forPaste ? Self.pasteAge : title == nil ? Self.blindWatchAge : Self.watchAge
             if now() - known.at < limit { return known.rule }
         }
-        let rule = read(app, title: title)
-        known = Known(app: app, title: title, at: now(), rule: rule)
+        let rule = read(app, title: title, isInTextWindow: isInTextWindow)
+        known = Known(
+            app: app, title: title, isInTextWindow: isInTextWindow, at: now(), rule: rule)
         return rule
     }
 
     /// Forgets what was read, after a change of the settings.
     public func reset() { known = nil }
 
-    private func read(_ app: App, title: String?) -> SafePasteTargetRule {
-        var facts = SafePasteFacts(bundleID: app.bundleID, title: title)
+    private func isInTextWindow(_ app: App) -> Bool {
+        SafePasteTarget.hasTextWindow(app: app.bundleID) && source.isInTextWindow(app.processID)
+    }
+
+    private func read(_ app: App, title: String?, isInTextWindow: Bool) -> SafePasteTargetRule {
+        var facts = SafePasteFacts(
+            bundleID: app.bundleID, title: title, isInTextWindow: isInTextWindow)
         if let bundleID = app.bundleID, BrowserCatalog.isBrowser(bundleID) {
             facts.url = source.browserAddress(bundleID)
         } else {

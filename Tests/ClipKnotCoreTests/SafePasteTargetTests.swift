@@ -12,6 +12,7 @@ final class FakeFront: @unchecked Sendable {
         var url: String?
         var processes: [String] = []
         var addressReads = 0
+        var isInTextWindow = false
     }
 
     private let lock = NSLock()
@@ -43,7 +44,8 @@ final class FakeFront: @unchecked Sendable {
                     return state.url
                 }
             },
-            processes: { [self] _ in lock.withLock { state.processes } })
+            processes: { [self] _ in lock.withLock { state.processes } },
+            isInTextWindow: { [self] _ in lock.withLock { state.isInTextWindow } })
     }
 }
 
@@ -117,6 +119,83 @@ final class FakeFront: @unchecked Sendable {
         front.showTerminal(["node /opt/homebrew/bin/claude --continue"])
         clock.advance(1)
         #expect(reader.current(forPaste: true).isAIChat)
+    }
+
+    /// Nothing but the place of the keyboard changes, and no time passes.
+    @Test func theTerminalOfAnEditorIsToldFromItsTextWindowAtOnce() {
+        front.show("com.microsoft.VSCode", processID: 8, processes: ["claude"])
+        front.set { $0.isInTextWindow = true }
+        let reader = reader()
+        for forPaste in [true, false] {
+            front.set { $0.isInTextWindow = true }
+            #expect(!reader.current(forPaste: forPaste).protectsClips)
+            #expect(!reader.current(forPaste: forPaste).protectsAnswers)
+            front.set { $0.isInTextWindow = false }
+            #expect(reader.current(forPaste: forPaste).isAIChat)
+        }
+    }
+
+    @Test func aTerminalHasNoTextWindow() {
+        front.showTerminal()
+        front.set { $0.isInTextWindow = true }
+        #expect(reader().current(forPaste: true).protectsClips)
+    }
+}
+
+/// The paths are what VS Code and PhpStorm said on a Mac, up to the fourth element.
+@Suite struct SafePasteEditorFocusTests {
+    private typealias Element = SafePasteEditorFocus.Element
+
+    private let file = [
+        Element(role: "AXTextArea", label: "main.ts, Editor", classes: ["native-edit-context"]),
+        Element(role: "AXGroup", classes: ["overflow-guard"]),
+        Element(role: "AXGroup", classes: ["monaco-editor", "vs-dark", "focused"]),
+        Element(role: "AXGroup", classes: ["editor-instance"]),
+    ]
+    private let phpStormFile = [
+        Element(role: "AXTextArea", label: "Editor for index.php"),
+        Element(role: "AXScrollArea"), Element(role: "AXRadioButton"),
+        Element(role: "AXTabGroup"),
+    ]
+
+    @Test func aFileIsTheTextWindow() {
+        #expect(SafePasteEditorFocus.isTextWindow(file))
+        #expect(SafePasteEditorFocus.isTextWindow(phpStormFile))
+    }
+
+    @Test func aTerminalIsNot() {
+        #expect(
+            !SafePasteEditorFocus.isTextWindow([
+                Element(
+                    role: "AXTextField", label: "Terminal 1", classes: ["xterm-helper-textarea"]),
+                Element(role: "AXGroup", classes: ["xterm-helpers"]),
+                Element(role: "AXGroup", classes: ["xterm-screen"]),
+                Element(role: "AXGroup", classes: ["terminal", "xterm", "focus"]),
+            ]))
+        var terminal = phpStormFile
+        terminal[0].label = "Terminal Editor"
+        #expect(!SafePasteEditorFocus.isTextWindow(terminal))
+        // The one of PhpStorm answers with an error.
+        #expect(!SafePasteEditorFocus.isTextWindow([]))
+    }
+
+    /// A chat has the text field of a file, but sits in something else.
+    @Test func aChatIsNot() {
+        var chat = file
+        chat[3].classes = ["chat-editor-container"]
+        #expect(!SafePasteEditorFocus.isTextWindow(chat))
+        var prompt = file
+        prompt[0].classes = ["aislash-editor-input"]
+        #expect(!SafePasteEditorFocus.isTextWindow(prompt))
+        var panel = phpStormFile
+        panel[2].role = "AXGroup"
+        #expect(!SafePasteEditorFocus.isTextWindow(panel))
+    }
+
+    @Test func aPathThatEndsEarlyIsNot() {
+        for count in 0..<4 {
+            #expect(!SafePasteEditorFocus.isTextWindow(Array(file.prefix(count))))
+        }
     }
 }
 

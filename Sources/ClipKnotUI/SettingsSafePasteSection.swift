@@ -13,7 +13,7 @@ struct SettingsSafePasteSection: View {
             ) {
                 Text("Replace secrets when pasting")
                 Text(
-                    "In AI chats, terminals and editors, keys and passwords arrive as numbered placeholders. In what you copy from an AI chat, the real values come back. Everything happens on this Mac."
+                    "In AI chats and terminals, also in those inside a code editor, keys and passwords arrive as numbered placeholders. The text window of an editor gets the original; that needs Accessibility. In what you copy from an AI chat, the real values come back. Everything happens on this Mac."
                 )
             }
             if model.isSafePasteEnabled {

@@ -10,6 +10,8 @@ enum SafePasteTargetDirectory {
         let tool: String
         /// An editor with a chat of its own.
         var hasAIPanel = false
+        /// An editor without a terminal and without a chat.
+        var isPlain = false
     }
 
     // MARK: - Apps
@@ -30,6 +32,11 @@ enum SafePasteTargetDirectory {
         }
         add(.terminal, terminals)
         add(.editor, editors)
+        for (tool, names) in plainEditors {
+            for name in names {
+                result[name] = Entry(targetClass: .editor, tool: tool, isPlain: true)
+            }
+        }
         add(.login, passwordManagers)
         return result
     }()
@@ -164,8 +171,21 @@ enum SafePasteTargetDirectory {
         ),
     ]
 
-    /// For code. TextEdit is left out on purpose: it has no AI panel, and a password copied there
-    /// must paste there.
+    /// They get the original as a whole.
+    private static let plainEditors: [(String, [String])] = [
+        ("Script Editor", ["com.apple.scripteditor2"]),
+        (
+            "Sublime Text",
+            [
+                "com.sublimetext.4", "com.sublimetext.3", "com.sublimetext.2", "sublime_text",
+                "subl",
+            ]
+        ),
+        ("TextMate", ["com.macromates.textmate", "com.macromates.textmate.preview"]),
+        ("CotEditor", ["com.coteditor.coteditor"]),
+    ]
+
+    /// Editors with a terminal or a chat in them, or that may have one. TextEdit is no editor here.
     private static let editors: [(String, [String])] = [
         (
             "VS Code",
@@ -176,7 +196,6 @@ enum SafePasteTargetDirectory {
             ]
         ),
         ("Xcode", ["com.apple.dt.xcode"]),
-        ("Script Editor", ["com.apple.scripteditor2"]),
         ("Android Studio", ["com.google.android.studio", "studio64", "studio"]),
         (
             "IntelliJ IDEA",
@@ -195,17 +214,8 @@ enum SafePasteTargetDirectory {
         ("AppCode", ["com.jetbrains.appcode"]),
         ("Fleet", ["fleet.app", "com.jetbrains.fleet", "fleet"]),
         ("Visual Studio", ["com.microsoft.visual-studio", "devenv"]),
-        (
-            "Sublime Text",
-            [
-                "com.sublimetext.4", "com.sublimetext.3", "com.sublimetext.2", "sublime_text",
-                "subl",
-            ]
-        ),
         ("BBEdit", ["com.barebones.bbedit"]),
-        ("TextMate", ["com.macromates.textmate", "com.macromates.textmate.preview"]),
         ("Nova", ["com.panic.nova"]),
-        ("CotEditor", ["com.coteditor.coteditor"]),
         ("CodeEdit", ["app.codeedit.codeedit"]),
         ("MacVim", ["org.vim.macvim", "gvim", "vim", "nvim-qt", "neovide", "com.neovide.neovide"]),
         ("VimR", ["com.qvacua.vimr"]),

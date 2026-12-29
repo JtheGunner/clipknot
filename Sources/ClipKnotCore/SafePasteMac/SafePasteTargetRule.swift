@@ -8,14 +8,18 @@ public struct SafePasteFacts: Sendable, Equatable {
     public var title: String?
     /// The programs in the foreground of the terminals of this app.
     public var processes: [String]
+    /// The keyboard is in the text window of an editor.
+    public var isInTextWindow: Bool
 
     public init(
-        bundleID: String? = nil, url: String? = nil, title: String? = nil, processes: [String] = []
+        bundleID: String? = nil, url: String? = nil, title: String? = nil, processes: [String] = [],
+        isInTextWindow: Bool = false
     ) {
         self.bundleID = bundleID
         self.url = url
         self.title = title
         self.processes = processes
+        self.isInTextWindow = isInTextWindow
     }
 }
 
@@ -46,7 +50,8 @@ public struct SafePasteTargetRule: Sendable, Equatable {
     public init(_ facts: SafePasteFacts) {
         let decision = SafePasteTarget(
             app: facts.bundleID, url: facts.url, title: facts.title,
-            processes: facts.processes.isEmpty ? nil : facts.processes
+            processes: facts.processes.isEmpty ? nil : facts.processes,
+            isInTextWindow: facts.isInTextWindow
         ).decision()
         self.init(
             kind: decision.target.targetClass.rawValue,

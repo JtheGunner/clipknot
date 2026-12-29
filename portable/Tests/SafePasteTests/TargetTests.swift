@@ -118,8 +118,9 @@ import Testing
         }
         #expect(app("com.openai.chat") == .aiChat)
         #expect(app("C:\\Program Files\\ChatGPT\\ChatGPT.exe") == .aiChat)
-        #expect(app("com.todesktop.230313mzl4w4u92") == .aiChat)
-        #expect(app("dev.zed.Zed") == .aiChat)
+        #expect(app("com.todesktop.230313mzl4w4u92") == .editor)
+        #expect(app("Cursor.exe", processes: ["claude"]) == .aiChat)
+        #expect(app("dev.zed.Zed") == .editor)
         #expect(app("com.microsoft.VSCode") == .editor)
         #expect(app("Code.exe", processes: ["claude"]) == .aiChat)
         #expect(app("WindowsTerminal.exe") == .terminal)

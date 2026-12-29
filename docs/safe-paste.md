@@ -33,7 +33,7 @@ which returns address and length packed into 64 bits. Call `_initialize` once fi
 
 | `op` | Request | Answer |
 | --- | --- | --- |
-| `protect` | `session`, `text` | `text`, `replaced`, `placeholders`, `blocked` |
+| `protect` | `session`, `text`, `hint` (optional: `de` or `en`) | `text`, `replaced`, `placeholders`, `blocked`, `hint` |
 | `restore` | `session`, `text`, `checksLinks` | `text`, `restored`, `unresolved`, `withheld` |
 | `load` | `session`, `entries: [{placeholder, value}]` | `ok` |
 | `export`, `import` | `session`, `vault` | `vault` |
@@ -46,6 +46,11 @@ which returns address and length packed into 64 bits. Call `_initialize` once fi
 `ok: false` or `blocked: true` always means: hand out nothing. After a failed
 `configure` the strictest policy holds, so the engine can still be used; show `error` to the user.
 
+`hint` asks for one sentence that tells a model to copy names such as `CK_…` unchanged, because many
+models drop what nothing explains. The answer has it only if something was replaced, in English for
+any other language. `text` never contains it: the host decides whether to append it, and appends it
+to what goes into a chat only, not into a file or a command line.
+
 ## Where it applies
 
 `classify` names the target: `ai-chat`, `terminal`, `editor`, `login`, `other`. `app` is a bundle
@@ -54,11 +59,14 @@ identifier or the name of an executable, `processes` are the programs that run i
 | Target | Ordinary clip | Answer copied from an AI chat |
 | --- | --- | --- |
 | `ai-chat`, also a terminal or editor in which an AI tool runs | placeholders | placeholders |
-| `terminal`, `editor` | placeholders | real values |
+| `editor` with an AI panel (Cursor, Windsurf, Zed, Kiro, Trae, Antigravity …) | placeholders | placeholders, unless the policy sets `pasteAnswer` for editors |
+| `terminal`, any other `editor` | placeholders | real values |
 | `login`, `other` | real values | real values |
 
 The last column is what makes the round trip useful: a configuration an assistant rewrote arrives in
 the editor with its real values. A browser tab that cannot be read counts as `ai-chat`.
+The AI panel of an editor cannot be told from the file next to it, so such an editor is protected as a
+whole. Hosts follow `paste` and `pasteAnswer`, not `target` alone.
 
 ## Clipboard model
 

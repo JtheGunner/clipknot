@@ -106,15 +106,16 @@ under `Software\Policies\Google\Chrome\3rdparty\extensions\<extension ID>\policy
 - **Known apps and sites**, by exact name. A host stands for itself and everything below it;
   `claude.ai.evil.com` and `notclaude.ai` are not `claude.ai`.
 - **A browser tab that cannot be read.** The page writes its own title, so a title never clears it.
-- **Cursor, Windsurf, Zed, Kiro, Trae, Antigravity and other AI editors**, as a whole. From outside,
-  the chat panel cannot be told from the file next to it. The price: an answer pasted into such an
-  editor keeps its placeholders. A team that prefers real values there names the app in
-  `extraTargets` with the class `editor`.
 - **A terminal or editor in which an agent runs**: `claude`, `codex`, `aider`, `gemini`, `opencode`,
   `goose` and others, also behind `node`, `npx`, `sudo` or `ssh host claude`.
 - **Hosts nobody listed** whose first label says so (`chat.`, `ai.`, `gpt`, `llm`), a `.ai` site with
   a chat, and pages signed by a self-hosted tool such as Open WebUI. `chat.example.com` may be a chat
   between people; name it in `extraTargets` with the class `other` then.
+
+**Cursor, Windsurf, Zed, Kiro, Trae, Antigravity and other AI editors** count as `editor`, but an answer
+keeps its placeholders there as well: from outside, the AI panel cannot be told from the file next to
+it. A team that prefers real values sets `pasteAnswer` of `editor` to `allow`, or, for one app only,
+names it in `extraTargets` with the class `editor`.
 
 Login pages and password managers never get placeholders, also on the sites of AI tools.
 

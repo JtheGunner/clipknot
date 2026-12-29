@@ -32,9 +32,13 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
         public let targetClass: SafePasteTargetClass
         /// The name of the program or site, if it is known: `ChatGPT`.
         public let tool: String?
+        /// An editor whose AI panel is a text field like any other: from outside it cannot be told
+        /// from the file next to it.
+        public let hasAIPanel: Bool
 
-        init(_ targetClass: SafePasteTargetClass, tool: String? = nil) {
+        init(_ targetClass: SafePasteTargetClass, tool: String? = nil, hasAIPanel: Bool = false) {
             self.targetClass = targetClass
+            self.hasAIPanel = hasAIPanel
             self.tool = tool.flatMap { $0.isEmpty ? nil : $0 }
         }
     }
@@ -69,7 +73,7 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
                 let page = Self.page(address, title: nil)
                 if page.targetClass == .aiChat { return page }
             }
-            return .init(known.targetClass, tool: known.tool)
+            return .init(known.targetClass, tool: known.tool, hasAIPanel: known.hasAIPanel)
         }
         guard !name.isEmpty else { return .init(.aiChat) }
         if Self.shellRuns(processes) { return agentInTitle ?? .init(.terminal) }

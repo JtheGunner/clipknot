@@ -112,6 +112,29 @@ import Testing
         #expect(decide(.init(app: "exempt.exe", processes: ["claude"])).paste == .allow)
     }
 
+    @Test func protectsAnswersInAIEditorsUnlessThePolicyDecides() throws {
+        let cursor = SafePasteTarget(app: "Cursor.exe")
+        func answer(_ json: String, user: String? = nil) throws -> SafePastePolicy.Action {
+            var result = try policy(json)
+            if let user { result = result.merged(with: try policy(user)) }
+            #expect(result.decision(for: cursor).target.targetClass == .editor)
+            #expect(result.decision(for: cursor).paste == .protect)
+            return result.decision(for: cursor).pasteAnswer
+        }
+        let open = #"{"version":1,"targets":{"editor":{"pasteAnswer":"allow"}}}"#
+        let paste = #"{"version":1,"targets":{"editor":{"paste":"protect"}}}"#
+        let locked = #"{"version":1,"locked":true}"#
+        #expect(try answer(#"{"version":1}"#) == .protect)
+        #expect(try answer(paste) == .protect)
+        #expect(try answer(open) == .allow)
+        #expect(
+            try answer(#"{"version":1,"extraTargets":[{"app":"cursor","class":"editor"}]}"#)
+                == .allow)
+        #expect(try answer(locked, user: open) == .protect)
+        #expect(try answer(locked, user: paste) == .protect)
+        #expect(SafePastePolicy().decision(for: .init(app: "Code.exe")).pasteAnswer == .allow)
+    }
+
     // MARK: - Merging
 
     @Test func aLockedPolicyCanOnlyBeMadeStricter() throws {

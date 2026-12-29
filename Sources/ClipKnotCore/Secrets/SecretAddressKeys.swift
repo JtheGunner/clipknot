@@ -150,7 +150,9 @@ struct SecretAddressKeys {
             return nil
         }
         let randomness = SecretRandomness(bytes[end..<stop])
-        guard randomness.digits > 2, randomness.letters > 2, randomness.digitChanges > 3,
+        guard
+            randomness.digits > 2 && randomness.letters > 2 && randomness.digitChanges > 3
+                || randomness.isMixedCase && randomness.bits >= 80,
             randomness.bits >= 40, randomness.longestRepeat < 5,
             !SecretCodeShape.isSequence(bytes[end..<stop])
         else { return nil }
@@ -216,7 +218,8 @@ struct SecretAddressKeys {
                 + "reset-password reset_password password-reset password_reset resetpassword "
                 + "recover recovery verify verify-email verify_email verification confirm "
                 + "confirmation activate activation magic magic-link magiclink unsubscribe push "
-                + "one-time-login passwordless"))
+                + "one-time-login passwordless feed feeds ical rss calendar bot ping access guest "
+                + "private token tokens"))
 
     private static func list(_ words: String) -> [[UInt8]] {
         words.split(separator: " ").map { Array($0.utf8) }
@@ -260,10 +263,12 @@ struct SecretAddressKeys {
                 return .webhook
             }
             segment = end + 1
-            if (4...15).contains(word.count), "sijrvcamupo".utf8.contains(word[word.startIndex]),
+            if (3...15).contains(word.count),
+                "sijrvcamupofbgt".utf8.contains(word[word.startIndex]),
                 Self.openers.contains(Array(word))
             {
-                return opener(at: segment) == nil ? nil : .opener
+                if opener(at: segment) != nil { return .opener }
+                continue
             }
             // `https://host/v2/<key>`: behind a version stands what is asked for, and a random
             // word that ends the address there is the account it is asked for.

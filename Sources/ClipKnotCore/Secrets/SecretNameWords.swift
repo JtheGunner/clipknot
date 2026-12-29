@@ -45,7 +45,7 @@ struct NameWords {
             + "cred creds skey serverkey secretaccesskey projectkey writekey licencekey apptoken "
             + "psk wpapsk sudopass sshpass bindpw rootpw senha contrasena clave motdepasse otp totp "
             + "mdp wachtwoord haslo parola lozinka "
-            + "privkey seckey presharedkey apipassword rootpassword adminpassword")
+            + "passkey pepper privkey seckey presharedkey apipassword rootpassword adminpassword")
     /// These only count next to one of the words that follow.
     private static let weakWords = set("key auth keys signature dsn sig authentication")
     private static let keyCompanions = set(
@@ -53,7 +53,14 @@ struct NameWords {
             + "service account admin shared subscription consumer integration deploy server rest "
             + "write admin user session webhook aes hmac jwt ssh account storage project team org "
             + "record tracking env environment sdk bot channel tenant partner merchant "
-            + "developer dev prod production staging live sandbox license licence bearer")
+            + "developer dev prod production staging live sandbox license licence bearer "
+            + "unseal gossip join recovery backup ingest agent wifi wpa wlan cipher des priv "
+            + "activation tacacs radius ospf bgp ipsec vpn enrollment registration bootstrap "
+            + "unlock")
+    /// A code or a seed is a credential only next to these.
+    private static let codes = set("code codes seed")
+    private static let codeCompanions = set(
+        "access activation unlock recovery backup auth security wallet totp otp hsm secret")
     /// Words after which a name means something else than the credential itself.
     private static let otherEndings = set(
         "id ids name names type types count length len size url uri path file index hash digest "
@@ -165,6 +172,9 @@ struct NameWords {
         if Self.otherEndings.contains(last) { return .weak }
         if words.contains(where: Self.strongWords.contains) { return .strong }
         if words.contains(where: Self.isJoined) { return .strong }
+        if Self.codes.contains(last), words.contains(where: Self.codeCompanions.contains) {
+            return .strong
+        }
         if words.contains(where: Self.weakWords.contains) {
             if words.contains(where: Self.keyCompanions.contains) { return .strong }
             return namesServiceOfKey ? .strong : .weak

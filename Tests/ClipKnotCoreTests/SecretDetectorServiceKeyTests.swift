@@ -222,6 +222,50 @@ private let harmless = [
     "Token: see 7299363101:AA",
 ]
 
+/// A password that no word list holds, short and with a mark.
+private let marked = "k9" + "Tr!v" + "Bq2xWe"
+
+/// What names these stands in another line, item or sentence, or in another language.
+private let distantNames = [
+    Sample("$ acme apikey show\n", Key.chars(24), "\n"),
+    Sample(">>> entry.password\n'", "k9" + "Tr3vBq2xWe", "'"),
+    Sample("[\"curl\", \"--user\", \"metrics:", "k9" + "Tr3vBq2xWe", "\"]"),
+    Sample("args:\n  - --db-password\n  - ", "k9" + "Tr3vBq2xWe", "\n"),
+    Sample("The password for the root user. Defaults to `", "k9" + "Tr!vBq2", "`. Must be long."),
+    Sample("默认密码为 ", "k9" + "Tr3vBq2x"),
+    Sample("password: <code>", "k9" + "Tr3vBq2xWe", "</code>"),
+    Sample("Pre-shared key: ", "k9" + "Tr3vBq2xWe"),
+    Sample("role id: " + Key.uuid + "\nsecret-id: ", "1696536f-1976-73b1-b241-" + "0b4213908d39"),
+    Sample("CheckPassphrase(hash, []byte(\"", marked, "\"))"),
+    Sample("username=johndoe&password=", "A3d" + "dj3w"),
+    Sample("const password = '", "MyGarden" + "GrowsEverGreen", "';"),
+    Sample("tool --master-user-password '", "Gr33n!" + "Exfil#1", "' --x"),
+    Sample("unlock_code = \"", Key.chars(18), "\""),
+    Sample("gossip_key: ", Key.chars(24)),
+]
+
+private let distantAddresses = [
+    Sample("", "https://${DOMAIN}/webhook/" + Key.chars(24)),
+    Sample("https://client.example.org/cb?code=", "SplxlOBeZQQY" + "bYS6WxSbIA", "&state=xyz"),
+    Sample("https://example.com/x?session=", Key.chars(32)),
+    Sample("", "https://example.com/feed/" + Key.chars(32), ".xml"),
+    Sample("", "https://example.com/calendar/private-" + Key.chars(32), "/basic.ics"),
+]
+
+private let harmlessNeighbours = [
+    "$ cat release.sha\n" + Key.hex(40) + "\n",
+    "secret-id: 1696536f-1976-73b1-b241-0b4213908d39",
+    "args:\n  - --auth-options\n  - ttl=86400\n",
+    "https://example.com/feed/latest-news-of-the-week.xml",
+    "https://example.com/calendar/2024/11/05/meeting",
+    "status_code = \"NotFoundOnServer\"",
+    "seed = 1234567890",
+    "error_code: E1234567890",
+    // The address of an account in Bech32, and an invoice.
+    "address = \"bc1" + Key.chars(39, "qpzry9x8gf2tvdw0s3jn54khce6mua7l"),
+    "invoice = \"lnbc25m1" + Key.chars(60, "qpzry9x8gf2tvdw0s3jn54khce6mua7l"),
+]
+
 @Suite struct SecretDetectorServiceKeyTests {
     private let detector = SecretDetector()
 
@@ -279,6 +323,17 @@ private let harmless = [
     fileprivate func privateKeyWithoutItsFrameIsFoundWhole(_ sample: Sample) {
         expectWhole(sample)
         #expect(detector.detect(in: sample.text).map(\.kind) == [.privateKey])
+    }
+
+    @Test(arguments: distantNames)
+    fileprivate func nameMayStandInAnotherPlace(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: distantAddresses)
+    fileprivate func addressMayLeaveItsHostOpen(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: harmlessNeighbours)
+    func neighboursOfAWordForACredentialStayHarmless(_ text: String) {
+        #expect(detector.detect(in: text).map { String(text[$0.range]) } == [])
     }
 
     @Test(arguments: harmless)

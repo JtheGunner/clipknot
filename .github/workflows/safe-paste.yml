@@ -26,7 +26,20 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: safe-paste-${{ runner.os }}-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: safe-paste-${{ runner.os }}-${{ hashFiles('Package.resolved') }}-
       - name: Build
-        run: swift build
+        run: swift build --build-tests
+      - name: Test safe paste
+        run: ./scripts/test.sh --filter SafePaste
       - name: Test
         run: ./scripts/test.sh
+      - name: Install swift-format
+        if: "!cancelled()"
+        run: brew install swift-format
+      - name: Lint
+        if: "!cancelled()"
+        run: ./scripts/lint.sh

@@ -22,6 +22,10 @@ struct SecretRandomness {
     /// Share of letter pairs that are common; words have at least 0.7, random text about 0.3.
     var wordShare: Double { pairs == 0 ? 0 : Double(commonPairs) / Double(pairs) }
 
+    /// Capitals all over the value. A name has one at the start of a word, so in one of ten letters
+    /// to one of five; here the pairs left between two capitals say little.
+    var isMixedCase: Bool { upper > 3 && lower > 3 && upper * 10 > letters * 3 }
+
     private static let commonPairs: [Bool] = {
         var table = [Bool](repeating: false, count: 26 * 26)
         let pairs =

@@ -30,13 +30,20 @@ struct NameWords {
             + "credentials apikey accesskey secretkey authtoken accesstoken privatekey bearer "
             + "authorization apitoken clientsecret apisecret authkey licensekey encryptionkey pat "
             + "appsecret apppassword userpassword dbpassword refreshtoken signingkey webhooksecret "
-            + "masterkey sharedkey sessiontoken personaltoken deploytoken bottoken appkey pass pw")
+            + "masterkey sharedkey sessiontoken personaltoken deploytoken bottoken appkey pass pw "
+            + "passwrd passwd pswd psswd pword passw psw userpwd dbpwd dbpass "
+            + "cred creds skey serverkey secretaccesskey projectkey writekey licencekey apptoken "
+            + "psk wpapsk sudopass sshpass bindpw rootpw senha contrasena clave motdepasse "
+            + "mdp wachtwoord haslo parola lozinka "
+            + "apipassword rootpassword adminpassword")
     /// These only count next to one of the words that follow.
     private static let weakWords = set("key auth keys signature dsn sig authentication")
     private static let keyCompanions = set(
         "api access secret private client app application auth license signing encryption master "
             + "service account admin shared subscription consumer integration deploy server rest "
-            + "write admin user session webhook aes hmac jwt ssh account storage project team org")
+            + "write admin user session webhook aes hmac jwt ssh account storage project team org "
+            + "record tracking env environment sdk bot channel tenant partner merchant "
+            + "developer dev prod production staging live sandbox license licence bearer")
     /// Words after which a name means something else than the credential itself.
     private static let otherEndings = set(
         "id ids name names type types count length len size url uri path file index hash digest "
@@ -61,10 +68,58 @@ struct NameWords {
     private static let token = Array("token".utf8)
     private static let listWords = set("page next continuation cursor cont sync prev previous")
 
+    /// Whether a service that hands out keys is named, so clearly that the name alone says so.
+    var namesService: Bool {
+        if holds(any: SecretServiceNames.distinct) { return true }
+        return zip(words, words.dropFirst()).contains {
+            $0.count + $1.count <= 16 && SecretServiceNames.pairs.contains($0 + $1)
+        }
+    }
+
+    /// The same for a name next to `key`, where words such as `box` count as well.
+    private var namesServiceOfKey: Bool {
+        holds(any: SecretServiceNames.ambiguous) || namesService
+    }
+
+    private static let keyWord = Array("key".utf8)
+
+    /// Whether the name is only `key`, or `key` behind words that leave open what it opens.
+    var endsWithKey: Bool { words.last == Self.keyWord }
+    private static let passwordWords = set(
+        "password passwd passwort pwd pswd psw passw passwrd pword pass pw kennwort senha clave "
+            + "contrasena mdp motdepasse passphrase dbpassword userpassword rootpassword "
+            + "adminpassword psk wpapsk sudopass sshpass bindpw rootpw")
+
+    /// Whether the name is one of a password rather than of a key.
+    var endsWithPassword: Bool {
+        words.last.map { word in
+            Self.passwordWords.contains(word) || word.suffix(8).elementsEqual("password".utf8)
+        } ?? false
+    }
+
+    private static let pairWords = set("auth authorization basic")
+    /// Whether the value may be a user and a password in Base64.
+    var speaksOfPair: Bool { words.last.map(Self.pairWords.contains) ?? false }
+
+    private static let clientWords = set("client api sdk bot")
+    var namesClient: Bool { words.last.map(Self.clientWords.contains) ?? false }
+
+    var isApplicationID: Bool { words == [Self.applicationID] }
+    private static let applicationID = Array("appid".utf8)
+
+    /// Whether any word says that the value is a digest or belongs to one.
+    var namesHash: Bool { words.contains(where: Self.otherWords.contains) }
+
+    var isHarmless: Bool {
+        words.contains(where: Self.otherWords.contains)
+            || words.last.map(Self.otherEndings.contains) ?? false
+    }
+
     /// `nextPageToken` names a place in a list, at least as the parameter of a query.
     var isPageToken: Bool { words.last == Self.token && holds(any: Self.listWords) }
 
-    var isSignature: Bool { words.last == Self.signature }
+    var isSignature: Bool { words.last == Self.signature || words == [Self.shortSignature] }
+    private static let shortSignature = Array("sig".utf8)
     private static let signature = Array("signature".utf8)
 
     /// `SMTP_PASS`: as the last word of a name, not as the verb of a sentence.
@@ -79,7 +134,8 @@ struct NameWords {
         if words.contains(where: Self.strongWords.contains) { return .strong }
         if words.contains(where: Self.isJoined) { return .strong }
         if words.contains(where: Self.weakWords.contains) {
-            return words.contains(where: Self.keyCompanions.contains) ? .strong : .weak
+            if words.contains(where: Self.keyCompanions.contains) { return .strong }
+            return namesServiceOfKey ? .strong : .weak
         }
         return .none
     }

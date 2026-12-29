@@ -149,7 +149,9 @@ struct SecretCodeShape {
             if byte == previous &+ 1 || byte == previous &- 1 { steps += 1 }
             previous = byte
         }
-        if steps * 4 >= value.count * 3, value.count >= 12 { return true }
+        // Two breaks in `0123456789abcdef`; more of them make it `12345678ABCDEFH1234…`, which
+        // somebody typed as a value.
+        if steps * 100 >= value.count * 82, value.count >= 12 { return true }
         guard value.count >= 12 else { return false }
         // Both letter cases hint at a generated password, however regular.
         guard !value.contains(where: { $0 >= 0x41 && $0 <= 0x5A }) else { return false }

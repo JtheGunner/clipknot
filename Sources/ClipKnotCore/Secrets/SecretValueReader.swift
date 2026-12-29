@@ -53,9 +53,23 @@ struct SecretValueReader {
                 UInt8(ascii: "!"):
                 if byte != UInt8(ascii: "\\") { quote = nil }
                 index += 1
+            case UInt8(ascii: "<"):
+                // `<Password><Value>…`, `<key>Password</key><string>…`.
+                guard let inner = endOfTag(from: index) else { return nil }
+                isAssigned = true
+                quote = nil
+                index = inner
             default:
                 guard index > end else { return nil }
                 let wordEnd = endOfWord(from: index)
+                // `"name": "Authorization", "value": "…"`.
+                if let quote, wordEnd + 1 < limit, bytes[wordEnd] == quote,
+                    ":=".utf8.contains(bytes[wordEnd + 1]),
+                    bytes[index..<wordEnd].map({ $0 | 0x20 }).elementsEqual("value".utf8)
+                {
+                    index = wordEnd + 1
+                    continue
+                }
                 if quote == nil, wordEnd - index <= 9, wordEnd < limit,
                     Self.fillers.contains(bytes[index..<wordEnd].map { $0 | 0x20 })
                 {
@@ -77,6 +91,17 @@ struct SecretValueReader {
         }
         return nil
     }
+
+    /// The end of a tag that only holds the value: `<Value>`, `</key>`, `<string>`.
+    private func endOfTag(from start: Int) -> Int? {
+        var end = start + 1
+        while end < bytes.count, end - start < 12, bytes[end] != UInt8(ascii: ">") { end += 1 }
+        guard end < bytes.count, bytes[end] == UInt8(ascii: ">") else { return nil }
+        let name = bytes[(start + 1)..<end].drop { $0 == UInt8(ascii: "/") }.map { $0 | 0x20 }
+        return Self.valueTags.contains(name) ? end + 1 : nil
+    }
+
+    private static let valueTags = NameWords.set("value string key name")
 
     private func endOfWord(from start: Int) -> Int {
         var end = start
@@ -130,6 +155,7 @@ struct SecretValueReader {
         _ value: Value, in bytes: UnsafeBufferPointer<UInt8>, name: SecretScan.NameStrength
     ) -> Bool {
         let slice = bytes[value.range]
+        if name == .strong, value.isAssigned, isDense(slice) { return true }
         guard slice.count >= 8, !standsForValue(slice),
             !SecretCodeShape.isCode(slice, isQuoted: value.isQuoted)
         else { return false }
@@ -153,6 +179,30 @@ struct SecretValueReader {
             && randomness.bitsPerCharacter >= 2.4
     }
 
+    /// A generated key that uses all punctuation, as Django writes it. What tells code from a value
+    /// elsewhere (`&`, `(`, `=`) is part of it.
+    static func isDense(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        guard value.count >= 24, !value.contains(where: { $0 <= 0x20 || $0 >= 0x7F }) else {
+            return false
+        }
+        let randomness = SecretRandomness(value)
+        return randomness.symbols >= 4 && randomness.digits >= 4 && randomness.bits >= 90
+            && randomness.bitsPerCharacter >= 3 && randomness.digitChanges >= 4
+            && !value.contains(where: { "{}<>\"'\\".utf8.contains($0) })
+            && value.split(whereSeparator: { !ASCIISet.alphanumeric.contains($0) })
+                .filter({ part in
+                    part.count >= 5 && !part.contains(where: ASCIISet.decimal.contains)
+                        && SecretCodeShape.isName(part)
+                }).count <= 2
+    }
+
+    /// The end of a value without quotes that may hold any character: the rest of the word.
+    func endOfLineValue(from start: Int) -> Int {
+        var end = start
+        while end < bytes.count, end - start < Self.longestValue, bytes[end] > 0x20 { end += 1 }
+        return end
+    }
+
     func isRandomToken(_ range: Range<Int>, isDocument: Bool) -> Bool {
         let slice = bytes[range]
         let randomness = SecretRandomness(slice)
@@ -162,7 +212,25 @@ struct SecretValueReader {
             !SecretContext(bytes: bytes).isRepeated(slice)
         else { return false }
         if isAlone(range) { return randomness.symbols < 8 }
-        return false
+        return !isDocument && isLoose(range, randomness)
+    }
+
+    private static let shortText = 400
+
+    /// A random word between blanks in a short text: somebody passes it on. Letters and digits
+    /// take turns more often than in the number of a part or an order.
+    private func isLoose(_ range: Range<Int>, _ randomness: SecretRandomness) -> Bool {
+        guard bytes.count <= Self.shortText, range.count >= 20, randomness.bits >= 72,
+            randomness.digitChanges >= 5 || randomness.upper > 4 && randomness.lower > 4,
+            randomness.digits > 0, randomness.symbols < 3, randomness.wordShare < 0.6
+        else { return false }
+        let before = range.lowerBound == 0 ? 0x20 : bytes[range.lowerBound - 1]
+        let next = range.upperBound == bytes.count ? 0x20 : bytes[range.upperBound]
+        // A ULID names a record.
+        let isRecord = range.count == 26 && bytes[range.lowerBound] == UInt8(ascii: "0")
+        return Self.isBlankOrQuote(before) && Self.isBlankOrQuote(next) && !isRecord
+            && !SecretContext(bytes: bytes).isData(range)
+            && SecretPosition(bytes: bytes).encodedText(range) == nil
     }
 
     /// Whether the text consists of this value, perhaps in quotes.
@@ -195,6 +263,13 @@ struct SecretValueReader {
         "example", "your", "xxxx", "changeme", "placeholder", "dummy", "insert", "replace", "<",
         "${", "{{", "$(", "%(", "***", "...", "#{", "(", "://", "\\(", "{", " ", ",", ";", "&",
     ].map { Array($0.utf8) }
+
+    private static let placeholderWords = standIns.filter { ASCIISet.alphanumeric.contains($0[0]) }
+
+    /// Whether a word in a value says that it stands for another: `changeme2`, `your_…`.
+    static func holdsPlaceholder(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        placeholderWords.contains { contains(value, $0) } || value.starts(with: "password".utf8)
+    }
 
     /// Whether a value is a placeholder, a reference or an expression.
     /// - Parameter inProse: `&` joins the parameters of a query, but nothing in a sentence.

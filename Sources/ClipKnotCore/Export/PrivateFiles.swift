@@ -49,8 +49,9 @@ enum PrivateFiles {
         guard let empty = acl_init(1) else { throw lastError() }
         defer { acl_free(UnsafeMutableRawPointer(empty)) }
         // A volume without access lists has none to remove.
-        guard acl_set_fd_np(descriptor, empty, ACL_TYPE_EXTENDED) == 0
-            || errno == ENOTSUP || errno == EOPNOTSUPP
+        guard
+            acl_set_fd_np(descriptor, empty, ACL_TYPE_EXTENDED) == 0
+                || errno == ENOTSUP || errno == EOPNOTSUPP
         else { throw lastError() }
     }
 

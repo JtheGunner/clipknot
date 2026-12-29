@@ -163,7 +163,7 @@ import Testing
         #expect(try store.load() == nil)
     }
 
-    @Test func theSwitchIsSavedAndOffInDoubt() throws {
+    @MainActor @Test func theSwitchIsSavedAndOffInDoubt() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }
         let settings = SettingsStore(database: try temp.open())

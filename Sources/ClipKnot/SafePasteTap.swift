@@ -138,3 +138,6 @@ final class SafePasteTap: @unchecked Sendable {
             shift: flags.contains(.maskShift))
     }
 }
+
+// Not at the class itself, which would tie the tap to the main thread.
+extension SafePasteTap: SafePasteKeyTapping {}

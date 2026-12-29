@@ -10,8 +10,6 @@ import os
 final class SafePasteController {
     private nonisolated static let logger = Logger(
         subsystem: AppInfo.bundleIdentifier, category: "safe-paste")
-    /// How often the permission and the tap are looked at.
-    private static let checkInterval: TimeInterval = 5
     /// How long the original waits for a paste ClipKnot cannot make itself.
     private static let manualPasteTime: TimeInterval = 10
     /// A sandbox run reads no keys and uses no Keychain.
@@ -23,8 +21,7 @@ final class SafePasteController {
     private let control: SafePasteControl
     private let tap: SafePasteTap
     private let notice = NoticeHUD()
-    private var observers: [NSObjectProtocol] = []
-    private var timer: Timer?
+    private let safePasteSwitch: SafePasteSwitch
     /// Held only while safe paste is on, so that nobody loses a combination to it.
     private var originalHotKey: GlobalHotKey?
     private var originalShortcut: KeyShortcut?
@@ -51,6 +48,14 @@ final class SafePasteController {
                 }))
         self.runner = runner
         tap = SafePasteTap(prepare: { runner.preparePaste($0) })
+        safePasteSwitch = SafePasteSwitch(
+            control: control, runner: runner, tap: tap,
+            center: NSWorkspace.shared.notificationCenter,
+            activations: [
+                NSWorkspace.didActivateApplicationNotification, NSWorkspace.didWakeNotification,
+            ],
+            mayTap: { !Self.isSandboxed && AXIsProcessTrusted() },
+            onSwitched: { isOn in relay.controller?.holdShortcut(isOn) })
         relay.controller = self
     }
 
@@ -58,87 +63,19 @@ final class SafePasteController {
         weak var controller: SafePasteController?
     }
 
-    // MARK: - Running
-
-    var isEnabled: Bool { control.isEnabled }
-
-    func start() {
-        control.observe { [weak self] in
-            // Settings switches on the main thread and shows the result right away.
-            if Thread.isMainThread {
-                MainActor.assumeIsolated { self?.apply() }
-            } else {
-                Task { @MainActor in self?.apply() }
-            }
-        }
-        if isEnabled { apply() }
-    }
+    /// Runs safe paste if it is switched on, and follows the switch in Settings.
+    func start() { safePasteSwitch.start() }
 
     /// The user's clip comes back to the pasteboard. For the end of the app.
-    func stop() {
-        stopFollowing()
-        runner.stop()
-    }
-
-    private func apply() {
-        if isEnabled {
-            guard !runner.isActive else { return }
-            runner.start()
-            follow()
-            holdShortcut()
-        } else {
-            guard runner.isActive else { return }
-            stopFollowing()
-            originalHotKey = nil
-            originalShortcut = nil
-            runner.stop(forgets: true)
-        }
-    }
-
-    private func follow() {
-        let center = NSWorkspace.shared.notificationCenter
-        for name in [
-            NSWorkspace.didActivateApplicationNotification, NSWorkspace.didWakeNotification,
-        ] {
-            observers.append(
-                center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated {
-                        self?.runner.applicationDidChange()
-                        self?.refreshTap()
-                    }
-                })
-        }
-        // The permission can come and go at any time, and nothing tells.
-        let timer = Timer(timeInterval: Self.checkInterval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshTap() }
-        }
-        timer.tolerance = Self.checkInterval / 3
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
-        refreshTap()
-    }
-
-    private func stopFollowing() {
-        for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
-        observers = []
-        timer?.invalidate()
-        timer = nil
-        tap.stop()
-    }
-
-    private func refreshTap() {
-        if !Self.isSandboxed, AXIsProcessTrusted() {
-            if tap.isRunning { tap.revive() } else { tap.start() }
-        } else {
-            tap.stop()
-        }
-        runner.setAnnouncesSwaps(!tap.isRunning)
-    }
+    func stop() { safePasteSwitch.quit() }
 
     // MARK: - Paste original
 
     /// ⌃⌥O, or with a further modifier when that belongs to another action or app.
-    private func holdShortcut() {
+    private func holdShortcut(_ isOn: Bool) {
+        originalHotKey = nil
+        originalShortcut = nil
+        guard isOn else { return }
         for extra in [ShortcutModifiers(), .shift, .command, [.shift, .command]] {
             let shortcut = KeyShortcut(
                 keyCode: 31, modifiers: ShortcutModifiers([.control, .option]).union(extra))

@@ -13,7 +13,7 @@ final class RunnerRig: @unchecked Sendable {
     private var gathered: (notices: [SafePasteNotice], errors: Int) = ([], 0)
     private var history: [String?] = []
 
-    init(store: any SafePasteVaultStore = InMemorySafePasteVaultStore()) {
+    init(store: any SafePasteVaultStore = InMemorySafePasteVaultStore(), watches: Bool = false) {
         self.store = store
         runner = SafePasteRunner(
             board: test.board, forms: TestBoard.forms,
@@ -28,7 +28,7 @@ final class RunnerRig: @unchecked Sendable {
                     lock.withLock { gathered.notices.append(notice) }
                 },
                 onError: { [unowned self] _ in lock.withLock { gathered.errors += 1 } }),
-            watches: false)
+            watches: watches)
         runner.setAnnouncesSwaps(false)
     }
 

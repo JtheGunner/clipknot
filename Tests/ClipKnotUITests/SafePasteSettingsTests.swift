@@ -1,3 +1,4 @@
+import AppKit
 import ClipKnotCore
 import Testing
 
@@ -34,5 +35,45 @@ import Testing
         system.isTapRunning = true
         model.setSafePaste(true)
         #expect(system.requests == 1)
+    }
+
+    private final class NoTap: SafePasteKeyTapping {
+        let isRunning = false
+        func start() -> Bool { false }
+        func stop() {}
+        func revive() {}
+    }
+
+    /// From the toggle in Settings to a real pasteboard with a chat in front.
+    @Test func theToggleTakesEffectAtOnceAndGivesTheClipBack() async {
+        let secret = "GITHUB_TOKEN=ghp" + "_" + "Zx81kQpL0vRt6YwBn3MsHd7JcFa5Ue2TgXo9"
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let control = SafePasteControl()
+        let chat = SafePasteTargetSource.App(bundleID: "com.openai.chat", processID: 2)
+        let runner = SafePasteRunner(
+            board: SystemSafePasteBoard(pasteboard: pasteboard), forms: .standard(),
+            reader: SafePasteTargetReader(
+                source: SafePasteTargetSource(frontmostApp: { chat }),
+                classify: SafePasteTargetRule.init),
+            store: InMemorySafePasteVaultStore(), watches: false)
+        let safePaste = SafePasteSwitch(
+            control: control, runner: runner, tap: NoTap(), center: NotificationCenter(),
+            activations: [], mayTap: { false })
+        safePaste.start()
+        let model = SettingsModel(services: SettingsServices(safePaste: .init(control: control)))
+        pasteboard.clearContents()
+        pasteboard.setString(secret, forType: .string)
+
+        model.setSafePaste(true)
+        let verdict = await withCheckedContinuation { continuation in
+            runner.preparePaste { continuation.resume(returning: $0) }
+        }
+        #expect(verdict == .ready)
+        #expect(pasteboard.string(forType: .string)?.contains("CK_GITHUB_TOKEN_1_") == true)
+
+        model.setSafePaste(false)
+        #expect(pasteboard.string(forType: .string) == secret)
+        #expect(!runner.isActive)
     }
 }

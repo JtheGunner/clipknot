@@ -1,14 +1,14 @@
 import Foundation
 
-/// Whether safe paste is on. Off until the user switches it on. Kept in the settings table. Safe
-/// to use from any thread.
+/// Whether safe paste is on. Off until the user switches it on. Kept in the settings table. It can
+/// be read from any thread and is switched on the main one, where the change takes effect at once.
 public final class SafePasteControl: @unchecked Sendable {
     private static let key = "safePaste.enabled"
 
     private let settings: SettingsStore?
     private let lock = NSLock()
     private var enabled: Bool
-    private var observers: [@Sendable () -> Void] = []
+    private var observers: [@MainActor () -> Void] = []
 
     /// Loads the saved choice. A value that cannot be read throws.
     public init(settings: SettingsStore) throws {
@@ -46,17 +46,15 @@ public final class SafePasteControl: @unchecked Sendable {
     public var isEnabled: Bool { lock.withLock { enabled } }
 
     /// Saves the choice first; if saving fails the current state stays and the error is thrown.
+    @MainActor
     public func setEnabled(_ value: Bool) throws {
         try settings?.set(value, for: Self.key)
-        let toNotify: [@Sendable () -> Void] = lock.withLock {
-            enabled = value
-            return observers
-        }
-        for observer in toNotify { observer() }
+        lock.withLock { enabled = value }
+        for observer in lock.withLock({ observers }) { observer() }
     }
 
-    /// Runs `observer` after every change, on the calling thread.
-    public func observe(_ observer: @escaping @Sendable () -> Void) {
+    /// Runs `observer` after every change, before `setEnabled` returns.
+    public func observe(_ observer: @escaping @MainActor () -> Void) {
         lock.withLock { observers.append(observer) }
     }
 }

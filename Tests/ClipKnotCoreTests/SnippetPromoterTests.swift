@@ -305,6 +305,23 @@ import Testing
                 == Dictionary(uniqueKeysWithValues: captured.map { ($0.text, $0.language) }))
     }
 
+    @Test func codeWithAnUnrecognisedCredentialIsOnlyStoredOnPurpose() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let code = "<?php\n\nreturn ['password' => 'Ab3xyz9q'];"
+        let id = try fixture.record(code, at: base)
+        _ = try fixture.record(
+            "<?php\n\n$password = 'hunter2hunter2';\ndefine('API_KEY', 'geheim');",
+            at: base.addingTimeInterval(1))
+
+        #expect(try fixture.promoter.backfill() == BackfillReport(examined: 2, added: 0))
+        #expect(try fixture.promoter.promote(contentID: id, language: nil) == .needsLanguage)
+        #expect(try fixture.snippets.count() == 0)
+
+        _ = try fixture.promoter.promote(contentID: id, language: .php)
+        #expect(try fixture.snippets.list(limit: 10).map(\.text) == [code])
+    }
+
     @Test func backfillDoesNotBringBackDeletedPHP() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }

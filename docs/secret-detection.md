@@ -49,7 +49,7 @@ lower case and digits. Such a word is the rest of a password, except in a query.
 | `.`, `/`, `=` or `:` glued behind the closing quote of a value behind a key, and a full stop, `/`, `=` or `:` that no letter or digit follows | `PASSWORD="Ab3xyz9q".old`, `mysql -p'Ab3xyz9q'.` | only the part in quotes; behind a command, with a letter or digit after it (`mysql -p'…'.old`, `-p"…"/old`), the whole word |
 | The first `=` of a password that starts with one, behind `=` or `:`, when the rest alone does not count | `PASSWORD==secretpassword` | `==`, `===` and `:=` are read as operators |
 | What is glued behind a value, when the whole word does not count, for example because it reads as code | `PASSWORD=Secret2024'(!)'` | only the part in front of the quotes |
-| `=>` | `password => 'Ab3xyz9q'` | with `=` or `:` |
+| `=>`; code like that is [not captured as a snippet](#anonymised-snippets) automatically | `password => 'Ab3xyz9q'` | with `=` or `:` |
 | A value with spaces in a string, behind `:` | `"password: correct horse 42"` | behind `=`, or with quotes of its own |
 | A value with spaces in a string that reads as a command: a variable first, or options or paths behind it | `"PASSWORD=$PW psql -h db"` | |
 | A whole `$name` as a word of a quoted phrase, also in escaped quotes | `password: \"open $esame1 now\"` | a phrase with another word that mixes letters and digits or symbols |
@@ -184,6 +184,20 @@ the same. Not every message is replaced: a value with parentheses reads as code,
 
 ## Anonymised snippets
 
+- The anonymiser shares the limits above, so it leaves the value in `'password' => 'Ab3xyz9q'`
+  unchanged. Code in a programming language that still gives a literal value to a credential name is
+  therefore not captured automatically and not adopted from the clipboard history. "Save as snippet"
+  asks for the language of such code and then stores it as it is.
+  - This covers `=>`, `=`, `:=` and `:`, types (`password: String = "…"`, `const password string = "…"`),
+    keys in brackets (`$config['password'] = '…'`), `#define`, C++ braces, PowerShell parameters
+    (`-Password '…'`) and calls such as `define('DB_PASSWORD', '…')` or `env('DB_PASSWORD', '…')`.
+    Short values and plain words count as well, and so do names such as `pwd`, `DB_PASS`,
+    `passphrase` and `private_key`.
+  - Empty values, placeholders, variables, types and validation rules (`'required|string|min:8'`,
+    `'hashed'`) and a value that only repeats its name (`accessToken = "access_token"`) do not count.
+  - Not covered are values handed over by other calls (`setPassword("…")`, `Hash::make('…')`) and
+    fallbacks behind an operator (`$password ?? '…'`).
+  - Shell, SQL and YAML are captured as before, also with such a value.
 - What is glued to the closing quote of a value goes with it, because it may be the rest of a
   password. This also takes code: `password="Ab3xyz9q"?b:c` becomes `password="<VALUE>"`. When the
   quote was opened in front of the key, as in `x='?token=Ab3xyz9q'?b:c`, it goes too.

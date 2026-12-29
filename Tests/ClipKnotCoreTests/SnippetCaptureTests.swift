@@ -163,11 +163,30 @@ private final class ErrorCounter: @unchecked Sendable {
     @Test func phpWithAResidualSecretIsDropped() throws {
         let fixture = try Fixture(anonymizer: Self.lenientAnonymizer)
         defer { fixture.temp.remove() }
+        // Only the residual check knows a password in a command line.
+        let text = "<?php\n\nexec('mysql -phunter2hunter2 demo');\n$this->finish();"
 
-        #expect(try fixture.copy(Self.secretPHP) == .skipped(.secret))
+        #expect(try fixture.copy(text) == .skipped(.secret))
 
         #expect(try fixture.snippets.count() == 0)
         #expect(fixture.counter.errors == 1)
+    }
+
+    @Test(arguments: [
+        "<?php\n\nreturn ['password' => 'Ab3xyz9q'];",
+        "<?php\n\ndefine('DB_PASSWORD', 'geheim');",
+        "import SwiftUI\n\nstruct Card: View {\n    let password: String = \"Ab3xyz9q\"\n}",
+        // A recognised secret next to one that is not.
+        secretPHP + "\n$options = ['api_key' => 'Ab3xyz9q'];",
+    ])
+    func codeWithAnUnrecognisedCredentialIsNotCaptured(text: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+
+        _ = try fixture.copy(text)
+
+        #expect(try fixture.snippets.count() == 0)
+        #expect(fixture.counter.errors == 0)
     }
 
     @Test func deletedPHPIsNotCapturedAgain() throws {

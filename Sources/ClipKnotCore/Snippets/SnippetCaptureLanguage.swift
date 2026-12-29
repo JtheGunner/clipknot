@@ -16,7 +16,9 @@ enum SnippetCaptureLanguage {
     static func evaluate(_ text: String) -> SnippetLanguage? {
         if let language = SnippetFilter.evaluate(text) { return language }
         guard hasEnoughLines(text), let language = SnippetLanguageDetector.detect(text),
-            detectedLanguages.contains(language)
+            detectedLanguages.contains(language),
+            // The anonymiser does not know every form in which code assigns a value.
+            !CodeCredentialCheck.holdsLiteralValue(text)
         else { return nil }
         return language
     }

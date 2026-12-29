@@ -1,0 +1,281 @@
+{
+  "extensionName": {
+    "message": "ClipKnot Safe Paste – Geheimnisse bleiben aus KI-Chats"
+  },
+  "extensionDescription": {
+    "message": "Ersetzt Schlüssel und Passwörter beim Einfügen in KI-Chats durch Platzhalter und setzt sie beim Kopieren der Antwort wieder ein."
+  },
+  "close": {
+    "message": "Schließen"
+  },
+  "retry": {
+    "message": "Erneut versuchen"
+  },
+  "checking": {
+    "message": "Suche nach Geheimnissen …"
+  },
+  "replacedOne": {
+    "message": "1 Geheimnis ersetzt"
+  },
+  "replacedMany": {
+    "message": "$VALUE1$ Geheimnisse ersetzt",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "restoredOne": {
+    "message": "Mit 1 echten Wert kopiert"
+  },
+  "restoredMany": {
+    "message": "Mit $VALUE1$ echten Werten kopiert",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "withheldOne": {
+    "message": "1 ausgelassen: steht in einem Link zu einer unbekannten Seite"
+  },
+  "withheldMany": {
+    "message": "$VALUE1$ ausgelassen: stehen in Links zu unbekannten Seiten",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "unresolvedOne": {
+    "message": "1 Platzhalter ist unbekannt"
+  },
+  "unresolvedMany": {
+    "message": "$VALUE1$ Platzhalter sind unbekannt",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fillLinks": {
+    "message": "Auch in Links einsetzen"
+  },
+  "placeholdersCopied": {
+    "message": "Mit Platzhaltern kopiert"
+  },
+  "notRestored": {
+    "message": "Die echten Werte konnten nicht eingesetzt werden"
+  },
+  "pageReadsClipboard": {
+    "message": "Diese Seite darf die Zwischenablage lesen"
+  },
+  "pageReadsClipboardWhy": {
+    "message": "Die Kopie enthält noch Platzhalter. Echte Werte darin könnte die Seite lesen. Die Berechtigung lässt sich in den Website-Einstellungen entziehen."
+  },
+  "copyReal": {
+    "message": "Mit echten Werten kopieren"
+  },
+  "nothingInserted": {
+    "message": "Nichts wurde eingefügt"
+  },
+  "nothingSent": {
+    "message": "Die Nachricht wurde zurückgehalten"
+  },
+  "whyEngine": {
+    "message": "Die Prüfung läuft nicht, deshalb geht nichts durch."
+  },
+  "whyBlocked": {
+    "message": "Dieser Text ließ sich nicht sicher machen."
+  },
+  "whyReload": {
+    "message": "Die Erweiterung wurde aktualisiert. Lade die Seite neu."
+  },
+  "whyLarge": {
+    "message": "Textdateien über 4 MB werden nicht geprüft."
+  },
+  "originalInserted": {
+    "message": "Original eingefügt, mit allen Geheimnissen"
+  },
+  "fileHeld": {
+    "message": "„$VALUE1$“ wurde zurückgehalten",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fileHasSecrets": {
+    "message": "„$VALUE1$“ enthält Geheimnisse: $VALUE2$",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      },
+      "value2": {
+        "content": "$2"
+      }
+    }
+  },
+  "attachCopy": {
+    "message": "Geschützte Kopie anhängen"
+  },
+  "attachOriginal": {
+    "message": "Original anhängen"
+  },
+  "notChecked": {
+    "message": "Ohne Prüfung angehängt"
+  },
+  "imagesNotChecked": {
+    "message": "Geheimnisse in Bildern werden nicht erkannt."
+  },
+  "binaryNotChecked": {
+    "message": "Nur Textdateien werden auf Geheimnisse geprüft."
+  },
+  "typedSecret": {
+    "message": "Diese Nachricht enthält ein Geheimnis"
+  },
+  "replace": {
+    "message": "Ersetzen"
+  },
+  "sendAnyway": {
+    "message": "So lassen"
+  },
+  "notReplaced": {
+    "message": "Das Geheimnis ließ sich nicht ersetzen"
+  },
+  "removeByHand": {
+    "message": "Entferne es von Hand, bevor du die Nachricht sendest."
+  },
+  "protection": {
+    "message": "Schutz"
+  },
+  "siteNone": {
+    "message": "Auf dieser Seite gibt es nichts zu schützen."
+  },
+  "siteOther": {
+    "message": "$VALUE1$ ist nicht geschützt.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "siteOn": {
+    "message": "$VALUE1$ ist geschützt.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "siteOff": {
+    "message": "Auf $VALUE1$ ist der Schutz aus.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "addSite": {
+    "message": "$VALUE1$ schützen",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "policyProblem": {
+    "message": "Die Richtlinie deiner Organisation gilt nicht vollständig ($VALUE1$).",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "today": {
+    "message": "Heute"
+  },
+  "last": {
+    "message": "Zuletzt ersetzt"
+  },
+  "nothingYet": {
+    "message": "Noch nichts"
+  },
+  "restoredCount": {
+    "message": "Werte wieder eingesetzt"
+  },
+  "blockedCount": {
+    "message": "Zurückgehalten"
+  },
+  "originalCount": {
+    "message": "Originale gesendet"
+  },
+  "originalOnce": {
+    "message": "Einmal Original einfügen"
+  },
+  "originalArmed": {
+    "message": "Das nächste Einfügen in diesem Tab innerhalb einer Minute bleibt unverändert."
+  },
+  "forget": {
+    "message": "Alle Werte vergessen"
+  },
+  "forgotten": {
+    "message": "Vergessen. Platzhalter in älteren Antworten bleiben stehen."
+  },
+  "settings": {
+    "message": "Einstellungen"
+  },
+  "keep": {
+    "message": "Werte nach dem Schließen des Browsers behalten"
+  },
+  "keepHint": {
+    "message": "Sie liegen dann unverschlüsselt im Browserprofil. Sonst nur im Arbeitsspeicher."
+  },
+  "log": {
+    "message": "Protokoll führen"
+  },
+  "logHint": {
+    "message": "Zeit, Seite, Art und Anzahl. Nie ein Text oder ein Wert. Es bleibt auf diesem Rechner."
+  },
+  "exportLog": {
+    "message": "Protokoll exportieren"
+  },
+  "managedBy": {
+    "message": "Verwaltet von $VALUE1$",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "yourOrganisation": {
+    "message": "deiner Organisation"
+  },
+  "protectedCount": {
+    "message": "Geheimnisse ersetzt"
+  },
+  "reason": {
+    "message": "Warum das Original?"
+  },
+  "reasonNoSecret": {
+    "message": "Es ist kein Geheimnis"
+  },
+  "reasonTest": {
+    "message": "Es ist ein Testwert"
+  },
+  "reasonSignIn": {
+    "message": "Ich brauche es zum Anmelden"
+  },
+  "reasonTool": {
+    "message": "Das Werkzeug braucht den echten Wert"
+  },
+  "reasonOther": {
+    "message": "Anderer Grund"
+  },
+  "hint": {
+    "message": "Der KI die Platzhalter erklären"
+  },
+  "hintHint": {
+    "message": "Fügt dem ersten geschützten Einfügen einer Unterhaltung einen Satz hinzu."
+  }
+}

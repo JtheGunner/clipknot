@@ -1,0 +1,281 @@
+{
+  "extensionName": {
+    "message": "ClipKnot Safe Paste – keep secrets out of AI chats"
+  },
+  "extensionDescription": {
+    "message": "Replaces keys and passwords with placeholders when you paste into an AI chat, and puts them back when you copy the answer."
+  },
+  "close": {
+    "message": "Close"
+  },
+  "retry": {
+    "message": "Try again"
+  },
+  "checking": {
+    "message": "Checking for secrets …"
+  },
+  "replacedOne": {
+    "message": "1 secret replaced"
+  },
+  "replacedMany": {
+    "message": "$VALUE1$ secrets replaced",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "restoredOne": {
+    "message": "Copied with 1 real value"
+  },
+  "restoredMany": {
+    "message": "Copied with $VALUE1$ real values",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "withheldOne": {
+    "message": "1 left out: it is in a link to an unknown site"
+  },
+  "withheldMany": {
+    "message": "$VALUE1$ left out: they are in links to unknown sites",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "unresolvedOne": {
+    "message": "1 placeholder is unknown"
+  },
+  "unresolvedMany": {
+    "message": "$VALUE1$ placeholders are unknown",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fillLinks": {
+    "message": "Fill in links too"
+  },
+  "placeholdersCopied": {
+    "message": "Copied with placeholders"
+  },
+  "notRestored": {
+    "message": "The real values could not be put back"
+  },
+  "pageReadsClipboard": {
+    "message": "This site may read your clipboard"
+  },
+  "pageReadsClipboardWhy": {
+    "message": "The copy still has placeholders. With the real values in it, the site could read them. You can take the permission away in the site settings."
+  },
+  "copyReal": {
+    "message": "Copy with real values"
+  },
+  "nothingInserted": {
+    "message": "Nothing was inserted"
+  },
+  "nothingSent": {
+    "message": "The message was held back"
+  },
+  "whyEngine": {
+    "message": "The check is not running, so nothing gets through."
+  },
+  "whyBlocked": {
+    "message": "This text could not be made safe."
+  },
+  "whyReload": {
+    "message": "The extension was updated. Reload this page."
+  },
+  "whyLarge": {
+    "message": "Text files over 4 MB are not checked."
+  },
+  "originalInserted": {
+    "message": "Original inserted, with all secrets"
+  },
+  "fileHeld": {
+    "message": "“$VALUE1$” was held back",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fileHasSecrets": {
+    "message": "“$VALUE1$” contains secrets: $VALUE2$",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      },
+      "value2": {
+        "content": "$2"
+      }
+    }
+  },
+  "attachCopy": {
+    "message": "Attach protected copy"
+  },
+  "attachOriginal": {
+    "message": "Attach original"
+  },
+  "notChecked": {
+    "message": "Attached without a check"
+  },
+  "imagesNotChecked": {
+    "message": "Secrets in images are not recognized."
+  },
+  "binaryNotChecked": {
+    "message": "Only text files are checked for secrets."
+  },
+  "typedSecret": {
+    "message": "This message contains a secret"
+  },
+  "replace": {
+    "message": "Replace"
+  },
+  "sendAnyway": {
+    "message": "Leave as it is"
+  },
+  "notReplaced": {
+    "message": "The secret could not be replaced"
+  },
+  "removeByHand": {
+    "message": "Remove it by hand before you send the message."
+  },
+  "protection": {
+    "message": "Protection"
+  },
+  "siteNone": {
+    "message": "There is nothing to protect on this page."
+  },
+  "siteOther": {
+    "message": "$VALUE1$ is not protected.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "siteOn": {
+    "message": "$VALUE1$ is protected.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "siteOff": {
+    "message": "Protection is off on $VALUE1$.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "addSite": {
+    "message": "Protect $VALUE1$",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "policyProblem": {
+    "message": "Your organization’s policy is not fully applied ($VALUE1$).",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "today": {
+    "message": "Today"
+  },
+  "last": {
+    "message": "Last replaced"
+  },
+  "nothingYet": {
+    "message": "Nothing yet"
+  },
+  "restoredCount": {
+    "message": "Values put back"
+  },
+  "blockedCount": {
+    "message": "Pastes held back"
+  },
+  "originalCount": {
+    "message": "Originals sent"
+  },
+  "originalOnce": {
+    "message": "Paste original once"
+  },
+  "originalArmed": {
+    "message": "The next paste in this tab, within a minute, is not changed."
+  },
+  "forget": {
+    "message": "Forget all values"
+  },
+  "forgotten": {
+    "message": "Forgotten. Placeholders in older answers stay as they are."
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "keep": {
+    "message": "Keep values after closing the browser"
+  },
+  "keepHint": {
+    "message": "They are then stored unencrypted in your browser profile. Otherwise only in memory."
+  },
+  "log": {
+    "message": "Keep a log"
+  },
+  "logHint": {
+    "message": "Time, site, type and number. Never a text or a value. It stays on this computer."
+  },
+  "exportLog": {
+    "message": "Export log"
+  },
+  "managedBy": {
+    "message": "Managed by $VALUE1$",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "yourOrganisation": {
+    "message": "your organization"
+  },
+  "protectedCount": {
+    "message": "Secrets replaced"
+  },
+  "reason": {
+    "message": "Why the original?"
+  },
+  "reasonNoSecret": {
+    "message": "It is not a secret"
+  },
+  "reasonTest": {
+    "message": "It is a test value"
+  },
+  "reasonSignIn": {
+    "message": "I need it to sign in"
+  },
+  "reasonTool": {
+    "message": "The tool needs the real value"
+  },
+  "reasonOther": {
+    "message": "Other reason"
+  },
+  "hint": {
+    "message": "Explain placeholders to the AI"
+  },
+  "hintHint": {
+    "message": "Adds one sentence to the first protected paste of a conversation."
+  }
+}

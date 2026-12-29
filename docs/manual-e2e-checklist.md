@@ -3,6 +3,9 @@
 Automated tests cover the core library. These checks need the real app, real macOS permission
 dialogs or a real Bitwarden vault, so they are done by hand before a release.
 
+Which steps a robot could take over is listed in [`e2e-robot.md`](e2e-robot.md). After changing a step
+here, run `./scripts/e2e-steps.py`.
+
 Menu and dialog labels are quoted as they appear in the English UI; the German texts are in `Resources/Localization/Localizable.xcstrings`.
 
 ## How to run

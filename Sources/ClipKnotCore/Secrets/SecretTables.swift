@@ -31,7 +31,11 @@ struct SecretTable {
             line.upperBound < bytes.count
         else { return nil }
         let separator = Self.separators.first(where: bytes[line].contains)
-        let header = cells(of: line, separator: separator)
+        var header = cells(of: line, separator: separator)
+        // `|| System || Passwort ||`: a wiki doubles the lines around a header.
+        if separator == UInt8(ascii: "|"), bytes[line].starts(with: "||".utf8) {
+            header = [header[0]] + header.dropFirst(2).filter { !$0.isEmpty } + [header[0]]
+        }
         guard header.count > 1 else { return nil }
         var columns: [Column] = []
         for (index, cell) in header.enumerated() {
@@ -47,6 +51,10 @@ struct SecretTable {
     }
 
     private static func cue(of cell: Range<Int>, in bytes: Bytes) -> SecretPasswordShape.Cue? {
+        if bytes[cell].elementsEqual("Zugang".utf8) { return .login }
+        if ["PIN", "PUK", "Pin", "Puk"].contains(where: { bytes[cell].elementsEqual($0.utf8) }) {
+            return .code
+        }
         guard !cell.isEmpty, SecretScan.strength(of: bytes[cell]) > .none,
             bytes[cell].split(separator: 0x20).count <= 4
         else {
@@ -93,7 +101,12 @@ struct SecretTable {
             end += 1
         }
         while end > start, bytes[end - 1] == UInt8(ascii: "*"), start > cell.lowerBound { end -= 1 }
-        return SecretPasswordShape.fits(bytes[start..<end], cue) ? start..<end : nil
+        let word = bytes[start..<end]
+        let isAlone = bytes[end..<cell.upperBound].allSatisfy { "\"'`* ".utf8.contains($0) }
+        // A column `Zugang` holds nothing but what gives access.
+        return SecretPasswordShape.fits(word, cue == .login ? .password : cue)
+            || cue == .password && isAlone && SecretPasswordShape.isLabelled(word)
+            ? start..<end : nil
     }
 
     // MARK: - Lines and cells

@@ -49,7 +49,7 @@ struct SecretCodeShape {
                 }
             } else if byte == UInt8(ascii: "?") || byte == UInt8(ascii: "!") {
                 if dots + structure == 0 || index + 1 == value.endIndex { return false }
-            } else if !"_$~@".utf8.contains(byte) {
+            } else if !"_$~@".utf8.contains(byte) || byte == 0x7E && index > value.startIndex {
                 return false
             }
             previous = byte

@@ -32,6 +32,10 @@ struct SecretValueReader {
             case UInt8(ascii: "\""), UInt8(ascii: "'"), UInt8(ascii: "`"):
                 quote = byte
                 index += 1
+            case UInt8(ascii: "&") where isEscapedQuote(at: index):
+                quote = byte
+                while bytes[index] != UInt8(ascii: ";") { index += 1 }
+                index += 1
             case UInt8(ascii: "\n"):
                 lineBreaks += 1
                 quote = nil
@@ -86,8 +90,14 @@ struct SecretValueReader {
         while end < limit {
             let byte = bytes[end]
             if byte == 0x0A || byte == 0x0D { break }
+            // `NAME=value\nNEXT=…` in one string.
+            if byte == UInt8(ascii: "\\"), quote == nil, end + 2 < limit,
+                "nrt".utf8.contains(bytes[end + 1]), isNameInCapitals(at: end + 2)
+            {
+                break
+            }
             if let quote {
-                if byte == quote { break }
+                if byte == quote, byte != UInt8(ascii: "&") || isEscapedQuote(at: end) { break }
                 if byte == UInt8(ascii: "\\"), end + 1 < limit, bytes[end + 1] == quote { break }
             } else if byte <= 0x20 || "\"'`,;<>)]}".utf8.contains(byte) {
                 break
@@ -95,6 +105,23 @@ struct SecretValueReader {
             end += 1
         }
         return end
+    }
+
+    /// `&quot;` and its like, the quotes of markup within markup.
+    private func isEscapedQuote(at index: Int) -> Bool {
+        let rest = bytes[index..<min(bytes.count, index + 6)]
+        return ["&quot;", "&#34;", "&#39;", "&apos;"].contains { rest.starts(with: $0.utf8) }
+    }
+
+    private func isNameInCapitals(at start: Int) -> Bool {
+        var end = start
+        while end < bytes.count, end - start < 40,
+            bytes[end] >= 0x41 && bytes[end] <= 0x5A || bytes[end] == UInt8(ascii: "_")
+                || ASCIISet.decimal.contains(bytes[end])
+        {
+            end += 1
+        }
+        return end - start > 2 && end < bytes.count && bytes[end] == UInt8(ascii: "=")
     }
 
     // MARK: - Judging
@@ -118,7 +145,7 @@ struct SecretValueReader {
         if randomness.digits == 0 {
             return randomness.bitsPerCharacter >= 3.5 && randomness.bits >= 45
         }
-        if SecretPasswordShape.isWordsWithSymbols(slice, randomness) { return true }
+        if SecretPasswordShape.isMarkedPassword(slice, randomness) { return true }
         if !value.isQuoted {
             return randomness.bits >= 40 && randomness.bitsPerCharacter >= 2.8
         }
@@ -169,13 +196,19 @@ struct SecretValueReader {
     ].map { Array($0.utf8) }
 
     /// Whether a value is a placeholder, a reference or an expression.
-    static func standsForValue(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+    /// - Parameter inProse: `&` joins the parameters of a query, but nothing in a sentence.
+    static func standsForValue(
+        _ value: Slice<UnsafeBufferPointer<UInt8>>, inProse: Bool = false
+    ) -> Bool {
         if value.first == UInt8(ascii: "$") || value.first == UInt8(ascii: "%")
             || value.first == UInt8(ascii: "/") || value.first == UInt8(ascii: "@")
         {
             return true
         }
-        return standIns.contains { contains(value, $0) }
+        let isQuery = !inProse || value.contains(UInt8(ascii: "="))
+        return standIns.contains {
+            (isQuery || $0 != [UInt8(ascii: "&")]) && contains(value, $0)
+        }
     }
 
     private static func contains(_ value: Slice<UnsafeBufferPointer<UInt8>>, _ word: [UInt8])

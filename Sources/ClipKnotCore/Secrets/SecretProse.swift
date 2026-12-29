@@ -17,11 +17,17 @@ struct SecretProse {
         "passwd", "secret", "contrasena", "passe",
     ].map { Array($0.utf8) }
     private static let keyEndings = [
-        "key", "token", "credential", "credentials", "keys", "schluessel",
+        "key", "token", "keys", "schluessel",
     ].map { Array($0.utf8) }
+    private static let credential = Array("credential".utf8)
     /// Next to these a key is none that opens anything.
     private static let otherKeys = NameWords.set(
-        "public primary foreign cache sort partition commit hash checksum digest row object")
+        "public primary foreign pgp gpg cache sort partition commit hash checksum digest row object"
+    )
+    /// Behind the name, these make it the name of something else: `API key ID`.
+    private static let otherNouns = words(
+        "id ids fingerprint hash checksum digest name format length algorithm version type "
+            + "länge url file datei policy manager hint")
 
     /// What the name in `range` announces, nil for a name that is no noun of a sentence.
     static func cue(named range: Range<Int>, in bytes: Bytes) -> Shape.Cue? {
@@ -35,6 +41,7 @@ struct SecretProse {
             let isShort = ending.count == 2 && range.count > 2
             return isShort && isLetter(bytes[end - 3]) ? nil : .password
         }
+        if ends(with: credential) || ends(with: credential + [UInt8(ascii: "s")]) { return .login }
         guard keyEndings.contains(where: ends), !NameWords(bytes[range]).holds(any: otherKeys)
         else { return nil }
         return .key
@@ -44,7 +51,7 @@ struct SecretProse {
 
     private static let links = words(
         "is was ist war lautet lautete isch wär heisst heißt est è es era sarà será sera ser be "
-            + "sein wäre → -> = reads")
+            + "sein wäre → -> = reads nimm nimmst use verwende benutze")
     /// `changed to …`, `auf … geändert`: a value may follow, but a place or purpose as well.
     private static let weakLinks = words("to auf zu als as with mit con avec")
     private static let fillers = words(
@@ -53,11 +60,11 @@ struct SecretProse {
             + "probably again wieder weiterhin immer always folgendes folgende following also "
             + "actually eigentlich momentan im moment derzeit initially initial ab sofort sofort "
             + "one toujours encore ancora sempre siempre todavía bitte wohl glaub glaube ich nur "
-            + "only exactly genau literally reset value wert")
+            + "only exactly genau literally reset value wert du sie you")
     private static let pairWords = words("and und et e y / | with mit con avec , : – — - pw pass")
     /// Marks that are no part of a word next to them.
     private static let openers = marks("\" ' ` ( [ * < « „ “ ‚ ‘ » ‹ （ 「 【 _")
-    private static let closers = marks("\" ' ` ) ] , ; > « » ” “ ’ ‘ › ） 」 】 。 ， 、 …")
+    private static let closers = marks("\" ' ` ) ] , ; < > « » ” “ ’ ‘ › ） 」 】 。 ， 、 …")
     private static let colons = marks(": ：")
 
     private static func words(_ list: String) -> Set<[UInt8]> {
@@ -78,9 +85,20 @@ struct SecretProse {
     }
 
     /// The value the sentence gives for the name that ends at `end`.
-    func value(behind end: Int, cue: Shape.Cue) -> Range<Int>? {
+    /// - Parameter allowsShort: whether a value may count that only its label gives away.
+    func value(behind end: Int, cue: Shape.Cue, allowsShort: Bool) -> Range<Int>? {
         guard mayGoOn(at: end) else { return nil }
-        if cue == .login { return partner(from: end, reach: Self.reach) }
+        let asks = bytes[end] == UInt8(ascii: "?")
+        if asks || cue == .login {
+            // `Zugangsdaten:` and then a line for each.
+            let isList =
+                bytes[end...].starts(with: ":\n".utf8)
+                || bytes[end...].starts(with: ":\r\n".utf8)
+            return partner(from: end, afterQuestion: asks || isList, isList: isList)
+        }
+        // `An example hash (of "password") is …` speaks of something else.
+        let behind = bytes[end...].prefix(4).first { !"\"'`*".utf8.contains($0) }
+        if behind == UInt8(ascii: ")") { return nil }
         let limit = min(bytes.count, end + Self.reach)
         var index = end
         var count = 0
@@ -95,8 +113,12 @@ struct SecretProse {
                 continue
             }
             let lowered = bytes[word.range].map(Self.lowercased)
+            // A template or code goes on: `{{ .Values.PASSWORD }}@host`.
+            if "{}".utf8.contains(lowered[0]) { return nil }
             if Self.links.contains(lowered) {
                 isLinked = true
+            } else if !isLinked, Self.otherNouns.contains(lowered) {
+                return nil
             } else if Self.weakLinks.contains(lowered) {
                 isWeaklyLinked = true
                 isLinked = false
@@ -104,6 +126,11 @@ struct SecretProse {
                 let value = trimmed(word.range)
                 let needed = isWeaklyLinked && !isLinked && cue == .password ? .login : cue
                 if Shape.fits(bytes[value], needed) { return value }
+                if allowsShort, cue == .password, isLinked || count == 0,
+                    isLabelled(value, isLinked: isLinked)
+                {
+                    return value
+                }
                 if !Self.fillers.contains(lowered) {
                     isWeaklyLinked = false
                     // What is linked is no value: `the password is required`.
@@ -111,15 +138,28 @@ struct SecretProse {
                 }
             }
             count += 1
-            if word.asksQuestion { return partner(from: index, reach: Self.reach, lineBreaks: 3) }
+            if word.asksQuestion { return partner(from: index, afterQuestion: true) }
             if word.endsSentence { return nil }
         }
         return nil
     }
 
+    private func isLabelled(_ value: Range<Int>, isLinked: Bool) -> Bool {
+        let word = bytes[value]
+        guard Shape.isLabelled(word) else { return false }
+        guard Shape.isNumber(word) else { return true }
+        // `Passwort 2` and `password is 12 characters long` count something.
+        guard isLinked else { return false }
+        let next = nextWord(from: value.upperBound, limit: bytes.count, lineBreaks: 0)
+        return next.map { !Shape.isUnit(bytes[$0.range]) } ?? true
+    }
+
     /// `anna / …`, `user anna and …`, `as deploy with …`: the second of a pair.
-    private func partner(from start: Int, reach: Int, lineBreaks: Int = 0) -> Range<Int>? {
-        let limit = min(bytes.count, start + reach)
+    private func partner(from start: Int, afterQuestion: Bool, isList: Bool = false) -> Range<Int>?
+    {
+        let limit = min(bytes.count, start + Self.reach)
+        // The answer to a question stands on one of the next lines.
+        var lineBreaks = afterQuestion ? 3 : 0
         var index = start
         var isPaired = false
         for _ in 0..<Self.longestSentence {
@@ -138,12 +178,16 @@ struct SecretProse {
                 bytes[word.range.lowerBound..<split].allSatisfy(ASCIISet.dotted.contains)
             {
                 let value = trimmed(split + 1..<word.range.upperBound)
-                if Shape.fits(bytes[value], .login) { return value }
+                if !Shape.isIssue(bytes[value]), Shape.fits(bytes[value], .login) { return value }
             }
             let value = trimmed(word.range)
             if isPaired, Shape.fits(bytes[value], .login) { return value }
-            isPaired = word.isClosed
-            if word.endsSentence, !word.asksQuestion, lineBreaks == 0 { return nil }
+            isPaired = isList || word.isClosed || isPaired && Self.fillers.contains(lowered)
+            if word.asksQuestion {
+                lineBreaks = 3
+            } else if word.endsSentence, lineBreaks == 0 {
+                return nil
+            }
         }
         return nil
     }
@@ -153,7 +197,7 @@ struct SecretProse {
         var end = start
         var isLinked = false
         for _ in 0..<5 {
-            while end > 0, start - end < 80, " \t\"'`,)*".utf8.contains(bytes[end - 1]) { end -= 1 }
+            while end > 0, start - end < 80, " \t\"'`,)".utf8.contains(bytes[end - 1]) { end -= 1 }
             var from = end
             while from > 0, end - from < 80, bytes[from - 1] > 0x20 { from -= 1 }
             guard from < end else { return nil }
@@ -177,13 +221,31 @@ struct SecretProse {
         "the a my our your das dein mein unser ihr s new neue neues current aktuelle root admin "
             + "temporary")
 
+    /// Whether the word in front of the name makes it public: `the public key`.
+    func isPublic(before start: Int) -> Bool {
+        var end = start
+        while end > 0, bytes[end - 1] == 0x20 { end -= 1 }
+        var from = end
+        while from > 0, end - from < 16, ASCIISet.word.contains(bytes[from - 1]) { from -= 1 }
+        return NameWords(bytes[from..<end]).holds(any: Self.otherKeys)
+    }
+
+    /// Whether the name is one of a password a person types, rather than of a secret in general.
+    func isPasswordLabel(_ name: Range<Int>) -> Bool {
+        let secret = "secret".utf8
+        return !bytes[name].suffix(secret.count).map { $0 | 0x20 }.elementsEqual(secret)
+    }
+
     // MARK: - Reading words
 
     /// Whether prose can follow: most names in code are left here.
     private func mayGoOn(at index: Int) -> Bool {
         guard index < bytes.count else { return false }
         let byte = bytes[index]
-        return byte == 0x20 || byte >= 0x80 || ":?/`*\"".utf8.contains(byte)
+        if byte == UInt8(ascii: "="), index + 1 < bytes.count {
+            return "\"'".utf8.contains(bytes[index + 1])
+        }
+        return byte == 0x20 || byte >= 0x80 || ":?)/`*\"'>".utf8.contains(byte)
     }
 
     private func nextWord(from start: Int, limit: Int, lineBreaks: Int) -> Word? {
@@ -247,7 +309,16 @@ struct SecretProse {
     /// Without what the sentence puts behind the value.
     private func trimmed(_ range: Range<Int>) -> Range<Int> {
         var end = range.upperBound
-        while end > range.lowerBound, ".:*".utf8.contains(bytes[end - 1]) { end -= 1 }
+        // `**…**` in Markdown, but a star of its own belongs to the password.
+        let start = range.lowerBound
+        let isStarred =
+            start > 0 && bytes[start - 1] == UInt8(ascii: "*")
+            || bytes[range].suffix(2).elementsEqual("**".utf8)
+        while end > start,
+            ".:".utf8.contains(bytes[end - 1]) || isStarred && bytes[end - 1] == UInt8(ascii: "*")
+        {
+            end -= 1
+        }
         return range.lowerBound..<end
     }
 

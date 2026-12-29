@@ -19,6 +19,8 @@ struct NameWords {
         if !word.isEmpty { words.append(word) }
     }
 
+    var count: Int { words.count }
+
     static func set(_ words: String) -> Set<[UInt8]> {
         Set(words.split(separator: " ").map { Array($0.utf8) })
     }

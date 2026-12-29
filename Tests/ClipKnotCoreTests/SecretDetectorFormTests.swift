@@ -962,10 +962,7 @@ private let knownLimits = [
     "password: geheim?.Welt",
     "password: \"correct horse battery staple\"",
     "password: \"Sommer 2024 Berlin\"",
-    "password: <a>Geheim2024</a>",
-    "password: Sommer2024)",
     "password: \"Sommer(2024)\"",
-    "password: \"(Sommer2024)\"",
     "password: {summer2024}",
     "password: %s&geheim",
     "password: passwordSommer2024",
@@ -993,6 +990,9 @@ private let knownLimits = [
 
 /// What docs/secret-detection.md says is recognised next to those limits.
 private let besideKnownLimits = [
+    "password: <a>Geheim2024</a>",
+    "password: Sommer2024)",
+    "password: \"(Sommer2024)\"",
     "password: \"geheim[Welt]\"",
     "password: \"geheim[12]\"",
     "password: \"geheim?.Welt\"",
@@ -1120,10 +1120,10 @@ private let positiveForms: [Form] = [
         #expect(values(text).count == 1)
     }
 
-    @Test func missesAnUnopenedParenthesisFarDownALongLine() {
+    @Test func leavesOutAnUnopenedParenthesisFarDownALongLine() {
         let filler = String(repeating: "a", count: 1_100)
 
-        #expect(values(filler + " password: \"Sommer2024)\"") == [])
+        #expect(values(filler + " password: \"Sommer2024)\"") == ["Sommer2024"])
     }
 
     @Test(arguments: positionPlaceholders)

@@ -14,10 +14,8 @@ Known token formats are still recognised in it.
 | --- | --- | --- |
 | Without quotes, a name starting in lower case or with `_`, `$` or `@` that reads as an element or optional member, with no digits outside indexes of one or two digits | `geheim[12]`, `geheim[Welt]`, `geheim?.Welt` | in quotes |
 | A passphrase in quotes made of plain words, also with a number as a word of its own | `"correct horse battery staple"`, `"Sommer 2024 Berlin"` | with a word that mixes letters and digits: `"Sommer2024 in Berlin"` |
-| A value that opens a markup tag which is closed within 512 characters on the same line | `<a>Geheim2024</a>` | not in quotes either |
-| Parentheses that look like a call: no `)` runs straight into a letter or digit, or the value starts with `(` or holds `()`, `((`, `func(` or `.name(` | `"Sommer(2024)"`, `"(Sommer2024)"` | `Ab3(x)Yz9kq` |
-| A `)` without a `(`, unless the value is in quotes: it reads as the end of a call | `Sommer2024)` | `"Sommer2024)"` |
-| The same in quotes, when the value starts about 1,000 bytes or more into its line | `"Sommer2024)"` at the end of a long line | nearer to the start of the line |
+| A value that opens a markup tag which is closed within 512 characters on the same line | `<a>geheim</a>` | with a digit in the word: `<a>Geheim2024</a>` |
+| Parentheses that look like a call: no `)` runs straight into a letter or digit, or the value starts with `(` or holds `()`, `((`, `func(` or `.name(` | `"Sommer(2024)"` | `Ab3(x)Yz9kq` |
 | A template marker such as `{name}` or `%s`, also with `&` and more text behind it | `{summer2024}`, `%s&geheim123` | `{Summer2024}`, `%s&Rest9abc`, `%s\|geheim123` |
 | A placeholder in brackets such as `<x>`, `${VAR}`, `$(cmd)` or `{{x}}`, also with `&` or `\|` and more text behind it | `<x>&geheim123`, `${VAR}\|geheim` | `<x>\|Rest9abc` |
 | Any text behind such a placeholder and `&` in a query, and the name of an encoding behind `\|` | `?password=<pw>&Rest9abc`, `${PW}\|base64Decode` | `password: <pw>&Rest9abc` |
@@ -26,6 +24,26 @@ Known token formats are still recognised in it.
 
 Behind a placeholder and `&` or `|`, "more text" is anything but one word that mixes upper case,
 lower case and digits. Such a word is the rest of a password, except in a query.
+
+## Sentences, tables and short values
+
+What people write to each other counts as well: `Passwort ist …`, `pw …`, `Login: anna / …`,
+`… is the new root password`, and the cells below a header such as `Passwort` or `API key` in
+Markdown, CSV and aligned columns. The sentence only announces a value; the word itself still has
+to look like a password or key.
+
+- A password of 4 characters or more counts behind a clear label (`Passwort: `, `pw: `,
+  `Kennwort = `, `Das Passwort ist `) when it holds a digit or a symbol, but only in texts below
+  2,000 bytes. `Passwort: falsch` or `password: string` stay plain text.
+- `PIN`, `PUK` and `TAN` with 4 to 8 digits count, `code` only behind a word such as
+  `verification` or `Sicherheits-`. Years and `pin: 13` do not.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| A short value glued to its name | `pass=hund77` | code writes arguments that way |
+| A value no word announces | `try Ab3xyz9q instead` | nothing says that it is a credential |
+| A password of plain letters that could be a word | `Passwort: Sommerregen` | reads like prose |
+| The answer to a question that is not on one of the next three lines | | it may answer something else |
 
 ## Command lines
 

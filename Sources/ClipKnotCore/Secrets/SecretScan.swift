@@ -66,6 +66,8 @@ struct SecretScan {
         case jwt
         /// A word people use for a credential, of which only sentences and tables make use.
         case spoken(SecretPasswordShape.Cue)
+        /// The label of a number that opens something.
+        case code
     }
 
     private static let triggers: Triggers = {
@@ -98,8 +100,10 @@ struct SecretScan {
             ("mot de passe", .spoken(.password)), ("parola d'ordine", .spoken(.password)),
             ("schlüssel", .spoken(.key)), ("login", .spoken(.login)),
             ("log in", .spoken(.login)), ("logged in", .spoken(.login)),
+            ("sign in", .spoken(.login)), ("melde dich", .spoken(.login)),
             ("anmeld", .spoken(.login)), ("einlogg", .spoken(.login)),
             ("zugang", .spoken(.login)),
+            ("pin", .code), ("puk", .code), ("tan", .code), ("code", .code), ("otp", .code),
         ]
         for (word, kind) in words {
             let bytes = Array(word.utf8)
@@ -169,6 +173,10 @@ struct SecretScan {
             case .privateKey: addRegion(around: index, before: 0, after: 0, reach: 17_000)
             case .jwt: matchJWT(at: index)
             case .spoken(let cue): spokenName(at: index, end: end, cue: cue)
+            case .code:
+                if bytes[index] | 0x20 == UInt8(ascii: "p") { readTable() }
+                let reader = SecretNumericCode(bytes: bytes, isDocument: isDocument)
+                if let value = reader.value(labelledAt: index..<end) { append(spoken: value) }
             }
         }
     }
@@ -354,7 +362,9 @@ struct SecretScan {
         let strength = Self.strength(of: bytes[nameStart..<nameEnd])
         guard strength > .none else { return }
         // A longer name may hold two of the words; the last one speaks for it.
-        if let cue = SecretProse.cue(named: nameStart..<nameEnd, in: bytes) {
+        if bytes[nameStart] != UInt8(ascii: "-"),
+            let cue = SecretProse.cue(named: nameStart..<nameEnd, in: bytes)
+        {
             readTable()
             readSentence(around: nameStart..<nameEnd, cue: cue)
         }
@@ -390,14 +400,24 @@ struct SecretScan {
             if cue == .password { return }
             end += 1
         }
-        if cue == .password, index > 0, ASCIISet.word.contains(bytes[index - 1]) { return }
-        if cue != .login { readTable() }
+        // Nor is it part of a longer word, a path or a member: `/login:…`.
+        if index > 0,
+            ASCIISet.word.contains(bytes[index - 1]) || "/.@?&".utf8.contains(bytes[index - 1])
+        {
+            return
+        }
+        readTable()
         readSentence(around: index..<end, cue: cue)
     }
 
     private mutating func readSentence(around name: Range<Int>, cue: SecretPasswordShape.Cue) {
         let prose = SecretProse(bytes: bytes)
-        if let value = prose.value(behind: name.upperBound, cue: cue) {
+        // A public key may be told in the same words.
+        if cue == .key, prose.isPublic(before: name.lowerBound) { return }
+        let value = prose.value(
+            behind: name.upperBound, cue: cue,
+            allowsShort: !isDocument && prose.isPasswordLabel(name))
+        if let value {
             append(spoken: value)
         } else if cue == .password, let value = prose.value(before: name.lowerBound) {
             append(spoken: value)
@@ -414,6 +434,7 @@ struct SecretScan {
     }
 
     private mutating func append(spoken value: Range<Int>) {
+        if value.count >= 16, SecretContext(bytes: bytes).isData(value) { return }
         values.append(
             Finding(
                 range: value, kind: value.count >= 30 ? .highEntropyToken : .keyValueSecret,

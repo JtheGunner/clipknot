@@ -131,6 +131,7 @@ final class FakeFront: @unchecked Sendable {
         #expect(rule("com.apple.dt.Xcode").protectsClips)
         #expect(!rule("com.apple.finder").protectsClips)
         #expect(!rule("com.apple.TextEdit").protectsAnswers)
+        #expect(!rule("com.apple.TextEdit").protectsClips)
     }
 
     @Test func anAnswerKeepsItsPlaceholdersOnlyWhereAnAIReads() {

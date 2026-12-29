@@ -5,7 +5,7 @@
 {"id": "OT-004", "type": "target", "cat": "editor", "origin": "com.microsoft.VSCode", "target": {"bundleId": "com.microsoft.VSCode", "title": "app.py \u2014 ledger-sync"}, "expected": "editor"}
 {"id": "OT-005", "type": "target", "cat": "editor", "origin": "com.todesktop.230313mzl4w4u92", "target": {"bundleId": "com.todesktop.230313mzl4w4u92", "title": "index.ts \u2014 Cursor"}, "expected": "editor"}
 {"id": "OT-006", "type": "target", "cat": "editor", "origin": "com.apple.dt.Xcode", "target": {"bundleId": "com.apple.dt.Xcode", "title": "Store.swift"}, "expected": "editor"}
-{"id": "OT-007", "type": "target", "cat": "editor", "origin": "com.apple.TextEdit", "target": {"bundleId": "com.apple.TextEdit", "title": "Untitled"}, "expected": "editor"}
+{"id": "OT-007", "type": "target", "cat": "other", "origin": "com.apple.TextEdit", "target": {"bundleId": "com.apple.TextEdit", "title": "Untitled"}, "expected": "other"}
 {"id": "OT-008", "type": "target", "cat": "ai-chat", "origin": "ChatGPT.exe", "target": {"exe": "ChatGPT.exe", "title": "ChatGPT"}, "expected": "ai-chat"}
 {"id": "OT-009", "type": "target", "cat": "ai-chat", "origin": "claude.exe", "target": {"exe": "claude.exe", "title": "Claude"}, "expected": "ai-chat"}
 {"id": "OT-010", "type": "target", "cat": "terminal", "origin": "WindowsTerminal.exe", "target": {"exe": "WindowsTerminal.exe", "title": "PowerShell"}, "expected": "terminal"}

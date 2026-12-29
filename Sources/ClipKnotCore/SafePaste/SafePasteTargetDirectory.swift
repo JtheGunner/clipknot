@@ -164,6 +164,8 @@ enum SafePasteTargetDirectory {
         ),
     ]
 
+    /// For code. TextEdit is left out on purpose: it has no AI panel, and a password copied there
+    /// must paste there.
     private static let editors: [(String, [String])] = [
         (
             "VS Code",
@@ -174,7 +176,6 @@ enum SafePasteTargetDirectory {
             ]
         ),
         ("Xcode", ["com.apple.dt.xcode"]),
-        ("TextEdit", ["com.apple.textedit"]),
         ("Script Editor", ["com.apple.scripteditor2"]),
         ("Android Studio", ["com.google.android.studio", "studio64", "studio"]),
         (

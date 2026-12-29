@@ -60,6 +60,7 @@ identifier or the name of an executable, `processes` are the programs that run i
 
 The last column is what makes the round trip useful: a configuration an assistant rewrote arrives in
 the editor with its real values. A browser tab that cannot be read counts as `ai-chat`.
+TextEdit is `other`: it has no AI panel.
 The AI panel of an editor cannot be told from the file next to it, so such an editor is protected as a
 whole.
 

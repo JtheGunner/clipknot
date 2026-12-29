@@ -124,6 +124,7 @@ import Testing
         #expect(app("Cursor.exe", processes: ["claude"]) == .aiChat)
         #expect(app("dev.zed.Zed") == .editor)
         #expect(app("com.microsoft.VSCode") == .editor)
+        #expect(app("com.apple.TextEdit", title: "Untitled") == .other)
         #expect(app("Code.exe", processes: ["claude"]) == .aiChat)
         #expect(app("WindowsTerminal.exe") == .terminal)
         #expect(app("1Password.exe", processes: ["claude"]) == .login)

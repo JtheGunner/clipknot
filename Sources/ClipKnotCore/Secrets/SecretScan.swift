@@ -341,18 +341,20 @@ struct SecretScan {
         }
         let strength = Self.strength(of: bytes[nameStart..<nameEnd])
         guard strength > .none else { return }
-        if nameStart > 0, "?&;".utf8.contains(bytes[nameStart - 1]),
-            NameWords(bytes[nameStart..<nameEnd]).isPageToken
-        {
-            return
-        }
+        let isParameter = nameStart > 0 && "?&;".utf8.contains(bytes[nameStart - 1])
+        let name = NameWords(bytes[nameStart..<nameEnd])
+        if isParameter, name.isPageToken { return }
         if strength == .strong, mayBeAssigned(behind: nameEnd) {
             addRegion(around: index, before: 0, after: 2)
         }
         guard let value = SecretValueReader(bytes: bytes).value(behind: nameEnd),
             value.range.lowerBound >= valuesUpTo || value.isQuoted
         else { return }
-        if SecretValueReader.isCredential(value, in: bytes, name: strength) {
+        // The signature of a link opens it to everyone.
+        let isSignature =
+            isParameter && name.isSignature && value.range.count >= 32
+            && bytes[value.range].prefix(32).allSatisfy(ASCIISet.hex.contains)
+        if isSignature || SecretValueReader.isCredential(value, in: bytes, name: strength) {
             let isLong = value.range.count >= 30
             values.append(
                 Finding(
@@ -394,6 +396,12 @@ struct SecretScan {
         return !isDocument || context.isNamedAsCredential(run.lowerBound)
     }
 
+    /// `GIT_COMMIT=9f8c…`: the name in the run hides that the value is a hash.
+    private func isAssignedHash(_ value: Range<Int>, in run: Range<Int>) -> Bool {
+        let slice = bytes[value]
+        return value != run && SecretValueReader.isHashOrIdentifier(slice, SecretRandomness(slice))
+    }
+
     private mutating func examine(run: Range<Int>) {
         var run = run
         // `=` in front belongs to an assignment, not to the value.
@@ -401,8 +409,6 @@ struct SecretScan {
             run = (run.lowerBound + 1)..<run.upperBound
         }
         guard run.count >= 16 else { return }
-        if run.count >= 30, isPlausible(run) { longRuns.append(run) }
-        guard run.count <= 4_096 else { return }
         // `NAME=value` in one run.
         var value = run
         if let equals = bytes[run].firstIndex(of: UInt8(ascii: "=")), equals < run.upperBound - 8,
@@ -410,6 +416,10 @@ struct SecretScan {
         {
             value = (equals + 1)..<run.upperBound
         }
+        if run.count >= 30, isPlausible(value), !isAssignedHash(value, in: run) {
+            longRuns.append(run)
+        }
+        guard value.count <= 4_096 else { return }
         guard value.count >= 16, value.lowerBound >= valuesUpTo, value.lowerBound >= tokensUpTo
         else { return }
         let reader = SecretValueReader(bytes: bytes)

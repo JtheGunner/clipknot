@@ -99,9 +99,16 @@ public struct SecretDetector: Sendable {
     /// An identifier that names a credential. The parameter of a query that names the next page of
     /// a list is none; its first letter is asked for first, because most words fail there and the
     /// lookbehinds are slow.
-    static let credentialNamePattern =
+    static let credentialNamePattern: String = identifierPattern(holding: credentialKeyWords)
+    /// The words of which the name of a credential holds one.
+    static let credentialKeyWords: String =
+        "api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?"
+    /// Not named like the constant: an overload in the long patterns is more than the compiler of
+    /// Xcode 16.4 resolves in time.
+    static func identifierPattern(holding words: String) -> String {
         #"(?<![A-Za-z0-9_\-.])(?!(?=[cnp])(?:(?<=[?&])|(?<=&amp;))"# + pageTokenNamePattern + "=)"
-        + #"[A-Za-z0-9_\-.]{0,64}?(?:api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?)[A-Za-z0-9_\-.]{0,32}"#
+            + #"[A-Za-z0-9_\-.]{0,64}?(?:"# + words + #")[A-Za-z0-9_\-.]{0,32}"#
+    }
     /// `:=`, `::=`, `==`, `===`, `:` or `=`.
     static let assignmentOperatorPattern = #"(?::{1,2}=|={1,3}|:)"#
     /// An optional authorisation scheme between the key and its value.
@@ -196,9 +203,9 @@ public struct SecretDetector: Sendable {
         let tokens = claims(scan.tokens)
         var found: [Claim] = []
         var tokenIndex = 0
-        for whole in scan.regions {
-            // On a long line a region may end within a key, which then stands behind it.
-            let region = whole.lowerBound..<scan.end(of: whole, fromToken: tokenIndex)
+        // Keys that reach over an end of a region, such as a whole private key on one line.
+        var crossing: [Claim] = []
+        for region in scan.regions {
             let part = String(text[range(region)])
             // Known formats come first: a value that holds one is matched around it.
             var known: [Claim] = []
@@ -207,13 +214,22 @@ public struct SecretDetector: Sendable {
             {
                 let token = scan.tokens[tokenIndex]
                 tokenIndex += 1
-                guard token.range.lowerBound >= region.lowerBound else { continue }
+                guard token.range.lowerBound >= region.lowerBound else {
+                    if token.range.upperBound > region.lowerBound {
+                        crossing.append(tokens[tokenIndex - 1])
+                    }
+                    continue
+                }
+                let end = min(token.range.upperBound, region.upperBound)
+                if end < token.range.upperBound { crossing.append(tokens[tokenIndex - 1]) }
                 let lower = part.utf8.index(
                     part.startIndex, offsetBy: token.range.lowerBound - region.lowerBound)
                 known.append(
                     claim(
                         kind: token.kind, confidence: token.confidence,
-                        range: lower..<part.utf8.index(lower, offsetBy: token.range.count), in: part
+                        range:
+                            lower..<part.utf8.index(
+                                lower, offsetBy: end - token.range.lowerBound), in: part
                     ))
             }
             found += ruleClaims(in: part, known: known).map {
@@ -228,7 +244,8 @@ public struct SecretDetector: Sendable {
                     })
             }
         }
-        var result = Self.merge(credentials(found), adding: tokens)
+        var result = Self.merge(crossing, adding: credentials(found))
+        result = Self.merge(result, adding: tokens)
         result = Self.merge(
             result, adding: Self.withoutOverlaps(credentials(claims(scan.values))))
         if includingEntropyTokens {

@@ -1,0 +1,197 @@
+/// Web addresses that are a credential themselves: whoever knows the address of a webhook may
+/// write to it, and some services take the key of an account as a part of the path.
+struct SecretAddressKeys {
+    typealias Bytes = UnsafeBufferPointer<UInt8>
+
+    let bytes: Bytes
+
+    private static let longest = 1_024
+
+    struct Key {
+        let range: Range<Int>
+        let kind: SecretKind
+    }
+
+    /// The key in the address whose `://` stands at `mark`, and where the address ends.
+    func key(at mark: Int) -> Key? {
+        var start = mark
+        while start > 0, mark - start < 12, ASCIISet.alphanumeric.contains(bytes[start - 1]) {
+            start -= 1
+        }
+        let host = mark + 3
+        var hostEnd = host
+        var at: Int?
+        while hostEnd < bytes.count, hostEnd - host < 256, !Self.ends(bytes[hostEnd]),
+            !"/?#".utf8.contains(bytes[hostEnd])
+        {
+            if bytes[hostEnd] == UInt8(ascii: "@") { at = hostEnd }
+            hostEnd += 1
+        }
+        if let at {
+            return user(host..<at).map {
+                Key(range: $0, kind: .highEntropyToken)
+            }
+        }
+        guard hostEnd < bytes.count, bytes[hostEnd] == UInt8(ascii: "/") else { return nil }
+        // Nearly every address ends here, so the rest of it is only read when it may matter.
+        guard let form = form(host: host..<hostEnd, path: hostEnd + 1) else { return nil }
+        var end = hostEnd
+        while end < bytes.count, end - start < Self.longest, !Self.ends(bytes[end]) { end += 1 }
+        while end > hostEnd, ".:!?*_~".utf8.contains(bytes[end - 1]) { end -= 1 }
+        switch form {
+        case .slack:
+            guard end - hostEnd >= 30, SecretRandomness(bytes[hostEnd..<end]).longestRepeat < 8
+            else { return nil }
+            return Key(range: start..<end, kind: .slackToken)
+        case .webhook:
+            guard holdsRandomPart(hostEnd..<end) else { return nil }
+            return Key(range: start..<end, kind: .highEntropyToken)
+        case .keyInPath:
+            return randomPart(hostEnd..<end).map { Key(range: $0, kind: .highEntropyToken) }
+        }
+    }
+
+    private static func ends(_ byte: UInt8) -> Bool {
+        byte <= 0x20 || "\"'`<>\\,;|()[]{}$".utf8.contains(byte)
+    }
+
+    // MARK: - Forms
+
+    private enum Form { case slack, webhook, keyInPath }
+
+    /// Services that only take webhooks, whatever the path looks like.
+    private static let hookHosts = list(
+        "webhook.office.com logic.azure.com hooks.zapier.com hook.integromat.com make.com "
+            + "hooks.airtable.com webhook.site hc-ping.com pipedream.net maker.ifttt.com "
+            + "connect.pabbly.com hooks.glip.com sctapi.ftqq.com events.hookdeck.com "
+            + "hooks.stripe.com webhooks.workato.com hooks.chime.aws api.day.app")
+    /// Services whose clients put the key of the account into the path.
+    private static let keyHosts = list(
+        "infura.io alchemyapi.io alchemy.com quiknode.pro ankr.com getblock.io chainstack.com "
+            + "blastapi.io nodereal.io moralis-nodes.com chainnodes.org drpc.org tenderly.co "
+            + "helius-rpc.com unifiedra.io blockpi.network exchangerate-api.com darksky.net "
+            + "thunderforest.com pokt.network")
+    private static let hookSegments = list(
+        "hook hooks webhook webhooks webhookb2 incomingwebhook incoming-webhook incoming")
+    /// The first part of a host that takes nothing but webhooks.
+    private static let hookLabels = list("hook hooks webhook webhooks")
+
+    private static func list(_ words: String) -> [[UInt8]] {
+        words.split(separator: " ").map { Array($0.utf8) }
+    }
+
+    private func form(host: Range<Int>, path: Int) -> Form? {
+        let name = bytes[host]
+        if name.elementsEqual("hooks.slack.com".utf8)
+            || name.elementsEqual("hooks.slack-gov.com".utf8)
+        {
+            return .slack
+        }
+        if let last = name.last {
+            for service in Self.hookHosts
+            where service.last == last && Self.ends(name, with: service) {
+                return .webhook
+            }
+            for service in Self.keyHosts
+            where service.last == last && Self.ends(name, with: service) {
+                return .keyInPath
+            }
+        }
+        let label = name.prefix { $0 != UInt8(ascii: ".") }
+        if Self.hookLabels.contains(where: { label.elementsEqual($0) }), !holdsQuery(path) {
+            return .webhook
+        }
+        // `/api/webhooks/…`, `/hooks/…`, `/open-apis/bot/v2/hook/…`.
+        var segment = path
+        for _ in 0..<5 {
+            var end = segment
+            while end < bytes.count, end - segment < 40, ASCIISet.url.contains(bytes[end]) {
+                end += 1
+            }
+            guard end < bytes.count, bytes[end] == UInt8(ascii: "/") else { return nil }
+            let word = bytes[segment..<end]
+            if word.count >= 4,
+                word.first == UInt8(ascii: "h") || word.first == 0x77 || word.first == 0x69,
+                Self.hookSegments.contains(where: { word.elementsEqual($0) })
+            {
+                return .webhook
+            }
+            segment = end + 1
+        }
+        return nil
+    }
+
+    /// Whether the address goes on with parameters; one of them holds the secret then.
+    private func holdsQuery(_ path: Int) -> Bool {
+        var end = path
+        while end < bytes.count, end - path < Self.longest, !Self.ends(bytes[end]) {
+            if bytes[end] == UInt8(ascii: "?") { return true }
+            end += 1
+        }
+        return false
+    }
+
+    /// The host is `service` or lies below it.
+    private static func ends(_ host: Slice<Bytes>, with service: [UInt8]) -> Bool {
+        guard host.count >= service.count, host.suffix(service.count).elementsEqual(service) else {
+            return false
+        }
+        return host.count == service.count
+            || host[host.endIndex - service.count - 1] == UInt8(ascii: ".")
+    }
+
+    // MARK: - Parts
+
+    private func holdsRandomPart(_ range: Range<Int>) -> Bool { randomPart(range) != nil }
+
+    /// The first part of a path or query that nobody chose as a name.
+    private func randomPart(_ range: Range<Int>) -> Range<Int>? {
+        var start = range.lowerBound
+        while start < range.upperBound {
+            var end = start
+            while end < range.upperBound, ASCIISet.url.contains(bytes[end]) { end += 1 }
+            if end - start >= 16 {
+                let randomness = SecretRandomness(bytes[start..<end])
+                if randomness.bits >= 45, randomness.bitsPerCharacter >= 2.5,
+                    randomness.digits > 0 || randomness.wordShare < 0.5,
+                    randomness.longestRepeat < 6, randomness.letters > 0,
+                    !SecretCodeShape.isSequence(bytes[start..<end])
+                {
+                    return start..<end
+                }
+            }
+            start = end + 1
+        }
+        return nil
+    }
+
+    private static func isHexID(_ part: Slice<Bytes>) -> Bool {
+        guard part.count >= 8, part.count.isMultiple(of: 2),
+            part.allSatisfy(ASCIISet.hex.contains)
+        else { return false }
+        let digits = part.filter(ASCIISet.decimal.contains).count
+        return digits > 0 && digits < part.count
+    }
+
+    /// A token in the place of the user: `https://<token>@host`, `https://<token>:x-oauth-basic@`.
+    private func user(_ range: Range<Int>) -> Range<Int>? {
+        let colon = bytes[range].firstIndex(of: UInt8(ascii: ":"))
+        let name = range.lowerBound..<(colon ?? range.upperBound)
+        if let colon {
+            let password = bytes[(colon + 1)..<range.upperBound]
+            guard
+                password.isEmpty || password.elementsEqual("x-oauth-basic".utf8)
+                    || password.elementsEqual("x".utf8)
+            else { return nil }
+        }
+        // The key of a Sentry address, 32 hex digits, is part of every page that reports to it.
+        guard name.count >= 20, bytes[name].allSatisfy(ASCIISet.url.contains) else {
+            return nil
+        }
+        let randomness = SecretRandomness(bytes[name])
+        guard randomness.bits >= 60, randomness.bitsPerCharacter >= 2.7, randomness.digits > 1,
+            !(randomness.isHex && name.count == 32)
+        else { return nil }
+        return name
+    }
+}

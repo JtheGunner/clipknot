@@ -6,6 +6,7 @@ import Testing
 @Suite struct SnippetPromoterTests {
     private static let sql = "SELECT id, name FROM customers WHERE active = 1;"
     private static let yaml = "services:\n  web:\n    image: nginx\n    ports:\n      - 8080:80"
+    private static let php = "public function name(): string\n{\n    return $this->name;\n}"
     private static let secretShell = "DB_PASSWORD=hunter2hunter2 ./scripts/test.sh --filter Core"
 
     private struct Fixture {
@@ -137,6 +138,30 @@ import Testing
         #expect(stored.map(\.origin) == [.clipboard])
     }
 
+    @Test func promoteTakesALanguageThatIsCapturedAutomatically() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.record(Self.php, at: base)
+
+        let outcome = try fixture.promoter.promote(contentID: id, language: nil)
+
+        guard case .stored = outcome else {
+            Issue.record("expected stored, got \(outcome)")
+            return
+        }
+        #expect(try fixture.snippets.list(limit: 10).map(\.language) == [.php])
+    }
+
+    @Test(arguments: NewLanguageExamples.notCaptured)
+    func promoteAsksForWhatIsNotCapturedAutomatically(example: LanguageExample) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.record(example.text, at: base)
+
+        #expect(try fixture.promoter.promote(contentID: id, language: nil) == .needsLanguage)
+        #expect(try fixture.snippets.count() == 0)
+    }
+
     @Test func promoteAsksEvenWhenTheDetectorHasASuggestion() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
@@ -260,7 +285,7 @@ import Testing
         #expect(stored.first?.lastCopiedAt == base)
     }
 
-    @Test func backfillSkipsLanguagesOnlyTheDetectorKnows() throws {
+    @Test func backfillAddsWhatIsCapturedAutomatically() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         for (index, example) in NewLanguageExamples.positive.enumerated() {
@@ -269,8 +294,54 @@ import Testing
 
         let report = try fixture.promoter.backfill()
 
+        let captured = NewLanguageExamples.captured
         #expect(
-            report == BackfillReport(examined: NewLanguageExamples.positive.count, added: 0))
+            report
+                == BackfillReport(
+                    examined: NewLanguageExamples.positive.count, added: captured.count))
+        let stored = try fixture.snippets.list(limit: 100)
+        #expect(
+            Dictionary(uniqueKeysWithValues: stored.map { ($0.text, $0.language) })
+                == Dictionary(uniqueKeysWithValues: captured.map { ($0.text, $0.language) }))
+    }
+
+    @Test func codeWithAnUnrecognisedCredentialIsOnlyStoredOnPurpose() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let code = "<?php\n\nreturn ['password' => 'geheim'];"
+        let id = try fixture.record(code, at: base)
+        _ = try fixture.record(
+            "<?php\n\n$password = 'hunter2hunter2';\ndefine('API_KEY', 'geheim');",
+            at: base.addingTimeInterval(1))
+
+        #expect(try fixture.promoter.backfill() == BackfillReport(examined: 2, added: 0))
+        #expect(try fixture.promoter.promote(contentID: id, language: nil) == .needsLanguage)
+        #expect(try fixture.snippets.count() == 0)
+
+        _ = try fixture.promoter.promote(contentID: id, language: .php)
+        #expect(try fixture.snippets.list(limit: 10).map(\.text) == [code])
+    }
+
+    @Test func backfillStoresARecognisedCredentialAnonymised() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.record("<?php\n\nreturn ['password' => 'Ab3xyz9q'];", at: base)
+
+        #expect(try fixture.promoter.backfill() == BackfillReport(examined: 1, added: 1))
+        let text = try #require(try fixture.snippets.list(limit: 10).first?.text)
+        #expect(text.contains("<VALUE>"))
+        #expect(!text.contains("Ab3xyz9q"))
+    }
+
+    @Test func backfillDoesNotBringBackDeletedPHP() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.record(Self.php, at: base)
+        #expect(try fixture.promoter.backfill().added == 1)
+        let snippet = try #require(try fixture.snippets.list(limit: 10).first)
+        #expect(try fixture.snippets.delete(id: snippet.id))
+
+        #expect(try fixture.promoter.backfill() == BackfillReport(examined: 1, added: 0))
         #expect(try fixture.snippets.count() == 0)
     }
 

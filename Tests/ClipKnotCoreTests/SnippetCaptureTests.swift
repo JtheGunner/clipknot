@@ -15,6 +15,17 @@ private final class ErrorCounter: @unchecked Sendable {
     private static let secretShell =
         "DB_PASSWORD=hunter2hunter2 ./scripts/test.sh --filter Core"
     private static let plainText = "public.utf8-plain-text"
+    private static let phpClass = "class User extends Model\n{\n    \(indentedPHPMethod)\n}"
+    private static let indentedPHPMethod = phpMethod.replacingOccurrences(of: "\n", with: "\n    ")
+    private static let phpMethod =
+        "public function name(): string\n{\n    return $this->name ?? 'Guest';\n}"
+    private static let phpFile =
+        "<?php\n\nnamespace App\\Models;\n\nuse App\\Support\\Foo;\n\nclass User\n{\n}"
+    private static let secretPHP =
+        "<?php\n\n$password = 'hunter2hunter2';\n$this->connect($password);"
+    /// An anonymiser that lets the value through simulates a redaction that missed a secret.
+    private static let lenientAnonymizer = SnippetAnonymizer(
+        detector: SecretDetector(allowedHashes: [ContentHashing.exactHash("hunter2hunter2")]))
 
     private struct Fixture {
         let temp: TemporaryDatabase
@@ -84,19 +95,130 @@ private final class ErrorCounter: @unchecked Sendable {
         #expect(try fixture.snippets.count() == 0)
     }
 
-    @Test(arguments: NewLanguageExamples.positive)
-    func languagesOnlyTheDetectorKnowsAreNotCaptured(example: LanguageExample) throws {
+    @Test(arguments: NewLanguageExamples.captured)
+    func codeInAReleasedLanguageIsCaptured(example: LanguageExample) throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
-        let capture = SnippetCapture(
-            store: fixture.snippets, control: SnippetCaptureControl(),
-            onError: { _ in fixture.counter.add() })
 
-        capture.capture(
-            text: example.text, context: CopyContext(), at: Date(), shouldStore: { true })
+        _ = try fixture.copy(example.text)
+
+        let stored = try fixture.snippets.list(limit: 10)
+        #expect(stored.map(\.text) == [example.text])
+        #expect(stored.map(\.language) == [example.language])
+        #expect(stored.map(\.origin) == [.auto])
+        #expect(fixture.counter.errors == 0)
+    }
+
+    @Test(arguments: NewLanguageExamples.notCaptured)
+    func singleLinesAndOtherLanguagesAreNotCaptured(example: LanguageExample) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+
+        _ = try fixture.copy(example.text)
 
         #expect(try fixture.snippets.count() == 0)
         #expect(fixture.counter.errors == 0)
+    }
+
+    @Test(arguments: [phpClass, phpMethod, phpFile])
+    func copiedPHPBecomesAPHPSnippet(text: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+
+        expectRecorded(try fixture.copy(text))
+
+        let stored = try fixture.snippets.list(limit: 10)
+        #expect(stored.map(\.text) == [text])
+        #expect(stored.map(\.language) == [.php])
+    }
+
+    @Test func onlyIdenticalPHPCountsAsAnotherCopy() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let renamed = Self.phpMethod.replacingOccurrences(of: "'Guest'", with: "'Visitor'")
+
+        _ = try fixture.copy(Self.phpMethod)
+        _ = try fixture.copy(Self.phpMethod)
+        _ = try fixture.copy(renamed)
+
+        let stored = try fixture.snippets.list(limit: 10)
+        let counts = Dictionary(uniqueKeysWithValues: stored.map { ($0.text, $0.copyCount) })
+        #expect(counts == [Self.phpMethod: 2, renamed: 1])
+    }
+
+    @Test func aSecretInPHPIsStoredAnonymised() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+
+        #expect(try fixture.copy(Self.secretPHP) == .skipped(.secret))
+
+        let stored = try fixture.snippets.list(limit: 10)
+        #expect(stored.map(\.language) == [.php])
+        #expect(stored.first?.text.contains("<VALUE>") == true)
+        #expect(stored.first?.text.contains("hunter2") == false)
+        #expect(try fixture.snippets.search("hunter2", limit: 10).isEmpty)
+        #expect(fixture.counter.errors == 0)
+    }
+
+    @Test func phpWithAResidualSecretIsDropped() throws {
+        let fixture = try Fixture(anonymizer: Self.lenientAnonymizer)
+        defer { fixture.temp.remove() }
+        // Only the residual check knows a password in a command line.
+        let text = "<?php\n\nexec('mysql -phunter2hunter2 demo');\n$this->finish();"
+
+        #expect(try fixture.copy(text) == .skipped(.secret))
+
+        #expect(try fixture.snippets.count() == 0)
+        #expect(fixture.counter.errors == 1)
+    }
+
+    /// The secret detection leaves a plain word alone, so the anonymiser would keep it.
+    @Test(arguments: [
+        "<?php\n\nreturn ['password' => 'geheim'];",
+        "<?php\n\ndefine('DB_PASSWORD', 'geheim');",
+        "import SwiftUI\n\nstruct Card: View {\n    let password: String = \"geheim\"\n}",
+        // A recognised secret next to one that is not.
+        secretPHP + "\n$options = ['api_key' => 'geheim'];",
+    ])
+    func codeWithAnUnrecognisedCredentialIsNotCaptured(text: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+
+        _ = try fixture.copy(text)
+
+        #expect(try fixture.snippets.count() == 0)
+        #expect(fixture.counter.errors == 0)
+    }
+
+    @Test(arguments: [
+        "<?php\n\nreturn ['password' => 'Ab3xyz9q'];",
+        "import SwiftUI\n\nstruct Card: View {\n    let password: String = \"Ab3xyz9q\"\n}",
+        secretPHP + "\n$options = ['api_key' => 'Ab3xyz9q'];",
+    ])
+    func aCredentialBehindAnyOperatorIsStoredAnonymised(text: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+
+        #expect(try fixture.copy(text) == .skipped(.secret))
+
+        let stored = try fixture.snippets.list(limit: 10)
+        #expect(stored.count == 1)
+        #expect(stored.first?.text.contains("<VALUE>") == true)
+        #expect(stored.first?.text.contains("Ab3xyz9q") == false)
+        #expect(stored.first?.text.contains("hunter2") == false)
+        #expect(fixture.counter.errors == 0)
+    }
+
+    @Test func deletedPHPIsNotCapturedAgain() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.copy(Self.phpClass)
+        let id = try #require(try fixture.snippets.list(limit: 1).first?.id)
+        #expect(try fixture.snippets.delete(id: id))
+
+        _ = try fixture.copy(Self.phpClass)
+
+        #expect(try fixture.snippets.count() == 0)
     }
 
     @Test func secretBearingCodeIsStoredAnonymisedAndSkippedInTheClipboard() throws {
@@ -118,10 +240,7 @@ private final class ErrorCounter: @unchecked Sendable {
     }
 
     @Test func aSnippetWithAResidualSecretIsDroppedAndTheClipboardContinues() throws {
-        // An anonymiser that lets the value through simulates a redaction that missed a secret.
-        let lenient = SnippetAnonymizer(
-            detector: SecretDetector(allowedHashes: [ContentHashing.exactHash("hunter2hunter2")]))
-        let fixture = try Fixture(anonymizer: lenient)
+        let fixture = try Fixture(anonymizer: Self.lenientAnonymizer)
         defer { fixture.temp.remove() }
         #expect(try fixture.copy(Self.secretShell) == .skipped(.secret))
         #expect(try fixture.snippets.count() == 0)

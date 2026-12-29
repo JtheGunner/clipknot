@@ -57,6 +57,32 @@ struct CodeSyntax: Sendable {
 }
 
 extension CodeSyntax {
+    /// The syntax of a programming or data language; nil for those with a lexer of their own.
+    static func syntax(of language: SnippetLanguage) -> CodeSyntax? {
+        switch language {
+        case .c: c
+        case .cpp: cpp
+        case .csharp: csharp
+        case .go: go
+        case .hcl: hcl
+        case .java: java
+        case .javascript: javascript
+        case .json: json
+        case .kotlin: kotlin
+        case .php: php
+        case .powershell: powershell
+        case .python: python
+        case .ruby: ruby
+        case .rust: rust
+        case .swift: swift
+        case .toml: toml
+        case .typescript: typescript
+        case .css, .dockerfile, .html, .ini, .markdown, .plaintext, .scss, .shell, .sql, .xml,
+            .yaml:
+            nil
+        }
+    }
+
     private static func words(_ list: String) -> Set<String> {
         Set(list.split(separator: " ").map(String.init))
     }

@@ -446,6 +446,9 @@ struct SecretSurroundings {
         else { return false }
         // `keyword.tag-$1` holds a group of the expression it belongs to.
         if digits == 1, !value.contains(where: { ".:".utf8.contains($0) }) { return false }
+        // `cafebabe:deadbeef` is a login.
+        let isHex = value.allSatisfy { ASCIISet.hex.contains($0) || $0 == UInt8(ascii: ":") }
+        if isHex { return false }
         if value.contains(where: { ".:/@#+".utf8.contains($0) }) { return true }
         return (2...3).contains(Self.parts(value).count)
             && !name(before: range.lowerBound).holds(any: Self.phrases)
@@ -501,9 +504,11 @@ struct SecretSurroundings {
             return true
         }
         // Longer ones than a time in milliseconds are the keys of some services.
-        return !isQuoted(range) && value.count <= 13
-            && value.allSatisfy(ASCIISet.decimal.contains)
-            && !name(before: range.lowerBound).holds(any: Self.phrases)
+        guard !isQuoted(range), value.count <= 13, value.allSatisfy(ASCIISet.decimal.contains)
+        else { return false }
+        // A PIN is a number as well.
+        let name = name(before: range.lowerBound)
+        return name.speakOfCredential && !name.holds(any: Self.phrases)
     }
 
     /// `987654321`

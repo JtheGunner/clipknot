@@ -33,6 +33,7 @@ struct ASCIISet: Sendable {
     static let url = ASCIISet(upper + lower + digits + "_-")
     static let dotted = ASCIISet(upper + lower + digits + "_-.")
     static let base64 = ASCIISet(upper + lower + digits + "+/=")
+    static let base64List = ASCIISet(upper + lower + digits + "+/=_,")
     static let base64URL = ASCIISet(upper + lower + digits + "+/=_-")
     static let any = ASCIISet(upper + lower + digits + "+/=_-.~%")
 }
@@ -60,7 +61,9 @@ struct SecretTokenFormat: Sendable {
 
     /// Longest prefix first where one starts like another. From the public documentation of the
     /// services; a service that is missing here is still found by the shape of its keys.
-    static let all: [SecretTokenFormat] = [
+    static let all: [SecretTokenFormat] = own + SecretServiceFormats.all
+
+    private static let own: [SecretTokenFormat] = [
         // Services with a kind of their own.
         .init("sk-ant-", .url, 20...512, .anthropicKey),
         .init("sk-proj-", .url, 20...512, .openAIKey, random: true),
@@ -96,7 +99,7 @@ struct SecretTokenFormat: Sendable {
         .init("glptt-", .url, 20...255, .gitlabToken),
         .init("glft-", .url, 20...255, .gitlabToken),
         .init("glimt-", .url, 20...255, .gitlabToken),
-        .init("glagent-", .url, 20...255, .gitlabToken),
+        .init("glagent-", .dotted, 20...255, .gitlabToken),
         .init("gloas-", .url, 20...255, .gitlabToken),
         .init("glsoat-", .url, 20...255, .gitlabToken),
         .init("GR1348941", .url, 20...255, .gitlabToken),
@@ -152,10 +155,10 @@ struct SecretTokenFormat: Sendable {
         .init("sntrys_", .base64URL, 40...500, random: true),
         .init("sntryu_", .hex, 64...64),
         .init("sntrya_", .hex, 64...64),
-        .init("dp.pt.", .alphanumeric, 40...44),
+        .init("dp.pt.", .alphanumeric, 40...64),
         .init("dp.st.", .dotted, 40...100),
-        .init("dp.ct.", .alphanumeric, 40...44),
-        .init("dp.sa.", .alphanumeric, 40...44),
+        .init("dp.ct.", .alphanumeric, 40...64),
+        .init("dp.sa.", .alphanumeric, 40...64),
         .init("pscale_tkn_", .dotted, 32...64),
         .init("pscale_oauth_", .dotted, 32...64),
         .init("pscale_pw_", .dotted, 32...64),
@@ -199,7 +202,7 @@ struct SecretTokenFormat: Sendable {
         .init("sqp_", .hex, 40...40),
         .init("squ_", .hex, 40...40),
         .init("sqa_", .hex, 40...40),
-        .init("sl.", .url, 100...1500, random: true),
+        .init("sl.", .dotted, 100...1500, random: true),
         .init("HRKU-", .url, 36...64, random: true),
         .init("tskey-", .url, 20...80, random: true),
         .init("ops_eyJ", .base64URL, 200...4096),
@@ -241,6 +244,12 @@ struct SecretTokenFormat: Sendable {
         .init("pk.eyJ", .dotted, 60...300),
         .init("sk.eyJ", .dotted, 60...300),
         .init("AAAAAAAAAAAAAAAAAAAAA", .any, 60...140, random: true),
+        // What Windows encrypts for a user: the password in an .rdp file, a SecureString.
+        .init("01000000D08C9DDF0115D1118C7A00C04FC297EB", .hex, 8...8_192),
+        .init("01000000d08c9ddf0115d1118c7a00c04fc297eb", .hex, 8...8_192),
+        .init("AQAAANCMnd8BFdERjHoAwE/Cl+s", .base64, 20...8_192),
+        .init("FlyV1 fm2_", .base64List, 80...2000, random: true),
+        .init("FlyV1 fm1", .base64List, 80...2000, random: true),
         .init("fm2_", .base64, 80...1000, random: true),
         .init("fo1_", .url, 43...43),
         .init("sgpat", .word, 40...80, random: true),

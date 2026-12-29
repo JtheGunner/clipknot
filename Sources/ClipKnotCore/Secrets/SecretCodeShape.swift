@@ -8,6 +8,7 @@ struct SecretCodeShape {
         guard let first = value.first else { return true }
         if isPlainAddress(value) || isMaskedOut(value) || isSequence(value) { return true }
         if isNumberLiteral(value) || isPlaceholderPhrase(value) { return true }
+        if isListOfRules(value) { return true }
         if isQuoted { return isDottedName(value) }
         // `Token::Name`: the first colon was read as the operator.
         if first == UInt8(ascii: ":"), value.count > 1 {
@@ -20,6 +21,18 @@ struct SecretCodeShape {
         let isMarked = "&*~\\@[".utf8.contains(first)
         let body = isMarked ? value.dropFirst() : value
         return isChain(body, isMarked: isMarked)
+    }
+
+    /// `required|min8`, `string|null`: rules or types to choose from, in small letters.
+    private static func isListOfRules(_ value: Value) -> Bool {
+        let parts = value.split(separator: UInt8(ascii: "|"), omittingEmptySubsequences: false)
+        return parts.count > 1
+            && parts.allSatisfy { part in
+                !part.isEmpty && isName(part)
+                    && part.allSatisfy {
+                        $0 >= 0x61 && $0 <= 0x7A || ASCIISet.decimal.contains($0) || $0 == 0x3A
+                    }
+            }
     }
 
     /// Characters code uses to connect or close names.
@@ -49,7 +62,7 @@ struct SecretCodeShape {
                 }
             } else if byte == UInt8(ascii: "?") || byte == UInt8(ascii: "!") {
                 if dots + structure == 0 || index + 1 == value.endIndex { return false }
-            } else if !"_$~@".utf8.contains(byte) {
+            } else if !"_$~@".utf8.contains(byte) || byte == 0x7E && index > value.startIndex {
                 return false
             }
             previous = byte
@@ -136,7 +149,9 @@ struct SecretCodeShape {
             if byte == previous &+ 1 || byte == previous &- 1 { steps += 1 }
             previous = byte
         }
-        if steps * 4 >= value.count * 3, value.count >= 12 { return true }
+        // Two breaks in `0123456789abcdef`; more of them make it `12345678ABCDEFH1234…`, which
+        // somebody typed as a value.
+        if steps * 100 >= value.count * 82, value.count >= 12 { return true }
         guard value.count >= 12 else { return false }
         // Both letter cases hint at a generated password, however regular.
         guard !value.contains(where: { $0 >= 0x41 && $0 <= 0x5A }) else { return false }

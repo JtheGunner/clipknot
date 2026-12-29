@@ -81,6 +81,9 @@ real version back when an unprotected app comes to the front. This also covers t
 context menu, and a slow app never reads the original. The original stays reachable at any time.
 Rich flavours (RTF, HTML) and images that carry a secret are left out of the protected version.
 
+After a protected target the original waits a second, so that a paste still under way does not get
+it. Within one app, from the terminal of an editor to a file, a fifth of a second is enough.
+
 Programs that share the clipboard with another machine write every change back as plain text about a
 second later. The same text within three seconds is such an echo and no new clip; otherwise the
 placeholders would become the original.

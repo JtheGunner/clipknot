@@ -12,9 +12,13 @@ final class SafePasteController {
         subsystem: AppInfo.bundleIdentifier, category: "safe-paste")
     /// How long the original waits for a paste ClipKnot cannot make itself.
     private static let manualPasteTime: TimeInterval = 10
-    /// A sandbox run reads no keys and uses no Keychain.
+    /// A sandbox run uses no Keychain, and reads no keys unless it is asked to.
     private static var isSandboxed: Bool {
         ProcessInfo.processInfo.environment[Sandbox.environmentKey] != nil
+    }
+
+    private static var mayReadKeys: Bool {
+        !isSandboxed || ProcessInfo.processInfo.environment[Sandbox.keyTapKey] == "1"
     }
 
     let runner: SafePasteRunner
@@ -54,7 +58,7 @@ final class SafePasteController {
             activations: [
                 NSWorkspace.didActivateApplicationNotification, NSWorkspace.didWakeNotification,
             ],
-            mayTap: { !Self.isSandboxed && AXIsProcessTrusted() },
+            mayTap: { Self.mayReadKeys && AXIsProcessTrusted() },
             onSwitched: { isOn in relay.controller?.holdShortcut(isOn) })
         relay.controller = self
     }
@@ -150,7 +154,7 @@ final class SafePasteController {
 
     var settingsAccess: SettingsServices.SafePasteAccess {
         SettingsServices.SafePasteAccess(
-            control: control, isKeyTapSupported: !Self.isSandboxed,
+            control: control, isKeyTapSupported: Self.mayReadKeys,
             isKeyTapRunning: { [tap] in tap.isRunning },
             originalShortcut: { [weak self] in self?.originalShortcut?.display ?? "–" },
             requestAccessibility: { [weak self] in self?.requestAccessibility() })

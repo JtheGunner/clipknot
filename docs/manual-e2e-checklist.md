@@ -357,6 +357,7 @@ Pasting (each once with ⌘V):
 - [ ] The same right after a change from another app to the file, without a pause.
 - [ ] In the address bar of Chrome, Safari and Firefox the original arrives, also above a chat; in the chat below it a placeholder.
 - [ ] The same with a virtual machine running that shares the clipboard (`tart run` without `--no-clipboard`).
+- [ ] Paste into the terminal of an editor, click into a file and paste at once, 20 times: the original each time, and the wait is hardly felt. The same from a chat to the address bar.
 - [ ] Going back and forth between two apps announces a clip once, not at every change.
 - [ ] In the terminal, in Claude Code and in the chat panel of the same editors, also in the inline chat inside a file, a placeholder arrives. Switch between file and terminal with the mouse and the keyboard and paste at once, 20 times: never the secret in the terminal.
 - [ ] Right after pasting into a chat, switch to TextEdit and paste within a second: the paste waits a moment and gives the original with its formatting.

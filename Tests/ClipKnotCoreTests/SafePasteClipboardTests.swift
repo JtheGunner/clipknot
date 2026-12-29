@@ -60,6 +60,30 @@ private final class Scene {
         #expect(scene.test.userContents == SafePasteClip(text: config))
     }
 
+    /// From the terminal of an editor to a file, which people do quickly.
+    @Test func withinOneAppTheOriginalComesBackSooner() {
+        let scene = Scene()
+        scene.goTo(.other)
+        scene.test.copy(config)
+        scene.goTo(.terminal)
+        let wait = scene.clipboard.update(for: .other, staysInApp: true).readyIn
+        #expect(wait.map { $0 < 0.21 } == true)
+        #expect(!scene.test.holds(SafePasteFixture.password))
+        scene.clock.advance(SafePasteClipboard.readingTimeWithinApp)
+        scene.clipboard.update(for: .other, staysInApp: true)
+        #expect(scene.test.text == config)
+    }
+
+    /// A paste that is known of keeps its time, also within one app.
+    @Test func aKnownPasteKeepsItsTimeWithinOneApp() {
+        let scene = Scene()
+        scene.goTo(.other)
+        scene.test.copy(config)
+        scene.paste(into: .terminal)
+        let wait = scene.clipboard.update(for: .other, staysInApp: true).readyIn
+        #expect(wait == SafePasteClipboard.readingTime)
+    }
+
     /// A virtual machine that shares the clipboard writes every change back as plain text, a second
     /// later. The placeholders must not become the clip then.
     @Test func anEchoOfThePlaceholdersIsNoNewClip() throws {

@@ -58,6 +58,7 @@ public final class SafePasteRunner: @unchecked Sendable {
     private var announced: (clip: Int, forms: Set<SafePasteClipboard.Form>) = (0, [])
     private var savedVault = SafePasteVault()
     private var isSaving = false
+    private var isLookingAgain = false
     private var isVaultVolatile = false
     private var hasClaim = false
 
@@ -168,14 +169,25 @@ public final class SafePasteRunner: @unchecked Sendable {
                 CaptureConfiguration.defaultBlockedBundleIDs.contains) ?? false
         let status = clipboard.update(
             for: rule, source: source, sourceIsPasswordManager: isPasswordManager,
-            isPaste: isPaste)
+            staysInApp: app != nil && app == lastApp, isPaste: isPaste)
         lastApp = app
         lastRule = rule
         if !isPaste, announcesSwaps { announceSwap(status) }
+        if !isPaste, let wait = status.readyIn { lookAgain(in: wait) }
         if clipboard.vault.entries.count != savedVault.entries.count || status.isChanged {
             saveSoon()
         }
         return (status, rule)
+    }
+
+    /// The original comes back as soon as it may, not at the next beat of the timer.
+    private func lookAgain(in wait: TimeInterval) {
+        guard watches, !isLookingAgain else { return }
+        isLookingAgain = true
+        queue.asyncAfter(deadline: .now() + wait + 0.01) { [weak self] in
+            self?.isLookingAgain = false
+            self?.advance()
+        }
     }
 
     private func announceSwap(_ status: SafePasteClipboard.Status) {

@@ -91,6 +91,9 @@ public final class SafePasteClipboard {
 
     /// How long the target of a paste gets to read the pasteboard.
     public static let readingTime: TimeInterval = 1
+    /// The same within one app, from its terminal to a file. It handles one input after the other,
+    /// so a paste with the mouse has read the pasteboard before the keyboard moves on.
+    static let readingTimeWithinApp: TimeInterval = 0.2
     /// How soon after a change the same text counts as its echo. Programs that share the clipboard
     /// with another machine write it back within about a second, as plain text.
     static let echoTime: TimeInterval = 3
@@ -145,11 +148,12 @@ public final class SafePasteClipboard {
     ///
     /// - Parameters:
     ///   - source: where a clip that is new was copied; by default the target of the last update.
+    ///   - staysInApp: the target is another place in the app of the last update.
     ///   - isPaste: a paste into this target follows as soon as the status is not `readyIn`.
     @discardableResult
     public func update(
         for target: SafePasteTargetRule, source: SafePasteTargetRule? = nil,
-        sourceIsPasswordManager: Bool = false, isPaste: Bool = false
+        sourceIsPasswordManager: Bool = false, staysInApp: Bool = false, isPaste: Bool = false
     ) -> Status {
         noteCopy(
             source: source ?? lastTarget ?? .other, isFromPasswordManager: sourceIsPasswordManager)
@@ -158,7 +162,7 @@ public final class SafePasteClipboard {
             form == .protected || form == .nothing
         {
             // A paste with the mouse leaves no trace, so leaving counts as one.
-            hold()
+            hold(for: staysInApp ? Self.readingTimeWithinApp : Self.readingTime)
         }
         // An exception is for one paste into one target.
         if isPaste || target != lastTarget || exception.map({ $0.until <= now() }) == true {
@@ -401,7 +405,10 @@ public final class SafePasteClipboard {
         write(.original)
     }
 
-    private func hold() { holdUntil = now() + Self.readingTime }
+    /// Never shortens a hold that stands: a paste that is known gets its full time.
+    private func hold(for time: TimeInterval = readingTime) {
+        holdUntil = max(holdUntil, now() + time)
+    }
 
     private var remainingHold: TimeInterval? {
         let rest = holdUntil - now()

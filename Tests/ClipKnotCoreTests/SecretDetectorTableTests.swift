@@ -114,6 +114,18 @@ struct SecretDetectorTableTests {
         #expect(!detector.detect(in: front + random(40, seed: 93) + "\"").isEmpty)
     }
 
+    /// Vault calls the token that gives access `client_token` and makes a UUID of it.
+    @Test func keepsTheTokenOfAClient() {
+        let id = "5b1a0318-679c-9c45" + "-e5c6-d1b9a9035d49"
+        let text = "\"accessor\": \"\",\n\"client_token\": \"\(id)\",\n"
+        #expect(detector.detect(in: text).map { String(text[$0.range]) } == [id])
+    }
+
+    @Test func aKeyOfFewLettersIsNoOutline() {
+        let key = "897z956a2z7zzzzz" + "5783z458zz3z7556"
+        #expect(detector.detect(in: "@secret = \"\(key)\"").count == 1)
+    }
+
     @Test func leavesOutARunThatAFileRepeats() {
         let id = random(40, seed: 92)
         let lines = (1...4).map { "    open(\"\(id)\", \($0))" }

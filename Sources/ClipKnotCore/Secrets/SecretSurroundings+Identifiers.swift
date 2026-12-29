@@ -1,13 +1,11 @@
 /// Random values that open nothing: the name in front says that they identify, sign or number
-/// something, or everyone knows them because a specification prints them.
+/// something.
 extension SecretSurroundings {
     /// Whether the value at `range` identifies something. `document` is the text around it.
     func isIdentifier(_ range: Range<Int>, in document: SecretDocument) -> Bool {
         let value = bytes[range]
         guard value.count <= 512 else { return false }
-        if Self.isPrintedInSpecification(value) || isBadgeImage(range) || isAction(range) {
-            return true
-        }
+        if isBadgeImage(range) || isAction(range) { return true }
         if value.starts(with: Self.certificate) || isNameOfVariable(value) { return true }
         if isSettingOfAnother(value) || isPublicForm(range) || isPath(range)
             || isBehindHost(range) || isOption(value)
@@ -18,6 +16,8 @@ extension SecretSurroundings {
         if Self.isPasswordHash(value) || isPlaceToFill(value) { return true }
         let name = plainName(before: range.lowerBound)
         if Self.identifiers.contains(name) { return true }
+        // AWS numbers a request with a `clientToken`; the `client_token` of Vault gives access.
+        if name == Self.clientToken, !isBehindUnderscore(range.lowerBound) { return true }
         guard document.isLong || document.isCode else { return false }
         // In a short text it may be a password that begins with a variable.
         if isTemplate(value) { return true }
@@ -46,10 +46,20 @@ extension SecretSurroundings {
         }
     }
 
+    private static let clientToken = Array("clienttoken".utf8)
+
+    /// Whether the word in front of `start` follows an underscore.
+    private func isBehindUnderscore(_ start: Int) -> Bool {
+        let name = bytes[max(0, start - 24)..<start].reversed().drop {
+            !ASCIISet.letters.contains($0)
+        }
+        return name.dropFirst(5).first == UInt8(ascii: "_")
+    }
+
     /// Values that are made anew for every request, or that number a record. AWS calls the first
     /// ones tokens: they only keep a request from being carried out twice.
     private static let identifiers = NameWords.set(
-        "clienttoken changetoken clientrequesttoken idempotencytoken idempotencykey requesttoken "
+        "changetoken clientrequesttoken idempotencytoken idempotencykey requesttoken "
             + "targetingkey userkey anonymouskey nodeid authid node sum blob sha sha1 sha256 "
             + "sha512 md5 commit revision digest checksum integrity etag nonce state issuer "
             + "audience cursor fileid roletoassume xhubsignature passwordhash passwordhashed "
@@ -121,19 +131,6 @@ extension SecretSurroundings {
     }
 
     // MARK: - The value
-
-    /// The start and length of the values that OAuth 1.0 (RFC 5849), the documentation of Azurite
-    /// and other specifications print. Half of the internet has copied them.
-    private static let printed: [(start: [UInt8], count: Int)] = [
-        ("dpf43f3p", 16), ("kd94hf93", 16), ("nnch734d", 16), ("pfkkdhi9", 16), ("hh5s93j4", 16),
-        ("hdhd0244", 16), ("9djdj82h", 16), ("j49sk3j2", 12), ("kllo9940", 16), ("Eby8vdM0", 88),
-    ]
-    .map { (Array($0.0.utf8), $0.1) }
-
-    static func isPrintedInSpecification(_ value: Value) -> Bool {
-        let own = value.prefix { $0 != UInt8(ascii: "&") }
-        return printed.contains { own.count <= $0.count && own.starts(with: $0.start) }
-    }
 
     private static let hashStarts = [
         "$2a$", "$2b$", "$2y$", "$argon2", "$apr1$", "$5$", "$6$", "{bcrypt}", "{SSHA", "{SHA",
@@ -279,6 +276,8 @@ extension SecretSurroundings {
     private func isDrawing(_ value: Value) -> Bool {
         value.count >= 16 && value.allSatisfy(Self.pen.contains)
             && value.contains(where: ASCIISet.letters.contains)
+            // An outline uses several commands.
+            && Set(value.filter(ASCIISet.letters.contains).map { $0 | 0x20 }).count > 2
             // Hexadecimal digits hold some of the letters as well.
             && value.filter({ "HhVvMmLlZzSsQqTt".utf8.contains($0) }).count > 3
             && value.filter(ASCIISet.letters.contains).count * 3 < value.count * 2

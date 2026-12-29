@@ -189,9 +189,11 @@ public struct SecretDetector: Sendable {
             let lower = bytes.index(bytes.startIndex, offsetBy: offsets.lowerBound)
             return lower..<bytes.index(lower, offsetBy: offsets.count)
         }
+        // The kind of text is only looked at when there is something to judge.
+        var document: SecretDocument?
         /// Leaves out what the code around it explains.
         func credentials(_ claims: [Claim]) -> [Claim] {
-            claims.filter { !isExplained($0, in: text) }
+            claims.filter { !isExplained($0, in: text, document: &document) }
         }
         func claims(_ findings: [SecretScan.Finding]) -> [Claim] {
             findings.map {
@@ -245,7 +247,7 @@ public struct SecretDetector: Sendable {
             }
         }
         var result = Self.merge(crossing, adding: credentials(found))
-        result = Self.merge(result, adding: tokens)
+        result = Self.merge(result, adding: credentials(tokens))
         result = Self.merge(
             result, adding: Self.withoutOverlaps(credentials(claims(scan.values))))
         if includingEntropyTokens {
@@ -257,20 +259,28 @@ public struct SecretDetector: Sendable {
 
     /// Whether what stands around a finding shows that it is no credential. `text` has contiguous
     /// bytes. Known formats speak for themselves, except for a header without its key.
-    private func isExplained(_ claim: Claim, in text: String) -> Bool {
+    private func isExplained(
+        _ claim: Claim, in text: String, document: inout SecretDocument?
+    ) -> Bool {
         guard let match = claim.match else { return false }
         let start = text.utf8.distance(from: text.startIndex, to: match.range.lowerBound)
         let length = text.utf8.distance(from: match.range.lowerBound, to: match.range.upperBound)
         let range = start..<(start + length)
         return text.utf8.withContiguousStorageIfAvailable {
             let surroundings = SecretSurroundings(bytes: $0)
-            switch match.kind {
-            case .keyValueSecret: return surroundings.isHarmless(range)
-            case .highEntropyToken where match.confidence == .medium:
-                return surroundings.isPublished(range) || surroundings.isHarmless(range)
-            case .privateKey: return surroundings.isBareHeader(range)
-            default: return false
+            if match.kind == .privateKey { return surroundings.isBareHeader(range) }
+            let kind = document ?? SecretDocument($0)
+            document = kind
+            guard match.kind == .keyValueSecret || match.kind == .highEntropyToken else {
+                return surroundings.isDocumentedKey(range, in: kind)
             }
+            if match.kind == .highEntropyToken {
+                // `#/components/schemas/…` is a place in the same document.
+                if $0[range].starts(with: "#/".utf8) { return true }
+                guard match.confidence == .medium else { return false }
+                if surroundings.isPublished(range) { return true }
+            }
+            return surroundings.isHarmless(range) || surroundings.isSample(range, in: kind)
         } ?? false
     }
 

@@ -14,13 +14,13 @@ struct SecretSurroundings {
         guard let first = value.first else { return true }
         // Names are short, and the work on each finding stays the same in a text of any size.
         guard value.count <= Self.longestName else { return false }
-        if isOpenDefault(range) || isWithinBlock(range) { return true }
+        if isOpenDefault(range) || isWithinBlock(range) || isReference(range) { return true }
         if let password = passwordOfURL(range) { return isPlaceholderInURL(password) }
         if isPlaceholderOfUser(range) { return true }
         if isBadge(range) || isInResourceName(range) || isConcatenation(value) { return true }
         if isShortParameter(value) || isEscaped(value) { return true }
         if isCamelName(value) || isCoordinate(value) || isAdvisory(value) { return true }
-        if isStringOfCode(value) { return true }
+        if isStringOfCode(value) || !isQuoted(range) && isOtherName(value) { return true }
         if isAlternation(value) || Self.isPublicKey(value) { return true }
         if isTechnicalName(value) || isForeignWord(value) || isNumbering(value, at: range) {
             return true
@@ -98,6 +98,12 @@ struct SecretSurroundings {
             if !technicalNumbers.contains(Array(group)) { free += group.count }
         }
         guard free <= 2, groups <= 3 else { return false }
+        // `pbkdf2`, `hmac256`
+        if free == 0, groups == 1,
+            algorithms.contains(word.filter(ASCIISet.letters.contains).map { $0 | 0x20 })
+        {
+            return true
+        }
         let randomness = SecretRandomness(word)
         if randomness.letters <= 3 { return groups <= 1 }
         if randomness.pairs < 3 { return groups == 0 }
@@ -169,7 +175,7 @@ struct SecretSurroundings {
     ]
     .map { Array($0.utf8) }
     private static let codeStarts = [
-        "['", "[\"", "%w[", "%i[", "%w(", "%i(", "++", "--", "!!", "&", "*", "`$", "\\$",
+        "['", "[\"", "%w[", "%i[", "%w(", "%i(", "++", "--", "!!", "&", "*", "::<", "`$", "\\$",
     ]
     .map { Array($0.utf8) }
 
@@ -255,8 +261,13 @@ struct SecretSurroundings {
                 || value.last == UInt8(ascii: "?") && following(range) == UInt8(ascii: "&")
         }
         if Self.selves.contains(where: own.starts) { return true }
+        // `pw->params.sha512_pbkdf2.salt,`
         return own.filter { $0 == UInt8(ascii: ".") }.count >= 2
-            && !own.contains(where: ASCIISet.decimal.contains)
+            && (!own.contains(where: ASCIISet.decimal.contains)
+                || own.contains(UInt8(ascii: "_"))
+                    && byte(at: range.upperBound).map {
+                        ",;)".utf8.contains($0)
+                    } ?? false)
     }
 
     /// An address between backticks, whose password is looked at on its own.
@@ -323,7 +334,23 @@ struct SecretSurroundings {
             && parts.allSatisfy(Self.isCodeName)
     }
 
-    private static let stringStarts = [".$", "String.raw`"].map { Array($0.utf8) }
+    private static let stringStarts = [".$", "String.raw`", ".*", "{\"", "[{", "[null", "ENC["]
+        .map { Array($0.utf8) }
+
+    /// `db-password:` in a list of settings, or `#API_KEY=` of a line that is commented out.
+    private func isOtherName(_ value: Value) -> Bool {
+        guard let last = value.last else { return false }
+        if last == UInt8(ascii: ":") {
+            return !value.contains(where: ASCIISet.decimal.contains)
+                && value.dropLast().allSatisfy(ASCIISet.dotted.contains)
+                && Self.holdsOnlyNames(value)
+        }
+        guard value.first == UInt8(ascii: "#") else { return false }
+        let name = value.dropFirst().prefix {
+            (0x41...0x5A).contains($0) || ASCIISet.decimal.contains($0) || $0 == 0x5F
+        }
+        return name.count > 4 && value.dropFirst(name.count + 1).first == UInt8(ascii: "=")
+    }
 
     /// What follows the end of a string (`'Bearer '.$tokens[`), a raw string, or words with a line
     /// break between them.
@@ -479,6 +506,7 @@ struct SecretSurroundings {
             .split(separator: " ").map { Array($0.utf8) })
 
     private func isTechnicalName(_ value: Value) -> Bool {
+        if value.count <= 64, value.starts(with: "PBKDF2With".utf8) { return true }
         guard value.count <= 48,
             value.allSatisfy({ ASCIISet.dotted.contains($0) || "/@+".utf8.contains($0) })
         else { return false }

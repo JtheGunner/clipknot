@@ -101,10 +101,11 @@ extension SecretSurroundings {
 
     // MARK: - Forms of their own
 
+    private static let encrypted = ["GCM,data:", ",iv:", ",tag:"].map { Array($0.utf8) }
     private static let digests = [
         "sha1-", "sha256-", "sha384-", "sha512-", "md5-", "h1:", "sha1:", "sha256:", "sha384:",
         "sha512:", "md5:", "/commit/", "/commits/", "/blob/", "/tree/", "/compare/", "blake3:",
-        "sha1/", "sha256/",
+        "sha1/", "sha256/", "#/",
     ]
     .map { Array($0.utf8) }
 
@@ -112,6 +113,10 @@ extension SecretSurroundings {
     /// checksum follows.
     private func isDigest(_ range: Range<Int>) -> Bool {
         let front = bytes[max(0, range.lowerBound - 10)..<range.lowerBound]
+        // `ENC[AES256_GCM,data:…,iv:…,tag:…]` is what an encrypted file of settings holds.
+        if Self.encrypted.contains(where: { front.suffix($0.count).elementsEqual($0) }) {
+            return true
+        }
         // The database of MySQL marks the hash of a password this way.
         if range.count == 40, front.last == UInt8(ascii: "*") {
             return bytes[range].allSatisfy(ASCIISet.hex.contains)
@@ -224,7 +229,7 @@ extension SecretSurroundings {
             && !text.starts(with: "-----".utf8)
     }
 
-    private static func sextet(_ character: UInt8) -> UInt8? {
+    static func sextet(_ character: UInt8) -> UInt8? {
         switch character {
         case 0x41...0x5A: character - 0x41
         case 0x61...0x7A: character - 0x61 + 26
@@ -241,15 +246,23 @@ extension SecretSurroundings {
     /// signature or challenge that is of use once.
     private static let publicNames = Set(
         ("n x y kid x5c x5t id nonce challenge signature fingerprint sub azp signaturevalue "
-            + "x509certificate digestvalue certificate cert publickey clientid nodeid")
+            + "x509certificate digestvalue certificate cert publickey clientid nodeid state uuid "
+            + "versionid xamzid taskid datatarget ariacontrols secwebsocketkey postmantoken")
             .split(separator: " ").map { Array($0.utf8) })
     private static let publicMarks = ["SHA256:", "NodeID-", "nonce-", "_acme-challenge", "MD5:"]
         .map { Array($0.utf8) }
 
-    private func isPublicParameter(_ range: Range<Int>) -> Bool {
+    func isPublicParameter(_ range: Range<Int>) -> Bool {
         var end = range.lowerBound
-        while end > 0, range.lowerBound - end < 8, "\"' :=>[\\".utf8.contains(bytes[end - 1]) {
-            end -= 1
+        let quote = Array("&quot;".utf8)
+        while end > 0, range.lowerBound - end < 24 {
+            if bytes[..<end].suffix(quote.count).elementsEqual(quote) {
+                end -= quote.count
+            } else if "\"' :=>[\\#".utf8.contains(bytes[end - 1]), range.lowerBound - end < 16 {
+                end -= 1
+            } else {
+                break
+            }
         }
         if bytes[end..<range.lowerBound].contains(where: { "=:".utf8.contains($0) }) {
             var start = end

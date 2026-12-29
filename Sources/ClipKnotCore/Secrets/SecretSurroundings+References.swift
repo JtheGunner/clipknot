@@ -1,0 +1,137 @@
+/// Values that only point at something: at an entry of a schema, at a class, at the part of a
+/// template that puts the credential in, or at a place in the same page.
+extension SecretSurroundings {
+    func isReference(_ range: Range<Int>) -> Bool {
+        let value = bytes[range]
+        return isElided(range) || isOfTemplate(value) || isOfPublicLink(range)
+            || isExpression(range) || isPlaceholder(value) || isHandshake(range)
+            || isNameOfThing(range) || isEndOfName(value)
+            || isHeaderName(value)
+    }
+
+    /// `eyJhbGciOiJIUzI1NiJ9...`, `B5KdX2MY...`: the writer left the rest out. Behind other values
+    /// the dots may only end the sentence.
+    private func isElided(_ range: Range<Int>) -> Bool {
+        let value = bytes[range]
+        let marks = ["...", "\u{2026}"].map { Array($0.utf8) }
+        if marks.contains(where: { value.suffix($0.count).elementsEqual($0) }) { return true }
+        return value.starts(with: "eyJ".utf8) && !value.contains(UInt8(ascii: "."))
+            && marks.contains(where: bytes[range.upperBound...].starts)
+    }
+
+    private static let templates = ["<%=", "<%-", "<?="].map { Array($0.utf8) }
+
+    /// `client_id=<%=`, or `#{CGI.escape` where the blank behind it cut the value off.
+    private func isOfTemplate(_ value: Value) -> Bool {
+        if value.starts(with: "#{".utf8), !value.contains(UInt8(ascii: "}")) { return true }
+        return value.count <= 64 && Self.holds(value, Self.templates)
+    }
+
+    private static let publicFronts = ["href=\"#", "href=\"#/", "href=\"#/s:"]
+        .map { Array($0.utf8) }
+
+    /// A place in the same page.
+    private func isOfPublicLink(_ range: Range<Int>) -> Bool {
+        let front = bytes[..<range.lowerBound].suffix(16)
+        return Self.publicFronts.contains { front.suffix($0.count).elementsEqual($0) }
+    }
+
+    /// `URLConvertible?`, `64*in_batch`, `App\Storage\TokenInterface`, and `+dbPassword,` behind
+    /// the end of a string.
+    private func isExpression(_ range: Range<Int>) -> Bool {
+        let value = bytes[range]
+        guard let first = value.first, let last = value.last, value.count <= 96 else {
+            return false
+        }
+        let next = byte(at: range.upperBound) ?? 0x0A
+        if last == UInt8(ascii: "?"), (0x41...0x5A).contains(first) {
+            let type = value.dropLast()
+            let capitals = type.filter { (0x41...0x5A).contains($0) }.count
+            return capitals >= 2 && type.allSatisfy(ASCIISet.letters.contains)
+                && " ,)\n\r".utf8.contains(next) && Self.holdsOnlyNames(type)
+        }
+        if ASCIISet.decimal.contains(first) {
+            let rest = value.drop { ASCIISet.decimal.contains($0) }
+            return rest.first == UInt8(ascii: "*")
+                && rest.dropFirst().allSatisfy(ASCIISet.dotted.contains)
+                && rest.contains(where: { "_.".utf8.contains($0) }) && Self.holdsOnlyNames(rest)
+        }
+        if first == UInt8(ascii: "+") {
+            return ",)".utf8.contains(next)
+                && value.dropFirst().allSatisfy(ASCIISet.letters.contains)
+                && Self.holdsOnlyNames(value)
+        }
+        let parts = value.split(separator: UInt8(ascii: "\\"))
+        return parts.count >= 3 && Self.holdsOnlyNames(value)
+            && parts.allSatisfy {
+                $0.first.map { (0x41...0x5A).contains($0) } ?? false
+                    && $0.allSatisfy(ASCIISet.alphanumeric.contains)
+            }
+    }
+
+    /// `Your$tr0ngP@ss!`, `xoxb-1234-1243`
+    private func isPlaceholder(_ value: Value) -> Bool {
+        let start = value.prefix(4).map { $0 | 0x20 }
+        // `your_S3cret` may be a real one that someone put behind the prefix.
+        if start == Array("your".utf8), value.dropFirst(4).first != UInt8(ascii: "_") {
+            return value.count > 6 && Self.isWeak(value)
+        }
+        return start.starts(with: "xox".utf8) && value.count < 20
+            && value.dropFirst(5).allSatisfy {
+                ASCIISet.decimal.contains($0) || $0 == UInt8(ascii: "-")
+            }
+    }
+
+    private static let handshakes = ["Sec-WebSocket-Key", "Postman-Token", "websocket_key"]
+        .map { Array($0.utf8) }
+
+    /// Headers whose random value is made anew for every request and opens nothing.
+    private func isHandshake(_ range: Range<Int>) -> Bool {
+        let front = bytes[..<range.lowerBound].suffix(28)
+        return Self.handshakes.contains { name in
+            front.indices.contains { front[$0...].starts(with: name) }
+        }
+    }
+
+    private static let things = Set(
+        ("name type provider receiver database driver namespace severity role kind uid "
+            + "schema issuer")
+            .split(separator: " ").map { Array($0.utf8) })
+
+    /// `secretName: grafana-config`, `"type": "postgresql"`: the name of a thing, whose own name
+    /// says so. A UUID behind `api_key_uid` is no different.
+    private func isNameOfThing(_ range: Range<Int>) -> Bool {
+        let value = bytes[range]
+        guard value.count <= 64, name(before: range.lowerBound).ends(in: Self.things) else {
+            return false
+        }
+        if value.count == 36, value.filter({ $0 == UInt8(ascii: "-") }).count == 4 {
+            return value.allSatisfy { ASCIISet.hex.contains($0) || $0 == UInt8(ascii: "-") }
+        }
+        return value.allSatisfy { ASCIISet.dotted.contains($0) || $0 == UInt8(ascii: "/") }
+            && !value.contains(where: ASCIISet.decimal.contains) && Self.holdsOnlyNames(value)
+    }
+
+    /// `A256GCM::class`, `refresh_token&` in front of the next part of a string, and
+    /// `value=='0'`.
+    private func isEndOfName(_ value: Value) -> Bool {
+        if value.suffix(7).elementsEqual("::class".utf8) { return true }
+        if value.last == UInt8(ascii: "&") {
+            return !value.contains(where: ASCIISet.decimal.contains)
+                && value.contains(UInt8(ascii: "_")) && Self.holdsOnlyNames(value)
+        }
+        let name = value.prefix { ASCIISet.dotted.contains($0) }
+        let rest = value.dropFirst(name.count)
+        return name.count > 3 && Self.holdsOnlyNames(name)
+            && (rest.starts(with: "=='".utf8) || rest.starts(with: "==\"".utf8))
+    }
+
+    private static let headers = ["x-ms-", "x-amz-", "x-goog-", "x-api-", "x-auth-"]
+        .map { Array($0.utf8) }
+
+    /// `x-ms-copy-id`
+    private func isHeaderName(_ value: Value) -> Bool {
+        value.count <= 48 && Self.headers.contains(where: value.starts)
+            && value.allSatisfy { ASCIISet.lowercase.contains($0) || $0 == UInt8(ascii: "-") }
+    }
+}

@@ -21,6 +21,8 @@ struct NameWords {
 
     var count: Int { words.count }
 
+    func ends(in endings: Set<[UInt8]>) -> Bool { words.last.map(endings.contains) ?? false }
+
     static func set(_ words: String) -> Set<[UInt8]> {
         Set(words.split(separator: " ").map { Array($0.utf8) })
     }

@@ -168,10 +168,20 @@ private struct QuotePairs {
     let bytes: UnsafeBufferPointer<UInt8>
     /// The straight quote of a string that is open on this line.
     private var openQuote: UInt8?
-    /// The opening quotes for which the rest of the line has no closing one.
-    private var unclosed: Set<Unicode.Scalar> = []
-    /// The end of the line, once a search has reached it.
-    private var lineEnd = 0
+    /// The last search for a closing quote, by opening quote. It holds for every such opening
+    /// quote in front of its end, so no part of a line is searched twice.
+    private var searches: [Unicode.Scalar: Search] = [:]
+    /// Closing quotes of pairs that were left out. They open nothing.
+    private var skippedClosings: Set<Int> = []
+
+    private struct Search {
+        /// Nil when the line has no closing quote.
+        var closing: Range<Int>?
+        /// Where the content ends: at the closing quote or with the line.
+        var end: Int
+        /// The last place of each straight quote in the content.
+        var straightQuotes: [UInt8: Int] = [:]
+    }
 
     init(bytes: UnsafeBufferPointer<UInt8>) { self.bytes = bytes }
 
@@ -182,7 +192,7 @@ private struct QuotePairs {
             let byte = bytes[index]
             if byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") {
                 openQuote = nil
-                unclosed.removeAll(keepingCapacity: true)
+                searches.removeAll(keepingCapacity: true)
             } else if byte == UInt8(ascii: "\\") {
                 // An escaped quote neither opens nor closes; an escaped line break ends the line.
                 if index + 1 < bytes.count, [Self.double, Self.single].contains(bytes[index + 1]) {
@@ -211,49 +221,59 @@ private struct QuotePairs {
         let start = index + Self.length(of: mark)
         let closers = Self.closers(of: mark)
         // `’` in a word is an apostrophe.
-        guard !closers.isEmpty, !Self.isSingle(mark) || !followsWord(index) else { return start }
-        var end = start
-        var holds: Set<UInt8> = []
-        while !unclosed.contains(mark), end < bytes.count {
-            let byte = bytes[end]
-            if byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") { break }
-            if byte == Self.double || byte == Self.single { holds.insert(byte) }
-            guard let other = self.mark(at: end) else {
-                end += 1
-                continue
-            }
-            let next = end + Self.length(of: other)
-            guard closers.contains(other), !Self.isSingle(other) || !isWord(at: next) else {
-                end = next
-                continue
-            }
-            // A quote the content holds would end the value early, and so would the one of a
-            // string around the pair.
-            let usable: [UInt8] = [Self.double, Self.single].filter { $0 != openQuote }
-            if let free = usable.first(where: { !holds.contains($0) }) {
-                pairs.append(
-                    Pair(
-                        opening: index..<start, closing: end..<next, contentEnd: end, quote: free))
-            } else if isValue(at: index) {
-                pairs.append(
-                    Pair(
-                        opening: index..<start, closing: end..<next, contentEnd: end,
-                        quote: usable[0], masksQuote: true))
-            }
-            return next
+        guard !closers.isEmpty, !Self.isSingle(mark) || !followsWord(index),
+            !skippedClosings.contains(index)
+        else { return start }
+        let search = search(for: closers, of: mark, from: start)
+        guard let closing = search.closing else {
+            guard followsAssignment(index) else { return start }
+            // Later pairs on the line are read too: they stand inside this value.
+            let quote = openQuote == Self.double ? Self.single : Self.double
+            pairs.append(
+                Pair(opening: index..<start, closing: nil, contentEnd: search.end, quote: quote))
+            openQuote = openQuote ?? quote
+            return start
         }
-        if !unclosed.contains(mark) {
-            unclosed.insert(mark)
-            lineEnd = end
+        // A quote the content holds would end the value early, and so would the one of a string
+        // around the pair.
+        let usable: [UInt8] = [Self.double, Self.single].filter { $0 != openQuote }
+        let free = usable.first { (search.straightQuotes[$0] ?? 0) < start }
+        guard free != nil || isValue(at: index) else {
+            // The pairs in its content are read instead.
+            skippedClosings.insert(closing.lowerBound)
+            return start
         }
-        guard followsAssignment(index) else { return start }
-        // Later pairs on the line are read too: they stand inside this value.
-        let quote = openQuote == Self.double ? Self.single : Self.double
         pairs.append(
             Pair(
-                opening: index..<start, closing: nil, contentEnd: lineEnd, quote: quote))
-        openQuote = openQuote ?? quote
-        return start
+                opening: index..<start, closing: closing, contentEnd: search.end,
+                quote: free ?? usable[0], masksQuote: free == nil))
+        return closing.upperBound
+    }
+
+    private mutating func search(
+        for closers: [Unicode.Scalar], of mark: Unicode.Scalar, from start: Int
+    ) -> Search {
+        if let known = searches[mark], start <= known.end { return known }
+        var search = Search(end: start)
+        while search.end < bytes.count {
+            let byte = bytes[search.end]
+            if byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") { break }
+            if byte == Self.double || byte == Self.single {
+                search.straightQuotes[byte] = search.end
+            }
+            guard let other = self.mark(at: search.end) else {
+                search.end += 1
+                continue
+            }
+            let next = search.end + Self.length(of: other)
+            if closers.contains(other), !Self.isSingle(other) || !isWord(at: next) {
+                search.closing = search.end..<next
+                break
+            }
+            search.end = next
+        }
+        searches[mark] = search
+        return search
     }
 
     // MARK: - Marks
@@ -299,11 +319,19 @@ private struct QuotePairs {
     // MARK: - Surroundings
 
     private func followsWord(_ index: Int) -> Bool {
-        guard index > 0 else { return false }
+        guard index > 0, !followsGluedOption(index) else { return false }
         // The end of a typographic quote or dash is no letter.
         if index >= 3, bytes[index - 3] == 0xE2, bytes[index - 2] == 0x80 { return false }
         if index >= 2, bytes[index - 2] == 0xC2 { return false }
         return Self.isWord(bytes[index - 1])
+    }
+
+    /// Whether a short option such as `-p` stands right in front, as in `mysql -p'…'`.
+    private func followsGluedOption(_ index: Int) -> Bool {
+        guard index >= 2, bytes[index - 2] == UInt8(ascii: "-"), bytes[index - 1] < 0x80,
+            Self.isWord(bytes[index - 1])
+        else { return false }
+        return index == 2 || bytes[index - 3] <= 0x20
     }
 
     private func isWord(at index: Int) -> Bool {

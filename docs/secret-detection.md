@@ -292,7 +292,8 @@ also has straight quotes is read once more as it stands. The limits of straight 
 well. Not read as quotes are
 
 - a pair whose content holds both `"` and `'`, or one of them inside a string in the other, unless
-  the pair stands behind `=`, `:` or an option such as `-p` or `--password`,
+  the pair stands behind `=`, `:` or an option such as `-p` or `--password`; pairs in its content
+  are read,
 - a quote without a partner on its line, except one right behind `=` or `:`, whose value ends with
   the line,
 - a pair of the same opening marks, such as `“…“`, unless it stands behind `=` or `:`.

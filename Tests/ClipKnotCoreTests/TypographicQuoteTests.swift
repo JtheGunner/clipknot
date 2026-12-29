@@ -56,6 +56,19 @@ import Testing
             "bash -c «export DB_PASSWORD=‹Fake0 pass phrase›; ls»",
             "bash -c «export DB_PASSWORD=‹<VALUE>›; ls»"
         ),
+        // The outer pair cannot be read here, the inner ones still are.
+        (
+            "say “\"it's\" DB_PASSWORD=‘Fake0 pass phrase’; ls”",
+            "say “\"it's\" DB_PASSWORD=‘<VALUE>’; ls”"
+        ),
+        (
+            "say “\"it's\" DB_PASSWORD=“Fake0 pass phrase” ls",
+            "say “\"it's\" DB_PASSWORD=“<VALUE>” ls"
+        ),
+        // A single quote glued to a short option is no apostrophe.
+        ("mysql -p‘Fake0 pass phrase’ db", "mysql -p‘<VALUE>’ db"),
+        ("mysql -p’Fake0 pass phrase’ db", "mysql -p’<VALUE>’ db"),
+        ("sshpass -p‘Fake0 pass phrase’ ssh host", "sshpass -p‘<VALUE>’ ssh host"),
         // What is glued to the closing quote goes too.
         ("DB_PASSWORD=“Fake0passphrase”Rest9 ./run.sh", "DB_PASSWORD=“<VALUE>” ./run.sh"),
     ])
@@ -140,7 +153,7 @@ import Testing
     }
 
     /// Twice the text may take about twice the time, not four times.
-    @Test(arguments: ["“", "‘", "“ \"'” ", "x=“", "x=“\"'” ", "-“ \"'” "])
+    @Test(arguments: ["“", "‘", "“ \"'” ", "x=“", "x=“\"'” ", "-“ \"'” ", "“\"'"])
     func readingManyQuotesStaysLinear(unit: String) {
         func seconds(_ count: Int) -> Double {
             let text = String(repeating: unit, count: count)

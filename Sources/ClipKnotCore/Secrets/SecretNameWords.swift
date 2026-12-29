@@ -22,12 +22,16 @@ struct NameWords {
     /// `DB_PASS`, `mysqlPassword`, not `passwordHasher` or `API_TOKEN`.
     var namesPassword: Bool {
         guard let last = words.last else { return false }
-        return ["pass", "passwd", "password", "passwort", "kennwort", "pw", "pwd"].contains {
-            last.count >= $0.utf8.count && last.suffix($0.utf8.count).elementsEqual($0.utf8)
-        }
+        return Self.passwordEndings.contains { last.hasSuffix($0) }
     }
 
+    private static let passwordEndings = [
+        "pass", "passwd", "password", "passwort", "kennwort", "pw", "pwd",
+    ].map { SecretWord($0.utf8) }
+
     var count: Int { words.count }
+
+    func ends(in endings: SecretWordSet) -> Bool { words.last.map(endings.contains) ?? false }
 
     static func set(_ words: String) -> SecretWordSet { SecretWordSet(words) }
 

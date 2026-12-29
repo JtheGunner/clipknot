@@ -192,6 +192,12 @@ public struct SecretDetector: Sendable {
         func range(_ offsets: Range<Int>) -> Range<String.Index> {
             Self.indices(ofBytes: offsets, in: text)
         }
+        // The kind of text is only looked at when there is something to judge.
+        var document: SecretDocument?
+        /// Leaves out what the code around it explains.
+        func credentials(_ claims: [Claim]) -> [Claim] {
+            claims.filter { !isExplained($0, in: text, document: &document) }
+        }
         func claims(_ findings: [SecretScan.Finding]) -> [Claim] {
             findings.map {
                 claim(
@@ -244,14 +250,42 @@ public struct SecretDetector: Sendable {
                     })
             }
         }
-        var result = Self.merge(crossing, adding: found)
-        result = Self.merge(result, adding: tokens)
+        var result = Self.merge(crossing, adding: credentials(found))
+        result = Self.merge(result, adding: credentials(tokens))
         result = Self.merge(
-            result, adding: Self.withoutOverlaps(claims(scan.values)))
+            result, adding: Self.withoutOverlaps(credentials(claims(scan.values))))
         if includingEntropyTokens {
-            result = Self.merge(result, adding: randomTokens(scan, in: text, bytes: bytes))
+            result = Self.merge(
+                result, adding: credentials(randomTokens(scan, in: text, bytes: bytes)))
         }
         return result.compactMap(\.match)
+    }
+
+    /// Whether what stands around a finding shows that it is no credential. `text` has contiguous
+    /// bytes. Known formats speak for themselves, except for a header without its key.
+    private func isExplained(
+        _ claim: Claim, in text: String, document: inout SecretDocument?
+    ) -> Bool {
+        guard let match = claim.match else { return false }
+        let start = text.utf8.distance(from: text.startIndex, to: match.range.lowerBound)
+        let length = text.utf8.distance(from: match.range.lowerBound, to: match.range.upperBound)
+        let range = start..<(start + length)
+        return text.utf8.withContiguousStorageIfAvailable {
+            let surroundings = SecretSurroundings(bytes: $0)
+            if match.kind == .privateKey { return surroundings.isBareHeader(range) }
+            let kind = document ?? SecretDocument($0)
+            document = kind
+            guard match.kind == .keyValueSecret || match.kind == .highEntropyToken else {
+                return surroundings.isDocumentedKey(range, in: kind)
+            }
+            if match.kind == .highEntropyToken {
+                // `#/components/schemas/…` is a place in the same document.
+                if $0[range].starts(with: "#/".utf8) { return true }
+                guard match.confidence == .medium else { return false }
+                if surroundings.isPublished(range) { return true }
+            }
+            return surroundings.isHarmless(range) || surroundings.isSample(range, in: kind)
+        } ?? false
     }
 
     /// Sorted by position; of two that overlap, the first stays.

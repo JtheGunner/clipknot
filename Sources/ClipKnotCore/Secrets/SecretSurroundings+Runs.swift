@@ -453,6 +453,7 @@ extension SecretSurroundings {
     }
 
     private static let begin = Array("-----BEGIN ".utf8)
+    private static let end = Array("-----END ".utf8)
     private static let publicBlocks = [
         "CERTIFICATE", "PUBLIC KEY", "RSA PUBLIC", "PGP SIG", "PGP PUB", "PGP MES", "PKCS7",
         "SSH SIG",
@@ -460,7 +461,8 @@ extension SecretSurroundings {
     ]
     .map { Array($0.utf8) }
 
-    /// Whether the latest `-----BEGIN …` opens a certificate, a public key or a signature.
+    /// Whether the latest `-----BEGIN …` opens a certificate, a public key or a signature, and no
+    /// `-----END …` closes it in front of the value.
     private func isInPublicBlock(_ range: Range<Int>) -> Bool {
         var index = min(range.upperBound, bytes.count) - Self.begin.count
         let limit = max(0, range.lowerBound - 4_096)
@@ -468,6 +470,11 @@ extension SecretSurroundings {
             if bytes[index] == UInt8(ascii: "-"), bytes[index...].starts(with: Self.begin) {
                 let rest = bytes[(index + Self.begin.count)...]
                 return Self.publicBlocks.contains { rest.starts(with: $0) }
+            }
+            if index < range.lowerBound, bytes[index] == UInt8(ascii: "-"),
+                bytes[index...].starts(with: Self.end)
+            {
+                return false
             }
             index -= 1
         }

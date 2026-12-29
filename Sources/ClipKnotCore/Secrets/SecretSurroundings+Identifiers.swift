@@ -256,8 +256,6 @@ extension SecretSurroundings {
                 || Self.holdsOnlyNames(value) && SecretRandomness(value).wordShare >= 0.6)
     }
 
-    private static let publicMark = Array("public".utf8)
-
     /// `"cache.example.org-1:6NCH…="`: the public key of a cache of Nix with the name of its host.
     private func isBehindHost(_ range: Range<Int>) -> Bool {
         guard range.count == 44, range.lowerBound > 8, bytes[range.upperBound - 1] == 0x3D,

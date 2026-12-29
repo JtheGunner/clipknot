@@ -37,14 +37,18 @@ extension SecretDetector {
             if !named.isEmpty { count(&named, in: text) }
             return findings.filter { finding in
                 let value = text[finding.match.range]
+                // Settings and notes hold the passwords of many accounts, code lists names. Where
+                // the numbers count up, the values are names in any text.
                 if finding.isNumbered, let numbered,
                     isSource && numbered.isList && finding.isPlain
-                        || numbered.isList(behind: finding.name)
+                        || numbered.isList(behind: finding.name, thatCounts: !isSource)
                 {
                     return false
                 }
                 // The name of a database or a product stands in other places as well.
-                if let total = named[value], total - uses[value, default: 0] >= otherUses {
+                if isSource, let total = named[value],
+                    total - uses[value, default: 0] >= otherUses
+                {
                     return false
                 }
                 if finding.match.kind == .highEntropyToken, let values = columns[finding.name],
@@ -60,10 +64,15 @@ extension SecretDetector {
         } ?? matches
     }
 
+    /// Whether a generator chose the value, and no person who likes digits for letters.
     private static func isGenerated(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
-        guard value.count >= 30 else { return false }
+        guard value.count >= 12 else { return false }
         let randomness = SecretRandomness(value)
-        return randomness.bits >= 100 && randomness.longestRepeat < 4
+        guard randomness.longestRepeat < 4 else { return false }
+        return value.count >= 30 && randomness.bits >= 100
+            || randomness.bits >= 36 && randomness.digits > (randomness.isMixedCase ? 0 : 1)
+                && (randomness.isHex || randomness.wordShare < 0.5 || randomness.isMixedCase
+                    || SecretPasswordShape.isUnspellable(value, inCode: true))
     }
 
     /// So many values under one name are a table.

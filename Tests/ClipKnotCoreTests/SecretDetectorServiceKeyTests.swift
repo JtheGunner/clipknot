@@ -246,7 +246,7 @@ private let distantNames = [
 
 private let distantAddresses = [
     Sample("", "https://${DOMAIN}/webhook/" + Key.chars(24)),
-    Sample("https://client.example.org/cb?code=", "SplxlOBeZQQY" + "bYS6WxSbIA", "&state=xyz"),
+    Sample("https://client.example.org/cb?code=", Key.chars(22), "&state=xyz"),
     Sample("https://example.com/x?session=", Key.chars(32)),
     Sample("", "https://example.com/feed/" + Key.chars(32), ".xml"),
     Sample("", "https://example.com/calendar/private-" + Key.chars(32), "/basic.ics"),

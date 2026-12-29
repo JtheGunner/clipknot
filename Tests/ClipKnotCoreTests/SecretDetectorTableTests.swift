@@ -138,4 +138,56 @@ struct SecretDetectorTableTests {
         let lines = (1...4).map { _ in "\(name)=\(key)\n" }
         #expect(detector.detect(in: source(with: lines)).count == 4)
     }
+
+    @Test(arguments: [16, 20, 24, 29])
+    func keepsAGeneratedPasswordThatAFileRepeats(count: Int) {
+        // By chance a few look like words with digits in them.
+        let found = (1...40 as ClosedRange<UInt32>).filter { seed in
+            let line = "let password = \"" + random(count, seed: seed * 7) + "\""
+            let text = source(with: Array(repeating: line, count: 4))
+            return detector.detect(in: text).count == 4
+        }
+        #expect(found.count >= 36, "\(found.count) of 40")
+    }
+
+    /// What else a text holds takes nothing from a password with a label.
+    @Test func keepsAPasswordThatStandsElsewhereAsWell() {
+        let password = "gar" + "ten42"
+        let twice = "password: \(password)\npassword_confirmation: \(password)"
+        #expect(detector.detect(in: twice).count == 2)
+        for text in [
+            "DB_USER=\(password)\nDB_PASSWORD=\(password)",
+            "DB_PASSWORD=\(password)\nDB_USER=\(password)",
+        ] {
+            #expect(detector.detect(in: text).map { String(text[$0.range]) } == [password])
+        }
+        let letters = "Passwort ist Tq" + "RGWBNzJ (mit grossem Anfang)\n\n"
+        #expect(detector.detect(in: String(repeating: letters, count: 3)).count == 3)
+    }
+
+    @Test func keepsPasswordsInALongFileOfSettings() {
+        let servers = (1...50).map {
+            "  - host: server-\($0)\n    port: 8080\n    region: eu-west\n"
+        }
+        .joined()
+        let shared =
+            "POSTGRES_USER=ac" + "me2024\nPOSTGRES_DB=ac" + "me2024\nPOSTGRES_PASSWORD=ac"
+            + "me2024\n"
+        #expect(detector.detect(in: servers + shared).count == 1)
+        let accounts = [
+            "garten", "birnen", "wolken", "steine", "voegel", "lampen", "blumen", "haeuser",
+            "regen1",
+        ]
+        .enumerated().map { "  - user: anna\n    password: \($1)\(($0 * 37 + 21) % 90 + 10)\n" }
+        .joined()
+        #expect(detector.detect(in: servers + accounts).count == 9)
+    }
+
+    @Test func keepsAKeyBehindACertificate() {
+        let block =
+            "-----BEGIN CERTIFICATE-----\n\(random(64, seed: 95))\n-----END CERTIFICATE-----\n"
+        let key = random(40, seed: 96)
+        let text = block + "ENCRYPTION_KEY=\(key)"
+        #expect(detector.detect(in: text).map { String(text[$0.range]) } == [key])
+    }
 }

@@ -59,7 +59,10 @@ characters that are no secret, and of passwords somebody made up for an example.
 | A weak or made-up password in source code or a manual, even if it is a real one | `let password = "welcome123"` | a password that looks generated; the same line in a short text |
 | A random run that no word around it calls a credential | `open("<id>")` | with such a word on its line or the line before |
 | A random run without a name that stands in the text three times or more | an ID each entry repeats | behind the name of a credential, however often: `ENCRYPTION_KEY=<value>` |
-| Four or more random values under the same name, if that does not speak of a credential, and lists of numbered names | `"vector": "<value>"`, `user1`, `user2` | behind the name of a credential |
+| Four or more random values under the same name, if that does not speak of a credential | `"vector": "<value>"` | behind the name of a credential |
+| In source code and manuals: words with a number of which the text lists eight or more (in any long text if the numbers count up) | `token: "disk57"`, `token: "disk58"` | other numbers in settings and notes |
+| In source code and manuals: a word that stands in two other places as well, whatever the name in front of it | `password: acme`, `user: acme`, `database: acme` | in settings and notes |
+| In source code and manuals: a password that stands there four times or more and does not clearly look generated; that is about one in six random ones with 12 characters and one in twenty with 16 | | in settings and notes; up to three times |
 
 ## Command lines
 

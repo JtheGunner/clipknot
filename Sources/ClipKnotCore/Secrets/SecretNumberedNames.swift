@@ -11,6 +11,9 @@ struct SecretNumberedNames {
     private struct Column {
         var numbered: Set<[UInt8]> = []
         var others: Set<[UInt8]> = []
+        /// The last number, and how often one followed that is greater by one.
+        var last = -1
+        var steps = 0
     }
 
     /// Counting stops at `longList`.
@@ -39,6 +42,10 @@ struct SecretNumberedNames {
                     all.insert(Array(value))
                 }
                 if !name.isEmpty, columns[name]?.numbered.count ?? 0 < Self.longList * 8 {
+                    let number = Self.number(value)
+                    let last = columns[name]?.last ?? -1
+                    if last >= 0, number == last + 1 { columns[name]?.steps += 1 }
+                    columns[name, default: Column()].last = number
                     columns[name, default: Column()].numbered.insert(Array(value))
                 }
             } else if !name.isEmpty, columns[name]?.others.count ?? 0 < Self.longList * 8 {
@@ -51,11 +58,22 @@ struct SecretNumberedNames {
     var isList: Bool { all.count >= Self.longList }
 
     /// Whether many of them stand behind `name`. Where most values have another form, somebody
-    /// lists passwords.
-    func isList(behind name: [UInt8]) -> Bool {
+    /// lists passwords. With `thatCounts`, most numbers have to follow the one before.
+    func isList(behind name: [UInt8], thatCounts: Bool) -> Bool {
         guard let column = columns[Self.column(name)] else { return false }
         return column.numbered.count >= Self.longList
             && column.numbered.count >= column.others.count
+            && (!thatCounts || column.steps * 2 >= column.numbered.count)
+    }
+
+    /// The last number in the value.
+    private static func number(_ value: Value) -> Int {
+        guard let end = value.lastIndex(where: ASCIISet.decimal.contains) else { return -1 }
+        let front = value[value.startIndex...end]
+        let start = front.lastIndex { !ASCIISet.decimal.contains($0) } ?? front.startIndex
+        return front[start...].reduce(0) {
+            ASCIISet.decimal.contains($1) ? $0 * 10 + Int($1 & 0x0F) : $0
+        }
     }
 
     private static func isPart(_ byte: UInt8) -> Bool {

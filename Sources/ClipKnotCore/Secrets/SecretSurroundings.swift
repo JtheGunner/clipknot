@@ -398,13 +398,18 @@ struct SecretSurroundings {
         let name = bytes[range]
         let from = max(0, range.lowerBound - Self.reach)
         let limit = min(bytes.count, range.upperBound + Self.reach) - name.count
-        guard name.count > 3, from < limit else { return false }
+        guard name.count > 3, from < limit,
+            !SecretPasswordShape.isUnspellable(name, inCode: true)
+        else { return false }
         for start in from...limit where bytes[start] == name[name.startIndex] {
             guard start != range.lowerBound,
                 bytes[start..<(start + name.count)].elementsEqual(name)
             else { continue }
             // `password2: …` repeats a password and uses no name.
-            if isRepeatedValue(start..<(start + name.count)) { continue }
+            let other = start..<(start + name.count)
+            if isRepeatedValue(other) || isSameLine(other, range) || isSetting(other, range) {
+                continue
+            }
             let isWord =
                 byte(at: start - 1).map { !ASCIISet.word.contains($0) } ?? true
                 && byte(at: start + name.count).map { !ASCIISet.word.contains($0) } ?? true
@@ -423,6 +428,40 @@ struct SecretSurroundings {
         else { return false }
         return SecretRandomness(value).digitChanges > 1
             && name(before: range.lowerBound).endsWithPassword
+    }
+
+    /// `DB_USER=garten42` above `DB_PASSWORD=garten42`: settings may share a value, and neither
+    /// uses the other. Code ends its statements with a mark and rarely assigns a numbered name.
+    private func isSetting(_ other: Range<Int>, _ range: Range<Int>) -> Bool {
+        let value = bytes[range]
+        guard value.count >= 6, value.contains(where: ASCIISet.decimal.contains),
+            !NameWords(value).speakOfCredential,
+            byte(at: other.upperBound).map({ $0 <= 0x20 || "\"'".utf8.contains($0) }) ?? true
+        else { return false }
+        var index = other.lowerBound - 1
+        while let byte = byte(at: index), " \t\"'".utf8.contains(byte) { index -= 1 }
+        guard let sign = byte(at: index), "=:".utf8.contains(sign) else { return false }
+        let name = name(before: range.lowerBound)
+        return name.namesPassword || name.speakOfCredential
+    }
+
+    /// Whether both values stand behind the same start of a line, as when a setting or a message was
+    /// copied twice. Code that sets a variable again does so with digits rarely mixed in.
+    private func isSameLine(_ one: Range<Int>, _ other: Range<Int>) -> Bool {
+        let value = bytes[one]
+        guard SecretRandomness(value).digits > 0, !NameWords(value).speakOfCredential else {
+            return false
+        }
+        var distance = 1
+        while distance <= 80 {
+            let (first, second) = (
+                byte(at: one.lowerBound - distance), byte(at: other.lowerBound - distance)
+            )
+            guard first == second else { return false }
+            if first == nil || first == 0x0A { return distance > 4 }
+            distance += 1
+        }
+        return true
     }
 
     /// How far around a name its other uses are looked for.

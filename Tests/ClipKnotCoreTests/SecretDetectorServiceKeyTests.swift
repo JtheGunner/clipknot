@@ -107,6 +107,32 @@ private let cuedKeys = [
     Sample("https://files.example.com/a.pdf?se=2026-01-01&sig=", Key.hex(64)),
 ]
 
+/// Keys of services that do not exist: only their build gives them away.
+private let builtKeys = [
+    Sample("", "ze.pt." + Key.hex(46)),
+    Sample("", "zent-123456789012-9876543210987-" + Key.chars(24)),
+    Sample("", "3/1856815946641612/1744113654171164:" + Key.hex(32)),
+    Sample("use ", "zv2_pt_" + Key.hex(32) + "_" + Key.hex(10), " here"),
+    Sample("\"", Key.chars(14) + ".zentv1." + Key.chars(60), "\""),
+    Sample("", "v1.0-" + Key.hex(24) + "-" + Key.hex(146)),
+    Sample("<secret>{zentro ABC ", Key.hex(32), "}</secret>"),
+    Sample("zentro_api: OAuth ", Key.hex(64)),
+    Sample("zentro.login=", Key.hex(40)),
+    Sample(filler + "client = \"", "zentro_" + Key.chars(43), "\"\n" + filler),
+]
+
+/// A text long enough to be a document, where a random value needs more to count.
+private let filler = String(repeating: "for item in list:\n    print(item)\n", count: 80)
+
+private let secretAddresses =
+    [
+        "https://api.example.com/services/T01AB23CD4/B45EF67GH8/" + Key.chars(24),
+        "https://example.com/space/2041873/AB12CD34EF/" + Key.chars(32),
+        "https://example.com/triggers/build/" + Key.chars(32),
+        "https://example.com/ingest/" + Key.hex(40),
+        "https://example.com/ical/me/private-" + Key.hex(32) + "/basic.ics",
+    ].map { Sample("url: ", $0) } + [Sample("https://net.example.com/v3/", Key.hex(32))]
+
 private let placedPasswords = [
     Sample("pymysql.connect(host='db', user='app', passwd='", "s3cr" + "et", "')"),
     Sample("Server=db;Uid=sa;Pwd=", "P@ss" + "w0rd", ";"),
@@ -147,6 +173,15 @@ private let harmless = [
     "type WebhookWithToken = RESTPatchAPIWebhookWithTokenJSONBody",
     "docs/" + Key.hex(32) + "/" + Key.hex(32),
     "https://hooks.example.com/docs/getting-started-with-webhooks",
+    // Torn or a pattern: no service issues these marks.
+    "zentro token - '" + Key.chars(16) + "?" + Key.chars(16) + "'",
+    "Using Key=" + Key.chars(14) + "[" + Key.chars(5) + "]" + Key.chars(12),
+    "https://example.com/v2/items/" + Key.uuid,
+    "https://example.com/a/2041873/b/1873204/" + Key.uuid,
+    "https://example.com/v1/" + Key.uuid + "/edit",
+    "app-1.0.3-" + Key.hex(40),
+    "https://example.com/session:" + Key.chars(32),
+    filler + "\"NodeID-" + Key.chars(33) + "\"",
     "redis-cli -a $REDIS_PASSWORD ping",
     "requires password 7 times",
     "Token: see 7299363101:AA",
@@ -180,6 +215,12 @@ private let harmless = [
 
     @Test(arguments: cuedKeys)
     fileprivate func sentenceOrAddressGivesAKeyAway(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: builtKeys)
+    fileprivate func buildGivesAKeyAway(_ sample: Sample) { expectWhole(sample) }
+
+    @Test(arguments: secretAddresses)
+    fileprivate func structureGivesASecretAddressAway(_ sample: Sample) { expectWhole(sample) }
 
     @Test(arguments: placedPasswords)
     fileprivate func placeGivesAShortPasswordAway(_ sample: Sample) { expectWhole(sample) }

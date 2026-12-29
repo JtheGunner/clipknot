@@ -48,6 +48,8 @@ struct SecretAddressKeys {
             return Key(range: start..<end, kind: .highEntropyToken)
         case .keyInPath:
             return randomPart(hostEnd..<end).map { Key(range: $0, kind: .highEntropyToken) }
+        case .version(let key):
+            return versionedKey(key..<end).map { Key(range: $0, kind: .highEntropyToken) }
         }
     }
 
@@ -55,9 +57,27 @@ struct SecretAddressKeys {
         byte <= 0x20 || "\"'`<>\\,;|()[]{}$".utf8.contains(byte)
     }
 
+    /// Whether `index` lies in an address, whose parts are judged by the address.
+    func isWithin(_ index: Int) -> Bool {
+        var start = index
+        let limit = max(0, index - Self.longest)
+        while start > limit, bytes[start - 1] > 0x20, !"\"'`<>".utf8.contains(bytes[start - 1]) {
+            start -= 1
+            if bytes[start] == UInt8(ascii: ":"), start + 2 < bytes.count,
+                bytes[start + 1] == 0x2F, bytes[start + 2] == 0x2F
+            {
+                return true
+            }
+        }
+        return false
+    }
+
     // MARK: - Forms
 
-    private enum Form { case slack, webhook, keyInPath }
+    private enum Form {
+        case slack, webhook, keyInPath
+        case version(Int)
+    }
 
     /// Services that only take webhooks, whatever the path looks like.
     private static let hookHosts = list(
@@ -72,7 +92,8 @@ struct SecretAddressKeys {
             + "helius-rpc.com unifiedra.io blockpi.network exchangerate-api.com darksky.net "
             + "thunderforest.com pokt.network")
     private static let hookSegments = list(
-        "hook hooks webhook webhooks webhookb2 incomingwebhook incoming-webhook incoming")
+        "hook hooks webhook webhooks webhookb2 incomingwebhook incoming-webhook incoming "
+            + "trigger triggers ingest notify robot catch")
     /// The first part of a host that takes nothing but webhooks.
     private static let hookLabels = list("hook hooks webhook webhooks")
 
@@ -101,6 +122,7 @@ struct SecretAddressKeys {
         if Self.hookLabels.contains(where: { label.elementsEqual($0) }), !holdsQuery(path) {
             return .webhook
         }
+        if endsWithSecretOfID(path) { return .webhook }
         // `/api/webhooks/…`, `/hooks/…`, `/open-apis/bot/v2/hook/…`.
         var segment = path
         for _ in 0..<5 {
@@ -111,14 +133,73 @@ struct SecretAddressKeys {
             guard end < bytes.count, bytes[end] == UInt8(ascii: "/") else { return nil }
             let word = bytes[segment..<end]
             if word.count >= 4,
-                word.first == UInt8(ascii: "h") || word.first == 0x77 || word.first == 0x69,
+                "hwitnrc".utf8.contains(word[word.startIndex]),
                 Self.hookSegments.contains(where: { word.elementsEqual($0) })
             {
                 return .webhook
             }
             segment = end + 1
+            // `https://host/v2/<key>`: behind a version stands what is asked for, and a random
+            // word that ends the address there is the account it is asked for.
+            if (2...3).contains(word.count), word.first == UInt8(ascii: "v"),
+                word.dropFirst().allSatisfy(ASCIISet.decimal.contains)
+            {
+                var last = segment
+                while last < bytes.count, last - segment <= 128, ASCIISet.url.contains(bytes[last])
+                {
+                    last += 1
+                }
+                return last - segment >= 32 ? .version(segment) : nil
+            }
         }
         return nil
+    }
+
+    /// `…/T01AB23CD/B45EF67GH/<random>`, `…/2041873/<ID>/<random>`: two IDs in a row and a
+    /// random end are an account, a place in it and the secret that opens it. An ordinary address
+    /// puts a word in front of each ID. A `private-<random>` part says itself what it is.
+    private func endsWithSecretOfID(_ path: Int) -> Bool {
+        var ids = 0
+        var start = path
+        for _ in 0..<10 {
+            var end = start
+            while end < bytes.count, end - start < 256,
+                ASCIISet.dotted.contains(bytes[end])
+                    || bytes[end] == UInt8(ascii: "%")
+            {
+                end += 1
+            }
+            guard end > start else { return false }
+            let part = bytes[start..<end]
+            if part.count >= 28, part.starts(with: "private-".utf8), holdsRandomPart(start..<end) {
+                return true
+            }
+            guard end < bytes.count, bytes[end] == UInt8(ascii: "/") else {
+                let randomness = SecretRandomness(part)
+                return ids > 1 && part.count >= 20 && !randomness.isHex && randomness.bits >= 75
+                    && randomness.digits > 0 && randomness.symbols < 4
+                    && (randomness.isMixedCase || randomness.digitChanges > 5)
+                    && (end == bytes.count || Self.ends(bytes[end]))
+            }
+            ids = Self.isID(part) ? ids + 1 : 0
+            start = end + 1
+        }
+        return false
+    }
+
+    private static func isID(_ part: Slice<Bytes>) -> Bool {
+        let digits = part.count(where: ASCIISet.decimal.contains)
+        return digits == part.count && digits > 4
+            || part.count >= 8 && part.allSatisfy(ASCIISet.upperAlphanumeric.contains)
+    }
+
+    private func versionedKey(_ range: Range<Int>) -> Range<Int>? {
+        guard range.count >= 32, range.count <= 128,
+            bytes[range].allSatisfy(ASCIISet.url.contains),
+            let key = randomPart(range), key == range,
+            SecretRandomness(bytes[range]).symbols < 4
+        else { return nil }
+        return key
     }
 
     /// Whether the address goes on with parameters; one of them holds the secret then.

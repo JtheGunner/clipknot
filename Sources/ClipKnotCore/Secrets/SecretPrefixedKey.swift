@@ -28,6 +28,16 @@ enum SecretPrefixedKey {
             + "eipalloc acl nat snap lt cluster proc thread asst batch call chatcmpl resp rs fc "
             + "toolu conv ws")
 
+    /// Whether a word in front of a random value says that it opens nothing.
+    static func isHarmless(_ label: Value) -> Bool {
+        harmlessWords.contains(label.filter { !ASCIISet.decimal.contains($0) }.map { $0 | 0x20 })
+    }
+
+    /// `nodeid`, `NodeID`: whatever has an ID, the ID opens nothing.
+    private static func namesID(_ word: [UInt8]) -> Bool {
+        word.count > 4 && word.suffix(2).elementsEqual("id".utf8)
+    }
+
     private static let testWord = Array("test".utf8)
     private static let longestPrefix = 40
 
@@ -54,7 +64,9 @@ enum SecretPrefixedKey {
             let word = label.map { $0 | 0x20 }
             // `acme_test_…` is the key of a sandbox, `test_…` something of a test.
             let isKeyWord = keyWords.contains(word) || labels > 0 && word == testWord
-            if !isKeyWord, !speaksOfKey, harmlessWords.contains(word) { return false }
+            if !isKeyWord, !speaksOfKey, harmlessWords.contains(word) || namesID(word) {
+                return false
+            }
             if isKeyWord { speaksOfKey = true }
             labels += 1
             letters += label.count
@@ -85,6 +97,7 @@ enum SecretPrefixedKey {
         let randomness = SecretRandomness(rest)
         guard
             randomness.digits > 1
+                || !isDocument && isShort && randomness.isMixedCase && rest.count >= 20
                 || randomness.wordShare < 0.45 && randomness.upper > 2 && randomness.lower > 2
                     && rest.count >= 20,
             randomness.letters > 1, randomness.longestRepeat < 6,
@@ -101,12 +114,21 @@ enum SecretPrefixedKey {
         // A rest of several parts: each has to look random, or it is a name with dashes.
         let parts = rest.split(whereSeparator: { $0 == 0x2D || $0 == 0x5F })
         let longest = parts.max { $0.count < $1.count } ?? rest
-        guard longest.count >= 14 || rest.count >= 24 && randomness.digitChanges >= 6,
+        // `_` and `-` are characters of the rest as well, and cut a short one into pieces.
+        let isScattered =
+            !isDocument && isShort && randomness.isMixedCase && randomness.symbols <= 4
+            && randomness.wordShare < 0.6 && randomness.bits >= 65
+        guard
+            longest.count >= 14 || isScattered || rest.count >= 24 && randomness.digitChanges >= 6,
             !longest.allSatisfy(ASCIISet.hex.contains) || speaksOfKey || !isDocument
         else { return false }
         guard randomness.bits >= (speaksOfKey ? 60 : 80), randomness.bitsPerCharacter >= 3.2,
             randomness.wordShare < 0.6 || randomness.digitChanges >= 6
         else { return false }
+        // In a document only what no name, digest or number of a part comes near.
         return speaksOfKey || !isDocument
+            || longest.count >= 32 && longest.count <= 80 && randomness.digits > 2
+                && randomness.digitChanges >= 6 && randomness.bitsPerCharacter >= 3.6
+                && randomness.wordShare < 0.6
     }
 }

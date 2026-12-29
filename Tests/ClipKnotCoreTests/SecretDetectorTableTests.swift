@@ -199,6 +199,20 @@ struct SecretDetectorTableTests {
         #expect(detector.detect(in: text).count == (isFound ? 1 : 0))
     }
 
+    /// The examples of docs/secret-detection.md for a long file of settings.
+    @Test(arguments: [
+        ("Passwort: Pass" + "wort123", false), ("pw: Pass" + "wort123", true),
+        ("password: Adm" + "in123!", false), ("password: abcd1234" + "efgh5678", false),
+    ])
+    func judgesCommonPasswordsByTheLengthOfTheText(line: String, isFoundInSettings: Bool) {
+        let servers = (1...50).map {
+            "  - host: server-\($0)\n    port: 8080\n    region: eu-west\n"
+        }
+        .joined()
+        #expect(detector.detect(in: line).count == 1)
+        #expect(detector.detect(in: servers + line).count == (isFoundInSettings ? 1 : 0))
+    }
+
     @Test func leavesOutTheNameAgainInAFileOfCode() {
         let line = "let password = \"Pass" + "word12\""
         #expect(detector.detect(in: source(with: [line])).isEmpty)

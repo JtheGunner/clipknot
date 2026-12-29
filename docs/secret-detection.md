@@ -53,13 +53,15 @@ to look like a password or key.
 
 ## Long texts and source files
 
-From 2,000 bytes on, a text is judged as a file or a manual. Such texts are full of random
-characters that are no secret, and of passwords somebody made up for an example.
+From 2,000 bytes on, a text is judged as a file or a manual; from 500 on, if it is clearly a test.
+Such texts are full of random characters that are no secret, and of passwords somebody made up for
+an example.
 
 | Not reported | Example | Recognised instead |
 | --- | --- | --- |
 | A weak or made-up password in source code or a manual, even if it is a real one | `let password = "welcome123"` | a password that looks generated; the same line in a short text |
-| A value that only repeats the name in front of it, with up to three digits or `!` behind it | `password: Password123` | in a shorter text; behind another label |
+| A value that only repeats the name in front of it, with up to three digits or `!` behind it | `Passwort: Passwort123` | in a shorter text |
+| In any long text, also settings and notes: a common default password, also with a usual number or `!` behind it, a row of characters, and a value marked as an example | `password: Admin123!`, `password: abcd1234efgh5678` | in a shorter text |
 | A random run that no word around it calls a credential | `open("<id>")` | with such a word on its line or the line before |
 | A random run without a name that stands in the text three times or more | an ID each entry repeats | behind the name of a credential, however often: `ENCRYPTION_KEY=<value>` |
 | Four or more random values under the same name, if that does not speak of a credential | `"vector": "<value>"` | behind the name of a credential |

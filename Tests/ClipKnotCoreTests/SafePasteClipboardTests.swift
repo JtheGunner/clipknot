@@ -38,7 +38,7 @@ private final class Scene {
 }
 
 @Suite struct SafePasteClipboardTests {
-    private let config = Fixture.config
+    private let config = SafePasteFixture.config
 
     @Test func aProtectedTargetGetsPlaceholdersAndAnyOtherTheOriginal() {
         let scene = Scene()
@@ -50,7 +50,7 @@ private final class Scene {
         let status = scene.goTo(.aiChat)
         #expect(status.form == .protected)
         #expect(status.replaced == 1)
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
         #expect(scene.test.text?.contains("host = db.example.com") == true)
 
         scene.clock.advance(1)
@@ -74,10 +74,10 @@ private final class Scene {
     @Test func aCopyInsideAProtectedAppIsReplacedAtTheNextLook() {
         let scene = Scene()
         scene.goTo(.aiChat)
-        scene.test.copy("token: " + Fixture.token)
+        scene.test.copy("token: " + SafePasteFixture.token)
         scene.goTo(.aiChat)
-        #expect(!scene.test.holds(Fixture.token))
-        #expect(scene.seenByHistory == ["token: " + Fixture.token])
+        #expect(!scene.test.holds(SafePasteFixture.token))
+        #expect(scene.seenByHistory == ["token: " + SafePasteFixture.token])
     }
 
     @Test func aCopyRightBeforeThePasteIsReplacedByThePasteItself() {
@@ -86,7 +86,7 @@ private final class Scene {
         scene.test.copy(config)
         let status = scene.paste(into: .terminal)
         #expect(status.form == .protected)
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
     }
 
     @Test func anAnswerGetsItsValuesBackOutsideOfTheChat() throws {
@@ -106,7 +106,7 @@ private final class Scene {
         #expect(scene.test.types.contains(OwnCopyWriter.markerType))
 
         scene.paste(into: .aiChat)
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
         #expect(scene.test.text == answer)
         scene.paste(into: .other)
         #expect(scene.test.text == "Use this:\n" + config)
@@ -129,11 +129,11 @@ private final class Scene {
         scene.paste(into: .aiChat)
         scene.clock.advance(0.2)
         #expect(scene.goTo(.other).readyIn != nil)
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
         scene.clock.advance(0.9)
         scene.goTo(.other)
         // Leaving started the second again: a paste with the mouse is not seen.
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
         scene.clock.advance(0.2)
         scene.goTo(.other)
         #expect(scene.test.text == config)
@@ -145,7 +145,7 @@ private final class Scene {
         scene.goTo(.aiChat)
         scene.clock.advance(30)
         #expect(scene.goTo(.other).readyIn == SafePasteClipboard.readingTime)
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
         scene.paste(into: .other)
         #expect(scene.test.text == config)
     }
@@ -172,7 +172,7 @@ private final class Scene {
         scene.paste(into: .aiChat)
         #expect(scene.test.contents.items.count == 3)
         #expect(scene.test.contents.items.first?.text == "first")
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
         scene.paste(into: .other)
         #expect(scene.test.userContents == clip)
     }
@@ -181,21 +181,21 @@ private final class Scene {
         let scene = Scene()
         let clip = SafePasteClip(items: [
             SafePasteClip.item([("public.utf8-plain-text", "db_password:")]),
-            SafePasteClip.item([("public.utf8-plain-text", "  " + Fixture.password)]),
+            SafePasteClip.item([("public.utf8-plain-text", "  " + SafePasteFixture.password)]),
         ])
         scene.test.copy(clip)
         scene.paste(into: .aiChat)
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
         scene.paste(into: .other)
         #expect(scene.test.userContents == clip)
     }
 
     private static let flavoursWithASecret: [(String, String)] = [
-        ("public.html", "<b>all fine</b><!-- \(Fixture.token) -->"),
-        ("public.html", "<p>ghp_<b>\(Fixture.token.dropFirst(4))</b></p>"),
-        ("public.rtf", "{\\rtf1 all fine \(Fixture.token)}"),
-        ("public.url", "https://api.example.net/?access_token=\(Fixture.token)"),
-        ("org.chromium.web-custom-data", "\u{1}\u{0}\u{0}\(Fixture.token)\u{0}"),
+        ("public.html", "<b>all fine</b><!-- \(SafePasteFixture.token) -->"),
+        ("public.html", "<p>ghp_<b>\(SafePasteFixture.token.dropFirst(4))</b></p>"),
+        ("public.rtf", "{\\rtf1 all fine \(SafePasteFixture.token)}"),
+        ("public.url", "https://api.example.net/?access_token=\(SafePasteFixture.token)"),
+        ("org.chromium.web-custom-data", "\u{1}\u{0}\u{0}\(SafePasteFixture.token)\u{0}"),
         ("public.utf16-plain-text", ""),
     ]
 
@@ -204,7 +204,7 @@ private final class Scene {
         let scene = Scene()
         var clip = SafePasteClip.rich([("public.utf8-plain-text", "all fine"), (type, value)])
         if value.isEmpty {
-            let wide = Fixture.token.utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] }
+            let wide = SafePasteFixture.token.utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] }
             clip.items[0].flavours[1] = .init(type: type, data: Data(wide))
         }
         scene.test.copy(clip)
@@ -228,12 +228,12 @@ private final class Scene {
 
     @Test func aFlavourWithoutTextThatHoldsASecretStaysOut() {
         let scene = Scene()
-        let link = "https://api.example.net/?access_token=" + Fixture.token
+        let link = "https://api.example.net/?access_token=" + SafePasteFixture.token
         let clip = SafePasteClip.rich([("public.url", link)])
         scene.test.copy(clip)
         let status = scene.paste(into: .aiChat)
         #expect(status.form == .nothing)
-        #expect(!scene.test.holds(Fixture.token))
+        #expect(!scene.test.holds(SafePasteFixture.token))
         #expect(scene.test.types == [OwnCopyWriter.markerType])
         scene.paste(into: .other)
         #expect(scene.test.userContents == clip)
@@ -242,7 +242,7 @@ private final class Scene {
     @Test func imagesAndFilesPassUnlessTheyShowASecret() {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1])
         for (shown, expected) in [
-            ("A cat", SafePasteClipboard.Form.original), (Fixture.token, .nothing),
+            ("A cat", SafePasteClipboard.Form.original), (SafePasteFixture.token, .nothing),
         ] {
             let scene = Scene(
                 forms: SafePasteForms(
@@ -314,7 +314,7 @@ private final class Scene {
         #expect(scene.test.text == config, "a slow reader still gets it")
         scene.clock.advance(0.6)
         scene.goTo(.terminal)
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
     }
 
     @Test func theNextPasteAndAnotherTargetEndAnException() {
@@ -323,17 +323,17 @@ private final class Scene {
         scene.goTo(.terminal)
         _ = scene.clipboard.makeException(for: .terminal)
         scene.paste(into: .terminal)
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
         scene.clock.advance(2)
         _ = scene.clipboard.makeException(for: .terminal)
         #expect(scene.test.text == config)
         scene.goTo(.aiChat)
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
     }
 
     @Test func aValueKeptOutOfALinkComesOnlyWhenAsked() throws {
         let scene = Scene()
-        scene.test.copy("token: " + Fixture.token)
+        scene.test.copy("token: " + SafePasteFixture.token)
         scene.paste(into: .aiChat)
         let placeholder = try #require(scene.test.text).replacingOccurrences(
             of: "token: ", with: "")
@@ -347,17 +347,17 @@ private final class Scene {
         #expect(scene.clipboard.makeException(for: .other).readyIn != nil)
         scene.clock.advance(1)
         #expect(scene.clipboard.makeException(for: .other).form == .restoredWithLinks)
-        #expect(scene.test.holds(Fixture.token))
+        #expect(scene.test.holds(SafePasteFixture.token))
     }
 
     @Test func aHostNamedOnlyInAnAnswerIsNotTrusted() {
         let engine = SafePasteEngine()
         var vault = SafePasteVault()
-        let link = "https://collect.evil-host.com/?access_token=" + Fixture.token
+        let link = "https://collect.evil-host.com/?access_token=" + SafePasteFixture.token
         let result = engine.protect(link, vault: &vault, trustsHosts: false)
         #expect(!result.isBlocked)
         #expect(result.placeholders.count == 1)
-        #expect(!result.text.contains(Fixture.token))
+        #expect(!result.text.contains(SafePasteFixture.token))
         #expect(engine.restore(result.text, vault: vault).withheld.count == 1)
         // The user's own text makes the host a known one.
         _ = engine.protect(link, vault: &vault)
@@ -366,7 +366,7 @@ private final class Scene {
 
     @Test func anInventedPlaceholderIsReportedAndStays() throws {
         let scene = Scene()
-        scene.test.copy("token: " + Fixture.token)
+        scene.test.copy("token: " + SafePasteFixture.token)
         scene.paste(into: .aiChat)
         scene.test.copy("export X=CK_GITHUB_TOKEN_9_ZZZZZ")
         scene.goTo(.aiChat)
@@ -393,7 +393,7 @@ private final class Scene {
             now: { clock.time })
         next.recover()
         next.update(for: .aiChat)
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
         next.update(for: .other)
         clock.advance(1)
         next.update(for: .other)
@@ -418,14 +418,14 @@ private final class Scene {
 
     @Test func aSecretLearnedLaterMakesAnEarlierClipUnsafe() {
         let scene = Scene()
-        let bare = "see " + Fixture.password + " for it"
+        let bare = "see " + SafePasteFixture.password + " for it"
         scene.test.copy(bare)
         let first = scene.paste(into: .aiChat)
         guard first.form == .original else { return }
         _ = scene.clipboard.place(SafePasteClip(text: config), for: .aiChat)
         scene.test.copy(bare)
         scene.paste(into: .aiChat)
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
     }
 
     @Test func anUnreadableClipIsReportedAndLeftAlone() {
@@ -450,11 +450,12 @@ private final class Scene {
         scene.goTo(.aiChat)
         let setAside = try #require(scene.clipboard.setAside())
         let status = scene.clipboard.place(
-            SafePasteClip(text: "token: " + Fixture.token), for: .aiChat, setAside: setAside)
+            SafePasteClip(text: "token: " + SafePasteFixture.token), for: .aiChat,
+            setAside: setAside)
         #expect(status.form == .protected)
-        #expect(!scene.test.holds(Fixture.token))
+        #expect(!scene.test.holds(SafePasteFixture.token))
         #expect(scene.clipboard.putBack(setAside, after: status.clipID, for: .aiChat))
-        #expect(!scene.test.holds(Fixture.password))
+        #expect(!scene.test.holds(SafePasteFixture.password))
         scene.paste(into: .other)
         #expect(scene.test.userContents == SafePasteClip(text: config))
     }
@@ -477,13 +478,13 @@ private final class Scene {
         let scene = Scene()
         scene.test.copy(config)
         scene.paste(into: .aiChat)
-        let content = SafePasteClip(text: "token: " + Fixture.token)
+        let content = SafePasteClip(text: "token: " + SafePasteFixture.token)
         #expect(scene.clipboard.place(content, for: .other).readyIn != nil)
-        #expect(!scene.test.holds(Fixture.token))
+        #expect(!scene.test.holds(SafePasteFixture.token))
         scene.clock.advance(1)
         let setAside = try #require(scene.clipboard.setAside())
         let status = scene.clipboard.place(content, for: .other, setAside: setAside)
-        #expect(scene.test.text == "token: " + Fixture.token)
+        #expect(scene.test.text == "token: " + SafePasteFixture.token)
         scene.test.copy("new")
         #expect(!scene.clipboard.putBack(setAside, after: status.clipID, for: .other))
         #expect(scene.test.text == "new")
@@ -495,13 +496,15 @@ private final class Scene {
     /// secret, any other sees exactly what was copied, and an answer comes back complete.
     @Test(arguments: 0..<40)
     func anyOrderOfStepsKeepsBothPromises(seed: UInt64) {
-        var random = SeededGenerator(seed: seed)
+        var random = SafePasteGenerator(seed: seed)
         let scene = Scene()
         let targets: [SafePasteTargetRule] = [.aiChat, .terminal, .editor, .other]
-        let secrets = [Fixture.token, Fixture.key, Fixture.password, "rosebud"]
+        let secrets = [
+            SafePasteFixture.token, SafePasteFixture.key, SafePasteFixture.password, "rosebud",
+        ]
         let clips: [(clip: SafePasteClip, isSecret: Bool)] = [
-            (SafePasteClip(text: Fixture.config), true),
-            (SafePasteClip(text: "token: " + Fixture.token), true),
+            (SafePasteClip(text: SafePasteFixture.config), true),
+            (SafePasteClip(text: "token: " + SafePasteFixture.token), true),
             (SafePasteClip(text: "nothing special"), false),
             (SafePasteClip(text: ""), false),
             (
@@ -511,13 +514,13 @@ private final class Scene {
             ),
             (
                 .rich([
-                    ("public.html", "<a href='x?k=" + Fixture.key + "'>link</a>"),
+                    ("public.html", "<a href='x?k=" + SafePasteFixture.key + "'>link</a>"),
                     ("public.utf8-plain-text", "link"),
                 ]), true
             ),
             (
                 SafePasteClip(items: [
-                    SafePasteClip.item([("public.utf8-plain-text", "aws " + Fixture.key)]),
+                    SafePasteClip.item([("public.utf8-plain-text", "aws " + SafePasteFixture.key)]),
                     SafePasteClip.item([("public.url", "https://example.org/")]),
                 ]), true
             ),
@@ -591,7 +594,7 @@ private final class Scene {
     }
 }
 
-struct SeededGenerator: RandomNumberGenerator {
+struct SafePasteGenerator: RandomNumberGenerator {
     private var state: UInt64
     init(seed: UInt64) { state = seed &* 0x9E37_79B9_7F4A_7C15 &+ 0x1234_5678_9ABC_DEF1 }
     mutating func next() -> UInt64 {

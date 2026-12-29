@@ -48,19 +48,19 @@ import Testing
     @Test func appKitReadsThePlaceholders() {
         let test = TestBoard()
         test.pasteboard.clearContents()
-        test.pasteboard.setString("token: " + Fixture.token, forType: .string)
+        test.pasteboard.setString("token: " + SafePasteFixture.token, forType: .string)
         let clipboard = SafePasteClipboard(board: test.board, forms: TestBoard.forms, now: { 0 })
         clipboard.update(for: .aiChat, isPaste: true)
         let text = test.pasteboard.string(forType: .string)
         #expect(text?.hasPrefix("token: CK_GITHUB_TOKEN_1_") == true)
         clipboard.returnOriginal()
-        #expect(test.pasteboard.string(forType: .string) == "token: " + Fixture.token)
+        #expect(test.pasteboard.string(forType: .string) == "token: " + SafePasteFixture.token)
     }
 
     /// The checks of the history for HTML and RTF, as the app uses them.
     @Test func formattedTextFromAppKitIsChecked() throws {
         let test = TestBoard()
-        let rich = NSMutableAttributedString(string: "see " + Fixture.token)
+        let rich = NSMutableAttributedString(string: "see " + SafePasteFixture.token)
         rich.addAttribute(
             .font, value: NSFont.boldSystemFont(ofSize: 12), range: NSRange(location: 4, length: 9))
         test.pasteboard.clearContents()
@@ -103,10 +103,10 @@ import Testing
             })
 
         clipboard.update(for: .aiChat)
-        test.copy("token: " + Fixture.token)
+        test.copy("token: " + SafePasteFixture.token)
         // Replaced before the history looked, which is what a fast paste does.
         clipboard.update(for: .aiChat, source: .other, isPaste: true)
-        #expect(parked.texts == ["token: " + Fixture.token])
+        #expect(parked.texts == ["token: " + SafePasteFixture.token])
         _ = poller.poll()
         let sent = try #require(test.text)
 
@@ -118,7 +118,7 @@ import Testing
         clipboard.update(for: .other)
         clock.advance(2)
         clipboard.update(for: .other)
-        #expect(test.text == "Sure: token: " + Fixture.token)
+        #expect(test.text == "Sure: token: " + SafePasteFixture.token)
         _ = poller.poll()
         clipboard.update(for: .aiChat, isPaste: true)
         _ = poller.poll()
@@ -153,10 +153,10 @@ import Testing
         defer { try? store.save(SafePasteVault()) }
         #expect(try store.load() == nil)
         var vault = SafePasteVault()
-        _ = SafePasteEngine().protect(Fixture.config, vault: &vault)
+        _ = SafePasteEngine().protect(SafePasteFixture.config, vault: &vault)
         try store.save(vault)
         #expect(try KeychainSafePasteVaultStore(service: service).load() == vault)
-        _ = SafePasteEngine().protect("token: " + Fixture.token, vault: &vault)
+        _ = SafePasteEngine().protect("token: " + SafePasteFixture.token, vault: &vault)
         try store.save(vault)
         #expect(try store.load()?.entries.count == 2)
         try store.save(SafePasteVault())
@@ -216,7 +216,7 @@ private final class PastingSystem: PasteSystem {
     private let coordinator: PasteCoordinator
     private let chat = PasteTarget(processID: 2, bundleID: "com.openai.chat")
     private let finder = PasteTarget(processID: 3, bundleID: "com.apple.finder")
-    private let secret = "token: " + Fixture.token
+    private let secret = "token: " + SafePasteFixture.token
 
     init() {
         let test = rig.test
@@ -229,35 +229,35 @@ private final class PastingSystem: PasteSystem {
 
     @Test func aPasteIntoAChatGivesPlaceholdersAndTheClipComesBackSafe() async {
         rig.front.showChat()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         let outcome = await coordinator.paste(secret, into: chat, restorePrevious: true)
         #expect(outcome == .pasted)
         #expect(system.pasted.count == 1)
         #expect(system.pasted.first??.hasPrefix("token: CK_GITHUB_TOKEN_1_") == true)
-        #expect(!rig.test.holds(Fixture.password))
+        #expect(!rig.test.holds(SafePasteFixture.password))
         rig.front.showOther()
         #expect(await rig.paste() == .ready)
-        #expect(rig.test.text == Fixture.config)
+        #expect(rig.test.text == SafePasteFixture.config)
     }
 
     @Test func aPasteElsewhereGivesTheContentAndTheClipComesBack() async {
         rig.front.showOther()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         #expect(await coordinator.paste(secret, into: finder, restorePrevious: true) == .pasted)
         #expect(system.pasted == [secret])
-        #expect(rig.test.text == Fixture.config)
+        #expect(rig.test.text == SafePasteFixture.config)
     }
 
     @Test func anotherTargetInFrontIsNoticedRightBeforeThePaste() async {
         rig.front.showOther()
         system.onActivate = { [rig] in rig.front.showChat() }
         #expect(await coordinator.paste(secret, into: finder, restorePrevious: false) == .pasted)
-        #expect(system.pasted.first??.contains(Fixture.token) == false)
+        #expect(system.pasted.first??.contains(SafePasteFixture.token) == false)
     }
 
     @Test func withoutTheFocusTheContentIsOnlyCopied() async {
         rig.front.showOther()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         system.activationSucceeds = false
         let outcome = await coordinator.paste(secret, into: finder, restorePrevious: true)
         #expect(outcome == .copiedOnly(.focusNotReturned))
@@ -265,7 +265,7 @@ private final class PastingSystem: PasteSystem {
         #expect(rig.test.text == secret)
         rig.front.showChat()
         #expect(await rig.paste() == .ready)
-        #expect(!rig.test.holds(Fixture.token))
+        #expect(!rig.test.holds(SafePasteFixture.token))
     }
 
     @Test func switchedOffEverythingIsAsBefore() async {

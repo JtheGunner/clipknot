@@ -69,12 +69,12 @@ final class RunnerRig: @unchecked Sendable {
     @Test func aPasteIntoAChatIsSafeAndAnnounced() async {
         let rig = RunnerRig()
         rig.start()
-        rig.test.copy("token: " + Fixture.token)
+        rig.test.copy("token: " + SafePasteFixture.token)
         rig.front.showChat()
         #expect(await rig.paste() == .ready)
-        #expect(!rig.test.holds(Fixture.token))
+        #expect(!rig.test.holds(SafePasteFixture.token))
         #expect(rig.notices == [.replaced(1)])
-        #expect(rig.seenByHistory == ["token: " + Fixture.token])
+        #expect(rig.seenByHistory == ["token: " + SafePasteFixture.token])
     }
 
     @Test func aHarmlessPasteTellsNothing() async {
@@ -91,43 +91,43 @@ final class RunnerRig: @unchecked Sendable {
     @Test func aPasteElsewhereWaitsForTheSlowReader() async {
         let rig = RunnerRig()
         rig.start()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
         #expect(await rig.paste() == .ready)
         rig.front.showOther()
         let start = ProcessInfo.processInfo.systemUptime
         #expect(await rig.paste() == .ready)
         #expect(ProcessInfo.processInfo.systemUptime - start > 0.8)
-        #expect(rig.test.text == Fixture.config)
+        #expect(rig.test.text == SafePasteFixture.config)
     }
 
     @Test func switchingOffAndQuittingReturnTheOriginal() {
         let rig = RunnerRig()
         rig.start()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
         rig.look()
-        #expect(!rig.test.holds(Fixture.password))
+        #expect(!rig.test.holds(SafePasteFixture.password))
         rig.runner.stop()
-        #expect(rig.test.text == Fixture.config)
+        #expect(rig.test.text == SafePasteFixture.config)
         #expect(!rig.runner.isActive)
     }
 
     @Test func whileItIsOffNothingHappens() async {
         let rig = RunnerRig()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
         rig.look()
         #expect(await rig.paste() == .ready)
         #expect(await rig.runner.setAside() == nil)
-        #expect(rig.test.text == Fixture.config)
+        #expect(rig.test.text == SafePasteFixture.config)
     }
 
     @Test func theVaultOutlivesTheAppButNotTheSwitch() async throws {
         let store = InMemorySafePasteVaultStore()
         let first = RunnerRig(store: store)
         first.start()
-        first.test.copy("token: " + Fixture.token)
+        first.test.copy("token: " + SafePasteFixture.token)
         first.front.showChat()
         #expect(await first.paste() == .ready)
         let sent = try #require(first.test.text)
@@ -140,7 +140,7 @@ final class RunnerRig: @unchecked Sendable {
         second.look()
         second.front.showOther()
         #expect(await second.paste() == .ready)
-        #expect(second.test.text == "Here: token: " + Fixture.token)
+        #expect(second.test.text == "Here: token: " + SafePasteFixture.token)
         #expect(try store.load() != nil)
         second.runner.stop(forgets: true)
         #expect(second.test.text == "Here: " + sent)
@@ -150,31 +150,31 @@ final class RunnerRig: @unchecked Sendable {
     @Test func aBrokenKeychainIsReportedAndTheVaultStaysInMemory() async {
         let rig = RunnerRig(store: BrokenStore())
         rig.start()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
         #expect(await rig.paste() == .ready)
-        #expect(!rig.test.holds(Fixture.password))
+        #expect(!rig.test.holds(SafePasteFixture.password))
         #expect(rig.errors == 1)
     }
 
     @Test func theOriginalComesWhenAsked() async {
         let rig = RunnerRig()
         rig.start()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         rig.front.showTerminal()
         rig.look()
-        #expect(!rig.test.holds(Fixture.password))
+        #expect(!rig.test.holds(SafePasteFixture.password))
         #expect(await rig.original())
-        #expect(rig.test.text == Fixture.config)
+        #expect(rig.test.text == SafePasteFixture.config)
         // The next paste is an ordinary one again.
         #expect(await rig.paste() == .ready)
-        #expect(!rig.test.holds(Fixture.password))
+        #expect(!rig.test.holds(SafePasteFixture.password))
     }
 
     @Test func anAnswerFromAnEditorWithAChatGetsItsValuesBack() async throws {
         let rig = RunnerRig()
         rig.start()
-        rig.test.copy("token: " + Fixture.token)
+        rig.test.copy("token: " + SafePasteFixture.token)
         rig.front.show("com.todesktop.230313mzl4w4u92", processID: 5)
         #expect(await rig.paste() == .ready)
         let answer = "Done: " + (try #require(rig.test.text))
@@ -183,15 +183,15 @@ final class RunnerRig: @unchecked Sendable {
         #expect(rig.test.text == answer)
         rig.front.showTerminal()
         #expect(await rig.paste() == .ready)
-        #expect(rig.test.text == "Done: token: " + Fixture.token)
+        #expect(rig.test.text == "Done: token: " + SafePasteFixture.token)
 
         // What is no answer stays a clip.
         rig.front.show("com.todesktop.230313mzl4w4u92", processID: 5)
         rig.look()
-        rig.test.copy("aws " + Fixture.key)
+        rig.test.copy("aws " + SafePasteFixture.key)
         rig.look()
         rig.front.showTerminal()
         #expect(await rig.paste() == .ready)
-        #expect(!rig.test.holds(Fixture.key))
+        #expect(!rig.test.holds(SafePasteFixture.key))
     }
 }

@@ -4,7 +4,7 @@ import Foundation
 
 /// Made-up values in the form of real ones. They are put together here, so that no scanner of this
 /// repository takes them for a leak.
-enum Fixture {
+enum SafePasteFixture {
     static let token = "ghp_" + "Zx81kQpL0vRt6YwBn3MsHd7JcFa5Ue2TgXo9"
     static let key = "AKIA" + "Q3EGR7MZL5TWXKP2"
     static let password = "tR4!vQ9z-Lm27pXs"

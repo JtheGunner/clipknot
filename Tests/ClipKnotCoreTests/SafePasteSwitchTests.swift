@@ -38,42 +38,42 @@ import Testing
         let control = SafePasteControl()
         let safePaste = makeSwitch(control)
         safePaste.start()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
         activate()
         #expect(!control.isEnabled)
         #expect(!safePaste.isFollowing && !rig.runner.isActive)
         #expect(tap.starts == 0)
-        #expect(rig.test.text == Fixture.config)
+        #expect(rig.test.text == SafePasteFixture.config)
     }
 
     @Test func switchingOnWorksAtOnce() throws {
         let control = SafePasteControl()
         let safePaste = makeSwitch(control)
         safePaste.start()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
         try control.setEnabled(true)
         rig.runner.waitUntilIdle()
         #expect(tap.isRunning && safePaste.isFollowing)
-        #expect(!rig.test.holds(Fixture.password))
+        #expect(!rig.test.holds(SafePasteFixture.password))
     }
 
     @Test func switchingOffReturnsTheClipAndStopsTapObserversAndTimers() throws {
         let control = SafePasteControl(isEnabled: true)
         let safePaste = makeSwitch(control)
         safePaste.start()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
         activate()
-        #expect(!rig.test.holds(Fixture.password))
+        #expect(!rig.test.holds(SafePasteFixture.password))
 
         try control.setEnabled(false)
         // Without waiting: the clip is back when the switch has moved.
-        #expect(rig.test.text == Fixture.config)
+        #expect(rig.test.text == SafePasteFixture.config)
         #expect(!tap.isRunning && !safePaste.isFollowing && !rig.runner.isActive)
         activate()
-        #expect(rig.test.text == Fixture.config)
+        #expect(rig.test.text == SafePasteFixture.config)
         #expect(!tap.isRunning)
         #expect(tap.starts == 1)
     }
@@ -85,15 +85,15 @@ import Testing
         let safePaste = makeSwitch(control, rig: watching)
         safePaste.start()
         watching.front.showChat()
-        watching.test.copy(Fixture.config)
-        for _ in 0..<100 where watching.test.holds(Fixture.password) {
+        watching.test.copy(SafePasteFixture.config)
+        for _ in 0..<100 where watching.test.holds(SafePasteFixture.password) {
             try await Task.sleep(for: .milliseconds(50))
         }
-        #expect(!watching.test.holds(Fixture.password))
+        #expect(!watching.test.holds(SafePasteFixture.password))
         try control.setEnabled(false)
-        watching.test.copy("token: " + Fixture.token)
+        watching.test.copy("token: " + SafePasteFixture.token)
         try await Task.sleep(for: .milliseconds(800))
-        #expect(watching.test.text == "token: " + Fixture.token)
+        #expect(watching.test.text == "token: " + SafePasteFixture.token)
         #expect(!safePaste.isFollowing)
     }
 
@@ -103,25 +103,25 @@ import Testing
         safePaste.start()
         try control.setEnabled(false)
         try control.setEnabled(true)
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
         activate()
         #expect(tap.starts == 2)
-        #expect(!rig.test.holds(Fixture.password))
+        #expect(!rig.test.holds(SafePasteFixture.password))
         try control.setEnabled(false)
         #expect(!safePaste.isFollowing)
-        #expect(rig.test.text == Fixture.config)
+        #expect(rig.test.text == SafePasteFixture.config)
     }
 
     @Test func quittingReturnsTheClipAndKeepsTheChoice() {
         let control = SafePasteControl(isEnabled: true)
         let safePaste = makeSwitch(control)
         safePaste.start()
-        rig.test.copy(Fixture.config)
+        rig.test.copy(SafePasteFixture.config)
         rig.front.showChat()
         activate()
         safePaste.quit()
-        #expect(rig.test.text == Fixture.config)
+        #expect(rig.test.text == SafePasteFixture.config)
         #expect(!safePaste.isFollowing)
         #expect(control.isEnabled)
     }

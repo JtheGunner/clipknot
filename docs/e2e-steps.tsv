@@ -1,0 +1,373 @@
+id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
+1-1	f7bb5f78bb	hand	-	testuser	once	any	Icons at launch, no window	The step also covers a start at login, which needs a sign-out. The robot can check a normal launch.	Says the Dock icon appears at launch; since CLIPK-123 the app starts without one (main.swift) and step 1b-15 says so too.
+1-2	4b0258516d	auto	high	sandbox	lang	any	App menu bar	Read the menu titles of the active app through Accessibility and compare them with the four expected names.	
+1-3	1c2db539b6	auto	low	sandbox	look	any	Menu bar icon readable	Capture the icon in a light and a dark menu bar; compare its shape with the logo asset and require a contrast of at least 3:1.	
+1-4	6bfda426c5	hand	-	testuser	once	any	App icon in Finder, Launchpad, dialogs	Launchpad and the icon inside notifications have to be looked at. The robot can compare the icon of the bundle with the asset.	
+1-5	17e140730a	hand	-	testuser	once	any	Keychain prompt	Keychain prompts belong to SecurityAgent, which ignores synthetic input, and the step needs a rebuild with another signature.	
+1-6	48eb8550f0	auto	high	sandbox	lang	any	Menu bar menu entries	Open the menu; compare titles, order and images of all entries; check that no status line shows without a problem.	
+1-7	c9e6c5e7d6	hand	-	testuser	once	any	Launch at login	Needs a re-login.	
+1-8	3d83624bed	hand	-	testuser	once	any	Accessibility permission row	The system prompt and the grant in System Settings need a person and the password.	
+1-9	8fb34e2a55	hand	-	testuser	once	any	Automation permission row	The Automation prompts of macOS have to be answered per browser by a person.	
+1-10	1231e68cf7	auto	high	testuser	once	any	Capture without permissions	Reset the grants with tccutil, copy a text; the entry exists and has neither window title nor address.	
+1a-1	9ea60cbb9e	auto	high	testuser	lang	any	Language follows the system	Set the languages of the test user to de, en and fr in turn, start fresh; compare the texts of all surfaces with the string catalog.	
+1a-2	bebd64f7db	auto	high	sandbox	lang	any	Language picker and hint	Choose each language; the hint and "Restart now" appear and go, and no other text changes before the restart.	
+1a-3	0243156b5d	auto	high	sandbox	lang	any	Restart now	Press it with and without unsaved work; count processes during the restart (never two); compare the texts afterwards and after another start.	
+1a-4	96d6174607	auto	low	sandbox	all	any	No text cut off, dates, plurals	Compare the text of each label with the text recognised on the screenshot and look for an ellipsis; check dates and counts for 0, 1 and 2 against the catalog.	
+1a-5	dda4dc4b1f	auto	low	testuser	lang	any	Shortcuts app in the app language	Read the names of the actions and parameters in the Shortcuts app and compare them with the catalog.	
+1a-6	0ad436829d	auto	high	sandbox	lang	any	Old rows keep their text	Create topic reasons and session names in one language, switch, restart; the texts are unchanged and the areas open.	
+1b-1	f0e08092fa	auto	high	sandbox	lang	any	Dock icon and menu open the window	Open through the Dock and each menu entry; compare the sidebar entries and the selected area.	
+1b-2	be01230fea	auto	high	sandbox	once	any	One layout, divider per area	Read the frames of list and detail in five areas; drag each divider to both ends; check limits, the 45 % on a first start and the heights after a restart.	
+1b-3	9a01fec013	auto	low	sandbox	look	any	Same sizes, fonts and radii	Measure text heights and corner radii on screenshots of all six areas and compare them with each other; compare the background colour of Settings with the other areas.	
+1b-4	21dd710bb6	auto	low	sandbox	once	any	Tables look and act the same	Compare row heights and leading symbols; sort and resize a column and restart; use the row buttons, Delete and the context menu and check which row they hit.	
+1b-5	3402f834ee	hand	-	testuser	once	any	Opening the database message	The message only stays while a Keychain prompt is open, and a synthetic click cannot answer that prompt.	
+1b-6	9263c3eef9	auto	low	testuser	lang	any	Clipboard rows and date format	Compare the lines of text, colour, image, pinned, starred and secret rows; change region and 12/24-hour format of the test user and compare the dates; scroll to the end.	
+1b-7	625f21813f	auto	high	sandbox	lang	any	Clipboard unavailable	Start with a damaged sandbox database; compare the text in the window with the one in the menu.	
+1b-8	74fb3ff98e	auto	low	sandbox	look	any	Sidebar reaches the top	Check that the frames of the three window buttons lie in the sidebar and that it starts at the top edge; compare the corners on a screenshot.	
+1b-9	37993aa3f3	auto	high	sandbox	lang	any	Window title, hide the sidebar	Read the title for each area; hide and show the sidebar with the button and the menu and check its frame.	
+1b-10	c4ac31ee71	auto	high	sandbox	once	any	⌘1 to ⌘6 and ⌘,	Press each key and read the selected area.	
+1b-11	7a4c7fac3f	auto	high	sandbox	once	any	Closing keeps the app running	Close with the button and with ⌘W; the process and the menu bar icon stay and a new copy is recorded.	
+1b-12	532502af6b	auto	high	sandbox	once	any	Never a second main window	Click the Dock icon and use the menu with the window open and behind another app; count the windows and read the front one.	
+1b-13	0c3db51551	auto	high	sandbox	once	any	Minimised window comes back	Minimise, then restore through the Dock and through each menu entry.	
+1b-14	d960a34fc1	auto	high	sandbox	once	any	Area, size and position restored	Move and resize the window, quit, start; compare area and frame.	
+1b-15	fb993cb14b	hand	-	testuser	once	any	Background operation	The step also covers a start at login, which needs a sign-out. The robot can check the Dock icon, the shortcuts and closing after a normal launch.	
+1b-16	66a1577550	auto	high	sandbox	lang	any	⌘Q closes only the window	Press it with the window open and closed; read the menu title, the process, the Dock state and a new copy.	
+1b-17	00d7f22c04	auto	high	sandbox	once	any	Quit from the menu bar menu	Quit; no process and no Dock icon remain; repeat the Dock check with a minimised window.	
+1b-18	8e3d78b2fa	auto	high	sandbox	lang	any	Title on a cold window	Close and reopen on each area; read the title in the first frame in which the window exists.	
+1b-19	05b81a1629	auto	low	sandbox	once	any	Fast area switch, scroll kept	Measure the time until the content shows after a switch back; compare scroll positions before and after.	
+1b-20	43aa295ed9	auto	high	sandbox	once	any	Text saved on area switch	Type into a note and a comment, switch at once, restart; both texts are stored.	
+1b-21	6c432752dc	auto	high	sandbox	once	any	Open snippet edit survives	Edit, switch, press ⌘S and Esc elsewhere, close the window, quit; compare the draft, the stored text and the question.	
+1b-22	d46774b34b	auto	low	testuser	once	any	Switch with an open sheet	Open each sheet, dialog and popover, switch by key; none stays or returns and the Bitwarden password field is empty.	
+1b-23	9353ecb207	auto	high	sandbox	once	any	Keys act on the shown area only	Press Delete, ⌘F, ⌘S and ⌘⇧C after switching and compare the data of all areas; look for tooltips of hidden areas.	
+1b-24	817b5d0ad2	auto	high	sandbox	once	any	Focus stays in the shown area	Press Tab and ⇧Tab many times with keyboard navigation on and off; read the focused element each time and compare the data of the other areas.	
+1b-25	50ed2c6540	auto	low	sandbox	once	any	Small window after all areas	Visit all areas, shrink to the minimum and compare it with a fresh window; time the resize steps; toggle a module.	
+1c-1	b593e7ba88	auto	high	sandbox	once	any	Templates open in the window	Press ⌘5; the area shows and no other window opens.	
+1c-2	6cc3a416f6	auto	high	sandbox	lang	any	Template list and new template	Compare the order, the empty text and the fields after a selection and after "New template".	
+1c-3	d53152b296	auto	high	sandbox	lang	any	Unsaved template text kept	Edit, change row, area and window and come back; compare the drafts, "Discard", "Not saved" and the text the palette offers.	
+1c-4	0ab2d01b24	auto	high	sandbox	lang	any	Save a template	Save valid, empty and too long input; compare the list, the red message and the kept input.	
+1c-5	6ed5a09b80	auto	high	sandbox	lang	any	Delete a template	Cancel, then confirm the question; compare the list after each.	
+1c-6	6628f04e66	auto	low	sandbox	look	any	Snippet detail layout	Measure cards, gaps and the code card in a narrow and a wide window; drag the divider and restart; repeat the edits of language, topic, variant and comment.	
+1c-7	d80cd0e134	auto	low	sandbox	look	any	Own note colours	Add up to 12, rename, change and delete colours; compare the menu, the colour of the note window and the list dot, also after a restart; read the colour in an export.	
+1c-8	a3d5ba65ed	auto	low	sandbox	look	any	Hover shape	Compare the outline of hover and selection on screenshots; day headings get none; require a measurable colour difference in the light palette.	
+1c-9	ede885549e	auto	low	sandbox	look	any	Palette hover	Move, scroll, search and switch views with the pointer resting; exactly one row or none is highlighted; Return runs the selected entry.	
+1c-10	c4a61551a8	auto	low	sandbox	look	any	List hover	The same in the five lists of the window; the selection does not change.	
+1c-11	4cacfb6d6c	auto	high	sandbox-ax	lang	any	Fill in a template from the palette	Open the form with all field kinds; check focus, control types and the prefilled value; insert into a text editor and cancel in both ways.	
+1d-1	eba29cdbb4	auto	high	sandbox	once	any	Settings open in the window	Open through menu and ⌘,; no other window opens and the menu holds none of the listed settings.	
+1d-2	b64cde66b2	auto	high	sandbox	lang	any	Panes and sections	Compare the list of panes and their section titles with the expected ones; each pane starts scrolled to the top.	
+1d-3	758010f48b	auto	high	sandbox	once	any	Selected pane remembered	Switch away and restart; compare the pane; start fresh for the default.	
+1d-4	23c06ff105	auto	high	sandbox	once	any	Module switch greys out options	Switch each module off and on; read the enabled state and the values of its options.	
+1d-5	49d0855fc0	auto	low	sandbox	once	any	Settings kept after an update	Start with preferences written by a version with the single settings page; compare every value shown.	
+1d-6	b0ab026e62	auto	high	sandbox	once	any	Smallest window, widest sidebar	Scroll each pane to its end; every button lies inside the window and can be pressed.	
+1d-7	47faea6110	auto	high	testuser	once	any	Switches take effect and stay	Change every switch and picker, check its effect, restart and compare; make the store read-only for the red line.	
+1d-8	72e2632889	auto	high	sandbox	lang	any	Retention question	Choose a period with and without old entries; compare the question, the number and the picker after each answer.	
+1d-9	1deb384314	auto	low	testuser	once	any	Permission rows update	Start with the permissions granted, reset them with tccutil, bring the app forward and read the rows; repeat after the grant.	
+1d-10	c440632930	auto	high	sandbox	lang	any	Secret exceptions list	Add an exception, compare its row, remove it; the entry stays and the empty text shows.	
+1d-11	9eafc43368	auto	high	sandbox	lang	any	Input labels	Compare the frames of label and field, read the placeholder, click the margin and check the cursor.	
+1d-12	ea0e45593c	auto	low	sandbox	look	any	Display settings change the palette	Change each option and measure the palette (colours, text and row height); the main window stays the same; reset.	
+1d-13	b1bb7f3706	auto	high	sandbox	once	any	Settings follow other changes	Copy in sequence mode while text stands in "Content rule"; the count changes within 3 seconds and the text stays.	
+1e-1	be03676863	auto	high	sandbox	lang	any	Filter window and search	Open it; compare groups and names; search by name and by shortcut.	
+1e-2	2a8e6d8104	auto	high	sandbox	lang	any	Built-in filter is read-only	Select one; its step cannot be edited; copy it as a custom filter.	
+1e-3	3725418b56	auto	high	sandbox	once	any	Steps change the result at once	Add each kind of step, reorder and edit "Before"; compare "After" with the expected text.	
+1e-4	b64aa2bf37	auto	high	sandbox	lang	any	Save and delete a filter	Save valid and invalid input; compare message and kept input; answer the delete question both ways.	
+1e-5	ff0a044fc1	auto	high	sandbox	lang	any	Taken filter shortcut	Type a taken shortcut; compare the colour of the text and the message on save.	
+1e-6	bb95595683	auto	high	sandbox	lang	any	Export and import filters	Export, import into a fresh sandbox, then import each broken file; compare message and list.	
+1e-7	50dc354089	auto	high	sandbox-ax	once	any	Filters after a restart	Restart, open the filter list with ⌥Return, paste through the filter and compare the text in the editor.	
+1f-1	cf752948c4	auto	high	testuser	once	any	Helper in the bundle	Check that the file exists and is executable.	
+1f-2	d572935e57	auto	high	testuser	once	any	Interface off by default	Start fresh; compare exit code, standard error and the missing socket.	
+1f-3	1954eb2171	auto	high	testuser	once	any	Socket permissions	Switch on; read the modes of the directory and the socket.	
+1f-4	d3b6dcd088	auto	high	sandbox	once	any	clipknot search	Compare the columns, the limits and the parsed JSON.	
+1f-5	56177318fa	auto	high	sandbox	once	any	clipknot get	Compare the output byte for byte, also through a filter.	
+1f-6	cc64e0d4ae	auto	high	sandbox	once	any	clipknot add	Add twice; compare output and id and find the entry in the area.	
+1f-7	4d079a37b7	auto	high	sandbox	once	any	clipknot copy	Copy, paste into a text editor and compare; the entry count stays the same.	
+1f-8	b58266c356	auto	high	sandbox	once	any	Secrets stay closed	Copy a made-up token; compare the placeholder and the exit codes of get and copy.	
+1f-9	093862a20a	auto	high	sandbox	once	any	Control characters escaped	Compare the raw bytes of the output in a pseudo terminal.	
+1f-10	76f30e7040	auto	high	sandbox	lang	any	Bad command line	Compare usage and exit code.	
+1f-11	ecbf4e8701	auto	high	sandbox	once	any	Switching off removes the socket	Toggle; check the file and the exit code each time.	
+1f-12	64ffa90f6f	auto	high	testuser	once	any	Quitting removes the socket	Quit through the menu bar menu, check file and exit code, start again.	Says "Quitting the app (⌘Q)"; ⌘Q closes only the window (step 1b-16). "Quit ClipKnot" in the menu bar menu is meant.
+1g-1	135df48982	auto	high	testuser	once	any	App Intents metadata	Check that the folder exists in the bundle.	
+1g-2	a254594a89	auto	low	testuser	lang	any	Four actions listed	Read the action list of the Shortcuts app and compare the names of actions and parameters.	Expects German parameter names; since CLIPK-182 they follow the app language (step 1a-5).
+1g-3	c4f9705bdb	auto	low	testuser	lang	any	Actions fail while off	Run a prepared shortcut per action; compare the error and that no data changed.	
+1g-4	cfcb3f5951	auto	low	testuser	once	any	Search action	Run prepared shortcuts that pass each property on; compare the values and the limits 20 and 100.	Names the property "Art"; in English it is "Kind".
+1g-5	fbdf2ea0c0	auto	low	testuser	once	any	Read action	Run with an ID, a filter name and a misspelt name; compare the outputs.	
+1g-6	88e8570dd5	auto	low	testuser	once	any	Add action	Run twice; compare the IDs and find the entry.	
+1g-7	2f7a2d93a5	auto	low	testuser	once	any	Copy action	Run, read the clipboard, compare the entry count.	
+1g-8	14d8cb569b	auto	low	testuser	once	any	Actions and secrets	Run all with a made-up secret; no output or error holds the input.	
+1g-9	b37ddd545d	auto	low	testuser	lang	any	Add a secret or while paused	Run both cases; compare the message and that it does not hold the text.	Expects a German message; since CLIPK-182 it follows the app language.
+1g-10	febd2efd1f	auto	low	testuser	once	any	Action starts the app	Quit, run a shortcut; the app runs without a window and records a copy.	
+1g-11	d5a9def47d	auto	high	testuser	once	any	Interface stays closed after quitting	Quit and compare the exit code.	
+1h-1	d2e3c856e8	auto	high	release	once	any	Hardened runtime flag	Read the flags of app and helper with codesign on the release build.	
+1h-2	ef20a631b9	hand	-	release	once	any	Release build starts	Needs the real release identity installed as an update over a real release.	
+1h-3	29c0fb45c6	hand	-	release	once	any	Keychain with the release build	Needs the real release identity and a person to answer and note Keychain prompts.	
+1h-4	27e65ee141	hand	-	release	once	any	Browser address with the release build	Needs the real release identity and a fresh Automation prompt.	
+1h-5	979621f16b	hand	-	release	once	any	Paste with the release build	Needs the real release identity and a note whether macOS asked again.	
+1h-6	8e492cb150	hand	-	release	once	any	Bitwarden with the release build	Needs the real release identity and a test vault.	
+1h-7	8b365b61c2	hand	-	release	once	any	Notifications with the release build	Needs the real release identity installed as an update.	Quotes the German button "Kein Secret"; in English it is "Not a secret".
+1h-8	555f2944a8	hand	-	release	once	any	Login item with the release build	Needs the real release identity and a re-login.	Quotes the German setting "Beim Anmelden starten"; in English it is "Launch at login".
+1h-9	47e6bed9f7	hand	-	release	once	any	Hotkeys and actions with the release build	Needs the real release identity installed as an update.	
+1h-10	f38bba5144	hand	-	release	once	any	Foreign code and the grants	An open security question that needs the real release identity and a written judgement.	
+2-1	862fe947ce	auto	low	testuser	once	15.4+	Clipboard access allowed	Set "Allow" in System Settings; copies are recorded and no hint shows in menu and settings.	
+2-2	3ddd2b0af3	hand	-	testuser	once	15.4+	Clipboard access asks	macOS asks on every read, and a person has to answer.	
+2-3	65187490db	auto	low	testuser	lang	15.4+	Clipboard access denied	Set "Deny"; compare the hint in both places and what a click opens.	
+2-4	a5a2fa6548	auto	low	testuser	once	15.4+	Hint goes after allowing	Set "Allow" again, open the menu and the area; the hint is gone.	
+3-1	d5b052ebaa	auto	low	sandbox	once	any	Source app of a copy	Copy a test text from Safari, Chrome, Terminal and TextEdit; compare the source app of each entry.	
+3-2	efae27e0ae	auto	low	testuser	once	any	Window title and address	With the permissions granted beforehand, copy from a local test page; compare title and address.	
+3-3	2e674d8838	auto	high	sandbox	all	any	Pause and resume	Pause in both places; copies are not recorded and the logo is measurably dimmed; resume.	
+3-4	fb7f05cd69	auto	high	sandbox	once	any	Capture snippets automatically	Copy each example text; compare the collected snippets and languages; repeat switched off, paused and after a restart.	
+3-5	2504fb63c0	auto	high	sandbox	once	any	Snippets that differ in values merge	Copy the example commands; compare rows, counts and search; remove and copy again; start with a database of an older version.	
+3-6	42f9370ab7	auto	high	sandbox	lang	any	Adopt snippets	Cancel, then run twice; compare the report with the data; removed snippets and secrets stay out.	
+3-7	12200cab20	auto	high	sandbox	once	any	Password placeholder in a snippet	Add the example; no part of the value is in the list, the detail, the search or the clipboard.	
+3-8	87a1c02aca	auto	high	sandbox	lang	any	Clean up password remnants	Run without and with a prepared remnant; compare question, number and stored text.	
+3-9	86928f03e9	auto	high	sandbox	once	any	Ignore an app	Ignore TextEdit, copy there, remove it, copy again; compare the entries.	
+3-10	c471081a0c	auto	high	sandbox	lang	any	Content rules	Add a valid and an invalid pattern, copy matching texts, remove the rule.	
+3-11	c8500802ba	auto	high	sandbox	once	any	Trim whitespace	Copy the examples in both modes; compare stored text, count and the switch after a restart.	
+3-12	5dcc972507	auto	high	sandbox	once	any	Minimum length	Copy texts just below and at the limit; restart.	
+3-13	8a4c7f533d	auto	high	sandbox	once	any	Maximum length	Copy texts just above and at the limit; restart.	
+3-14	c71119aff3	auto	low	sandbox	lang	any	Short secret still secured	Copy a made-up token below the limit; it is parked and the notification shows.	
+4-1	aeee2ddb23	hand	-	testuser	once	any	Notification permission prompt	macOS asks once per app, and a person has to answer.	
+4-2	b23f7c33a1	auto	low	sandbox	lang	any	Secret secured	Copy made-up secrets; read the notification and the placeholder in the history.	
+4-3	2d32b3b459	auto	low	sandbox	lang	any	Not a secret in the notification	Press the action in the notification; the text is stored and shows in the area within 5 seconds.	
+4-4	76dde1e112	hand	-	sandbox	once	any	Undo no longer possible	The app withdraws the notification after the same 60 seconds, so the message only shows when the click falls into that moment.	Barely reachable: the button and its undo window both end after 60 seconds (SecretNotifier.swift).
+4-5	4138ded65a	auto	high	sandbox	once	any	Exception removed again	Compare the list, remove the exception, copy again; the text is parked.	
+4-6	5bd8cfa92e	auto	low	testuser	once	any	Secrets without notifications	Deny notifications in System Settings; copy a made-up secret; it is parked and the app keeps running.	
+4a-1	96b434e480	auto	low	sandbox	lang	any	Notification from the clipboard area	Copy in the three ways per kind; read the notification; it never holds the text.	
+4a-2	40a75063ce	auto	low	sandbox	lang	any	Notification from snippets and notes	Copy in each way and read the notification.	
+4a-3	c77128add9	auto	low	testuser	once	any	Notification from helper and action	Run both with the window closed and with the app not running.	
+4a-4	9ab7218875	auto	low	testuser	once	any	No notification when nothing is copied	Run each case; no notification appears within 5 seconds.	
+4a-5	55a89a12c2	auto	low	sandbox-ax	once	any	No notification when pasting	Paste in each way and press ⌘C; no notification appears within 5 seconds.	
+4a-6	134778d3a9	auto	low	sandbox	once	any	One notification at a time	Copy five times quickly; count the notifications and wait until the last one goes.	
+4a-7	b1184c3cfb	auto	low	testuser	once	any	Switch off notifications	Compare the default, switch off, copy in each way, copy a made-up secret, restart.	
+4a-8	f982d809a8	auto	low	testuser	lang	any	Notifications denied	Deny them in System Settings; copy; compare the row, what it opens and the row after allowing.	
+5-1	6fcf6ad140	auto	high	sandbox	once	any	⌃⌥V from any app	Press it with Finder, TextEdit and Safari in front; the palette shows.	
+5-2	40098b011d	auto	low	sandbox	look	any	Palette rows	Compare the type icon of each row with the list and the shape of the selection; check contrast in light and dark.	
+5-3	477688a50b	auto	low	sandbox	look	any	Equal rows for all kinds	Compare row heights, icon squares, text start and vertical centre in the three lists.	
+5-4	f3c6bba93d	auto	high	sandbox	once	any	Search, arrows, Escape	Type, move and close; compare hits, selection and window.	
+5-5	099c55668a	auto	high	sandbox	lang	any	⌃⌥V taken by another app	Let a helper app register it first; compare the mark and open the palette from the settings.	
+5-6	ae009cce54	auto	high	sandbox	lang	any	⌃⌥S and switching	Press the shortcuts in turn; compare mode, placeholder and visibility.	
+5-7	95812f3dd7	auto	high	sandbox	lang	any	Tab cycles five modes	Press Tab with a query; compare mode and query; no label is cut off.	
+5-8	bedee529da	auto	high	sandbox	once	any	Order of the history mode	Pin an old entry; compare the order with the copy times.	
+5-9	c10d11cc30	auto	high	sandbox	lang	any	Order of Suggestions	Prepare suggestions, pins and stars; compare order, reasons and duplicates; search with and without a pasteboard.	
+5-10	b023ddec7c	auto	high	sandbox-ax	once	any	Actions in Suggestions	Run each action and compare its result with the history mode.	
+5-11	b092b63ca4	auto	high	sandbox	once	any	Palette opens on the history	Close in each mode and open again; press the shortcut in "Suggestions".	
+5-12	001a31c39e	auto	high	sandbox	lang	any	Snippet rows	Compare title, line and order; repeat without snippets.	
+5-13	921ddf7f2f	auto	high	sandbox-ax	once	any	Paste a snippet	Paste into an editor; compare text, history and count.	
+5-14	4f7314e202	auto	high	sandbox	once	any	Remove a snippet in the palette	Press ⌘⌫ in both modes; compare data and query; copy the text again.	
+5-15	c508b7d7a2	auto	high	sandbox	once	any	⌃⌥S taken by another app	Let a helper app register it first; open with ⌃⌥V and reach the snippets with Tab.	
+5b-1	6a6f099f28	auto	high	sandbox-ax	once	any	Paste at the cursor	Paste into TextEdit; compare its text and the front app.	
+5b-2	73e6632af8	auto	high	sandbox-ax	once	any	Paste by click and from snippets	The same with a click and in snippet mode.	
+5b-3	0e5c62f3ba	auto	high	sandbox-ax	once	any	Paste after switching apps	Switch, open, paste; compare the text in both apps.	
+5b-4	f0be8eafb7	auto	high	sandbox-ax	once	any	A paste is not a copy	Compare entry and snippet counts before and after.	
+5b-5	babe724a8c	auto	high	sandbox-ax	once	any	Clipboard not restored by default	Read the switch and the clipboard after a paste.	
+5b-6	ce68455b74	auto	high	sandbox-ax	once	any	Clipboard restored	Copy "ALT", paste another entry, press ⌘V; compare text, history and the switch after a restart.	
+5b-7	80755b8d30	auto	high	sandbox-ax	once	any	Password is not restored	Put a made-up password with the concealed marker on the clipboard, as password managers do; it is empty after the paste.	
+5b-8	2209d52ec6	auto	high	sandbox-ax	once	any	API key is not restored	The same with a made-up key without the marker.	
+5b-9	d9bf2861cc	auto	high	sandbox-ax	once	any	New copy wins over the restore	Copy 200 ms after the paste; the clipboard keeps the new copy.	
+5b-10	ea31c2489f	auto	high	sandbox-ax	once	any	Quick pastes and the restore	Press the shortcuts within 200 ms; "ALT" is on the clipboard afterwards.	
+5b-11	a2557e8666	auto	high	sandbox	lang	any	Paste without the permission	Run without the grant; compare note, clipboard and the text after ⌘V.	
+5b-12	ef2544cafb	auto	high	sandbox-ax	lang	any	Paste with only ClipKnot in front	Hide all other apps; compare note and clipboard.	
+5b-13	95078b079d	auto	low	sandbox-ax	lang	any	Suggested next paste	Repeat the pastes on three occasions set through the sandbox data; compare the first row and its reason.	
+5b-14	af1518ebe0	auto	low	sandbox-ax	lang	any	Suggestion for the target app	Paste often into one app, open the palette there; compare the reason, search and look for duplicates.	
+5b-15	164da38e18	auto	high	sandbox-ax	once	any	Suggestions switched off	Switch off, paste; compare the rows, the stored paste log and the switch after a restart.	
+5c-1	efab36776b	auto	high	sandbox	lang	any	Queue in the settings	Compare the texts and enabled states with an empty queue, the menu and ⌃⌥N.	
+5c-2	6cecba92d5	auto	high	sandbox	lang	any	Sequence mode fills the queue	Copy three texts, then one more with the mode off; compare the count.	
+5c-3	196357967c	auto	high	sandbox-ax	lang	any	Paste the queue in order	Paste into three fields; compare the texts and notes.	
+5c-4	9fbece98c4	auto	high	sandbox-ax	lang	any	Empty queue	Press once more; compare the note and the unchanged field.	
+5c-5	2dcc6b6d7a	auto	high	sandbox-ax	once	any	Queue pastes are not copies	Compare entry count and queue before and after.	
+5c-6	c221e58f2a	auto	high	sandbox	lang	any	Add to the queue	Press ⌘Return in both modes; compare the note, the queue and the open palette.	
+5c-7	ecff9e6a40	auto	high	sandbox-ax	lang	any	Queue view	Compare order and labels, move, paste, remove and type.	Mixes "No. 1 · next" with the German "Nr. 2"; in English it is "No. 2".
+5c-8	f1b3423c2c	auto	high	sandbox	lang	any	Clear and show the queue	Press both; compare the count, the mode and the palette view.	
+5c-9	25b41df8f9	auto	high	sandbox	once	any	Secrets stay out of the queue	Copy a made-up key and a concealed text; the count stays the same.	
+5c-10	3500897813	auto	high	sandbox	lang	any	Queue without the permission	Run without the grant; compare the note, the clipboard and the count.	
+5c-11	349cde38de	auto	high	sandbox	once	any	Queue after a restart	Restart; the queue is empty and the mode off.	
+5d-1	fa2219af5a	auto	high	sandbox-ax	once	any	Paste the previous entry	Press twice; compare the text and the history.	
+5d-2	e992f9e2ea	auto	high	sandbox-ax	lang	any	No previous entry, image, formatting	Run with one entry, then with an image and a formatted text; compare note and target.	
+5d-3	92e53319bb	auto	high	sandbox-ax	lang	any	Paste with the last filter	Run before and after using a filter, after a restart and with an image; compare note and text.	
+5d-4	3fd84c3e09	auto	high	sandbox-ax	lang	any	Filter by abbreviation	Type the abbreviation, an unknown one and cancel; compare text and note.	
+5d-5	ad53898398	auto	high	sandbox-ax	lang	any	Last filter renamed or deleted	Rename, restart, delete and exceed the limit; compare text and note.	
+5d-6	0ddc7cd4e1	auto	high	sandbox-ax	lang	any	⌃⌥P and ⌃⌥F	Paste with both, check the menu, let a helper app take one and compare the mark.	
+5d-7	a428d6686b	auto	high	sandbox	lang	any	Record a shortcut	Open the window, record ⌃⌥B, try the new and the old combination, cancel with Esc.	
+5d-8	9de761cbc6	auto	high	sandbox	lang	any	Refused shortcuts	Record each forbidden combination; compare message and kept shortcut.	
+5d-9	f8860bdb0c	auto	high	sandbox	lang	any	Own shortcuts while recording	Press ⌃⌥V and ⌃⌥K while recording; compare message, palette and notes; try both afterwards.	
+5d-10	fb7ca7278b	auto	high	sandbox	once	any	Leave the window while recording	Click elsewhere, switch apps and close; compare the button and try the shortcuts.	
+5d-11	a8a40bd1fb	auto	high	sandbox	once	any	Shortcuts after a restart, reset	Restart, compare, reset, compare with the defaults.	
+5a-1	7248910c72	auto	high	sandbox	once	any	Ways to open snippets	Use the menu and the shortcuts; compare area and palette mode.	
+5a-2	f462c52e09	auto	high	sandbox	once	any	⌃⌥S opens snippet mode	Press it and read the mode.	
+5a-3	4bde69af89	auto	high	sandbox	all	any	Snippets table	Compare columns, count and frames; drag the divider and restart; check contrast in both appearances.	Quotes "Open snippets …"; the entry has no ellipsis any more.
+5a-4	aaf69e196a	auto	high	sandbox	once	any	Sort the table	Click each header twice; compare the order with the data.	
+5a-5	eaf559f868	auto	high	sandbox	lang	any	Filter by language, topic, text	Compare rows, topic counts and the count line with the data.	Quotes the German "N von M Snippets"; in English it is "N of M snippets".
+5a-6	d7023ccf92	auto	high	sandbox	lang	any	Topic list in a low window	Run with 8 and with 7 topics; compare the frame with the window and each key.	
+5a-7	859a01a2a3	auto	high	sandbox	lang	any	Select and copy a snippet	Compare the text and details; copy in three ways; the history stays the same.	
+5a-8	2b9218fb53	auto	high	sandbox	lang	any	Selection leaves the filter	Narrow and relax the filters; compare selection, buttons and message.	
+5a-9	ddab7f99c7	auto	high	sandbox	lang	any	Snippet with variants	Copy the examples; compare the row, the variant menu, the copied text and the palette row.	
+5a-10	47ab8699cb	auto	high	sandbox	lang	any	Add a snippet, suggested language	Type each example; compare the language; pick one by hand and type on.	
+5a-11	1b4382719c	auto	high	sandbox	lang	any	Save an added snippet	Save empty, too large, secret and valid texts; compare message, selection and stored text.	
+5a-12	b1d1326edd	auto	high	sandbox	lang	any	Added snippet joins	Add the examples; compare variants, line and comment; add a deleted one again.	
+5a-13	de33ac0941	auto	high	sandbox	lang	any	Joined snippet keeps its comment	Add the examples with comments; compare the comment, the line and the refused secret.	
+5a-14	c61ba605be	auto	high	sandbox	lang	any	Comment field	Leave the field in each way; compare the stored comment, the search, the cut at 2000 and both kinds of secret.	
+5a-15	93e7570029	auto	high	sandbox	lang	any	Refused comment is kept	Walk through each way to leave the snippet; compare draft and message; quit and start.	
+5a-16	7030144a52	auto	high	sandbox	lang	any	Discard a held draft	Compare the button, the comment and the state after a restart.	
+5a-17	4fdacd703a	auto	high	sandbox	once	any	Deleted snippet and its draft	Delete in the palette, quit; the question does not count the comment.	
+5a-18	d588d9c146	auto	low	sandbox	look	any	Syntax colours	Measure the colours of each kind of token in both appearances; they differ and reach a contrast of 4.5:1; compare the copied text.	
+5a-19	eb939597c1	auto	high	sandbox	lang	any	Language menus	Compare the entries and their order in all five menus; type a name; reach the last entry in a small window.	
+5a-20	9fe1bbdd1f	auto	low	sandbox	look	any	Colours of more languages	The same colour check for each language; compare tile and column; export and import into a fresh sandbox.	
+5a-21	bce923846c	auto	high	sandbox	lang	any	Syntax check	Enter each example; compare the line in the detail and in the add sheet; save an invalid one.	
+5a-22	d14db3e9de	auto	high	sandbox	once	any	Delete a snippet	Confirm the question, copy the text again; it stays gone.	
+5a-23	7f50ba73a3	auto	high	sandbox	lang	any	Delete key in snippets	Press and hold ⌫ with and without a selection and in each text field; compare question and data.	
+5a-24	c747e83ab6	auto	high	sandbox	lang	any	Snippet captured meanwhile	Copy code, leave and return to the window; the row is there; compare the empty text.	
+5e-1	228ad5b957	auto	low	testuser	once	any	Expansion off by default	Start fresh with reset grants; no prompt appears and typing changes nothing.	
+5e-2	000d07eac8	hand	-	testuser	once	any	Permissions for the expansion	The two system prompts and grants need a person and the password.	
+5e-3	081e894b23	auto	low	testuser	once	any	Only one permission	Remove one grant at a time with tccutil; type and compare text and clipboard.	
+5e-4	13c9ece1e2	hand	-	testuser	once	any	Expansion in common apps	Needs Mail, Slack and VS Code installed and signed in. The robot can check TextEdit, Notes, Safari and Spotlight.	
+5e-5	7335aa6682	auto	low	testuser	lang	any	Template and form expansion	Type both abbreviations; insert, cancel, switch apps and type meanwhile; compare text, front app and note.	
+5e-6	77b1525596	auto	low	testuser	lang	any	Cursor moved while the form is open	Click into the target, insert; compare text and note.	
+5e-7	e5a7736e65	hand	-	testuser	once	any	Form by mouse, second display	Needs a second display.	
+5e-8	df2166f79f	auto	low	testuser	once	any	Typing before the form shows	Send the keys without a pause; no character is deleted.	
+5e-9	4493dc0c93	auto	low	testuser	once	any	Form abbreviation in Spotlight	Type it there; no form opens and the text stays.	
+5e-10	817ae1c32e	auto	low	testuser	once	any	Typing on without a pause	Send the keys without a pause, also with a large image on the clipboard; no character is lost.	
+5e-11	82030d41c8	auto	low	testuser	once	any	Password on the clipboard	Use a made-up concealed password; compare text and clipboard in both cases.	
+5e-12	8f29001e90	hand	-	testuser	once	any	Screen lock with the form open	Needs a locked screen, where the robot cannot act.	
+5e-13	7142cceb9f	auto	low	testuser	once	any	Other dialogs block the expansion	Open each dialog, type in another app, close it, type again; compare text and clipboard.	
+5e-14	2960826ee0	hand	-	testuser	once	any	Unlock and confirm the form	Needs a locked screen, where the robot cannot act.	
+5e-15	20bfbc28e0	auto	low	testuser	once	any	Last abbreviation removed	Remove it in each way, type at once; nothing is replaced.	
+5e-16	d35675eae5	auto	low	testuser	once	any	Word borders and timeouts	Send each key sequence with exact pauses and compare the text.	
+5e-17	24ec4549f2	auto	low	testuser	once	any	Swiss German layout	Select the layout, send the key codes, compare the text.	
+5e-18	b28bc5bc65	hand	-	testuser	once	any	Password fields	Secure input in System Settings and at a sudo prompt needs a person and a real password.	
+5e-19	b57b0d999e	auto	low	testuser	once	any	Excluded apps	Type in Terminal and TextEdit before and after changing the list.	
+5e-20	34d481e978	auto	low	testuser	once	any	No expansion inside ClipKnot	Type into the palette, the template editor and a note; the text stays.	
+5e-21	c1a51ed53d	auto	low	testuser	once	any	Expansion and the Snippets module	Switch the module off and on; type both abbreviations.	
+5e-22	63b8432b80	auto	low	testuser	once	any	Expansion while paused	Pause capture and type; the text is replaced.	
+5e-23	b6168454af	hand	-	testuser	once	any	Expansion after sleep and lock	Needs sleep and a locked screen, where the robot cannot act.	
+5e-24	aafda64977	auto	high	sandbox	lang	any	Colliding abbreviations	Enter an equal, a containing and a contained one in both areas; compare the message.	
+6-1	a181008e25	auto	high	sandbox	lang	any	Clipboard area layout	Open in both ways; compare frames, day headings and the number of windows.	Quotes "Open clipboard …"; the entry has no ellipsis any more.
+6-2	fc4e62fc44	auto	high	sandbox	lang	any	Filters combine	Prepare days, topics and entities; compare rows, menus and header for each filter and for pairs; compare an export.	
+6-3	344f90c3e7	auto	high	sandbox	once	any	Search without day headings	Search and clear; compare rows and headings; compare the order with the ranking of the command line helper.	
+6-4	658c02acc4	auto	high	sandbox	once	any	Both dividers	Drag each to both ends; compare the limits; restart.	
+6-5	6cdf9b230f	auto	high	sandbox	all	any	Type icon per row	Compare icon, tooltip and accent colour for each type; check contrast.	
+6-6	d85aba733f	auto	high	sandbox	once	any	Entry text and importance	Select entries, resize the window; list and text keep a visible height.	
+6-7	d23bf6b0c5	auto	high	sandbox	lang	any	Sections of the detail	Compare headings, icons and lines; measure the gap; compare the layout when wide and narrow.	
+6-8	0a1fd3ce4d	auto	high	sandbox	once	any	Copy, pin, star, delete, undo	Run each action and compare the data.	
+6-9	f10796e569	auto	high	sandbox	once	any	Delete key in the clipboard	Press and hold ⌫ with and without a selection and in the search field; compare the data.	
+6-10	bc1d0ca2f2	auto	high	sandbox	once	any	Double click copies	Double click each kind; paste into TextEdit and compare; the entry count stays the same.	
+6-11	9b5d843020	auto	high	sandbox	lang	any	Save as snippet	Run each example; compare language, sheet, header and data.	
+6-12	171fdac0c7	auto	high	sandbox	once	any	Search inside the filters	Search short and long texts with each filter; compare the hits with the data.	
+6-13	9d47378148	auto	high	sandbox	once	any	Load more by scrolling	Scroll a long history to the end; compare count and selection.	
+6-14	ceaf70eaa2	auto	high	sandbox	once	any	New copy while the area is open	Copy from another app with more than 200 rows loaded; compare rows, selection and scroll position.	
+6-15	50547a3011	auto	high	sandbox	once	any	Arrow keys over headings	Press the keys across two days; no entry is left out.	
+6-16	ff410d3e49	auto	high	sandbox	lang	any	Rename and merge topics	Rename, clear the name, merge; compare sessions, topics and filter.	
+6-17	83d4f58e39	auto	high	sandbox	lang	any	Move a session	Move and split, wait for the next rebuild; compare; open the menu on an entry without a topic.	
+6-18	6882080ed2	hand	-	testuser	once	any	Retrieve from Bitwarden	Needs a real test vault.	
+6-19	398ea6d5a9	hand	-	testuser	once	any	Quit with a fetched secret	Needs a real test vault.	
+6-20	b3406d241c	hand	-	testuser	once	any	Bitwarden locked or offline	Needs a real test vault that is locked.	
+6-21	aa04f8cbb0	auto	high	sandbox	lang	any	Not a secret in the window	Answer the question both ways; compare the entry.	
+6-22	cbb5bfb29e	auto	high	sandbox	once	any	Export a day or topic	Export with each filter; compare the file; no secret is in it; time the window during a large export.	
+6a-1	c878bc0716	auto	high	sandbox	lang	any	Buttons wrap	Narrow and widen the window; every button lies inside it and none is cut off.	
+6a-2	9388b5932d	auto	high	sandbox	lang	any	Context menu of an entry	Open it on another row and over empty space; compare entries, selection and effect.	
+6a-3	042725e5b7	auto	high	sandbox	lang	any	Save an image as a file	Save PNG and TIFF, cancel, save to a read-only folder; compare the pixels and the message.	
+6a-4	5e567bcdce	auto	high	sandbox	lang	any	Snippet buttons and context menu	Compare titles and frames; edit from the menu on another row.	
+6a-5	575099b1e5	auto	high	sandbox	once	any	Pages of 200 rows	Compare the row count before and after each scroll for each filter.	
+6a-6	394a83e84d	auto	high	sandbox	once	any	Variants column	Compare number and icon with the data.	
+6a-7	f6c2910ec8	auto	high	sandbox	lang	any	Edit a snippet	Save, cancel and switch; enter each refused text; compare message, stored text and search.	
+6a-8	73353c2755	auto	high	sandbox	once	any	Edit an older variant	Walk through the example; compare all variants afterwards.	
+6a-9	1a19d024c8	auto	high	sandbox	lang	any	Pasteboard tables	Compare columns, rows and order; sort, resize, restart; compare the empty texts.	
+6a-10	e4e1fabbb3	auto	high	sandbox	lang	any	Detach a note	Detach, compare text and button state, restart.	
+6a-11	252da6002c	auto	high	sandbox	once	any	Large image preview	Rest the pointer on an image row; compare the frame of the preview at both screen edges and remove it in each way.	
+6a-12	8440445d89	auto	high	sandbox	lang	any	Help texts	Compare the texts of both windows with the string catalog.	
+6b-1	295d822a65	auto	high	sandbox	once	any	Module switches	Read the switch at the top of each pane in a fresh sandbox.	
+6b-2	f3b9bd90f3	auto	high	sandbox	once	any	Module off everywhere	Switch each off; compare sidebar, menus, palette, shortcut window, keys and open notes.	
+6b-3	5e0311fed5	auto	high	sandbox	once	any	Pasteboards off	Compare the filter, the menu and the palette search; switch on and compare the data.	
+6b-4	678bb1ae14	auto	high	sandbox	once	any	Snippets off	Copy code while off and on; compare the snippets.	
+6b-5	dc4eb391b9	auto	high	sandbox	once	any	All modules off and restart	Restart; compare switches and data.	
+6b-6	a4a756440e	auto	high	sandbox	lang	any	Export in three formats	Export each; compare file names, contents and the result line; Finder shows the file.	
+6b-7	db7d81756a	auto	high	sandbox	once	any	No secrets in exports	Search all files for the made-up secrets; the exception is included.	
+6b-8	35a036a712	auto	high	sandbox	lang	any	Import a backup	Import twice and into a fresh sandbox; compare all data; try JSON and CSV.	
+6b-9	e80dbd1f17	auto	high	sandbox	lang	any	Retention warning for a backup	Import a prepared backup with each answer and setting; compare number and data.	
+6b-10	31574926fd	auto	high	sandbox	lang	any	Exception typed by hand	Add it, copy the text, remove it, copy again; the text never shows.	
+7-1	d86011f641	auto	high	sandbox	lang	any	Import sections and refused files	Compare the sections; choose a binary and a too large file; compare the messages.	
+7-2	dbf532b7fe	auto	high	sandbox	once	any	Import preview	Compare counts and samples with the file for each split mode.	
+7-3	b71f1fea83	auto	high	sandbox	lang	any	Warning about dropped text	Choose a prepared file; compare warning and share.	
+7-4	483ad9f31c	auto	high	sandbox	once	any	Import and import again	Compare the entries, their label and order; the second run adds nothing.	
+7-5	b6e1cc2b2b	auto	high	sandbox	lang	any	Time distribution	Import files with and without date headings; compare text, days and sessions.	
+7-6	a0f3c0f29e	auto	low	sandbox	once	any	Cancel an import	Cancel a large import half way; the entries imported so far stay.	
+7-7	127e77e72d	auto	high	sandbox	lang	any	Retention warning for a file	Import a prepared file with each answer and setting; restart for the maintenance pass; compare the numbers.	
+7-8	b0f8ad95bb	auto	low	sandbox	lang	any	Secrets in an import	Import made-up secrets; they are parked; make the key store read-only and compare the report.	
+7-9	23fe7ba329	auto	high	sandbox	once	any	Leave the import	Leave in each way with a file chosen and with an import running; compare what shows on return.	
+7-10	41b35877cf	auto	high	sandbox	lang	any	List of imports	Compare the rows, answer the question both ways, undo; compare the data.	
+8-1	1502f99d38	auto	high	sandbox	lang	any	Bitwarden CLI not installed	Run on a machine without bw; compare the status; a made-up secret stays parked.	
+8-2	e725bc09bd	hand	-	testuser	once	any	Install the Bitwarden CLI	Installs software through Homebrew from the network; a person should watch it.	
+8-3	367d1293b5	auto	high	sandbox	once	any	Neither CLI nor Homebrew	Run on a machine without both; no install button shows.	
+8-4	b1ee165f7a	hand	-	testuser	once	any	Failing installation	Needs Homebrew and a cut network connection.	
+8-5	1aa7b99e32	auto	low	testuser	lang	any	Bitwarden logged out	Install bw without logging in; compare the status.	
+8-6	e0431eeaa0	hand	-	testuser	once	any	Wrong master password	Needs a real test vault.	
+8-7	1aa99c325d	hand	-	testuser	once	any	Transfer secrets	Needs a real test vault.	
+8-8	f884b1f874	hand	-	testuser	once	any	Transfer twice	Needs a real test vault.	
+8-9	0e457177ac	hand	-	testuser	once	any	Transfer status, lock, offline	Needs a real test vault.	
+8-10	0def0ccf48	hand	-	testuser	once	any	Quitting locks the vault	Needs a real test vault.	
+8b-1	0223abbb65	auto	low	sandbox	once	any	New note floats	Create it in both ways over a normal and a full-screen app; compare window order and focus.	
+8b-2	1a204abd67	auto	high	sandbox	once	any	Move and resize a note	Drag background and edges; compare the frames and the minimum.	
+8b-3	1a7a149709	auto	high	sandbox	once	any	Formatting in a note	Use each button and Return; compare the stored formatting; click a check box.	
+8b-4	89912e3378	auto	low	sandbox	once	any	Table in a note	Insert, type and press Tab; compare the column positions.	
+8b-5	d6aa65c537	auto	high	sandbox	look	any	Note colours	Choose each of the five; compare the colour of the window with its definition.	
+8b-6	5f0f7bf63a	auto	high	sandbox	once	any	Notes after a restart	Compare text, formatting, frame and colour of each open note.	
+8b-7	b2c43cb2be	hand	-	testuser	once	any	Note on a second display	Needs a second display that is unplugged.	
+8b-8	7a5e230dc3	auto	high	sandbox	lang	any	Hidden note	Hide, restart, open the area in both ways; compare window and row.	
+8b-9	07fa592572	auto	high	sandbox	once	any	Edit a hidden note in the area	Edit and leave in each way; compare text, paper colour and buttons.	
+8b-10	7a199788c4	auto	low	sandbox	all	any	Notes table	Compare columns, order and values; sort, resize, restart, use each action; measure that the sidebar is not tinted.	
+8b-11	2ef5857b34	auto	high	sandbox	lang	any	Open note in the list	Compare symbol and text, bring it forward, close it and edit in the area.	
+8b-12	05e235ec7d	auto	high	sandbox	once	any	Add and delete an empty note	Press both buttons; no window opens and no question appears.	
+8b-13	e441ebca2f	auto	high	sandbox	lang	any	Delete a note with text	Answer the question both ways, restart; compare the notes.	
+8b-14	c7fb6dd556	auto	high	sandbox	lang	any	Delete key in notes	Press and hold ⌫ in each state; compare question and data.	
+8b-15	3dd281b9ae	auto	high	sandbox	once	any	Double click copies a note	Type and double click at once, for both kinds; compare clipboard and history.	
+8b-16	72731fa14c	auto	high	sandbox	lang	any	Note that is too large	Paste 5.1 MB, leave in each way, detach, shorten; compare message and stored text.	
+8b-17	55a5389ecf	auto	high	sandbox	lang	any	Close a note that cannot be saved	Close in both ways, give both answers; compare window and stored text.	
+8b-18	8ac568e835	auto	high	sandbox	once	any	Notes and the history	Compare the entry count after each action and after a copy.	
+8b-19	36bd73d954	auto	high	sandbox	once	any	Notes stay apart	Search palette, area and export for the text of a note; look for it in the raw database file.	
+9-1	f46028d981	auto	high	sandbox	lang	any	Retention choices	Compare the choices and the question with and without old entries; restart.	
+9-2	9e6b1d42ab	auto	high	sandbox	once	any	Maintenance deletes old entries	Prepare old entries of each kind, start and wait for the pass; compare what remains.	
+9-3	3cfc9f2c3d	auto	low	sandbox	once	any	No lag during a rebuild	Use the app for five minutes; every key press shows within 200 ms and topics are rebuilt.	
+9-4	cea6c5f79a	auto	high	sandbox	once	any	History after a restart, encrypted file	Compare the entries; look for a known text in the raw database file.	
+9-5	b411c7a1f9	auto	high	testuser	once	any	Quit cleanly	Quit; neither ClipKnot nor bw is among the processes.	
+9-6	66bd088c86	auto	high	sandbox	once	any	Quit with nothing unsaved	Type a comment and a note, quit at once; no question appears and both are stored.	
+9-7	af45ab8349	hand	-	testuser	once	any	Quit with unsaved drafts	The step also covers logging out. The robot can check the question, its numbers and quitting from the menus.	
+10-1	c2c3a852dd	auto	high	sandbox	lang	any	Create a pasteboard	Create a valid, an empty and a taken name; compare message and list.	
+10-2	a081d4d98e	auto	high	sandbox	lang	any	Add to a pasteboard	Add, remove and create from the entry; compare the checkmark and the data.	
+10-3	968ba378c0	auto	high	sandbox	lang	any	Rename and delete a pasteboard	Rename, answer the question both ways; compare the list and the history.	
+10-4	d32a0429bd	auto	high	sandbox	lang	any	Abbreviation of an entry	Set, set twice, remove, take out; compare message and data.	
+10-5	0ac2da11e9	auto	high	sandbox	lang	any	Trash button per row	Press it on a row that is not selected; compare tooltip, count and history.	
+10-6	60bc1849ce	auto	high	sandbox	lang	any	Pasteboards in a narrow window	Compare the frames of all columns with the window; read the tooltips of cut texts.	
+10-7	e697751489	auto	high	sandbox	once	any	Delete key in pasteboards	Press ⌫ with a row, without one and in the search field; compare the data.	
+10-8	b037737083	auto	high	sandbox-ax	once	any	Pasteboard in the palette	Type the shortcut and paste; search with @Name; compare the hits.	
+10-9	f2befcadfc	auto	high	sandbox	lang	any	Pinned entries in the palette	Compare the order in the search, in "Suggestions" and in the history.	
+10-10	f1a22ee3f4	auto	high	sandbox	once	any	Pasteboard filter	Choose one, search; compare the rows with the data.	
+10b-1	c77544faf3	auto	high	sandbox-ax	lang	any	Paste an image	Take a screenshot, paste it into TextEdit in rich mode and compare the pixels; repeat without the grant.	
+10b-2	90dc246d06	auto	high	sandbox-ax	once	any	Image paste is not a copy	Compare entry and copy counts.	
+10b-3	e4d812c147	auto	high	sandbox-ax	once	any	Clipboard restored around images	Run both orders; compare the clipboard.	
+10b-4	4d0c1cb677	auto	high	sandbox	lang	any	No filter or queue for images	Press both; compare note, target and queue.	
+10b-5	8720d65bbb	auto	high	sandbox	once	any	Copy an image in the area	Copy, paste into TextEdit in rich mode and compare the pixels.	
+10b-6	f20240c9d8	auto	high	sandbox-ax	once	any	Paste a TIFF	Copy a TIFF from Preview, paste and compare the pixels.	
+10c-1	16fdbf12b0	auto	low	sandbox	lang	any	Find text in an image	Screenshot a test page with a made-up word; search for it within 10 seconds; compare the line.	
+10c-2	63584d8101	auto	low	sandbox	lang	any	Recognised text in the detail	Compare label and text.	
+10c-3	08b3c04ac0	auto	low	sandbox	lang	any	Secret in an image	Screenshot a page with a made-up key; the entry stays, no search finds its words and the detail says so.	
+10c-4	d5c98cf148	auto	low	sandbox	once	any	Switch off text recognition	Switch off and on; search each time.	
+10c-5	0b986861e7	auto	low	sandbox	once	any	Images of an older version	Start with a database of an older version; the texts are found within 5 minutes; time the key presses.	
+10c2-1	8c94a85f4e	auto	high	sandbox	once	any	Colour swatch	Copy both examples; compare the colour of the swatch and the value in the palette and the list.	
+10c2-2	0d67b0d1e7	auto	high	sandbox	once	any	Image thumbnail	Copy a screenshot; compare thumbnail and size; with 200 images the palette opens within 200 ms.	
+10c2-3	7495de95eb	auto	high	sandbox	lang	any	Preview in the detail	Select a colour, an image and a text; compare the preview and the first line.	
+10c2-4	e9cc018aae	auto	high	sandbox	look	any	Previews follow the appearance	Switch the appearance; compare the colour of swatch and border.	
+10d-1	38de76feb2	auto	high	sandbox-ax	once	any	Paste with formatting	Copy from a local test page, paste into TextEdit in rich mode; compare weight and colour.	
+10d-2	9db0690d82	auto	high	sandbox-ax	once	any	Paste as plain text	Paste into Terminal and a plain text field; compare the text.	
+10d-3	a802098403	auto	high	sandbox-ax	once	any	Plain Text filter	Paste through the filter into TextEdit; no formatting is left.	
+10d-4	6123472351	auto	high	sandbox	lang	any	Formatting in the detail	Compare the line; copy with the button and compare the formats on the clipboard.	
+10d-5	ba32e2de4b	auto	high	sandbox	once	any	Hidden secret in formatting	Copy a test page with a hidden made-up secret; only text is stored.	
+10d-6	1a02c73792	auto	high	sandbox	once	any	Formatting is dropped	Copy the same text from a plain editor; the formatting line is gone.	
+10e-1	db87d805e1	auto	low	sandbox	look	any	Colours like System Settings	Measure the listed surfaces in 8-bit sRGB next to System Settings in light and dark, each also with increased contrast; at most 1 step apart.	
+10e-2	ab78b1b372	auto	low	sandbox	look	any	Focus ring and topic highlight	Compare the colour of the focus ring with one of System Settings; the selected row is a neutral grey with a contrast of 4.5:1.	
+11-1	36ccf8b371	hand	-	testuser	once	any	Prepare Clipkeep 0.2.0	Needs the old app with its own Keychain items, whose prompts a person has to answer.	
+11-2	fbe8e2a633	hand	-	testuser	once	any	Data migrated	Needs the prepared Clipkeep data and answered Keychain prompts.	
+11-3	7cf7b2bc3a	hand	-	testuser	once	any	Note the system prompts	A person has to see, answer and write down the prompts.	
+11-4	7bb7dbde89	hand	-	testuser	once	any	Explanation before the prompt	Appears right before a Keychain prompt that a person has to answer.	
+11-5	fbbfdba8b2	hand	-	testuser	once	any	Database key declined	A person has to decline and later allow the Keychain prompt.	
+11-6	a2ae6f421f	hand	-	testuser	once	any	Parked secrets declined	A person has to decline and later allow the Keychain prompt.	
+11-7	f13d9bd4ff	hand	-	testuser	once	any	Clipkeep still running	Needs Clipkeep 0.2.0 and a migration with answered Keychain prompts.	
+11-8	85ca5a17bc	auto	low	testuser	lang	any	Key mismatch	Add the wrong key with the security tool, readable without a prompt; compare menu line, dialog and the start after its removal.	
+11-9	0279e9c0a1	auto	low	testuser	lang	any	Key missing	Place a copy of old data without its key; compare menu line, dialog and that nothing is copied.	
+11-10	f880636333	auto	low	testuser	lang	any	Key message and save error	With the key missing, make the settings read-only and change one; compare the line before and after opening the menu again.	
+11-11	1aedb2d10a	auto	low	testuser	lang	any	Key messages fit the menu	Measure both lines and the width of the menu; compare the text of the dialog.	
+11-12	c5b317dce7	hand	-	testuser	once	any	Old Bitwarden notes found	Needs a real test vault with notes of Clipkeep.	

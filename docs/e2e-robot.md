@@ -1,0 +1,61 @@
+# Robot for the end-to-end checklist
+
+A robot is to take over [`manual-e2e-checklist.md`](manual-e2e-checklist.md) before each release. This
+page holds the groundwork: which steps it can check, how, and how long the checks take by hand today.
+The robot itself does not exist yet.
+
+## Classification of the steps
+
+[`e2e-steps.tsv`](e2e-steps.tsv) has one row for each of the 372 steps.
+
+| Verdict | Steps | Share |
+| --- | --- | --- |
+| Automatic, confidence high | 241 | 64.8 % |
+| Automatic, confidence low | 84 | 22.6 % |
+| By hand | 47 | 12.6 % |
+
+The target is 70 %, which is 261 steps. The steps with high confidence alone do not reach it: at least
+20 of the 84 others have to work too. The classification is a forecast made from the checklist and the
+code, without a Mac. Only a real run shows whether a step can be checked; change the verdict then.
+
+A step is `auto` only if the robot can check all of it. If a part is left for a person, the step counts
+as `hand` and the basis says what the robot can still cover.
+
+| Column | Meaning |
+| --- | --- |
+| `id` | Section and number, for example `1b-16`. An ID stays with its step: a new step gets the next free number of its section, and the number of a removed step is not used again |
+| `text_hash` | Ties the row to the text of the step |
+| `verdict` | `auto` or `hand` |
+| `confidence` | `high`: reading controls, data, files or key presses is enough. `low`: depends on other apps, system settings, notifications, screenshots or timing, and has to be proven first |
+| `environment` | `sandbox`: the app from `scripts/sandbox.sh`. `sandbox-ax`: the same with the Accessibility permission for ClipKnot. `testuser`: a normal bundle under a disposable user, because the sandbox has no Keychain, login item or key reading. `release`: a build with the release identity |
+| `variants` | `all`: German and English, each light and dark. `lang`: both languages. `look`: light and dark. `once`: neither matters |
+| `macos` | `any` or the versions the step applies to |
+| `basis` | `auto`: what is measured. `hand`: why a person is needed |
+| `outdated` | Wording in the checklist that no longer matches the app |
+
+Steps that a person judges by eye are turned into measurements: contrast ratios, colour distances,
+frames, or text recognised on a screenshot. The basis of each step names the measure.
+
+### Check it
+
+```bash
+./scripts/e2e-steps.py            # every step classified? exits with 1 if not
+./scripts/e2e-steps.py summary    # totals, steps left for a person, outdated wording
+```
+
+After a change to the checklist the check names each new or changed step with its hash. Read the step
+again, then add or correct its row. Do not only replace the hash.
+
+## Time by hand
+
+Nobody has measured how long the checklist takes. Without that number the saving cannot be shown, so
+measure before the robot replaces anything. Either run the whole checklist, or this fixed part of it:
+sections 1e, 3, 5c, 6a and 10 (54 steps, 15 %). Multiplying the time of the part by 6.9 gives a rough
+estimate for all steps. It is rough because these sections need no real vault and no re-login.
+
+Run it in one language and one appearance, as today. Start the clock when the app is ready and note
+interruptions separately.
+
+| Date | macOS | ClipKnot | Part | Language, appearance | Minutes | Steps not done |
+| --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | |

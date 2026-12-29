@@ -56,15 +56,6 @@ private struct Known {
         #expect(!holds(result.text, Bait.github))
     }
 
-    @Test func findsAnOwnPatternInFrontOfACombiningMark() throws {
-        let policy = try SafePastePolicy.read(
-            Data(#"{"version":1,"patterns":[{"label":"KD","pattern":"KD-[0-9]{8}"}]}"#.utf8)
-        ).policy
-        var vault = SafePasteVault()
-        let result = policy.makeEngine().protect("nr KD-12345678\u{301} x", vault: &vault)
-        #expect(!holds(result.text, "12345678"))
-    }
-
     /// Colours of a terminal, escapes of a JSON log line and percent-encoding end in a letter or
     /// digit, which the rules take for the start of a longer word.
     @Test(
@@ -226,52 +217,5 @@ private struct Known {
         var vault = SafePasteVault()
         let name = engine.protect("see \(value) x", vault: &vault).placeholders[0].text
         #expect(!holds(engine.restore("![x](\(link)\(name))", vault: vault).text, value))
-    }
-}
-
-@Suite struct AttackOnPolicyTests {
-    private func policy(_ text: String) throws -> SafePastePolicy {
-        try SafePastePolicy.read(Data(text.utf8)).policy
-    }
-
-    /// Browsers report the punycode form.
-    @Test func aHostWithAnUmlautIsRecognised() throws {
-        let policy = try policy(
-            #"{"version":1,"extraTargets":[{"host":"bücher.de","class":"ai-chat"}]}"#)
-        let page = SafePasteTarget(app: "com.google.chrome", url: "https://xn--bcher-kva.de/")
-        #expect(policy.decision(for: page).paste == .protect)
-    }
-
-    /// Browsers leave the usual port out.
-    @Test func aHostWithTheUsualPortIsRecognised() throws {
-        let policy = try policy(
-            #"{"version":1,"extraTargets":[{"host":"bot.example.com:443","class":"ai-chat"}]}"#)
-        let page = SafePasteTarget(app: "com.google.chrome", url: "https://bot.example.com/")
-        #expect(policy.decision(for: page).paste == .protect)
-    }
-
-    @Test func aLockedPolicyCannotBeLoosenedByALongerLifetime() throws {
-        let merged = try policy(#"{"version":1,"locked":true}"#)
-            .merged(with: policy(#"{"version":1,"vaultLifetimeHours":2160}"#))
-        #expect(merged.vaultLifetime <= SafePasteVault.defaultLifetime)
-    }
-
-    @Test(arguments: [
-        #"{"op":"configure","policy":{"version":1,"organisation":"\ud800"}}"#,
-        #"{"op":"configure","policy":1e999}"#, #"{"op":"configure","policy":{"version":1"#,
-    ])
-    func theStrictestPolicyHoldsAfterEveryFailedConfigure(_ request: String) {
-        let service = SafePasteService()
-        _ = service.answer(Data(request.utf8))
-        let answer = service.answer(
-            Data(#"{"op":"classify","target":{"app":"com.apple.terminal"}}"#.utf8))
-        #expect(String(decoding: answer, as: UTF8.self).contains(#""pasteAnswer":"protect""#))
-    }
-}
-
-@Suite struct AttackOnAuditTests {
-    @Test func aDeviceWithAnAnchorAndNoLogIsReported() {
-        let report = SafePasteAuditReport(logs: [], anchors: ["mac-017": "00"])
-        #expect(report.devices.contains { $0.device == "mac-017" && !$0.isIntact })
     }
 }

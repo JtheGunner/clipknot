@@ -141,17 +141,6 @@ import Testing
         #expect(page("file:///srv/report.html", title: "Report") == .other)
     }
 
-    /// Examples of RFC 3492 and of registered names.
-    @Test(arguments: [
-        ("bücher.de", "xn--bcher-kva.de"), ("münchen.example", "xn--mnchen-3ya.example"),
-        ("他们为什么不说中文", "xn--ihqwcrb4cv8a8dqg056pqjye"),
-        ("3年b組金八先生", "xn--3b-ww4c5e180e575a65lsy2b"), ("例え.jp", "xn--r8jz45g.jp"),
-        ("ＡＩ.example", "ai.example"), ("claude.ai", "claude.ai"),
-    ])
-    func writesAHostAsABrowserDoes(_ host: String, _ expected: String) {
-        #expect(SafePastePunycode.asciiHost(host) == expected)
-    }
-
     @Test func namesTheTool() {
         #expect(SafePasteTarget(url: "https://chatgpt.com/").classified().tool == "ChatGPT")
         #expect(

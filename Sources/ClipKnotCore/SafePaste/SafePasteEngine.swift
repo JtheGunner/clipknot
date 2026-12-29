@@ -28,21 +28,9 @@ public struct SafePasteEngine: Sendable {
     private static let standIn = Array("<CK>".utf8)
 
     private let scanner: SafePasteScanner
-    private let extraFindings: (@Sendable (String) -> [SafePasteFinding])?
 
-    /// - Parameter extraFindings: finds what only this user or organisation keeps secret.
-    public init(
-        detector: SecretDetector = SecretDetector(),
-        extraFindings: (@Sendable (String) -> [SafePasteFinding])? = nil
-    ) {
+    public init(detector: SecretDetector = SecretDetector()) {
         scanner = SafePasteScanner(detector: detector)
-        self.extraFindings = extraFindings
-    }
-
-    private func scan(_ text: String) -> [SafePasteFinding] {
-        let findings = scanner.findings(in: text)
-        guard let extra = extraFindings?(text), !extra.isEmpty else { return findings }
-        return SafePasteScanner.united(extra + findings, in: text)
     }
 
     // MARK: - Protect
@@ -194,7 +182,7 @@ public struct SafePasteEngine: Sendable {
             }
         }
         let text = String(decoding: bytes, as: UTF8.self)
-        var findings = scan(text).map { finding in
+        var findings = scanner.findings(in: text).map { finding in
             (
                 range: text.utf8.distance(
                     from: text.startIndex, to: finding.range.lowerBound)..<text.utf8.distance(

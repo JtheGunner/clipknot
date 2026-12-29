@@ -47,25 +47,16 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
 
     /// In doubt a place counts as an AI chat: a placeholder in the wrong place can be seen and
     /// undone, a secret in a chat cannot. Only what is recognisably a login is spared.
-    ///
-    /// - Parameter extra: places a policy names. They win over what is built in.
-    public func classified(extra: [SafePastePolicy.ExtraTarget] = []) -> Classification {
+    public func classified() -> Classification {
         let name = Self.appName(app)
         let address = url.flatMap(SafePasteAddress.init)
-        if let named = extra.first(where: { $0.place.matches(app: name, address: address) }) {
-            // A policy can name the terminal itself, but not know what runs in it.
-            guard named.targetClass == .terminal || named.targetClass == .editor,
-                let agent = agent(extra: extra)
-            else { return .init(named.targetClass, tool: named.tool) }
-            return agent
-        }
         let known = SafePasteTargetDirectory.apps[name]
         if let known, known.targetClass == .login { return .init(.login, tool: known.tool) }
         if known == nil, Self.isBrowser(name) || address != nil {
             return Self.page(address, title: title)
         }
         if let known, known.targetClass == .aiChat { return .init(.aiChat, tool: known.tool) }
-        if let agent = agent(extra: extra) { return agent }
+        if let agent = agent { return agent }
         if let known {
             if known.targetClass == .terminal, let agent = agentInTitle { return agent }
             // A page shown inside an editor.
@@ -161,14 +152,8 @@ public struct SafePasteTarget: Sendable, Codable, Equatable {
         }
     }
 
-    private func agent(extra: [SafePastePolicy.ExtraTarget]) -> Classification? {
-        for process in processes ?? [] {
-            if let named = extra.first(where: { $0.matches(process: process) }) {
-                return .init(named.targetClass, tool: named.tool)
-            }
-            if let agent = Self.agent(in: process) { return .init(.aiChat, tool: agent) }
-        }
-        return nil
+    private var agent: Classification? {
+        (processes ?? []).lazy.compactMap(Self.agent(in:)).first.map { .init(.aiChat, tool: $0) }
     }
 
     /// Claude Code and others write themselves into the title: `✳ Claude Code`, `~ — claude — 80×24`.

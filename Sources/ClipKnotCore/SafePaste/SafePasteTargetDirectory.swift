@@ -1,7 +1,7 @@
 import Foundation
 
-/// The programs and web addresses `SafePasteTarget` knows by name. Public knowledge that ages: a
-/// policy adds what is missing (`extraTargets`), without a new version of ClipKnot.
+/// The programs and web addresses `SafePasteTarget` knows by name. Public
+/// knowledge that ages.
 ///
 /// Names are compared in lower case and as a whole. Nothing here is a substring rule.
 enum SafePasteTargetDirectory {

@@ -1,3 +1,0 @@
-engine/*.wasm
-node_modules
-dist/

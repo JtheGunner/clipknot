@@ -48,9 +48,11 @@ struct SafePasteAddress: Sendable, Equatable {
             number = Int(name[name.index(after: colon)...])
             name = name[..<colon]
         }
-        var ascii = SafePastePunycode.asciiHost(Self.decoded(name))
-        while ascii.hasSuffix(".") { ascii.removeLast() }
-        host = ascii
+        // Full-width letters and dots lead to the same place as plain ones.
+        var plain = Self.decoded(name).precomposedStringWithCompatibilityMapping
+            .replacingOccurrences(of: "\u{3002}", with: ".").lowercased()
+        while plain.hasSuffix(".") { plain.removeLast() }
+        host = plain
         port = number
         let hash = rest.firstIndex(of: "#")
         let fragment = hash.map { rest[$0...].dropFirst() } ?? ""

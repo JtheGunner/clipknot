@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Exporting all data asks first when notes, templates or the names or shortcuts of pasteboards hold a detected secret, for the backup, JSON and CSV. Before, these texts went into the file without a word, although the app said that secrets are never exported. They are still exported if you confirm, so a restored backup is complete; secrets from the clipboard history and from snippets stay left out.
+- The backup, JSON and CSV files of an export are readable for your macOS user only. Before, other users of the Mac could read them in a shared folder. An export that fails leaves no half-written file behind.
 
 ## [0.6.0] - 2026-12-29
 

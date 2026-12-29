@@ -80,3 +80,7 @@ While a protected target is in front, the clipboard holds the version with place
 real version back when an unprotected app comes to the front. This also covers the menu and the
 context menu, and a slow app never reads the original. The original stays reachable at any time.
 Rich flavours (RTF, HTML) and images that carry a secret are left out of the protected version.
+
+Programs that share the clipboard with another machine write every change back as plain text about a
+second later. The same text within three seconds is such an echo and no new clip; otherwise the
+placeholders would become the original.

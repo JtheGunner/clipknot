@@ -60,6 +60,69 @@ private final class Scene {
         #expect(scene.test.userContents == SafePasteClip(text: config))
     }
 
+    /// A virtual machine that shares the clipboard writes every change back as plain text, a second
+    /// later. The placeholders must not become the clip then.
+    @Test func anEchoOfThePlaceholdersIsNoNewClip() throws {
+        let scene = Scene()
+        scene.goTo(.other)
+        scene.test.copy(config)
+        scene.goTo(.other)
+        let id = scene.goTo(.aiChat).clipID
+        for _ in 0..<2 {
+            scene.clock.advance(1)
+            scene.test.copy(try #require(scene.test.text))
+            #expect(scene.goTo(.aiChat).clipID == id)
+            #expect(!scene.test.holds(SafePasteFixture.password))
+            scene.paste(into: .other)
+            #expect(scene.test.text == config)
+            // The original comes back the same way.
+            scene.clock.advance(1)
+            scene.test.copy(config)
+            #expect(scene.goTo(.other).clipID == id)
+            #expect(scene.goTo(.aiChat).form == .protected)
+        }
+    }
+
+    /// Between emptying the pasteboard and filling it, a look finds nothing.
+    @Test func anEchoIsRecognisedWhenItsTextComesLater() throws {
+        let scene = Scene()
+        scene.goTo(.other)
+        scene.test.copy(config)
+        scene.goTo(.aiChat)
+        let placeholders = try #require(scene.test.text)
+        scene.clock.advance(1)
+        scene.test.empty()
+        scene.goTo(.aiChat)
+        scene.test.fill(placeholders)
+        scene.paste(into: .other)
+        #expect(scene.test.text == config)
+    }
+
+    /// The text is that of the safe version, the link next to it is not.
+    @Test func theSameTextWithFormattingIsNoEcho() {
+        let scene = Scene()
+        let clip = SafePasteClip.rich([
+            ("public.html", "<a href='x?k=" + SafePasteFixture.key + "'>link</a>"),
+            ("public.utf8-plain-text", "link"),
+        ])
+        for _ in 0..<2 {
+            scene.test.copy(clip)
+            scene.goTo(.aiChat)
+            #expect(scene.test.text == "link")
+            #expect(!scene.test.holds(SafePasteFixture.key))
+        }
+    }
+
+    @Test func theSameTextLaterIsANewClip() throws {
+        let scene = Scene()
+        scene.goTo(.other)
+        scene.test.copy(config)
+        let id = scene.goTo(.aiChat).clipID
+        scene.clock.advance(SafePasteClipboard.echoTime)
+        scene.test.copy(config)
+        #expect(scene.goTo(.other).clipID != id)
+    }
+
     @Test func aHarmlessClipIsNeverTouched() {
         let scene = Scene()
         scene.test.copy("just a sentence about nothing")

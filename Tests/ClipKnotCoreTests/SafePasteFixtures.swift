@@ -23,6 +23,13 @@ extension TestBoard {
     /// What a copy in another app does.
     func copy(_ clip: SafePasteClip) { _ = board.write(clip) }
     func copy(_ text: String) { copy(SafePasteClip(text: text)) }
+    /// The two steps of a copy, for a look in between.
+    func empty() {
+        PasteboardLane.shared.onMain { [self] in _ = pasteboard.clearContents() }
+    }
+    func fill(_ text: String) {
+        PasteboardLane.shared.onMain { [self] in _ = pasteboard.setString(text, forType: .string) }
+    }
 
     var contents: SafePasteClip {
         guard case .content(let clip) = board.read(at: board.changeCount) else { return .init() }

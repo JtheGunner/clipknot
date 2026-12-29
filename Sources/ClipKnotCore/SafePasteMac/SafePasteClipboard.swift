@@ -91,6 +91,9 @@ public final class SafePasteClipboard {
 
     /// How long the target of a paste gets to read the pasteboard.
     public static let readingTime: TimeInterval = 1
+    /// How soon after a change the same text counts as its echo. Programs that share the clipboard
+    /// with another machine write it back within about a second, as plain text.
+    static let echoTime: TimeInterval = 3
     /// A password that its app would have cleared is not kept longer than this.
     public static let concealedLifetime: TimeInterval = 60
     static let concealedTypes: Set<String> = Set(
@@ -115,6 +118,9 @@ public final class SafePasteClipboard {
     private var lastTarget: SafePasteTargetRule?
     /// Until then a reader of the safe version may still be at it.
     private var holdUntil: TimeInterval = -.infinity
+    private var writtenAt: TimeInterval = -.infinity
+    /// What the pasteboard held before the last change, as long as that may turn out to be an echo.
+    private var before: (clip: Clip, form: Form, until: TimeInterval)?
     /// The user asked for the values in place of the placeholders, once.
     private var exception: (form: Form, until: TimeInterval)?
 
@@ -315,13 +321,67 @@ public final class SafePasteClipboard {
 
     private func noteCopy(source: SafePasteTargetRule, isFromPasswordManager: Bool) {
         let count = board.changeCount
-        guard count != knownCount else { return }
+        guard count != knownCount else { return recogniseEcho() }
         knownCount = count
+        // Of several changes in a row, the first tells what the user copied.
+        if before == nil || before!.until <= now() {
+            before = clip.map { ($0, form, max($0.copiedAt, writtenAt) + Self.echoTime) }
+        }
         form = .original
         exception = nil
         clip = makeClip(
             isAnswer: source.isAIChat || source.protectsAnswers && holdsKnownPlaceholders,
             isFromPasswordManager: isFromPasswordManager)
+        recogniseEcho()
+    }
+
+    /// Another program wrote back what was on the pasteboard. That is no new clip: taken for one, it
+    /// would make placeholders the original, and the values would never come back.
+    private func recogniseEcho() {
+        guard let before else { return }
+        guard before.until > now(), form == .original, clip?.wasReplaced == false else {
+            self.before = nil
+            return
+        }
+        guard case .content(let content) = board.read(at: knownCount) else { return }
+        // Emptied first and filled a little later, both with the same change count.
+        guard let text = Self.plainText(of: content), !text.isEmpty else { return }
+        self.before = nil
+        // The same text with formatting may carry a secret in that, so it is looked at anew.
+        guard Self.isOnlyPlainText(content),
+            text == Self.plainText(of: Self.content(of: before.clip, as: before.form)),
+            // Whether it is an answer decides who gets the values.
+            before.form != .original || clip?.isAnswer == before.clip.isAnswer
+        else { return }
+        clip = before.clip
+        form = before.form
+    }
+
+    private static func content(of clip: Clip, as form: Form) -> SafePasteClip? {
+        switch form {
+        case .original: return clip.original
+        case .protected:
+            guard case .changed(let safe, _, _) = clip.protection?.result else { return nil }
+            return safe
+        case .nothing: return nil
+        case .restored: return clip.restoration?.checked.clip
+        case .restoredWithLinks: return clip.restoration?.complete.clip
+        }
+    }
+
+    private static func isOnlyPlainText(_ content: SafePasteClip) -> Bool {
+        content.items.allSatisfy { item in
+            item.flavours.allSatisfy { SafePasteFlavours.isPlainText($0.type) }
+        }
+    }
+
+    private static func plainText(of content: SafePasteClip?) -> String? {
+        guard let content, content.items.count == 1, let item = content.items.first else {
+            return nil
+        }
+        return SafePasteFlavours.plainText.lazy
+            .compactMap { type in item.flavours.first { $0.type == type } }
+            .first.flatMap(SafePasteFlavours.text)
     }
 
     private var holdsKnownPlaceholders: Bool {
@@ -496,6 +556,8 @@ public final class SafePasteClipboard {
         // Again, right before the write: reading and restoring took time.
         guard board.changeCount == knownCount else { return false }
         knownCount = board.write(content)
+        writtenAt = now()
+        before = nil
         self.clip?.wasReplaced = true
         form = new
         return true

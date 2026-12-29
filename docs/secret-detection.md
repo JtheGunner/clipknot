@@ -27,11 +27,53 @@ Known token formats are still recognised in it.
 Behind a placeholder and `&` or `|`, "more text" is anything but one word that mixes upper case,
 lower case and digits. Such a word is the rest of a password, except in a query.
 
+## Sentences, tables and short values
+
+What people write to each other counts as well: `Passwort ist …`, `pw …`, `Login: anna / …`,
+`… is the new root password`, and the cells below a header such as `Passwort` or `API key` in
+Markdown, CSV and aligned columns. The sentence only announces a value; the word itself still has
+to look like a password or key.
+
+- A password of 4 characters or more counts behind a clear label (`Passwort: `, `pw: `,
+  `Kennwort = `, `Das Passwort ist `) when it holds a digit or a symbol, but only in texts below
+  2,000 bytes. `Passwort: falsch` or `password: string` stay plain text.
+- `PIN`, `PUK` and `TAN` with 4 to 8 digits count, `code` only behind a word such as
+  `verification` or `Sicherheits-`. Years and `pin: 13` do not.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| A short value or PIN in a call or in markup, as for longer values; brackets around label and value, as in `Karte (PIN: 4821)`, do not matter | `login(pin: 4821)`, `<b>Ab12</b>` | reads as code |
+| A short value glued to its name, unless it stands alone on its line and is less simple, such as `pass=garten42` | `pass=hund77` | code writes arguments that way |
+| A value no word announces; a password named before in the same short text is enough | `try Ab3xyz9q instead` | nothing says that it is a credential |
+| A short password behind `login` | `login: River61!` | it may be the name of the user |
+| A password of plain letters that could be a word or a name in code | `Passwort: Sommerregen` | reads like prose; letters no language spells count from 8 on |
+| A password without quotes that reads as code, as it holds brackets or words joined by a `.`, when `,`, `;` or `)` follows it | `password: Hallo.Welt!, please keep it`, `password: Geheim[Welt7], …` | at the end of the line, in quotes, or with a number of two to four digits at its end and no mark but the `.`: `password: tiger.Regen12, …` |
+| A password that names a credential itself, in several words or with a single digit, when `,`, `;` or `)` follows it or the text uses it again | `password: refreshToken2, …`, `pw: Passwort1, …` | at the end of the line |
+| The answer to a question that is not on one of the next three lines | | it may answer something else |
+
+## Long texts and source files
+
+From 2,000 bytes on, a text is judged as a file or a manual; from 500 on, if it is clearly a test.
+Such texts are full of random characters that are no secret, and of passwords somebody made up for
+an example.
+
+| Not reported | Example | Recognised instead |
+| --- | --- | --- |
+| A weak or made-up password in source code or a manual, even if it is a real one | `let password = "welcome123"` | a password that looks generated; the same line in a short text |
+| A value that only repeats the name in front of it, with up to three digits or `!` behind it | `Passwort: Passwort123` | in a shorter text |
+| In any long text, also settings and notes: a common default password, also with a usual number or `!` behind it, a row of characters, and a value marked as an example | `password: Admin123!`, `password: abcd1234efgh5678` | in a shorter text |
+| A random run that no word around it calls a credential | `open("<id>")` | with such a word on its line or the line before |
+| A random run without a name that stands in the text three times or more | an ID each entry repeats | behind the name of a credential, however often: `ENCRYPTION_KEY=<value>` |
+| Four or more random values under the same name, if that does not speak of a credential | `"vector": "<value>"` | behind the name of a credential |
+| In source code and manuals: words with a number of which the text lists eight or more (in any long text if the numbers count up) | `token: "disk57"`, `token: "disk58"` | other numbers in settings and notes |
+| In source code and manuals: a word that stands in two other places as well, whatever the name in front of it | `password: acme`, `user: acme`, `database: acme` | in settings and notes |
+| In source code and manuals: a password that stands there four times or more and does not clearly look generated; that is about one in six random ones with 12 characters and one in twenty with 16 | | in settings and notes; up to three times |
+
 ## Command lines
 
 | Not reported | Example | Recognised instead |
 | --- | --- | --- |
-| Values under 8 characters behind `--password` | `--password=Ab1!xy` | `mysql --password=Ab1!xy`, `mysql -pAb1!xy` |
+| Values under 8 characters behind `--password` | `tool --password=Ab1!xy run` | alone on its line, `mysql --password=Ab1!xy`, `mysql -pAb1!xy` |
 | A plain word behind `--password` and a space, also with `-` or `_` | `--password Summer-House` | in quotes or with `=`, if it holds a `-` and has a capital letter or 12 characters; one unbroken name (`MySecret`, `my_secret_word`) is not reported in any of these forms |
 | A word with punctuation behind it, after `--password` and a space (except a capitalised word with `!`) | `--password Sommerzeit?`, `--password supersecretword!` | in quotes or with `=`, if it ends in `!` or `?` and has a capital letter or 12 characters |
 | A path behind `--password` and a space | `--password /run/secrets/db` | in quotes, or with `=` |
@@ -49,7 +91,6 @@ lower case and digits. Such a word is the rest of a password, except in a query.
 | `.`, `/`, `=` or `:` glued behind the closing quote of a value behind a key, and a full stop, `/`, `=` or `:` that no letter or digit follows | `PASSWORD="Ab3xyz9q".old`, `mysql -p'Ab3xyz9q'.` | only the part in quotes; behind a command, with a letter or digit after it (`mysql -p'…'.old`, `-p"…"/old`), the whole word |
 | The first `=` of a password that starts with one, behind `=` or `:`, when the rest alone does not count | `PASSWORD==secretpassword` | `==`, `===` and `:=` are read as operators |
 | What is glued behind a value, when the whole word does not count, for example because it reads as code | `PASSWORD=Secret2024'(!)'` | only the part in front of the quotes |
-| `=>`; code like that is [not captured as a snippet](#anonymised-snippets) automatically | `password => 'Ab3xyz9q'` | with `=` or `:` |
 | A value with spaces in a string, behind `:` | `"password: correct horse 42"` | behind `=`, or with quotes of its own |
 | A value with spaces in a string that reads as a command: a variable first, or options or paths behind it | `"PASSWORD=$PW psql -h db"` | |
 | A whole `$name` as a word of a quoted phrase, also in escaped quotes | `password: \"open $esame1 now\"` | a phrase with another word that mixes letters and digits or symbols |
@@ -73,9 +114,9 @@ and so is a value behind a key such as `token=`, `password=` or `api_key=`.
 
 | Not reported | Example | Recognised instead |
 | --- | --- | --- |
-| A random value in the path, also when it alone grants access, as in a link for sharing a file | `https://docs.google.com/document/d/<id>/edit` | behind a segment that starts with `webhook` or is `hook` or `hooks`, on a host that starts with `hook.` or `hooks.`, in the path of a Telegram bot, and in a path with a word such as `reset`, `password`, `verify`, `confirm`, `activate`, `invite`, `magic` or `token`, also joined or in the plural |
+| A random value in the path, also when it alone grants access, as in a link for sharing a file | `https://docs.google.com/document/d/<id>/edit` | behind a segment that starts with `webhook` or is `hook` or `hooks`, on a host that starts with `hook.` or `hooks.`, in the path of a Telegram bot, and in a path with a word such as `reset`, `password`, `verify`, `confirm`, `activate`, `invite`, `magic` or `token`, also joined or in the plural; directly behind a segment that opens something for whoever has the link, such as `share`, `join`, `feed`, `ical`, `calendar`, `guest`, `push` or `ping`: `/share/<value>`; at the end of the URL behind a version, from 32 characters on (`/v2/<value>`), or behind two IDs in a row (`/<id>/<id>/<value>`); and on the hosts of services that take their key in the path |
 | A random value behind a single `:` in the path, or in a last segment that starts with `urn:` | `/login:<id>`, `/urn:li:<id>` | behind the second of exactly two `:` in the last segment: `/login:user:<value>` |
-| A random value of a parameter whose name does not speak of a credential, or without a name | `?gclid=<id>`, `&list=<id>` | behind a name with a word such as `sig`, `signature`, `key`, `code`, `auth`, `session` or `pwd`, also at the end of a joined word or with a number (`dbpass`, `sig2`), and behind one of the path words above: `X-Amz-Signature=<value>`, `?invitation=<value>` |
+| A random value of a parameter whose name does not speak of a credential, or without a name | `?gclid=<id>`, `&list=<id>` | behind a name with a word such as `sig`, `signature`, `key`, `code`, `auth`, `session`, `sid`, `ticket`, `license` or `pwd`, also at the end of a joined word or with a number (`dbpass`, `sig2`), and behind one of the path words above: `X-Amz-Signature=<value>`, `?invitation=<value>` |
 | A random value in a fragment that starts with `/` | `#/reset/<id>` | with `?` in front of a parameter: `#/reset?code=<value>` |
 | The parameters `rlkey` and `resourcekey` of links that share a file | `?rlkey=<id>` | |
 | The parameter that names the next page of a list | `?page_token=<id>`, `&nextPageToken=<id>` | outside a query: `page_token: <id>` |
@@ -184,7 +225,7 @@ the same. Not every message is replaced: a value with parentheses reads as code,
 
 ## Anonymised snippets
 
-- The anonymiser shares the limits above, so it leaves the value in `'password' => 'Ab3xyz9q'`
+- The anonymiser shares the limits above, so it leaves the value in `'password' => 'geheim'`
   unchanged. Code in a programming language is therefore not captured automatically and not adopted
   from the clipboard history when the name of a credential stands near a literal value. "Save as
   snippet" asks for the language of such code and then stores it as it is. This rule is a heuristic

@@ -73,7 +73,7 @@ extension SecretDetector {
         let whole = NSRange(text.startIndex..., in: text)
         for result in webScheme.matches(in: text, range: whole) {
             // A URL inside another one belongs to the parameter or path that holds it.
-            guard let scheme = Range(result.range, in: text), scheme.lowerBound >= readUpTo
+            guard let scheme = indices(of: result.range, in: text), scheme.lowerBound >= readUpTo
             else { continue }
             let url = scheme.upperBound..<endOfURL(from: scheme.upperBound, in: text)
             readUpTo = url.upperBound

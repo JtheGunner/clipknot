@@ -91,6 +91,19 @@ The database is opened read-only; nothing is created, migrated or written.
 > Without `--report` the sample is printed to the terminal, with a warning, and the tool refuses
 > when stdout is a pipe or a redirect.
 
+## 🔐 Evaluating the secret detection
+
+```bash
+./scripts/eval.sh --secrets
+```
+
+Counts what the secret detection finds in the entries of your real clipboard history that are
+stored as plain text (deleted entries and parked secrets are skipped). An earlier version found no
+secret in them, or you kept them on purpose, so every finding is either a secret that was missed or
+a false alarm. The encrypted database is opened read-only with the key from the Keychain (macOS
+asks once to allow the eval binary): nothing is created, migrated, parked or written, and the
+output holds numbers only, never any text, so it is safe to share.
+
 ## 💡 Evaluating the next-paste suggestions
 
 ```bash

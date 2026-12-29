@@ -68,7 +68,17 @@ struct SecretDocument {
             // `export const names = [` and then nothing but entries, or a packed file. Data alone
             // has no statement.
             || statements >= 1 && entries * 2 > lines
-            || statements >= 1 && bytes.count > lines * 500
+            || bytes.count > lines * 500 && Self.isPacked(bytes)
+    }
+
+    /// Whether a text of a few very long lines is a program. Data has no functions.
+    private static func isPacked(_ bytes: UnsafeBufferPointer<UInt8>) -> Bool {
+        let head = bytes.prefix(8_000)
+        let marks = ["function(", "function ", ")=>{", "import{", "return "].map { Array($0.utf8) }
+        return head.indices.contains { index in
+            "f)ir".utf8.contains(head[index])
+                && marks.contains { head[index...].starts(with: $0) }
+        }
     }
 
     private static let fences = [

@@ -195,8 +195,12 @@ extension SecretSurroundings {
             && value.dropFirst(name.count).first == UInt8(ascii: "=")
             && NameWords(name).strength() == .none
             && value.dropFirst(name.count + 1).allSatisfy {
-                ASCIISet.dotted.contains($0) || $0 == UInt8(ascii: ":")
-            } && value.count < name.count + 24
+                ASCIISet.dotted.contains($0) || ":'\"".utf8.contains($0)
+            }
+            && (value.count < name.count + 24
+                // `anlaufstelle.settings.prod`; one long run may be random.
+                || value.contains(UInt8(ascii: "."))
+                    && Self.holdsOnlyNames(value.dropFirst(name.count + 1)))
     }
 
     private static let payments = ["EC-", "EC%2d", "PAY-", "PAYID-"].map { Array($0.utf8) }

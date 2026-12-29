@@ -7,7 +7,7 @@ extension SecretSurroundings {
         if isNextEntry(range) || isNameOfUser(range) || isBehindVerb(range)
             || isVariableOfShell(range) || isMarkedName(value) || isFileName(value)
             || isNumber(value) || isNameAgain(range) || isMemberOfObject(value)
-            || isCommand(range) || isLabel(range)
+            || isCommand(range) || isLabel(range) || isScript(range) || isBudget(range)
             || isProofOfDomain(range) || isRequirement(value) || isPlaceInList(range)
             || isOtherSetting(range) || isStartOfRecord(value) || isBehindKeyType(range)
             || isPlaceOfRecord(value)
@@ -159,7 +159,12 @@ extension SecretSurroundings {
         let plain = word.filter { !"_-".utf8.contains($0) }.map {
             (0x41...0x5A).contains($0) ? $0 | 0x20 : $0
         }
-        return plain.count >= 8 && plain == plainName(before: range.lowerBound)
+        guard plain.count >= 8 else { return false }
+        // `APEX_LISTENER_PASSWORD="ApexPassword1"` leaves a word out.
+        let words = NameWords(value.prefix(word.count))
+        return plain == plainName(before: range.lowerBound)
+            || words.count > 1 && words.speakOfCredential
+                && words.areAll(in: name(before: range.lowerBound))
     }
 
     /// `$wpdb->dbpassword`
@@ -197,6 +202,31 @@ extension SecretSurroundings {
         guard end > 0, bytes[end - 1] == UInt8(ascii: "\"") else { return false }
         let name = bytes[..<(end - 1)].suffix(96).reversed().prefix { ASCIISet.dotted.contains($0) }
         return name.filter { $0 == UInt8(ascii: ".") }.count >= 2
+    }
+
+    private static let runners = ["npm ", "run ", "yarn "].map { Array($0.utf8) }
+
+    /// `pnpm secrets:migrate-env`: the name of a script.
+    private func isScript(_ range: Range<Int>) -> Bool {
+        guard range.lowerBound > 0, bytes[range.lowerBound - 1] == UInt8(ascii: ":"),
+            bytes[range].allSatisfy({ ASCIISet.lowercase.contains($0) || ":-".utf8.contains($0) })
+        else { return false }
+        var start = range.lowerBound - 1
+        while start > 0, range.lowerBound - start < 40, ASCIISet.url.contains(bytes[start - 1]) {
+            start -= 1
+        }
+        let front = bytes[..<start].suffix(5)
+        return Self.runners.contains { front.suffix($0.count).elementsEqual($0) }
+    }
+
+    private static let limits = NameWords.set(
+        "max min count limit output input prompt completion usage cost total")
+    private static let modelTokens = NameWords.set("tokens")
+
+    /// `maxOutputTokens: "…"` speaks of the tokens a model reads and writes.
+    private func isBudget(_ range: Range<Int>) -> Bool {
+        let name = name(before: range.lowerBound)
+        return name.ends(in: Self.modelTokens) && name.holds(any: Self.limits)
     }
 
     private static let proofs = ["verification", "verify=", "-code:"].map { Array($0.utf8) }

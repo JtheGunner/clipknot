@@ -31,6 +31,8 @@ struct NameWords {
 
     var count: Int { words.count }
 
+    func areAll(in other: NameWords) -> Bool { words.allSatisfy(other.words.contains) }
+
     func ends(in endings: SecretWordSet) -> Bool { words.last.map(endings.contains) ?? false }
 
     static func set(_ words: String) -> SecretWordSet { SecretWordSet(words) }

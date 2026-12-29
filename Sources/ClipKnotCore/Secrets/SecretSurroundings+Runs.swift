@@ -199,8 +199,10 @@ extension SecretSurroundings {
     private static func holdsDigest(_ run: Value) -> Bool {
         guard run.count <= 400 else { return false }
         let parts: [Value] = run.split(separator: UInt8(ascii: "/"))
-        return parts.dropFirst().dropLast().contains {
-            [40, 64].contains($0.count) && $0.allSatisfy(ASCIISet.hex.contains)
+        let ids = [Array("ids".utf8), Array("id".utf8)]
+        return zip(parts, parts.dropFirst().dropLast()).contains { front, part in
+            ([40, 64].contains(part.count) || part.count == 32 && ids.contains(Array(front)))
+                && part.allSatisfy(ASCIISet.hex.contains)
         }
     }
 

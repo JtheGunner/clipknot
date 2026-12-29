@@ -336,8 +336,9 @@ struct SecretProse {
         for _ in 0..<5 {
             while end > 0, start - end < 80, " \t\"'`,)".utf8.contains(bytes[end - 1]) { end -= 1 }
             var from = end
-            while from > 0, end - from < 80, bytes[from - 1] > 0x20 { from -= 1 }
-            guard from < end else { return nil }
+            while from > 0, end - from < 128, bytes[from - 1] > 0x20 { from -= 1 }
+            // Part of a longer word is no value.
+            guard from < end, from == 0 || bytes[from - 1] <= 0x20 else { return nil }
             let role = role(of: from..<end)
             if !role.isDisjoint(with: [.link, .comparison]) {
                 isLinked = true

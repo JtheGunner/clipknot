@@ -42,7 +42,7 @@ struct ASCIISet: Sendable {
     static let any = ASCIISet(upper + lower + digits + "+/=_-.~%")
 }
 
-/// A documented key format: a fixed start and what may follow it.
+/// A known key format: a fixed start and what may follow it.
 struct SecretTokenFormat: Sendable {
     let prefix: [UInt8]
     let characters: ASCIISet
@@ -63,8 +63,8 @@ struct SecretTokenFormat: Sendable {
         needsRandomRest = random
     }
 
-    /// Longest prefix first where one starts like another. From the public documentation of the
-    /// services; a service that is missing here is still found by the shape of its keys.
+    /// Longest prefix first where one starts like another. A service that is missing here is still
+    /// found by the shape of its keys.
     static let all: [SecretTokenFormat] = own + SecretServiceFormats.all
 
     private static let own: [SecretTokenFormat] = [

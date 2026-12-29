@@ -196,9 +196,10 @@ struct SecretArguments {
         var end = index
         while end > 0, " \"'".utf8.contains(bytes[end - 1]) { end -= 1 }
         var start = end
-        while start > 0, end - start < 128, !" \"'\n".utf8.contains(bytes[start - 1]) {
+        while start > 0, end - start < 256, !" \"'\n".utf8.contains(bytes[start - 1]) {
             start -= 1
         }
+        guard end - start < 256 else { return nil }
         let before = bytes[max(0, start - 7)..<start]
         return before.contains(UInt8(ascii: "h")) && before.contains(UInt8(ascii: "o"))
             ? start..<end : nil

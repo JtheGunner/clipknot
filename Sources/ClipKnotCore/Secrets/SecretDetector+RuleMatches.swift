@@ -51,9 +51,12 @@ extension SecretDetector {
 
     static func indices(ofBytes offsets: Range<Int>, in text: String) -> Range<String.Index> {
         let bytes = text.utf8
-        let lower = bytes.index(bytes.startIndex, offsetBy: offsets.lowerBound)
+        var lower = bytes.index(bytes.startIndex, offsetBy: offsets.lowerBound)
         var upper = bytes.index(lower, offsetBy: offsets.count)
-        // The longest value a rule reads may end within a character.
+        // The longest value a rule reads may start or end within a character.
+        while lower > bytes.startIndex, lower < bytes.endIndex, bytes[lower] & 0xC0 == 0x80 {
+            bytes.formIndex(before: &lower)
+        }
         while upper < bytes.endIndex, bytes[upper] & 0xC0 == 0x80 { bytes.formIndex(after: &upper) }
         return lower..<upper
     }

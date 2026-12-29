@@ -408,4 +408,16 @@ private let harmlessNeighbours = [
             #expect(match.range.upperBound.samePosition(in: text.unicodeScalars) != nil)
         }
     }
+
+    @Test func aValueInFrontOfItsNameStartsBetweenCharacters() {
+        let value = "Kaffee#12-Tasse#34-Garten#56-Regen#78" + "-Blu"
+        for count in [0, 5, 20, 30, 31, 60] {
+            let text = String(repeating: "é", count: count) + value + " ist das Passwort"
+            for match in SecretDetector().detect(in: text) {
+                #expect(match.range.lowerBound.samePosition(in: text.unicodeScalars) != nil)
+                #expect(text[match.range].hasSuffix("-Blu"))
+                #expect(text[..<match.range.lowerBound].allSatisfy { $0 == "é" })
+            }
+        }
+    }
 }

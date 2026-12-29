@@ -258,8 +258,8 @@ public struct SecretDetector: Sendable {
         }
         var result = Self.merge(crossing, adding: credentials(found))
         result = Self.merge(result, adding: credentials(tokens))
-        result = Self.merge(
-            result, adding: Self.withoutOverlaps(credentials(claims(scan.values))))
+        let named = Self.withoutOverlaps(credentials(claims(scan.values)))
+        result = Self.merge(result, adding: named)
         if includingEntropyTokens {
             result = Self.merge(
                 result, adding: credentials(randomTokens(scan, in: text, bytes: bytes)))
@@ -268,20 +268,27 @@ public struct SecretDetector: Sendable {
         // Someone may paste a key several times into a note.
         guard let document, document.isLong else { return matches }
         return Self.withoutTables(
-            Self.withoutRepeated(matches, in: text), in: text, document: document)
+            Self.withoutRepeated(
+                matches, except: Set(named.lazy.map { text[$0.range] }), in: text),
+            in: text, document: document)
     }
 
     /// Drops random runs that stand in the text again and again. A key stands in one place, or in
-    /// two; what each of many entries repeats identifies something.
-    private static func withoutRepeated(_ matches: [SecretMatch], in text: String) -> [SecretMatch]
-    {
+    /// two; what each of many entries repeats identifies something. A value that a name calls a
+    /// credential stays, however often it stands there.
+    private static func withoutRepeated(
+        _ matches: [SecretMatch], except named: Set<Substring>, in text: String
+    ) -> [SecretMatch] {
         func isRun(_ match: SecretMatch) -> Bool {
             match.kind == .highEntropyToken && match.confidence == .medium
         }
         guard matches.lazy.filter(isRun).count >= mostUses else { return matches }
         var uses: [Substring: Int] = [:]
         for match in matches where isRun(match) { uses[text[match.range], default: 0] += 1 }
-        return matches.filter { !isRun($0) || uses[text[$0.range], default: 0] < mostUses }
+        return matches.filter {
+            !isRun($0) || uses[text[$0.range], default: 0] < mostUses
+                || named.contains(text[$0.range])
+        }
     }
 
     private static let mostUses = 3

@@ -28,6 +28,7 @@ extension SecretDetector {
                 if match.kind == .keyValueSecret { uses[value, default: 0] += 1 }
                 return (
                     match: match, name: name, isNumbered: isNumbered,
+                    isGenerated: isGenerated(bytes),
                     isPlain: isNumbered && SecretNumberedNames.endsWithNumber(bytes)
                 )
             }
@@ -51,11 +52,18 @@ extension SecretDetector {
                 {
                     return false
                 }
+                // What the examples of a file repeat was made up, unless it is a generated key.
                 return finding.match.kind != .keyValueSecret || !isSource
-                    || uses[text[finding.match.range], default: 0] < rows
+                    || uses[value, default: 0] < rows || finding.isGenerated
             }
             .map(\.match)
         } ?? matches
+    }
+
+    private static func isGenerated(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        guard value.count >= 30 else { return false }
+        let randomness = SecretRandomness(value)
+        return randomness.bits >= 100 && randomness.longestRepeat < 4
     }
 
     /// So many values under one name are a table.

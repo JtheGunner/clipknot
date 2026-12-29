@@ -131,4 +131,11 @@ struct SecretDetectorTableTests {
         let lines = (1...4).map { "    open(\"\(id)\", \($0))" }
         #expect(detector.detect(in: source(with: lines)).isEmpty)
     }
+
+    @Test(arguments: ["ENCRYPTION_KEY", "SIGNING_KEY", "token"])
+    func keepsANamedKeyThatAFileRepeats(name: String) {
+        let key = random(40, seed: 93)
+        let lines = (1...4).map { _ in "\(name)=\(key)\n" }
+        #expect(detector.detect(in: source(with: lines)).count == 4)
+    }
 }

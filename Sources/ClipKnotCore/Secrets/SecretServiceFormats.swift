@@ -1,5 +1,6 @@
-/// Further documented key formats, as a table: the fixed start, how many characters follow and
-/// which. All of them need a random rest, because some starts are also words.
+/// Further key formats, as a table: the fixed start, how many characters follow and which. All of
+/// them need a random rest, because some starts are also words. Written down from what is known
+/// about the services; where each entry was first described is not recorded.
 ///
 /// Left out on purpose: keys a service publishes in its web pages (`pk_live_`, `phc_`,
 /// `sb_publishable_`), as everyone may read them.

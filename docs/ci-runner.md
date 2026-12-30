@@ -227,8 +227,7 @@ Two failed runs had causes of their own, which have been addressed since:
 
 - [49998467846](https://github.com/JtheGunner/clipknot/actions/runs/49998467846), debug step: the
   test process ended with signal 13 (`SIGPIPE`), and `stalledReaderIsDroppedWhileTheReplyIsSent`
-  failed. The script server now skips a client that left before its turn, and the test waits longer
-  in debug builds (676f59c).
+  failed. The script server now skips a client that left before its turn (676f59c).
 - [49994830158](https://github.com/JtheGunner/clipknot/actions/runs/49994830158), release step:
   `SecretDetectorFormTests.staysFastOnLargeInput` exceeded its limit. The release run is serial, so
   the stall is not the reason. Values that start with a dollar sign are now judged without a search

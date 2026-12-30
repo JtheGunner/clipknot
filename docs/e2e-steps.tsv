@@ -190,8 +190,8 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 5d-11	a8a40bd1fb	auto	high	sandbox	once	any	Shortcuts after a restart, reset	Restart, compare, reset, compare with the defaults.	
 5a-1	7248910c72	auto	high	sandbox	once	any	Ways to open snippets	Use the menu and the shortcuts; compare area and palette mode.	
 5a-2	f462c52e09	auto	high	sandbox	once	any	⌃⌥S opens snippet mode	Press it and read the mode.	
-5a-3	bd684e29f2	auto	low	sandbox	all	any	Snippets table	Compare columns, count and frames; drag the divider and restart; check contrast in both appearances.	
-5a-4	aaf69e196a	auto	high	sandbox	once	any	Sort the table	Click each header twice; compare the order with the data.	
+5a-3	55cce9a86a	auto	low	sandbox	all	any	Snippets table	Start with a fresh sandbox, so no saved column choice applies. Compare columns, count and frames; drag the divider and restart; check contrast in both appearances.	
+5a-4	5112ba904a	auto	high	sandbox	once	any	Sort the table	Show the Topic column through the header menu. Click each sortable header twice; compare the order with the data.	
 5a-5	0e51aa62f2	auto	high	sandbox	lang	any	Filter by language, topic, text	Compare rows, topic counts and the count line with the data.	
 5a-6	d7023ccf92	auto	high	sandbox	lang	any	Topic list in a low window	Run with 8 and with 7 topics; compare the frame with the window and each key.	
 5a-7	c6811589d2	auto	high	sandbox	lang	any	Select and copy a snippet	Compare the text and details; copy in three ways; the history stays the same.	

@@ -512,12 +512,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     /// The entry itself is not changed.
     private func chooseFilter() {
         guard rows.indices.contains(table.selectedRow) else { return }
-        guard mode != .templates else {
-            notice.show(String(localized: "Filters do not apply to templates."))
-            return
-        }
-        guard !rows[table.selectedRow].isImage else {
-            notice.show(String(localized: "Filters do not apply to images."))
+        if let refusal = mode.filterRefusal(for: rows[table.selectedRow]) {
+            notice.show(refusal)
             return
         }
         let menu = NSMenu(title: String(localized: "Paste with filter …"))
@@ -638,12 +634,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     private func addSelectedToQueue() {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
-        guard mode != .templates else {
-            notice.show(String(localized: "Templates cannot be added to the queue."))
-            return
-        }
-        guard !rows[index].isImage else {
-            notice.show(String(localized: "Images cannot be added to the queue."))
+        if let refusal = mode.queueRefusal(for: rows[index]) {
+            notice.show(refusal)
             return
         }
         if queue.append(rows[index].text) {

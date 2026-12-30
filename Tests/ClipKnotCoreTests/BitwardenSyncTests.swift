@@ -402,12 +402,18 @@ private final class FakeBitwarden: BitwardenClient, @unchecked Sendable {
         let id = try #require(try fixture.parker.pending().first).id
         _ = try await fixture.sync.unlock(masterPassword: FakeBitwarden.goodPassword)
         #expect(fixture.vault.parkedValues.isEmpty)
+        let placeholder = try #require(try fixture.parker.secret(id: id)?.contentID)
+        try ItemActions(database: fixture.database).setPinned(true, contentID: placeholder)
+        let boards = PasteboardStore(database: fixture.database)
+        let board = try boards.create(name: "Work")
+        try boards.add(contentID: placeholder, to: board.id)
         try await fixture.sync.markNotSecret(id: id)
         #expect(fixture.parker.isException(secret(0)))
         let texts = try fixture.database.read {
-            try $0.query("SELECT text FROM contents") { $0.text(0) }
+            try $0.query("SELECT text FROM contents WHERE pinned = 1") { $0.text(0) }
         }
         #expect(texts == [secret(0)])
+        #expect(try boards.entries(in: board.id).map(\.text) == [secret(0)])
     }
 
     @Test func takingASecretBackNeedsAnUnlockedVaultOnceItMoved() async throws {

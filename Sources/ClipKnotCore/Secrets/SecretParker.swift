@@ -323,9 +323,10 @@ public struct SecretParker: SecretSink {
         }
     }
 
-    /// Turns a parked secret back into a normal clipboard history entry with all its copies, removes it
-    /// from the Keychain and remembers the text as an exception, so it is never parked again.
-    /// `value` is needed only once the Keychain item is gone (the secret moved to Bitwarden).
+    /// Turns a parked secret back into a normal clipboard history entry with all its copies, marks
+    /// and pasteboards, removes it from the Keychain and remembers the text as an exception, so it
+    /// is never parked again. A placeholder shared with another secret keeps what it has. `value`
+    /// is needed only once the Keychain item is gone (the secret moved to Bitwarden).
     public func markNotSecret(id: Int64, value providedValue: String? = nil) throws {
         try Self.lock.withLock {
             guard let secret = try secret(id: id) else { throw ParkingError.notFound }
@@ -392,6 +393,8 @@ public struct SecretParker: SecretSink {
                         [.int(recorded.contentID), .int(placeholder)])
                     try connection.execute(
                         "DELETE FROM copy_events WHERE id = ?", [.int(recorded.eventID)])
+                    try ContentMarks.move(
+                        from: placeholder, to: recorded.contentID, in: connection)
                     try connection.execute(
                         "DELETE FROM contents WHERE id = ?", [.int(placeholder)])
                     try connection.execute(

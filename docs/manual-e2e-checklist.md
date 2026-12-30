@@ -186,6 +186,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 - [ ] Settings > Clipboard > Capture > "Minimum length" offers 1, 2, 5 and 10 characters (2 by default). After choosing 5, copying `abcd` records nothing and `abcde` is recorded; the choice survives a restart.
 - [ ] Settings > Clipboard > Capture > "Maximum length" offers 10 000, 100 000 and 1 000 000 characters (1 000 000 by default). After choosing 10 000, a copy of more than 10 000 characters is not recorded and one of exactly 10 000 is; the choice survives a restart.
 - [ ] With "Minimum length" raised to 10, copying a token shorter than that which is detected as a secret is still handled as a secret ("Secret secured"), not dropped silently.
+- [ ] Large copies: copy a text of several million characters, then an image of 50 MB or more (for example a large photo opened in Preview), and right after each copy scroll a list and type into the search field of ClipKnot. The window may pause briefly while the copy is read, then it reacts as before; nothing typed is lost and the app does not quit. Both copies are over the default limits and are not recorded; a short text copied afterwards appears exactly once.
 
 ## 4. Secrets and notifications
 

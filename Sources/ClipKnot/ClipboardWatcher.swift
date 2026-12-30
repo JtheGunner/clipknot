@@ -1,7 +1,10 @@
 import ClipKnotCore
 import Dispatch
 
-/// Polls the pasteboard four times a second on a private queue, so the main thread stays free.
+/// Polls the pasteboard four times a second. The timer, the capture pipeline and the database work
+/// run on a private queue, so the main thread stays free for the interface. Only the pasteboard
+/// itself is read on the main thread (by SystemPasteboard): AppKit may crash when two threads use
+/// one pasteboard at the same time.
 final class ClipboardWatcher: @unchecked Sendable {
     private static let interval: DispatchTimeInterval = .milliseconds(250)
 

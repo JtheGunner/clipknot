@@ -31,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Text added with `clipknot add` or the "Add entry" action of the Shortcuts app no longer lands in the paste queue while the sequence mode is on. Before, a script could change what is pasted next.
 - "Adopt snippets from the clipboard …" keeps showing the edited text of a snippet. Before, the original text came back from the clipboard history and took its place in the list and the palette. It is now added as a further variant with a count of 0 and is shown only when you copy it again.
 - ⌘F and "Find" open the search field also when the search button has moved into the » menu of the toolbar in a narrow window. Before, the field closed again at once, mostly in "Clipboard" with its many filters.
+- ClipKnot reads and writes the clipboard on its main thread only. Before, the history read it in the background and a fetched secret was copied there, and macOS could end the app when another part of ClipKnot used the clipboard at the same moment. While an app delivers a very large copy slowly, the windows of ClipKnot can pause briefly. The `clipknot copy` command and the "Copy entry" action for the Shortcuts app fail when ClipKnot stays busy for two seconds, and then nothing is copied later.
 
 ## [0.6.0] - 2026-12-29
 

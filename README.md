@@ -112,7 +112,7 @@ ln -s /Applications/ClipKnot.app/Contents/Helpers/clipknot /usr/local/bin/clipkn
 | 🔎 | `clipknot search <query> [--kind KIND] [--limit N]` | Search the clipboard history. `--kind` is an entry kind such as `text`, `url`, `command` or `json`; `--limit` is 1 to 100 (default 20) |
 | 📄 | `clipknot get <id> [--filter NAME]` | Print an entry's text, optionally through a filter |
 | ➕ | `clipknot add (--stdin \| <text>)` | Add text as a new entry: `added <id>`, `duplicate <id>` or `not stored: <reason>`. Never changes the paste queue, not even in sequence mode |
-| 📋 | `clipknot copy <id> [--filter NAME]` | Put an entry on the system clipboard (prints `copied`) |
+| 📋 | `clipknot copy <id> [--filter NAME]` | Put an entry on the system clipboard (prints `copied`). Fails with `invalidArgument` when the app stays busy for two seconds; nothing is copied later then |
 | 🪄 | `clipknot filters` | List the filter names, one per line |
 
 `search` prints one line per entry: `id`, kind, date (ISO 8601, UTC) and preview, separated by tabs.

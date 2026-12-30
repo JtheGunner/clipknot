@@ -2,14 +2,21 @@ import AppKit
 
 /// Puts text on the pasteboard on behalf of ClipKnot. The copy carries a marker type, so the
 /// capture pipeline recognises it as its own and does not store it a second time.
-public struct OwnCopyWriter: @unchecked Sendable {
-    public static let markerType = "li.wuermli.clipknot.OwnCopy"
+///
+/// Bound to the main actor, like every use of a pasteboard (see PasteboardLane); only creating one
+/// is possible anywhere.
+@MainActor
+public struct OwnCopyWriter: Sendable {
+    public nonisolated static let markerType = "li.wuermli.clipknot.OwnCopy"
     private static let concealedType = "org.nspasteboard.ConcealedType"
 
-    private let pasteboard: NSPasteboard
+    /// Unsafe only for the initialiser, which just keeps the reference.
+    private nonisolated(unsafe) let pasteboard: NSPasteboard
     private let detector: SecretDetector
 
-    public init(pasteboard: NSPasteboard = .general, detector: SecretDetector = SecretDetector()) {
+    public nonisolated init(
+        pasteboard: NSPasteboard = .general, detector: SecretDetector = SecretDetector()
+    ) {
         self.pasteboard = pasteboard
         self.detector = detector
     }

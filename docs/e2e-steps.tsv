@@ -123,6 +123,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 3-12	5dcc972507	auto	high	sandbox	once	any	Minimum length	Copy texts just below and at the limit; restart.	
 3-13	8a4c7f533d	auto	high	sandbox	once	any	Maximum length	Copy texts just above and at the limit; restart.	
 3-14	c71119aff3	auto	low	sandbox	lang	any	Short secret still secured	Copy a made-up token below the limit; it is parked and the notification shows.	
+3-15	b485fa3055	auto	low	sandbox	once	any	Large copies	Copy a generated text and image over the limits; scroll and type meanwhile and measure the longest pause; compare the typed text and the entries.	
 4-1	aeee2ddb23	hand	-	testuser	once	any	Notification permission prompt	macOS asks once per app, and a person has to answer.	Says the first secret asks; the app already asks at its first start (SecretNotifier.swift).
 4-2	b23f7c33a1	auto	low	sandbox	lang	any	Secret secured	Copy made-up secrets; read the notification and the placeholder in the history.	
 4-3	2d32b3b459	auto	low	sandbox	lang	any	Not a secret in the notification	Press the action in the notification; the text is stored and shows in the area within 5 seconds; compare the title of the button with the catalog.	

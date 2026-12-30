@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
 ### Added
 
 - `./scripts/eval.sh --secrets` counts what the secret detection would find in your stored clipboard history. It reads only and prints numbers, never a text.

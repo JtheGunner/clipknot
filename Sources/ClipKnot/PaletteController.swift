@@ -446,23 +446,20 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         }
     }
 
-    /// The text of a clipboard history row with the formatting it was copied with. Rows of the
-    /// snippet, template and queue modes carry ids that must never be looked up as entries, and a
-    /// filter changes the text, so formatting would no longer match it.
+    /// The text of a row, with its stored formatting where the mode and the filter allow it.
     private func pastedContent(
         of row: PaletteRow, text: String, filter: ((String) throws -> String)?
     )
         -> PasteContent
     {
-        guard mode.showsClipboardEntries, filter == nil else { return .text(text) }
-        do {
-            let flavours = try loadFlavours(row.contentID)
-            return flavours.isEmpty ? .text(text) : .richText(text, flavours)
-        } catch {
-            Self.logger.error(
-                "Reading the formatting failed: \(String(describing: error), privacy: .public)")
-            return .text(text)
-        }
+        guard mode.keepsFormatting(isFiltered: filter != nil) else { return .text(text) }
+        return .withFormatting(
+            text, loadFlavours: { try loadFlavours(row.contentID) },
+            onError: { error in
+                Self.logger.error(
+                    "Reading the formatting failed: \(String(describing: error), privacy: .public)"
+                )
+            })
     }
 
     /// Keeps the filter for the shortcut that pastes with the filter used last.

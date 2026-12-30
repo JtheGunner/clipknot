@@ -29,11 +29,20 @@ let package = Package(
             name: "ClipKnot", dependencies: ["ClipKnotCore", "ClipKnotUI", "ClipKnotWire"]),
         .executableTarget(name: "ClipKnotEval", dependencies: ["ClipKnotCore"]),
         .executableTarget(name: "PasteboardProbe"),
-        .testTarget(name: "ClipKnotCoreTests", dependencies: ["ClipKnotCore"]),
+        .target(name: "ClipKnotAllocationCounter", path: "Tests/ClipKnotAllocationCounter"),
+        .target(
+            name: "ClipKnotTestExit",
+            dependencies: [.product(name: "SQLCipher", package: "SQLCipher.swift")],
+            path: "Tests/ClipKnotTestExit"),
+        .testTarget(
+            name: "ClipKnotCoreTests",
+            dependencies: ["ClipKnotCore", "ClipKnotAllocationCounter"]),
         .testTarget(name: "ClipKnotWireTests", dependencies: ["ClipKnotWire"]),
         .testTarget(
             name: "ClipKnotCommandLineTests",
             dependencies: ["ClipKnotCommandLine", "ClipKnotWire"]),
-        .testTarget(name: "ClipKnotUITests", dependencies: ["ClipKnotUI", "ClipKnotCore"]),
+        .testTarget(
+            name: "ClipKnotUITests",
+            dependencies: ["ClipKnotUI", "ClipKnotCore", "ClipKnotTestExit"]),
     ]
 )

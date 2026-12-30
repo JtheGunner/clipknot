@@ -169,6 +169,12 @@ processor time instead of 310 s, and 259 s instead of 45 s until they end. What 
 is a fault that shows only in code without optimization, which is never shipped. A plain
 `./scripts/test.sh` on your Mac still tests that code.
 
+`test-debug.sh` and `test-release.sh` split the tests over several processes that run side by side
+(`scripts/test-processes.sh`). The tests of the keyboard focus and of the search in the toolbar mostly
+wait for windows and must run one after the other within a process, so they get processes of their own.
+Every test that no filter names runs in the last process of its target, and a filter that matches no
+test fails the run. So a new or renamed test cannot get lost.
+
 ### Stalls in the debug test run
 
 The tests run twice: in a debug build with parallel tests, and in a release build. When these figures

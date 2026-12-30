@@ -235,9 +235,10 @@ Two failed runs had causes of their own, which have been addressed since:
 
 **Consequence for tests.** No test compares an elapsed time with an upper limit to show that code is
 fast enough. Such a test counts work instead, see below. A test that waits for an event waits for that
-event itself, with a time limit only so that a hang ends. Times are still compared in two cases that a
-busy machine cannot turn red: a lower limit shows that a timeout did not fire early, and
-`expectLinearGrowth` compares the processor time of two sizes.
+event itself, with a time limit only so that a hang ends. Times are still compared in two cases: a lower
+limit shows that a timeout did not fire early, which a busy machine cannot turn red, and
+`expectLinearGrowth` compares the processor time of two sizes, which it turns red only if it slows
+down the larger size in every one of 25 rounds.
 
 To repeat the measurements, build once and run one variant at a time:
 
@@ -286,7 +287,8 @@ The code regions come from the counters that the compiler adds for code coverage
 (`-profile-generate -profile-coverage-mapping`). They belong to the whole process. So
 `test-release.sh` gives every suite that uses `WorkMeter` a process of its own, runs its tests one
 after the other, and starts the processes side by side. It finds these suites by itself. In a debug
-run, the same tests check only that the code ends with the right result.
+run, the same tests check only that the code ends with the right result. In an optimized run without
+the script they fail, because nothing would enforce their limits.
 
 These counters do not see work inside the standard library and Foundation, such as a search through
 a string. Copies show in the allocated memory. For the rest, `expectLinearGrowth` also compares the

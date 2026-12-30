@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 # The release run of CI. It needs a build that counts work and one process per counted suite;
 # a plain "swift test" would run these tests without enforcing their limits.
-if [[ "$*" == "-c release -Xswiftc -enable-testing --no-parallel" ]]; then
+if [[ "${*%" --no-parallel"}" == "-c release -Xswiftc -enable-testing" ]]; then
   exec ./scripts/test-release.sh
 fi
 

@@ -183,7 +183,8 @@ To build a distributable zip and its SHA-256 checksum, run `VERSION=1.0.0 ./scri
 | | Command | Purpose |
 |---|---|---|
 | 🔏 | `./scripts/create-signing-identity.sh` | Create the local code-signing certificate, once |
-| 🧪 | `./scripts/test.sh` | Run the test suite (`-c release -Xswiftc -enable-testing` for release mode) |
+| 🧪 | `./scripts/test.sh` | Run the test suite |
+| 🧪 | `./scripts/test-release.sh` | Run it in an optimized build and enforce the limits on counted work (needs Xcode) |
 | 🧫 | `./scripts/sandbox.sh start` | Run a throwaway copy with demo data, see [Sandbox](#-sandbox) |
 | 🛡️ | `CLIPKNOT_SANDBOX_DIR=<new dir> ./scripts/check-injection.sh [--replace-framework] <bundle>` | Check whether foreign code can get into a test build, see the header of the script |
 | 🎨 | `./scripts/lint.sh` | Check formatting with swift-format (`--fix` rewrites files) |

@@ -221,6 +221,11 @@ extension WorkMeter {
         #expect(
             mode != "elsewhere", "Nothing enforces this limit: the suite is missing in the script.",
             sourceLocation: sourceLocation)
+        #if !DEBUG
+            #expect(
+                mode != nil, "An optimized run enforces this limit. Use scripts/test-release.sh.",
+                sourceLocation: sourceLocation)
+        #endif
         guard isEnforced else { return false }
         let hasCounters = executedRegions() > 0
         #expect(

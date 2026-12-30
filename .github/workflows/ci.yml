@@ -12,13 +12,13 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || (vars.USE_LOCAL_VM == 'true' && github.ref) || github.sha }}
   cancel-in-progress: true
 
-# This repository is public, so it has no self-hosted runner. Pushes to main and pull requests from
-# its own branches are tested in a VM that the private repository mac-ci starts; everything else runs
-# on GitHub-hosted runners. See docs/ci-runner.md.
 env:
   # The Xcode with the compiler in .swift-version. "macos-15" changes its default Xcode over time.
   DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
 
+# This repository is public, so it has no self-hosted runner. Pushes to main and pull requests from
+# its own branches are tested in a VM that the private repository mac-ci starts; everything else runs
+# on GitHub-hosted runners. See docs/ci-runner.md.
 jobs:
   route:
     runs-on: ubuntu-latest

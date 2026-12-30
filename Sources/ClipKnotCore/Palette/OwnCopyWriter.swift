@@ -7,17 +7,25 @@ import AppKit
 /// is possible anywhere.
 @MainActor
 public struct OwnCopyWriter: Sendable {
+    /// Lets the initialiser keep the pasteboard from anywhere. Unchecked, because nothing but the
+    /// main actor reads it again. `nonisolated(unsafe)` on the property would say the same, but
+    /// Xcode 16.4, which the CI builds with, rejects the assignment in the initialiser.
+    private struct PasteboardReference: @unchecked Sendable {
+        let pasteboard: NSPasteboard
+    }
+
     public nonisolated static let markerType = "li.wuermli.clipknot.OwnCopy"
     private static let concealedType = "org.nspasteboard.ConcealedType"
 
-    /// Unsafe only for the initialiser, which just keeps the reference.
-    private nonisolated(unsafe) let pasteboard: NSPasteboard
+    private let reference: PasteboardReference
     private let detector: SecretDetector
+
+    private var pasteboard: NSPasteboard { reference.pasteboard }
 
     public nonisolated init(
         pasteboard: NSPasteboard = .general, detector: SecretDetector = SecretDetector()
     ) {
-        self.pasteboard = pasteboard
+        reference = PasteboardReference(pasteboard: pasteboard)
         self.detector = detector
     }
 

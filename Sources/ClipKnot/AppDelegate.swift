@@ -92,19 +92,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let unsaved = mainWindowCoordinator.services.saveBeforeQuit(
             noteWindows: notes?.editors ?? [])
         if let summary = unsaved.summary, !confirmsDiscarding(summary) { return }
-        var openArguments = ["-n"]
-        if let directory = ProcessInfo.processInfo.environment[Sandbox.environmentKey] {
-            openArguments += ["--env", "\(Sandbox.environmentKey)=\(directory)"]
-        }
-        openArguments.append(Bundle.main.bundleURL.path)
         let helper = Process()
-        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
-        helper.arguments =
-            [
-                "-c",
-                #"pid=$1; shift; while kill -0 "$pid" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open "$@""#,
-                "sh", String(ProcessInfo.processInfo.processIdentifier),
-            ] + openArguments
+        helper.executableURL = URL(fileURLWithPath: RelaunchCommand.executablePath)
+        helper.arguments = RelaunchCommand.arguments(
+            processID: ProcessInfo.processInfo.processIdentifier,
+            bundlePath: Bundle.main.bundleURL.path,
+            environment: ProcessInfo.processInfo.environment)
         do {
             try helper.run()
         } catch {

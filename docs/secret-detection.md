@@ -5,6 +5,22 @@ randomness. It reads text only, without knowing which shell or program will run 
 are deliberately not reported, because reporting them would also flag help texts, paths or ordinary
 prose. The rules live in [`Sources/ClipKnotCore/Secrets`](../Sources/ClipKnotCore/Secrets).
 
+## Files of private keys
+
+Besides PEM (`-----BEGIN … PRIVATE KEY-----`), two formats of private keys are recognised, encrypted
+or not, with any line break, in a string, indented or quoted in a mail:
+
+- key files of PuTTY, from `PuTTY-User-Key-File-` up to and including `Private-MAC` (`Private-Hash`
+  in the oldest version). When that line is missing, the secret ends with the last private line.
+- the SSH2 format of commercial SSH servers and `puttygen`, from
+  `---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----` to its end, also without `ENCRYPTED`. When the end is
+  missing, the secret ends with the last line of Base64.
+
+Public SSH2 keys and certificates are left alone, and so is a PuTTY file whose private lines are
+missing or blacked out. Other formats without a PEM frame are not covered. When the end line of a
+PEM key is missing, its first line is reported, and the Base64 below only as far as it is recognised
+as a random value of its own.
+
 ## Values behind a key
 
 Behind a key such as `password:`, a value that reads like code, a label or markup is left alone.
@@ -44,12 +60,87 @@ to look like a password or key.
 | --- | --- | --- |
 | A short value or PIN in a call or in markup, as for longer values; brackets around label and value, as in `Karte (PIN: 4821)`, do not matter | `login(pin: 4821)`, `<b>Ab12</b>` | reads as code |
 | A short value glued to its name, unless it stands alone on its line and is less simple, such as `pass=garten42` | `pass=hund77` | code writes arguments that way |
-| A value no word announces; a password named before in the same short text is enough | `try Ab3xyz9q instead` | nothing says that it is a credential |
+| A value no word announces; a password named before in the same short text is enough, and so is a value [alone on its line](#values-alone-on-their-line) that only a generator writes | `try Ab3xyz9q instead` | nothing says that it is a credential |
 | A short password behind `login` | `login: River61!` | it may be the name of the user |
 | A password of plain letters that could be a word or a name in code | `Passwort: Sommerregen` | reads like prose; letters no language spells count from 8 on |
 | A password without quotes that reads as code, as it holds brackets or words joined by a `.`, when `,`, `;` or `)` follows it | `password: Hallo.Welt!, please keep it`, `password: Geheim[Welt7], …` | at the end of the line, in quotes, or with a number of two to four digits at its end and no mark but the `.`: `password: tiger.Regen12, …` |
 | A password that names a credential itself, in several words or with a single digit, when `,`, `;` or `)` follows it or the text uses it again | `password: refreshToken2, …`, `pw: Passwort1, …` | at the end of the line |
 | The answer to a question that is not on one of the next three lines | | it may answer something else |
+
+A key may stand in front of its name: `<value> is the API key`, `revoke <value>, it's the old deploy
+token`. The name has to be the last noun there, not `the token refresh`. The key of a Wi-Fi network
+is judged like a password: `SSID Garden, key …`, `WLAN-Schlüssel: …`.
+
+In a table with a header, a column whose name is clearly one of a credential, such as `API key`, may
+also hold hexadecimal digits from 20 on. In HTML, the cell behind `<td>Passwort</td>` or
+`<dt>API key</dt>` and the cells below such a `<th>` count too.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| Values in a table without a header | `nas,anna,Ab3xyz9qLm2X` | nothing names the column |
+| Hexadecimal digits in a column named only `key` | `key,name` | IDs of records look the same |
+| A value in quotes in the middle of a sentence that names only the network | `Mit „Ab3xyz9qLm2X“ ins WLAN` | it may be the name of the network |
+
+## Values alone on their line
+
+A value that stands alone on its line counts, with or without a line break behind it, when one of
+these says what it is:
+
+- a heading or label above it, at most two blank lines or the start of a code block in between:
+  `## API key`, `# db password`, `Here is the token for the mailer:`. This is the only one that
+  counts in texts of 2,000 bytes and more.
+- a command above it that prints it: `$ openssl rand -hex 32`, `$ cat db-password.txt`.
+- the name of an account above it: `user: anna`, a mail address, or a name below an address.
+- the line below it: `that's the new wifi password`.
+
+Without any of them, a value counts only when it looks like nothing but a generated password: 10 to
+64 characters with both letter cases, digits and a mark such as `!`, `#` or `$` inside, which spell
+no word.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| A value alone on its line that lacks one of these signs | `Copper-Lantern4821`, `Ab3xyz9qLm2X` | names, titles and IDs look the same |
+| Two such lines without a label | `anna`, below it `Ab3xyz9qLm2X` | the same |
+| Below the name of an account, words joined by `.`, `-` or `_` with a number | `user: anna`, below it `Cactus.Garten1866` | it may be a file, host or project |
+| Hexadecimal digits without the name of a credential | `Commit:`, below it the digits | reads as a checksum |
+
+## Mail, VPN and network settings
+
+A password also counts in the place that these formats give it: the keys of Cisco and OpenWrt
+(`crypto isakmp key …`, `radius-server … key …`, `wireless.….key=…`), `ipsec.secrets` and
+`chap-secrets`, SNMP communities and users, the address map of Postfix, users of Dovecot
+(`{PLAIN}…`), `AUTH PLAIN` and `LOGIN` in a mail log, the code that opens a Wi-Fi network
+(`WIFI:…;P:…;;`), addresses such as `trojan://…@host`, and commands such as `net user`,
+`htpasswd -b`, `rabbitmqctl add_user`, `snmpwalk -c`, `zip -P` or `7z -p…`. Pairs count in
+`anna@example.ch:…`, `anna@example.ch / …`, `Wi-Fi: Garden / …` and `user=anna:…`.
+
+| Not reported | Example | Why |
+| --- | --- | --- |
+| A word without the look of a password in such a place | `rocommunity public`, `anna@example.ch / Accounting2024` | settings and signatures are full of names |
+| The value of `useradd -p` | `useradd -p … anna` | the option takes a hash |
+| A digest of hexadecimal digits behind a header whose name does not speak of a credential | `X-Access: <digits>` | reads as a checksum |
+
+## Redacted values and names of things
+
+A value that says by its build that somebody removed the secret is left alone, also behind
+`password:` and in configurations:
+
+- `REDACTED`, `sanitized`, `anonymized` and the like, with names or short numbers behind them:
+  `REDACTED_1a2b3c`. `MASKED`, `HIDDEN` and `REMOVED` count only when the whole value is in capitals.
+- a mask with at most eight visible characters: `****5678`, `sk-...a1B2`.
+- a reference to the place of the secret: `process.env.DB_PASSWORD`, `vault:secret/data/db#password`,
+  `@@DB_PASSWORD2@@`.
+
+The names that clusters and clouds give to things are left alone as well when no name of a
+credential stands in front: `mail-writer-6d9f7c8b54-qx7mz`, `pvc-<UUID>`, `vpc-0d7a…`, and so are
+the IDs of requests and versions (`REQUEST_ID=…`, `x-amz-version-id: …`).
+
+| Still reported | Example | Why |
+| --- | --- | --- |
+| Words that describe a removed value in lower case | `password: hidden-by-admin-2024` | it may be a passphrase |
+
+A random value from 20 characters on behind a name that says nothing about it is reported when the
+name is in one letter case: `SERVICE_X=<value>`. Shorter ones are not.
 
 ## Long texts and source files
 
@@ -114,9 +205,11 @@ and so is a value behind a key such as `token=`, `password=` or `api_key=`.
 
 | Not reported | Example | Recognised instead |
 | --- | --- | --- |
-| A random value in the path, also when it alone grants access, as in a link for sharing a file | `https://docs.google.com/document/d/<id>/edit` | behind a segment that starts with `webhook` or is `hook` or `hooks`, on a host that starts with `hook.` or `hooks.`, in the path of a Telegram bot, and in a path with a word such as `reset`, `password`, `verify`, `confirm`, `activate`, `invite`, `magic` or `token`, also joined or in the plural; directly behind a segment that opens something for whoever has the link, such as `share`, `join`, `feed`, `ical`, `calendar`, `guest`, `push` or `ping`: `/share/<value>`; at the end of the URL behind a version, from 32 characters on (`/v2/<value>`), or behind two IDs in a row (`/<id>/<id>/<value>`); and on the hosts of services that take their key in the path |
+| A random value in the path, also when it alone grants access, as in a link for sharing a file | `https://docs.google.com/document/d/<id>/edit` | behind a segment that starts with `webhook` or is `hook` or `hooks`, on a host that starts with `hook.` or `hooks.`, in the path of a Telegram bot, and in a path with a word such as `reset`, `password`, `verify`, `confirm`, `activate`, `invite`, `magic` or `token`, also joined or in the plural; directly behind a segment that opens something for whoever has the link, such as `share`, `join`, `sub`, `subscribe`, `feed`, `ical`, `calendar`, `guest`, `push` or `ping`: `/share/<value>`; at the end of the URL behind a version, from 32 characters on (`/v2/<value>`), or behind two IDs in a row (`/<id>/<id>/<value>`); and on the hosts of services that take their key in the path |
 | A random value behind a single `:` in the path, or in a last segment that starts with `urn:` | `/login:<id>`, `/urn:li:<id>` | behind the second of exactly two `:` in the last segment: `/login:user:<value>` |
 | A random value of a parameter whose name does not speak of a credential, or without a name | `?gclid=<id>`, `&list=<id>` | behind a name with a word such as `sig`, `signature`, `key`, `code`, `auth`, `session`, `sid`, `ticket`, `license` or `pwd`, also at the end of a joined word or with a number (`dbpass`, `sig2`), and behind one of the path words above: `X-Amz-Signature=<value>`, `?invitation=<value>` |
+| A random value in the fragment of an ordinary link, also when it is the key of an encrypted share | `https://host/d/<id>#<value>` | behind a path that speaks of a credential: `/invite#<value>` |
+| 32 hexadecimal digits as the user of an address whose path is a number, as Sentry gives out | `https://<digits>@host/34` | with another path: `https://<digits>@host/a/b.git` |
 | A random value in a fragment that starts with `/` | `#/reset/<id>` | with `?` in front of a parameter: `#/reset?code=<value>` |
 | The parameters `rlkey` and `resourcekey` of links that share a file | `?rlkey=<id>` | |
 | The parameter that names the next page of a list | `?page_token=<id>`, `&nextPageToken=<id>` | outside a query: `page_token: <id>` |

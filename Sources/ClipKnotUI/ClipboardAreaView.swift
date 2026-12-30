@@ -12,6 +12,7 @@ struct ClipboardAreaView: View {
     @State private var asksAboutNotSecret = false
     /// Whether this view has opened the model; later arrivals keep what is shown.
     @State private var hasOpened = false
+    @State private var searchPresentation = ToolbarSearchPresentation()
     @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     private enum Sheet: Identifiable {
@@ -32,6 +33,12 @@ struct ClipboardAreaView: View {
         }
     }
 
+    private var search: AreaToolbarSearch {
+        AreaToolbarSearch(
+            text: Binding(get: { model.query }, set: { model.setQuery($0) }),
+            prompt: String(localized: "Search in the entries"), presentation: searchPresentation)
+    }
+
     var body: some View {
         AreaListDetail(area: "clipboard", listShare: 0.45) {
             entries
@@ -41,6 +48,7 @@ struct ClipboardAreaView: View {
         .toolbar {
             if showsAreaToolbar { toolbar }
         }
+        .toolbarSearchPopover(search)
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
         .confirmationDialog("Mark as “Not a secret”?", isPresented: $asksAboutNotSecret) {
             Button("Mark") { model.markNotSecret() }
@@ -182,9 +190,7 @@ struct ClipboardAreaView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         AreaToolbar(
-            search: AreaToolbarSearch(
-                text: Binding(get: { model.query }, set: { model.setQuery($0) }),
-                prompt: String(localized: "Search in the entries")),
+            search: search,
             filtersOnly: {
                 Picker(
                     "Day",

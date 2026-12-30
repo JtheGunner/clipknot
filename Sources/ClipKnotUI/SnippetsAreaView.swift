@@ -12,8 +12,15 @@ struct SnippetsAreaView: View {
     @State private var confirmsDeletion = false
     @State private var topicSheetSnippet: Snippet?
     @State private var abbreviationSheetSnippet: Snippet?
+    @State private var searchPresentation = ToolbarSearchPresentation()
     @Environment(\.areaPresence) private var presence
     @Environment(\.showsAreaToolbar) private var showsAreaToolbar
+
+    private var search: AreaToolbarSearch {
+        AreaToolbarSearch(
+            text: $model.query.text,
+            prompt: String(localized: "Search snippets"), presentation: searchPresentation)
+    }
 
     var body: some View {
         AreaListDetail(area: "snippets", listShare: 0.45) {
@@ -24,8 +31,7 @@ struct SnippetsAreaView: View {
         .toolbar {
             if showsAreaToolbar {
                 AreaToolbar(
-                    search: AreaToolbarSearch(
-                        text: $model.query.text, prompt: String(localized: "Search snippets")),
+                    search: search,
                     help: HelpTexts.snippets,
                     actions: {
                         Button("Add snippet", systemImage: "plus") { showsCreateSheet = true }
@@ -53,6 +59,7 @@ struct SnippetsAreaView: View {
                     })
             }
         }
+        .toolbarSearchPopover(search)
         .sheet(isPresented: $showsCreateSheet) { SnippetCreateSheet(model: model) }
         .sheet(item: $topicSheetSnippet) { SnippetTopicSheet(model: model, snippet: $0) }
         .sheet(item: $abbreviationSheetSnippet) { abbreviationSheet(for: $0) }

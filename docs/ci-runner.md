@@ -1,15 +1,15 @@
 # CI runners
 
 ClipKnot's workflows run on GitHub-hosted runners. The macOS checks of pull requests from branches of
-this repository can run on faster, paid machines from [Namespace](https://namespace.so) instead. This
-page says which job runs where, how outside code is kept away from the paid runners, and what to know
-about the test runs.
+this repository can run on faster, paid machines from [Bitrise](https://bitrise.io/platform/build-hub)
+or [Namespace](https://namespace.so) instead. This page says which job runs where, how outside code is
+kept away from the paid runners, and what to know about the test runs.
 
 ## Which job runs where
 
 | Workflow | Runs for | Runner | Why |
 | --- | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml): `test-debug`, `test-release`, `lint-bundle` | Pull requests and pushes to `main` | `macos-15`, or `namespace-profile-macos-sequoia-arm64` (see [below](#macos-jobs-on-namespace)) | Build, test and bundle the Swift package, so they need macOS. |
+| [`ci.yml`](../.github/workflows/ci.yml): `test-debug`, `test-release`, `lint-bundle` | Pull requests and pushes to `main` | `macos-15`, `bitrise-runner-macos-sequoia-arm64` or `namespace-profile-macos-sequoia-arm64` (see [below](#macos-jobs-on-paid-runners)) | Build, test and bundle the Swift package, so they need macOS. |
 | [`ci.yml`](../.github/workflows/ci.yml): `route`, `build-test` | Pull requests and pushes to `main` | `ubuntu-latest` | Choose the macOS runner, and check that all jobs passed. |
 | [`docs-drift.yml`](../.github/workflows/docs-drift.yml) | Pull requests | `ubuntu-latest` | Needs only Go and git. |
 | [`release.yml`](../.github/workflows/release.yml) | Releases | `macos-15` | Signs `ClipKnot.app` with the release identity and publishes it. The signing secrets stay on GitHub-hosted runners. |
@@ -27,18 +27,58 @@ The ruleset of `main` requires the check `build-test`, which is the name of the 
 changed too. `./scripts/test-ci-workflow.sh` runs the code of `route` and `build-test` with every case
 they have to handle; `lint-bundle` runs it too.
 
-## macOS jobs on Namespace
+## macOS jobs on paid runners
 
-The macOS jobs use the Namespace profile `macos-sequoia-arm64` when all of these are true. Otherwise
-they use `macos-15`:
+The macOS jobs use a paid runner when all of these are true. Otherwise they use `macos-15`:
 
-- The repository variable `USE_NAMESPACE` is `true`.
+- The repository variable `USE_BITRISE` or `USE_NAMESPACE` is `true`. Bitrise wins when both are.
 - The run belongs to a pull request from a branch of this repository, not from a fork.
 - Dependabot did not open the pull request.
 
 Pushes to `main` stay on the free runners, because nobody waits for them.
 
-The profile needs these settings in the dashboard of Namespace:
+The login keychain of the Namespace machines is locked, so tests that store a key would fail with error
+`-25308`. `./scripts/ci-keychain.sh` therefore gives the test jobs an unlocked keychain of their own, on
+every runner. It refuses to run outside GitHub Actions, because it replaces the default keychain.
+
+Every macOS job prints its processor, cores and memory in the step "Show the machine", so that runs on
+different machines can be compared.
+
+Paid runners are billed by the minute. Each macOS job therefore stops after 30 minutes. The plans also
+limit how much runs at once, so a job can wait for another one to end.
+
+When a provider does not start the jobs, switch it off, then cancel the run and start all of its jobs
+again. With both variables off, the jobs use the free runners:
+
+```sh
+gh variable set USE_BITRISE --body false
+gh variable set USE_NAMESPACE --body false
+gh run cancel <run-id>
+gh run watch <run-id>   # GitHub starts a run again only after it has ended
+gh run rerun <run-id>
+```
+
+Do not add `--failed` here: it keeps the result of the `route` job, so the run waits for the same
+provider again.
+
+### Bitrise
+
+The jobs use the machine pool `macos-sequoia-arm64` of Bitrise Build Hub. It needs these settings:
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Repository | `clipknot` | In a personal GitHub account, a pool serves a single repository. |
+| Image | `osx-sequoia-16` | The only image with Xcode 16.4. Bitrise no longer updates it and [removes it on 15 September 2027](https://bitrise.io/stacks/stack_reports/osx-xcode-16.4.x). |
+| Machine type | M6 Large (6 vCPU, 14 GB) | The [price](https://bitrise.io/pricing) depends on the size. |
+| Maximum capacity | 3 | One machine for each macOS job of a run. |
+| Use Bitrise for GitHub Actions caching | Off | `ci.yml` uses no cache. |
+
+The name of the pool is part of its label and cannot be changed later. Xcode has another path in this
+image than on the other runners, so `route` also chooses `DEVELOPER_DIR`.
+
+### Namespace
+
+The jobs use the profile `macos-sequoia-arm64`. It needs these settings in the dashboard:
 
 | Setting | Value | Why |
 | --- | --- | --- |
@@ -48,51 +88,31 @@ The profile needs these settings in the dashboard of Namespace:
 | Cache Volumes | Off | All runs of a profile [share the cache](https://namespace.so/docs/reference/github-actions/runner-configuration), so one branch could change what another one builds with. |
 | Access level | Restricted | The jobs need no other service of Namespace. |
 
-Namespace bills every minute of a job. Each macOS job therefore stops after 30 minutes. The plan also
-limits how many vCPUs run at once, so a job can wait for another one to end.
-
 To compare two sizes or processors, change only that setting of the profile and start all jobs of the
-same run again. Every macOS job prints its processor, cores and memory in the step "Show the machine".
-
-The login keychain of these machines is locked, so tests that store a key would fail with error
-`-25308`. `./scripts/ci-keychain.sh` therefore gives the test jobs an unlocked keychain of their own, on
-every runner. It refuses to run outside GitHub Actions, because it replaces the default keychain.
-
-When Namespace does not start the jobs, switch to the free runners, then cancel the run and start all
-of its jobs again:
-
-```sh
-gh variable set USE_NAMESPACE --body false
-gh run cancel <run-id>
-gh run watch <run-id>   # GitHub starts a run again only after it has ended
-gh run rerun <run-id>
-```
-
-Do not add `--failed` here: it keeps the result of the `route` job, so the run waits for Namespace
-again.
+same run again.
 
 ## Code from outside and self-hosted runners
 
 This repository is public, so anyone can open a pull request from a fork. A pull request runs the
-workflow files it contains, and a fork can change them. For GitHub, the machines of Namespace are
-self-hosted runners of this repository. The condition in `route` therefore only chooses the runner for
-unchanged workflows. It does not keep outside code away: a fork can write the label of a Namespace
-profile into `runs-on`.
+workflow files it contains, and a fork can change them. For GitHub, the machines of Bitrise and Namespace
+are self-hosted runners of this repository. The condition in `route` therefore only chooses the runner
+for unchanged workflows. It does not keep outside code away: a fork can write the label of a paid
+runner into `runs-on`.
 
 This protects the runners:
 
 - Workflow runs of all external contributors need an approval (Settings > Actions > General). This is
-  the only barrier in front of the Namespace runners. Read every change below `.github/` before you
+  the only barrier in front of the paid runners. Read every change below `.github/` before you
   approve a run, and do not approve one that changes `runs-on`.
 - The default `GITHUB_TOKEN` is read-only, and fork pull requests get no secrets.
-- The profile has no shared cache and no access to other services of Namespace.
+- The runners have no shared cache, and the Namespace profile has no access to other services there.
 
-An approved run with a changed label could use paid minutes and run its code on a machine of
-Namespace. It could not reach a machine of the maintainer, because none is registered. Keep it that
+An approved run with a changed label could use paid minutes and run its code on a machine of the
+provider. It could not reach a machine of the maintainer, because none is registered. Keep it that
 way: do not register your own computer as a runner for this repository.
 
 List the registered runners with the command below. It needs admin rights on the repository. Every
-entry should be a runner of Namespace:
+entry should be a runner of Bitrise or Namespace:
 
 ```sh
 gh api repos/JtheGunner/clipknot/actions/runners --jq '.runners[].name'
@@ -102,8 +122,9 @@ gh api repos/JtheGunner/clipknot/actions/runners --jq '.runners[].name'
 
 CI uses the Swift version in `.swift-version`. `ci.yml` selects the Xcode that contains it, and
 `./scripts/check-compiler.sh` fails when the compiler is another one. To change the version, change
-`.swift-version`, `DEVELOPER_DIR` in `ci.yml` and `release.yml`, and the image of the Namespace profile together, then
-check the limits on counted work: another compiler can count a little differently.
+`.swift-version`, the Xcode paths in `ci.yml` and `release.yml`, and the images of the Bitrise pool and
+the Namespace profile together, then check the limits on counted work: another compiler can count a
+little differently.
 
 This version can be older than the one on your Mac. Code that builds locally may fail in CI.
 The other way round, an error that only a newer compiler reports shows up locally and not in CI. Run
@@ -351,8 +372,9 @@ works by being linked: give it as a dependency to a test target that shows views
 ## Adding a job
 
 1. Use `ubuntu-latest`. If the job needs macOS, give it `needs: route`,
-   `runs-on: ${{ needs.route.outputs.runner }}` and a `timeout-minutes`, like the other macOS jobs.
-   Never use another self-hosted label.
+   `runs-on: ${{ needs.route.outputs.runner }}`, a `timeout-minutes` and the `env` entry
+   `DEVELOPER_DIR: ${{ needs.route.outputs.developer-dir }}`, like the other macOS jobs. Without that
+   entry, the job uses the default Xcode of the image. Never use another self-hosted label.
 2. Give the job only the permissions it needs.
 3. Pin every action to a full commit SHA with the version as a comment, and use the same version as
    the other workflows: `uses: actions/checkout@<sha> # vX.Y.Z`. A tag can be moved to other code.
@@ -364,5 +386,5 @@ works by being linked: give it as a dependency to a test target that shows views
 
 ## When a job does not start
 
-For a job that waits for Namespace, see [above](#macos-jobs-on-namespace). GitHub can run out of free macOS runners. The job then waits, or it ends before its first step. Run
+For a job that waits for a paid runner, see [above](#macos-jobs-on-paid-runners). GitHub can run out of free macOS runners. The job then waits, or it ends before its first step. Run
 it again with `gh run rerun <run-id> --failed`.

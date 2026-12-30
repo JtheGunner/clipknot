@@ -64,8 +64,8 @@ its title under or next to the symbol, like the buttons in a Finder window.
 ## CI runners
 
 Most jobs run on GitHub-hosted runners. The macOS checks of pull requests from branches of this
-repository can run on machines rented from Namespace instead; pull requests from forks always use
-GitHub-hosted runners. Do not add a job with another self-hosted label. See
+repository can run on machines rented from Bitrise or Namespace instead; pull requests from forks
+always use GitHub-hosted runners. Do not add a job with another self-hosted label. See
 [`docs/ci-runner.md`](docs/ci-runner.md) for the runners and the reason.
 
 ## Code and language conventions

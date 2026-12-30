@@ -10,21 +10,20 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
-env:
-  # The Xcode with the compiler in .swift-version. "macos-15" changes its default Xcode over time.
-  DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
-
-# Pull requests from branches of this repository can use the paid macOS runners of Namespace.
+# Pull requests from branches of this repository can use the paid macOS runners of Bitrise or Namespace.
 # Everything else runs on GitHub-hosted runners, which are free. See docs/ci-runner.md.
 jobs:
   route:
     runs-on: ubuntu-latest
     outputs:
       runner: ${{ steps.route.outputs.runner }}
+      developer-dir: ${{ steps.route.outputs.developer-dir }}
     steps:
       - id: route
         env:
-          # Set this variable to "true" to use Namespace, and to anything else to switch it off.
+          # Set one of these variables to "true" to use that provider, and to anything else to switch
+          # it off. Bitrise wins when both are on.
+          USE_BITRISE: ${{ vars.USE_BITRISE }}
           USE_NAMESPACE: ${{ vars.USE_NAMESPACE }}
           EVENT_NAME: ${{ github.event_name }}
           REPOSITORY: ${{ github.repository }}
@@ -32,18 +31,31 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           runner=macos-15
-          if [[ "$USE_NAMESPACE" == "true" && "$EVENT_NAME" == "pull_request" \
-            && "$HEAD_REPOSITORY" == "$REPOSITORY" && "$AUTHOR" != "dependabot[bot]" ]]; then
-            runner=namespace-profile-macos-sequoia-arm64
+          # The Xcode with the compiler in .swift-version. The default Xcode of an image changes over
+          # time, and Bitrise names the app differently.
+          xcode=/Applications/Xcode_16.4.app
+          if [[ "$EVENT_NAME" == "pull_request" && "$HEAD_REPOSITORY" == "$REPOSITORY" \
+            && "$AUTHOR" != "dependabot[bot]" ]]; then
+            if [[ "$USE_BITRISE" == "true" ]]; then
+              runner=bitrise-runner-macos-sequoia-arm64
+              xcode=/Applications/Xcode-16.4.0.app
+            elif [[ "$USE_NAMESPACE" == "true" ]]; then
+              runner=namespace-profile-macos-sequoia-arm64
+            fi
           fi
-          echo "Runner: $runner"
-          echo "runner=$runner" >> "$GITHUB_OUTPUT"
+          echo "Runner: $runner, $xcode"
+          {
+            echo "runner=$runner"
+            echo "developer-dir=$xcode/Contents/Developer"
+          } >> "$GITHUB_OUTPUT"
 
   test-debug:
     needs: route
     runs-on: ${{ needs.route.outputs.runner }}
-    # Namespace bills by the minute, so a hanging job must not run for hours.
+    # The paid runners are billed by the minute, so a hanging job must not run for hours.
     timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: ${{ needs.route.outputs.developer-dir }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Show the machine
@@ -58,8 +70,10 @@ jobs:
   test-release:
     needs: route
     runs-on: ${{ needs.route.outputs.runner }}
-    # Namespace bills by the minute, so a hanging job must not run for hours.
+    # The paid runners are billed by the minute, so a hanging job must not run for hours.
     timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: ${{ needs.route.outputs.developer-dir }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Show the machine
@@ -74,8 +88,10 @@ jobs:
   lint-bundle:
     needs: route
     runs-on: ${{ needs.route.outputs.runner }}
-    # Namespace bills by the minute, so a hanging job must not run for hours.
+    # The paid runners are billed by the minute, so a hanging job must not run for hours.
     timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: ${{ needs.route.outputs.developer-dir }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Show the machine

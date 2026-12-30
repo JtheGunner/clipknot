@@ -8,7 +8,10 @@ import Foundation
 ///
 /// The topic follows the entries that are not deleted, because a session without any is invisible
 /// and leaves its topic (see `TopicService.releaseInvisibleSessions`):
-/// - Every part of a split locked session keeps the topic and the lock.
+/// - When the stored entries of a locked session fall apart, for example through a deletion, every
+///   part keeps the topic and the lock. A context switch that only the newest copy confirms is no
+///   such split: the entries it cuts off joined the session provisionally, so they start without
+///   a topic.
 /// - When sessions are joined, a locked topic wins over an automatic or missing one, and among
 ///   several locked ones the one with the earliest entry.
 /// - Otherwise the topic stays with the row. If the row's own session has no entry left, the
@@ -54,19 +57,23 @@ struct SessionMatcher {
             memberships.values.filter { !$0.isDeleted }.compactMap(\.sessionID))
     }
 
-    /// One match per draft, in the same order.
-    func matches(for drafts: [SessionDraft]) -> [Match] {
+    /// One match per draft, in the same order. `newCuts` holds the first events of the drafts that
+    /// start there only because of the copy just made.
+    func matches(for drafts: [SessionDraft], newCuts: Set<Int64>) -> [Match] {
         // Rows found by first event are taken before any other segment may reuse them.
         var taken = Set(drafts.compactMap { storedByFirstEvent[$0.firstEventID]?.id })
         return drafts.map { draft in
             if let known = storedByFirstEvent[draft.firstEventID] {
                 return Match(
-                    stored: known, keepsFirstEvent: true, topic: topic(of: draft, row: known))
+                    stored: known, keepsFirstEvent: true,
+                    topic: topic(of: draft, row: known, cutOffFrom: nil))
             }
             let previous = draft.events.lazy.compactMap { storedSession(of: $0) }.first
             let reused = previous.flatMap { taken.insert($0.id).inserted ? $0 : nil }
+            let isCutOff = reused == nil && newCuts.contains(draft.firstEventID)
             return Match(
-                stored: reused, keepsFirstEvent: false, topic: topic(of: draft, row: reused))
+                stored: reused, keepsFirstEvent: false,
+                topic: topic(of: draft, row: reused, cutOffFrom: isCutOff ? previous?.id : nil))
         }
     }
 
@@ -74,9 +81,13 @@ struct SessionMatcher {
         memberships[event.id]?.sessionID.flatMap { storedByID[$0] }
     }
 
-    private func topic(of draft: SessionDraft, row: Stored?) -> SessionTopic {
+    /// `origin` is the session a new copy cut the draft off from; it passes on nothing.
+    private func topic(
+        of draft: SessionDraft, row: Stored?, cutOffFrom origin: Int64?
+    ) -> SessionTopic {
         let visibleEvents = draft.events.filter { memberships[$0.id]?.isDeleted == false }
-        let sources = visibleEvents.compactMap { storedSession(of: $0)?.topic }
+        let sources = visibleEvents.compactMap { storedSession(of: $0) }
+            .filter { $0.id != origin }.map(\.topic)
         if let locked = sources.first(where: { $0.isLocked && $0.topicID != nil }) { return locked }
         guard let row else { return Self.noTopic }
         // A segment without visible entries keeps its topic until clustering releases it, so an

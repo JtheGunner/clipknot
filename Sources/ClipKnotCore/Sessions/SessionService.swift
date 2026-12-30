@@ -29,8 +29,9 @@ public struct SessionSummary: Sendable, Equatable {
 ///
 /// Sessions are identified by their first event. If that event is gone, for example after a purge
 /// or the retention cleanup, the session is recognised by its earliest remaining event instead, so
-/// it keeps its id and its topic. `SessionMatcher` holds the rules, also for sessions that split or
-/// are joined. `rebuild` is idempotent.
+/// it keeps its id and its topic. `SessionMatcher` holds the rules, also for sessions that fall
+/// apart or are joined; a context switch during normal copying opens a session without a topic.
+/// `rebuild` is idempotent.
 public struct SessionService: Sendable {
     private static let topApps = 3
     private static let topEntities = 5
@@ -185,13 +186,13 @@ public struct SessionService: Sendable {
             let anchor = try anchor(atOrBefore: tail, in: connection)
         else {
             try resegment(
-                from: nil, until: nil, preserveFirstStart: false, in: connection,
-                configuration: configuration)
+                from: nil, until: nil, preserveFirstStart: false, newestCopy: eventID,
+                in: connection, configuration: configuration)
             return
         }
         try resegment(
-            from: anchor, until: nil, preserveFirstStart: true, in: connection,
-            configuration: configuration)
+            from: anchor, until: nil, preserveFirstStart: true, newestCopy: eventID,
+            in: connection, configuration: configuration)
     }
 
     typealias Key = (time: Double, id: Int64)
@@ -284,9 +285,11 @@ public struct SessionService: Sendable {
 
     // MARK: - Segmentation and persistence
 
+    /// `newestCopy` is the event just appended to the history. Leave it out for late copies and
+    /// imports: a cut they cause runs through entries that were settled before.
     @discardableResult
     private static func resegment(
-        from start: Key?, until end: Key?, preserveFirstStart: Bool,
+        from start: Key?, until end: Key?, preserveFirstStart: Bool, newestCopy: Int64? = nil,
         in connection: Connection, configuration: SessionConfiguration
     ) throws -> Int {
         var sql = """
@@ -339,8 +342,14 @@ public struct SessionService: Sendable {
                     topicID: $0.isNull(2) ? nil : $0.int(2), reason: $0.text(3),
                     similarity: $0.double(4), isLocked: $0.int(5) != 0))
         }
+        var newCuts = Set<Int64>()
+        if let newestCopy {
+            let before = SessionSegmenter.segment(
+                events.filter { $0.id != newestCopy }, configuration: configuration)
+            newCuts = Set(drafts.map(\.firstEventID)).subtracting(before.map(\.firstEventID))
+        }
         let matches = SessionMatcher(stored: existing, memberships: memberships)
-            .matches(for: drafts)
+            .matches(for: drafts, newCuts: newCuts)
         var staleIDs = Set(existing.map(\.id))
 
         var touched: [Int64] = []

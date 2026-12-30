@@ -48,6 +48,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
+      - name: Create a keychain for the tests
+        run: ./scripts/ci-keychain.sh
       - name: Test (debug)
         run: ./scripts/test.sh
 
@@ -60,6 +62,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
+      - name: Create a keychain for the tests
+        run: ./scripts/ci-keychain.sh
       - name: Test (release, enforces the limits on counted work)
         run: ./scripts/test-release.sh
 

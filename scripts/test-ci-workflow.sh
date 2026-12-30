@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the steps of ci.yml that choose the runner and decide the required check, with every case
-# they have to handle. It takes the code from the workflow file, so it tests what CI runs.
+# they have to handle. It takes the code from the workflow file, so it tests what CI runs. It also
+# checks the keychain script of the test jobs, with a stand-in for "security".
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -73,6 +74,33 @@ expect "every macOS job uses the chosen runner" "" "$(ruby -ryaml -e '
     jobs[name]["runs-on"] == "${{ needs.route.outputs.runner }}" && Array(jobs[name]["needs"]) == ["route"]
   end
   print wrong.join(" ")')"
+
+expect "the test jobs prepare the keychain before the tests" "" "$(ruby -ryaml -e '
+  jobs = YAML.load_file(".github/workflows/ci.yml")["jobs"]
+  wrong = { "test-debug" => "./scripts/test.sh", "test-release" => "./scripts/test-release.sh" }.reject do |name, test|
+    runs = jobs[name]["steps"].map { |step| step["run"] }
+    keychain = runs.index("./scripts/ci-keychain.sh")
+    keychain && runs.index(test) && keychain < runs.index(test)
+  end
+  print wrong.keys.join(" ")')"
+
+# The stand-in only writes down its arguments, so no real keychain is touched.
+mkdir "$work/bin"
+# shellcheck disable=SC2016 # The argument belongs to the stand-in.
+printf '#!/bin/sh\necho "$1" >> "%s/security-calls"\n' "$work" > "$work/bin/security"
+chmod +x "$work/bin/security"
+# expect_keychain <case> <passed|failed> <GITHUB_ACTIONS> <expected calls>
+expect_keychain() {
+  local result=failed
+  : > "$work/security-calls"
+  PATH="$work/bin:$PATH" GITHUB_ACTIONS="$3" RUNNER_TEMP="$work" ./scripts/ci-keychain.sh \
+    > /dev/null 2>&1 && result=passed
+  expect "$1" "$2" "$result"
+  expect "$1, calls" "$4" "$(paste -sd ' ' "$work/security-calls")"
+}
+expect_keychain "keychain outside CI" failed "" ""
+expect_keychain "keychain in CI" passed true \
+  "create-keychain set-keychain-settings unlock-keychain list-keychains default-keychain"
 
 [[ "$failures" -eq 0 ]] || exit 1
 echo "The CI workflow handles every case."

@@ -51,6 +51,10 @@ The profile needs these settings in the dashboard of Namespace:
 Namespace bills every minute of a job. Each macOS job therefore stops after 30 minutes. The plan also
 limits how many vCPUs run at once, so a job can wait for another one to end.
 
+The login keychain of these machines is locked, so tests that store a key would fail with error
+`-25308`. `./scripts/ci-keychain.sh` therefore gives the test jobs an unlocked keychain of their own, on
+every runner. It refuses to run outside GitHub Actions, because it replaces the default keychain.
+
 When Namespace does not start the jobs, switch to the free runners, then cancel the run and start all
 of its jobs again:
 

@@ -274,14 +274,16 @@ part of the speed, but the variable for it is experimental.
 
 1. Use `ubuntu-latest`, or `macos-15` if the job needs macOS. Never use a self-hosted label.
 2. Give the job only the permissions it needs.
-3. In `ci.yml`, add the job to the `needs` list of `build-test`. Otherwise its failure does not block
+3. Pin every action to a full commit SHA with the version as a comment, and use the same version as
+   the other workflows: `uses: actions/checkout@<sha> # vX.Y.Z`. A tag can be moved to other code.
+4. In `ci.yml`, add the job to the `needs` list of `build-test`. Otherwise its failure does not block
    a merge.
-4. If the VM runs the same checks, give the job `needs: route` and
+5. If the VM runs the same checks, give the job `needs: route` and
    `if: needs.route.outputs.local-vm == 'false'`, like the other macOS jobs. `build-test` ignores the
    result of such a job when the local VM is used. A job that must also run then needs its own rule in
    the check of `build-test`.
-5. Add the commands of such a job to `projects/clipknot.sh` in `mac-ci` as well.
-6. Add the job to the table at the top of this page.
+6. Add the commands of such a job to `projects/clipknot.sh` in `mac-ci` as well.
+7. Add the job to the table at the top of this page.
 
 ## When a job does not start
 

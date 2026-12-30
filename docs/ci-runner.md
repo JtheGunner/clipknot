@@ -1,84 +1,91 @@
 # CI runners
 
-ClipKnot's workflows run on GitHub-hosted runners. Pushes to `main` and pull requests from branches of
-this repository can be tested in a virtual machine on the maintainer's Mac instead. This page says
-which job runs where, why there are no self-hosted runners here, and what to know about the test runs.
+ClipKnot's workflows run on GitHub-hosted runners. The macOS checks of pull requests from branches of
+this repository can run on faster, paid machines from [Namespace](https://namespace.so) instead. This
+page says which job runs where, how outside code is kept away from the paid runners, and what to know
+about the test runs.
 
 ## Which job runs where
 
 | Workflow | Runs for | Runner | Why |
 | --- | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml): `test-debug`, `test-release`, `lint-bundle` | Pushes to `main` and pull requests that the local VM does not test | `macos-15` | Build, test and bundle the Swift package, so they need macOS. |
-| [`ci.yml`](../.github/workflows/ci.yml): `build-test` | Pull requests and pushes to `main` | `ubuntu-latest` | Only checks that the jobs that had to run passed. |
-| [`ci.yml`](../.github/workflows/ci.yml): `route`, `local-vm` | Pull requests and pushes to `main`; `local-vm` only when the local VM tests them | `ubuntu-latest` | Choose the route, start the run in the local VM and wait for it. |
+| [`ci.yml`](../.github/workflows/ci.yml): `test-debug`, `test-release`, `lint-bundle` | Pull requests and pushes to `main` | `macos-15`, or `namespace-profile-macos-sequoia-arm64` (see [below](#macos-jobs-on-namespace)) | Build, test and bundle the Swift package, so they need macOS. |
+| [`ci.yml`](../.github/workflows/ci.yml): `route`, `build-test` | Pull requests and pushes to `main` | `ubuntu-latest` | Choose the macOS runner, and check that all jobs passed. |
 | [`docs-drift.yml`](../.github/workflows/docs-drift.yml) | Pull requests | `ubuntu-latest` | Needs only Go and git. |
-| [`release.yml`](../.github/workflows/release.yml) | Releases | `macos-15` | Signs `ClipKnot.app` with the release identity and publishes it. |
+| [`release.yml`](../.github/workflows/release.yml) | Releases | `macos-15` | Signs `ClipKnot.app` with the release identity and publishes it. The signing secrets stay on GitHub-hosted runners. |
 
-Every job starts on a clean machine that is deleted afterwards. Standard GitHub-hosted runners are
-free for public repositories.
+Every GitHub-hosted job starts on a clean machine that is deleted afterwards. Standard GitHub-hosted
+runners are free for public repositories.
 
-The three macOS jobs of `ci.yml` run at the same time, so a run takes as long as the slowest one.
-GitHub runs at most
-[five macOS jobs at once](https://docs.github.com/en/actions/reference/limits) for the whole
-account, so further jobs wait when several pull requests are active. A new push to a pull request
-cancels its previous run. A new commit on `main` does the same only when the local VM is used, so then
-the newest commit is tested and an older run can end as cancelled. Start only the newest run of `main`
-again: an older one would cancel it and then fail, because the VM accepts only the tip of a branch.
+The three macOS jobs of `ci.yml` start at the same time, so a run takes as long as the slowest one
+when enough runners are free. GitHub runs at most
+[five macOS jobs at once](https://docs.github.com/en/actions/reference/limits) for the whole account.
+A new push to a pull request cancels its previous run. Every commit on `main` is tested.
 
 The ruleset of `main` requires the check `build-test`, which is the name of the last job in
-`ci.yml`. It fails unless `local-vm` passed, or all three macOS jobs did when the local VM was not
-used. Renaming the job needs the ruleset changed too.
+`ci.yml`. It fails unless `route` and all three macOS jobs passed. Renaming the job needs the ruleset
+changed too. `./scripts/test-ci-workflow.sh` runs the code of `route` and `build-test` with every case
+they have to handle; `lint-bundle` runs it too.
 
-## Test runs in the local VM
+## macOS jobs on Namespace
 
-Hosted macOS runners are slow and sometimes start late. `scripts/run-mac-ci.sh` therefore starts the
-same checks in the private repository `mac-ci`, whose runner creates a fresh VM with macOS 15 and
-Xcode 16.4 for every run and deletes it afterwards. It tests the tip of the branch merged with
-`main`, also when the pull request has another base. Branch names may contain only letters, digits
-and `._/-`.
+The macOS jobs use the Namespace profile `macos-sequoia-arm64` when all of these are true. Otherwise
+they use `macos-15`:
 
-This happens only when all of these are true. Otherwise the three hosted jobs run:
-
-- The repository variable `USE_LOCAL_VM` is `true`.
-- The run belongs to a push to `main`, or to a pull request from a branch of this repository, not
-  from a fork.
+- The repository variable `USE_NAMESPACE` is `true`.
+- The run belongs to a pull request from a branch of this repository, not from a fork.
 - Dependabot did not open the pull request.
 
-The secret `MAC_CI_TOKEN` is a fine-grained token that may only read and write the Actions of
-`mac-ci`. When the Mac is off, the job waits until it times out. Switch to the hosted runners, then
-cancel the run and start all of its jobs again:
+Pushes to `main` stay on the free runners, because nobody waits for them.
+
+The profile needs these settings in the dashboard of Namespace:
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| macOS version | Sequoia (15) | The same major version as `macos-15`. |
+| Packaged Xcodes | An image with Xcode 16.4 | `ci.yml` selects this version by its path, see [The compiler in CI](#the-compiler-in-ci). |
+| Resources | 6 vCPU, 14 GB | The [price](https://namespace.so/pricing) depends on the size. |
+| Cache Volumes | Off | All runs of a profile [share the cache](https://namespace.so/docs/reference/github-actions/runner-configuration), so one branch could change what another one builds with. |
+| Access level | Restricted | The jobs need no other service of Namespace. |
+
+Namespace bills every minute of a job. Each macOS job therefore stops after 30 minutes. The plan also
+limits how many vCPUs run at once, so a job can wait for another one to end.
+
+When Namespace does not start the jobs, switch to the free runners, then cancel the run and start all
+of its jobs again:
 
 ```sh
-gh variable set USE_LOCAL_VM --body false
+gh variable set USE_NAMESPACE --body false
 gh run cancel <run-id>
 gh run watch <run-id>   # GitHub starts a run again only after it has ended
 gh run rerun <run-id>
 ```
 
-Do not add `--failed` here: it keeps the result of the `route` job, so the run waits for the Mac again.
-The request in `mac-ci` stays queued and runs when the Mac is back, unless you cancel it there too.
+Do not add `--failed` here: it keeps the result of the `route` job, so the run waits for Namespace
+again.
 
-The checks are listed twice: in `ci.yml` and in `./scripts/ci-checks.sh`. Change both. The script runs
-all of them side by side on one machine and prints one result per check. `projects/clipknot.sh` of
-`mac-ci` only calls it.
-
-## No self-hosted runners
+## Code from outside and self-hosted runners
 
 This repository is public, so anyone can open a pull request from a fork. A pull request runs the
-workflow files it contains, and a fork can change them. A condition in `runs-on` therefore does not
-keep code from outside away from a self-hosted runner: the pull request can remove the condition or
-add a workflow that asks for the runner by its label.
+workflow files it contains, and a fork can change them. For GitHub, the machines of Namespace are
+self-hosted runners of this repository. The condition in `route` therefore only chooses the runner for
+unchanged workflows. It does not keep outside code away: a fork can write the label of a Namespace
+profile into `runs-on`.
 
-What protects a machine is that it is not registered:
+This protects the runners:
 
-- Do not register a self-hosted runner for this repository. Without one, a job that asks for a
-  self-hosted label waits in the queue and never starts.
-- Workflow runs of all external contributors need an approval (Settings > Actions > General). This
-  is a second barrier. Read every change below `.github/` before you approve a run.
+- Workflow runs of all external contributors need an approval (Settings > Actions > General). This is
+  the only barrier in front of the Namespace runners. Read every change below `.github/` before you
+  approve a run, and do not approve one that changes `runs-on`.
 - The default `GITHUB_TOKEN` is read-only, and fork pull requests get no secrets.
+- The profile has no shared cache and no access to other services of Namespace.
 
-List the registered runners with the command below. It needs admin rights on the repository, and the
-list should be empty:
+An approved run with a changed label could use paid minutes and run its code on a machine of
+Namespace. It could not reach a machine of the maintainer, because none is registered. Keep it that
+way: do not register your own computer as a runner for this repository.
+
+List the registered runners with the command below. It needs admin rights on the repository. Every
+entry should be a runner of Namespace:
 
 ```sh
 gh api repos/JtheGunner/clipknot/actions/runners --jq '.runners[].name'
@@ -88,8 +95,8 @@ gh api repos/JtheGunner/clipknot/actions/runners --jq '.runners[].name'
 
 CI uses the Swift version in `.swift-version`. `ci.yml` selects the Xcode that contains it, and
 `./scripts/check-compiler.sh` fails when the compiler is another one. To change the version, change
-`.swift-version`, `DEVELOPER_DIR` in `ci.yml` and `release.yml`, and the VM image together, then check the limits on
-counted work: another compiler can count a little differently.
+`.swift-version`, `DEVELOPER_DIR` in `ci.yml` and `release.yml`, and the image of the Namespace profile together, then
+check the limits on counted work: another compiler can count a little differently.
 
 This version can be older than the one on your Mac. Code that builds locally may fail in CI.
 The other way round, an error that only a newer compiler reports shows up locally and not in CI. Run
@@ -320,20 +327,19 @@ works by being linked: give it as a dependency to a test target that shows views
 
 ## Adding a job
 
-1. Use `ubuntu-latest`, or `macos-15` if the job needs macOS. Never use a self-hosted label.
+1. Use `ubuntu-latest`. If the job needs macOS, give it `needs: route`,
+   `runs-on: ${{ needs.route.outputs.runner }}` and a `timeout-minutes`, like the other macOS jobs.
+   Never use another self-hosted label.
 2. Give the job only the permissions it needs.
 3. Pin every action to a full commit SHA with the version as a comment, and use the same version as
    the other workflows: `uses: actions/checkout@<sha> # vX.Y.Z`. A tag can be moved to other code.
 4. In `ci.yml`, add the job to the `needs` list of `build-test`. Otherwise its failure does not block
    a merge.
-5. If the VM runs the same checks, give the job `needs: route` and
-   `if: needs.route.outputs.local-vm == 'false'`, like the other macOS jobs. `build-test` ignores the
-   result of such a job when the local VM is used. A job that must also run then needs its own rule in
-   the check of `build-test`.
-6. Add the commands of such a job to `./scripts/ci-checks.sh` as well.
-7. Add the job to the table at the top of this page.
+5. Add the commands of such a job to `./scripts/ci-checks.sh` as well. It runs all checks side by side
+   on one machine.
+6. Add the job to `./scripts/test-ci-workflow.sh` and to the table at the top of this page.
 
 ## When a job does not start
 
-GitHub can run out of free macOS runners. The job then waits, or it ends before its first step. Run
+For a job that waits for Namespace, see [above](#macos-jobs-on-namespace). GitHub can run out of free macOS runners. The job then waits, or it ends before its first step. Run
 it again with `gh run rerun <run-id> --failed`.

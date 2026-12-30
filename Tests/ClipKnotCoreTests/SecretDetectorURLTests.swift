@@ -295,22 +295,31 @@ private let surroundings: [@Sendable (String) -> String] = [
     }
 
     /// The link of a VPN subscription and a token in the place of the user.
-    private static let keyAddresses: [(template: String, value: String)] = [
-        ("https://vpn.example.ch/sub/%", "hR8tK2vQ9m" + "Xz4LpW7bNcF3sD6g"),
+    /// `found` is what the detection reports: the whole link where its path opens something, and
+    /// only the token where it stands in the place of the user.
+    private static let keyAddresses: [(template: String, value: String, found: [String])] = [
+        (
+            "https://vpn.example.ch/sub/%", "hR8tK2vQ9m" + "Xz4LpW7bNcF3sD6g",
+            ["https://vpn.example.ch/sub/%"]
+        ),
         (
             "https://vpn.example.ch/api/v1/client/subscribe/%",
-            "9acf34ff1e738bcd" + "6d5daf102a8cfcb8"
+            "9acf34ff1e738bcd" + "6d5daf102a8cfcb8",
+            ["https://vpn.example.ch/api/v1/client/subscribe/%"]
         ),
-        ("https://%:x-oauth-basic@git.example.ch/a/b.git", "9acf34ff1e738bcd" + "6d5daf102a8cfcb8"),
-        ("https://%@git.example.ch/a/b.git", "9acf34ff1e738bcd" + "6d5daf102a8cfcb8"),
+        (
+            "https://%:x-oauth-basic@git.example.ch/a/b.git",
+            "9acf34ff1e738bcd" + "6d5daf102a8cfcb8", ["%", "x-oauth-basic"]
+        ),
+        ("https://%@git.example.ch/a/b.git", "9acf34ff1e738bcd" + "6d5daf102a8cfcb8", ["%"]),
     ]
 
     @Test(arguments: keyAddresses)
-    func findsTheKeyOfAnAddress(template: String, value: String) {
+    func findsTheKeyOfAnAddress(template: String, value: String, found: [String]) {
         let url = template.replacingOccurrences(of: "%", with: value)
+        let expected = found.map { $0.replacingOccurrences(of: "%", with: value) }
         for text in [url, url + "\n", "Siehe " + url, "Siehe " + url + "\n"] {
-            let found = detector.detect(in: text).map { String(text[$0.range]) }
-            #expect(found.contains { $0.hasSuffix(value) }, "\(text)")
+            #expect(detector.detect(in: text).map { String(text[$0.range]) } == expected, "\(text)")
         }
     }
 

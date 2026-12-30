@@ -9,7 +9,8 @@ enum SecretKeyFiles {
     private static let lineBreak = #"(?:[ \t]{0,16}+(?:\r\n?+|\n|\\r\\n|\\n)[ \t>|]{0,16}+){1,3}+"#
 
     /// The Base64 of a key. All lines but the last have the same length. The last one may be cut
-    /// off, but a word such as `Thanks` below the key is none of it.
+    /// off, but a word such as `Thanks` below the key is none of it. So a last line of fewer than 16
+    /// characters counts only with a `=` at its end, unless what follows shows that the key goes on.
     private static let encodedLines =
         "(?:" + lineBreak + #"[A-Za-z0-9+/]{60,8192}+={0,2}+){0,400}+"#
         + "(?:" + lineBreak
@@ -25,7 +26,9 @@ enum SecretKeyFiles {
         + #"Private-Lines:[ \t]{0,4}+[0-9]{1,4}+"#
         // At least one line that is no mask: the first is only checked here.
         + "(?=" + lineBreak + "[A-Za-z0-9+/]{16})" + encodedLines
-        + "(?:" + lineBreak + #"Private-(?:MAC|Hash):(?:[ \t]{0,4}+[0-9A-Fa-f]{1,128}+)?+)?+"#
+        // In front of the MAC, a last line of any length belongs to the key.
+        + "(?:(?:" + lineBreak + #"(?!Private-)[A-Za-z0-9+/]{1,59}+={0,2}+)?+"#
+        + lineBreak + #"Private-(?:MAC|Hash):(?:[ \t]{0,4}+[0-9A-Fa-f]{1,128}+)?+)?+"#
 
     /// From `---- BEGIN SSH2 … PRIVATE KEY ----` to its end, or up to the end of the Base64. Like
     /// in PEM, a header alone counts as a key that was copied in part.

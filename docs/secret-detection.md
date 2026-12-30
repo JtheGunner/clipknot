@@ -16,6 +16,9 @@ or not, with any line break, in a string, indented or quoted in a mail:
   `---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----` to its end, also without `ENCRYPTED`. When the end is
   missing, the secret ends with the last line of Base64.
 
+When the end is missing in either format, a last line of 4, 8 or 12 characters without `=` is not
+reported with the rest, because it cannot be told from a word below the key.
+
 Public SSH2 keys and certificates are left alone, and so is a PuTTY file whose private lines are
 missing or blacked out. Other formats without a PEM frame are not covered. When the end line of a
 PEM key is missing, its first line is reported, and the Base64 below only as far as it is recognised

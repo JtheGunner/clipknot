@@ -432,9 +432,10 @@ private enum KeyFile {
     }
 
     static func putty(
-        version: Int = 3, isEncrypted: Bool = false, mac: String? = "Private-MAC: "
+        version: Int = 3, isEncrypted: Bool = false, last: String = "Qx7Kp/MmZw==",
+        mac: String? = "Private-MAC: "
     ) -> String {
-        let secret = lines(4)
+        let secret = lines(4, last: last)
         var file = ["PuTTY-User-" + "Key-File-\(version): ssh-ed25519"]
         file.append("Encryption: " + (isEncrypted ? "aes256-cbc" : "none"))
         file += ["Comment: anna@laptop", "Public-Lines: 3"] + lines(2)
@@ -516,6 +517,21 @@ private enum KeyFile {
         }
     }
 
+    /// The Base64 may fill its last line with any number of groups of four, without a `=`.
+    @Test(arguments: ["Qx7K", "Qx7Kp/Mm", "Qx7Kp/MmZw3T", "Qx7Kp/MmZw3TvB9d"], ["\n", "\r\n"])
+    func findsAKeyFileWithAShortLastLine(last: String, lineBreak: String) {
+        for mac in ["Private-MAC: ", "Private-" + "Hash: "] {
+            for isEncrypted in [false, true] {
+                let file = KeyFile.putty(isEncrypted: isEncrypted, last: last, mac: mac)
+                    .replacingOccurrences(of: "\n", with: lineBreak)
+                for text in [file, file + lineBreak, "Key:" + lineBreak + file + lineBreak + "Tom"]
+                {
+                    #expect(found(text) == [file], "\(text)")
+                }
+            }
+        }
+    }
+
     @Test func twoKeyFilesAreTwoSecrets() {
         let files = [KeyFile.putty(), KeyFile.ssh2("PRIVATE" + " KEY"), KeyFile.putty(version: 2)]
 
@@ -545,6 +561,8 @@ private enum KeyFile {
         "---- BEGIN SSH2 " + "PRIVATE KEY ----\n", "---- BEGIN SSH2 " + "PRIVATE KEY ----\nA: b\n",
         "---- BEGIN SSH2 " + "PRIVATE KEY ---- - ", KeyFile.putty() + "\n",
         KeyFile.ssh2("PRIVATE" + " KEY") + "\n", "\n" + String(Key.chars(64)),
+        "\n" + String(Key.chars(64)) + "\nQx7K", "\nQx7K", "\nPrivate-",
+        KeyFile.putty(last: "Qx7K", mac: nil) + "\n",
     ]
 
     @Test(arguments: repeated)

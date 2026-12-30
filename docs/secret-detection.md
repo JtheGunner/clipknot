@@ -283,6 +283,30 @@ the same. Not every message is replaced: a value with parentheses reads as code,
   `password="` followed by `$(token: "` again and again up to 128 KiB, the largest size of a
   snippet, takes about 3 to 4 seconds. In such text, a value may be left after the last round.
 
+## Typographic quotes
+
+Pairs of typographic quotes on one line (`“…”`, `„…“`, `‘…’`, `‚…‘`, `«…»`, `‹…›`) are read like
+straight ones, and the text keeps its own quotes: `DB_PASSWORD=“Ab3 pass phrase”` becomes
+`DB_PASSWORD=“<VALUE>”`. A pair in another pair is read too, up to four levels deep, and a text that
+also has straight quotes is read once more as it stands. The limits of straight quotes apply as
+well. Not read as quotes are
+
+- a pair whose content holds both `"` and `'`, or one of them inside a string in the other, unless
+  the pair stands behind `=`, `:` or an option such as `-p` or `--password`; pairs in its content
+  are read,
+- a quote without a partner on its line, except one right behind `=` or `:`, whose value ends with
+  the line,
+- the pairs behind a pair that was left out for that reason, when its closing mark can open one too
+  and stands behind an option: `”"it's" -n” DB_PASSWORD=”…”`,
+- a pair of the same opening marks, such as `“…“`, unless it stands behind `=` or `:`.
+
+Earlier versions took the opening mark for a letter. When the first word was long enough, they
+replaced only that word and kept the rest: `DB_PASSWORD=<VALUE> battery staple”`. "Clean up password
+remnants …" and the import of a backup remove the text between a placeholder and a closing mark on
+the same line that nothing in front of it opens. Such a mark can also be a stray one in ordinary
+text; the text between is removed then too and cannot be restored. A `’` behind an `s` is taken for
+an apostrophe (`the users’ login`), so a rest that ends that way stays.
+
 ## Variables in single quotes
 
 A `$name` in single quotes is taken literally, also behind `user:` or a header name. So

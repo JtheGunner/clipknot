@@ -1793,18 +1793,18 @@
         }
       }
     },
-    "Affected snippets: %lld. Behind a placeholder such as <VALUE> there is still a remnant of the replaced value. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone." : {
+    "Affected snippets: %lld. They still hold a remnant of a replaced value behind a placeholder such as <VALUE>, or a password in typographic quotes such as “…”. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Betroffene Snippets: %lld. Hinter einem Platzhalter wie <VALUE> steht dort noch ein Rest des ersetzten Werts. Er wird aus Texten, Kommentaren und Themen entfernt; Snippets werden nicht gelöscht. Das lässt sich nicht rückgängig machen."
+            "value" : "Betroffene Snippets: %lld. Sie enthalten noch einen Rest eines ersetzten Werts hinter einem Platzhalter wie <VALUE> oder ein Passwort in typografischen Anführungszeichen wie „…“. Beides wird aus Texten, Kommentaren und Themen entfernt; Snippets werden nicht gelöscht. Das lässt sich nicht rückgängig machen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Affected snippets: %lld. Behind a placeholder such as <VALUE> there is still a remnant of the replaced value. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone."
+            "value" : "Affected snippets: %lld. They still hold a remnant of a replaced value behind a placeholder such as <VALUE>, or a password in typographic quotes such as “…”. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone."
           }
         }
       }

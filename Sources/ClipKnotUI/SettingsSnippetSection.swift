@@ -41,7 +41,7 @@ struct SettingsSnippetCaptureSection: View {
             Button("Cancel", role: .cancel) { model.cancelRemainderCleanup() }
         } message: { affected in
             Text(
-                "Affected snippets: \(affected). Behind a placeholder such as <VALUE> there is still a remnant of the replaced value. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone."
+                "Affected snippets: \(affected). They still hold a remnant of a replaced value behind a placeholder such as <VALUE>, or a password in typographic quotes such as “…”. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone."
             )
         }
         if case .finished(let text) = model.remainderCleanup {

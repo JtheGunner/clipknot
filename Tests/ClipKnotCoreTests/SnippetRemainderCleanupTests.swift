@@ -53,6 +53,91 @@ import Testing
         }
     }
 
+    /// macOS replaced typed quotes, and earlier versions did not read a password in those.
+    @Test func aValueInTypographicQuotesIsCleaned() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try fixture.store("DB_PASSWORD=“Fake0 pass phrase” ./run.sh")
+        try fixture.store("DB_PASSWORD=„<VALUE> pass phrase“ ./other --flag")
+        #expect(try fixture.affected() == 2)
+
+        #expect(try fixture.cleanUp() == SnippetRemainderReport(cleaned: 2, needingReview: 0))
+
+        let texts = try fixture.database.read { connection in
+            try connection.query("SELECT text FROM snippet_variants ORDER BY id") { $0.text(0) }
+        }
+        #expect(
+            texts == ["DB_PASSWORD=“<VALUE>” ./run.sh", "DB_PASSWORD=„<VALUE>“ ./other --flag"])
+        #expect(try fixture.affected() == 0)
+    }
+
+    @Test(arguments: [
+        ("DB_PASSWORD=“Fake0passphrase”Rest9 ./run.sh", "DB_PASSWORD=“<VALUE>” ./run.sh"),
+        ("mysql -p“Fake0 pass phrase” db", "mysql -p“<VALUE>” db"),
+        ("bash -c “X_TOKEN=‘Fake0 pass phrase’; ls”", "bash -c “X_TOKEN=‘<VALUE>’; ls”"),
+        ("x=“abc\nDB_PASSWORD=Fake0passphrase", "x=“abc\nDB_PASSWORD=Fake0passphrase"),
+        ("x=“a „b“ „c“\nDB_PASSWORD=Fake0passphrase", "x=“a „b“ „c“\nDB_PASSWORD=Fake0passphrase"),
+    ])
+    func cleaningCoversWhatTouchesTypographicQuotes(text: String, expected: String) {
+        #expect(SnippetAnonymizer().removingRemainders(from: text) == expected)
+    }
+
+    /// Earlier versions took the opening quote for a part of the first word and replaced only that.
+    @Test(arguments: [
+        ("DB_PASSWORD=<VALUE> battery staple” ./run.sh", "DB_PASSWORD=<VALUE> ./run.sh"),
+        ("DB_PASSWORD=<VALUE> battery staple“ ./run.sh", "DB_PASSWORD=<VALUE> ./run.sh"),
+        ("password=<VALUE> it’s staple’ x", "password=<VALUE> x"),
+        ("mysql -p<VALUE> pass phrase” db", "mysql -p<VALUE> db"),
+        ("A=<VALUE> B=<TOKEN> pass phrase» db", "A=<VALUE> B=<TOKEN> db"),
+        ("DB_PASSWORD=<VALUE> pass phrase” echo “x y”", "DB_PASSWORD=<VALUE> echo “x y”"),
+        ("echo “a b”; DB_PASSWORD=<VALUE> pass phrase” ls", "echo “a b”; DB_PASSWORD=<VALUE> ls"),
+        ("echo “a\nb”\nDB_PASSWORD=<VALUE> pass phrase” ls", "echo “a\nb”\nDB_PASSWORD=<VALUE> ls"),
+        ("bash -c “DB_PASSWORD=<VALUE> pass phrase’ ls”", "bash -c “DB_PASSWORD=<VALUE> ls”"),
+        // Another placeholder in the rest.
+        ("DB_PASSWORD=<VALUE> battery <TOKEN>” ls", "DB_PASSWORD=<VALUE> ls"),
+        ("DB_PASSWORD=<VALUE> battery <TOKEN> staple” ls", "DB_PASSWORD=<VALUE> ls"),
+        // What is glued to the closing quote belongs to the value.
+        ("DB_PASSWORD=<VALUE> pass phrase”tail ls", "DB_PASSWORD=<VALUE> ls"),
+        ("DB_PASSWORD=<VALUE> pass phrase”tail; ls", "DB_PASSWORD=<VALUE>; ls"),
+        // The value ends with a punctuation mark or a blank.
+        ("DB_PASSWORD=<VALUE> pass phrase;” ls", "DB_PASSWORD=<VALUE> ls"),
+        ("DB_PASSWORD=<VALUE> pass phrase=”", "DB_PASSWORD=<VALUE>"),
+        ("DB_PASSWORD=<VALUE> pass phrase ” ls", "DB_PASSWORD=<VALUE> ls"),
+        ("DB_PASSWORD=<VALUE> pass phrase,“ ls", "DB_PASSWORD=<VALUE> ls"),
+    ])
+    func theRestInFrontOfALoneClosingQuoteIsCleaned(text: String, expected: String) {
+        #expect(SnippetAnonymizer().removingRemainders(from: text) == expected)
+        #expect(
+            SnippetAnonymizer().removingRemainders(
+                from: text.lowercased(), ignoringPlaceholderCase: true) == expected.lowercased())
+    }
+
+    @Test(arguments: [
+        "DB_PASSWORD=<VALUE> ./run.sh “x y” ‘z’", "bash -c “DB_PASSWORD=<VALUE> ./run.sh”",
+        "say „DB_PASSWORD=<VALUE> ./run.sh“ now", "DB_PASSWORD=<VALUE> don’t",
+        "DB_PASSWORD=<VALUE>\necho staple”", "DB_PASSWORD=“<VALUE>” ./run.sh", "echo staple”",
+        "DB_PASSWORD=<VALUE> echo x=“y z”",
+        "DB_PASSWORD=<VALUE> echo “ y z”", "DB_PASSWORD=<VALUE> echo a“b c”",
+        // Opened on an earlier line.
+        "bash -c “export A=1\nDB_PASSWORD=<VALUE> ./run.sh”",
+        "x „a\n\nDB_PASSWORD=<VALUE> ./run.sh“ y",
+        // An apostrophe at the end of a word.
+        "password=<VALUE> before the users’ login",
+        "DB_PASSWORD=<VALUE> echo x=“ y”", "DB_PASSWORD=<VALUE> echo „a“b",
+        "DB_PASSWORD=<VALUE> echo ”y z”",
+    ])
+    func textBehindAPlaceholderStaysWithoutALoneClosingQuote(text: String) {
+        #expect(SnippetAnonymizer().removingRemainders(from: text) == text)
+    }
+
+    @Test(arguments: [
+        "DB_PASSWORD=\"Fake0 pass phrase\" ./run.sh", "echo “hello world”",
+        "echo “x y”; DB_PASSWORD=Fake0passphrase",
+    ])
+    func cleaningLeavesValuesOutsideTypographicQuotes(text: String) {
+        #expect(SnippetAnonymizer().removingRemainders(from: text) == text)
+    }
+
     @Test func countingChangesNothing() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }

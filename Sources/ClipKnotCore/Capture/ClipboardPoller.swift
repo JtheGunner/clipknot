@@ -29,13 +29,16 @@ public final class ClipboardPoller: @unchecked Sendable {
     /// Returns the outcome when the pasteboard changed since the last call, nil otherwise (also
     /// when the pasteboard changed while being read; the next call handles it). A failing store
     /// reports through `onError` and drops that copy; polling continues.
+    ///
+    /// Without `now` the clock is read after each access to the pasteboard. An access can wait for
+    /// the main thread, and an app that came to the front meanwhile may have made the copy.
     @discardableResult
-    public func poll(now: Date = Date()) -> CaptureOutcome? {
+    public func poll(now: Date? = nil) -> CaptureOutcome? {
         let windowStart = lastPollAt
         let control = pipeline.control
         let generation = control.pauseGeneration
         guard pasteboard.changeCount != lastChangeCount else {
-            lastPollAt = now
+            lastPollAt = now ?? Date()
             lastPauseGeneration = generation
             return nil
         }
@@ -44,17 +47,18 @@ public final class ClipboardPoller: @unchecked Sendable {
         if control.isPaused || generation != lastPauseGeneration {
             lastPauseGeneration = generation
             lastChangeCount = pasteboard.changeCount
-            lastPollAt = now
+            lastPollAt = now ?? Date()
             return .skipped(.paused)
         }
         // A snapshot that failed keeps the window open, so the retry still covers the apps that
         // were frontmost since the last processed poll.
         guard let snapshot = pasteboard.snapshot() else { return nil }
-        lastPollAt = now
+        let readAt = now ?? Date()
+        lastPollAt = readAt
         lastChangeCount = snapshot.changeCount
         do {
             return try pipeline.process(
-                snapshot, sources: source.sources(from: windowStart, to: now), at: now)
+                snapshot, sources: source.sources(from: windowStart, to: readAt), at: readAt)
         } catch {
             onError(error)
             return nil

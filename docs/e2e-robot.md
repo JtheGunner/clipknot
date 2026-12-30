@@ -6,16 +6,16 @@ The robot itself does not exist yet.
 
 ## Classification of the steps
 
-[`e2e-steps.tsv`](e2e-steps.tsv) has one row for each of the 373 steps.
+[`e2e-steps.tsv`](e2e-steps.tsv) has one row for each of the 374 steps.
 
 | Verdict | Steps | Share |
 | --- | --- | --- |
-| Automatic, confidence high | 217 | 58.2 % |
-| Automatic, confidence low | 108 | 29.0 % |
-| By hand | 48 | 12.9 % |
+| Automatic, confidence high | 217 | 58.0 % |
+| Automatic, confidence low | 109 | 29.1 % |
+| By hand | 48 | 12.8 % |
 
 The target is 70 %, which is 262 steps. The steps with high confidence alone do not reach it: at least
-45 of the 108 others have to work too. The classification is a forecast made from the checklist and the
+45 of the 109 others have to work too. The classification is a forecast made from the checklist and the
 code, without a Mac. Only a real run shows whether a step can be checked; change the verdict then.
 
 A step is `auto` only if the robot can check all of it. If a part is left for a person, the step counts
@@ -54,7 +54,7 @@ again, then add or correct its row. Do not only replace the hash.
 
 Nobody has measured how long the checklist takes. Without that number the saving cannot be shown, so
 measure before the robot replaces anything. Either run the whole checklist, or this fixed part of it:
-sections 1e, 3, 5c, 6a and 10 (54 steps, 14 %). Multiplying the time of the part by 6.9 gives a rough
+sections 1e, 3, 5c, 6a and 10 (55 steps, 15 %). Multiplying the time of the part by 6.8 gives a rough
 estimate for all steps. It is rough because these sections need no real vault and no re-login.
 
 Run it in one language and one appearance, as today. Start the clock when the app is ready and note

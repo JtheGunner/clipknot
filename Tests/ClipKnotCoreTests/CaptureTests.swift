@@ -20,6 +20,26 @@ private final class FakePasteboard: PasteboardReading, @unchecked Sendable {
     func set(_ snapshot: PasteboardSnapshot) { lock.withLock { current = snapshot } }
 }
 
+/// Each access takes a while, as with a busy main thread, and notes when it was over.
+private final class SlowPasteboard: PasteboardReading, @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 1
+    private var lastAccess = Date()
+    var lastAccessAt: Date { lock.withLock { lastAccess } }
+    var changeCount: Int { access { count } }
+    func snapshot() -> PasteboardSnapshot? {
+        access { PasteboardSnapshot(changeCount: count, text: "copy number \(count)") }
+    }
+    func copy() { lock.withLock { count += 1 } }
+    private func access<Value>(_ read: () -> Value) -> Value {
+        Thread.sleep(forTimeInterval: 0.02)
+        return lock.withLock {
+            lastAccess = Date()
+            return read()
+        }
+    }
+}
+
 private struct FakeSource: SourceAppProviding {
     var contexts = [CopyContext(appBundleID: "com.example.editor", appName: "Editor")]
     func sources(from start: Date, to end: Date) -> [CopyContext] { contexts }
@@ -28,9 +48,14 @@ private struct FakeSource: SourceAppProviding {
 private final class WindowRecorder: SourceAppProviding, @unchecked Sendable {
     private let lock = NSLock()
     private var starts: [Date] = []
+    private var ends: [Date] = []
     var windowStarts: [Date] { lock.withLock { starts } }
+    var windowEnds: [Date] { lock.withLock { ends } }
     func sources(from start: Date, to end: Date) -> [CopyContext] {
-        lock.withLock { starts.append(start) }
+        lock.withLock {
+            starts.append(start)
+            ends.append(end)
+        }
         return [CopyContext(appBundleID: "com.example.editor")]
     }
 }
@@ -364,6 +389,26 @@ private final class ErrorLog: @unchecked Sendable {
         poller.poll(now: base.addingTimeInterval(1))
         poller.poll(now: base.addingTimeInterval(2))
         #expect(recorder.windowStarts == [base])
+    }
+
+    /// An app that came to the front while the poll waited for the pasteboard may have made the
+    /// copy, so the window reaches up to the read and the next one starts there.
+    @Test func thePollWindowEndsWhenThePasteboardWasRead() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let pasteboard = SlowPasteboard()
+        let recorder = WindowRecorder()
+        let poller = ClipboardPoller(
+            pasteboard: pasteboard, source: recorder,
+            pipeline: CapturePipeline(store: ContentStore(database: try temp.open())))
+        poller.poll()
+        let unchangedReadAt = pasteboard.lastAccessAt
+        pasteboard.copy()
+        poller.poll()
+        let start = try #require(recorder.windowStarts.first)
+        let end = try #require(recorder.windowEnds.first)
+        #expect(start >= unchangedReadAt)
+        #expect(end >= pasteboard.lastAccessAt)
     }
 
     @Test func aBlockedAppAnywhereInThePollWindowBlocksTheCopy() throws {

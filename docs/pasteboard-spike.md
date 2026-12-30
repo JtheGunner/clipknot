@@ -23,7 +23,7 @@ the types, the markers, the text length, the front window title and the browser 
 |---|---|
 | Reading in the background | All 15 changes were read without error, with the access setting on "allow". The "ask" and "deny" settings were not tested. |
 | CPU cost | 0.311 s CPU in 90 s: 0.35 % of one core at a 250 ms interval. |
-| Read time | 0.5–2 ms for Electron apps, 7–16 ms for Chrome (it supplies the text on request). Reads belong on a background queue. |
+| Read time | 0.5–2 ms for Electron apps, 7–16 ms for Chrome (it supplies the text on request). Short enough for the main thread, where reads belong (decision 5). |
 | Window title | Available with the Accessibility permission, for every app tested. |
 | Browser address | Available for Chrome through Apple Events. Not available for Electron apps, so the field stays empty there. |
 | Markers | No `org.nspasteboard.*` marker (concealed, transient, auto-generated) appeared in any change, including copies out of the Bitwarden desktop app. Marker-based secret detection alone is therefore not enough; content detection stays necessary. |
@@ -40,3 +40,12 @@ the types, the markers, the text length, the front window title and the browser 
 3. **Optional permissions stay optional.** Accessibility (window titles) and Automation
    (browser addresses) improve grouping but are not required for capture.
 4. **Secrets.** Do not rely on pasteboard markers; the content detector decides.
+5. **Main thread only.** The app reads and writes the pasteboard on the main thread; code that runs
+   in the background goes through `PasteboardLane`. AppKit keeps a cache per `NSPasteboard` that is
+   not safe for two threads: simultaneous use can end the app with an `NSRangeException` in
+   `-[NSPasteboard _updateTypeCacheIfNeeded]`. Only `changeCount` and the snapshot of a new copy
+   are read there; the polling timer, the secret detection and the database stay on a background
+   queue. The price: the main thread waits while the source app delivers its data, so a large copy
+   that arrives slowly stops the interface for that time. There is no size limit against this.
+   A copy requested by a script waits at most two seconds for the main thread to begin; after that
+   it is withdrawn and reported as failed.

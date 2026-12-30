@@ -33,6 +33,8 @@ enum AreaColumnWidth: CaseIterable {
     case stackedDate
     /// A single icon button at the end of a row; fixed like `actions`.
     case rowAction
+    /// A segmented choice between two words in every row; fixed like `actions`.
+    case choice
 
     var bounds: (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
         switch self {
@@ -47,6 +49,7 @@ enum AreaColumnWidth: CaseIterable {
         case .compactName: (84, 84, 160)
         case .stackedDate: (90, 90, 100)
         case .rowAction: (36, 36, 36)
+        case .choice: (180, 180, 180)
         }
     }
 }

@@ -7,6 +7,11 @@ import Testing
 private final class UnshownWindow: NSWindow {
     private(set) var requestedSheets: [NSWindow] = []
 
+    /// SwiftUI only asks a visible window for a sheet.
+    var claimsToBeVisible = false
+
+    override var isVisible: Bool { claimsToBeVisible || super.isVisible }
+
     override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {}
     override func orderFront(_ sender: Any?) {}
     override func orderFrontRegardless() {}
@@ -32,12 +37,15 @@ private final class UnshownWindow: NSWindow {
     private let window: UnshownWindow
     private let host: NSView
 
-    init(_ view: some View) async throws {
+    /// - Parameter recordsSheets: whether `requestedDialogs` counts sheets too, not only alerts and
+    ///   confirmation dialogs.
+    init(_ view: some View, recordsSheets: Bool = false) async throws {
         let size = NSSize(width: 900, height: 700)
         window = UnshownWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .resizable], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
+        window.claimsToBeVisible = recordsSheets
         let hosting = NSHostingView(rootView: view)
         hosting.sizingOptions = []
         host = hosting

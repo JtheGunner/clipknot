@@ -18,6 +18,27 @@ import Testing
         #expect(Set(counts.map(\.regions)).count == 1)
     }
 
+    /// Reading JSON allocates all the time but runs no code of this package.
+    @Test func allocationsOfAnotherThreadDoNotCount() throws {
+        guard WorkMeter.isEnforced else { return }
+        let alone = WorkMeter.count { _ = Self.stepsOfTheSquare(500) }
+        let json = try JSONEncoder().encode((0..<300_000).map { "text number \($0)" })
+        let started = DispatchSemaphore(value: 0)
+        let finished = DispatchSemaphore(value: 0)
+        Thread {
+            started.signal()
+            _ = try? JSONSerialization.jsonObject(with: json)
+            finished.signal()
+        }.start()
+        started.wait()
+
+        let next = WorkMeter.count { _ = Self.stepsOfTheSquare(500) }
+
+        #expect(finished.wait(timeout: .now()) == .timedOut, "nothing ran next to the count")
+        finished.wait()
+        #expect(next == alone)
+    }
+
     @Test func workThatGrowsWithTheSquareIsFound() {
         guard WorkMeter.isEnforced else { return }
         withKnownIssue {

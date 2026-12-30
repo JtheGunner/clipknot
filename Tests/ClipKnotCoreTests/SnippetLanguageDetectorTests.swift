@@ -550,7 +550,7 @@ enum NewLanguageExamples {
         WorkMeter.expectLinearGrowth(
             from: texts(1), to: texts(2),
             atMost: WorkCount(
-                regions: 51_000_000, regexCharacters: 14_000_000, regexBacktracking: 560_000,
+                regions: 28_000_000, regexCharacters: 14_000_000, regexBacktracking: 560_000,
                 allocatedBytes: 520_000_000)
         ) { texts in
             for text in texts { _ = SnippetLanguageDetector.detect(text) }

@@ -117,7 +117,7 @@ import Testing
         WorkMeter.expectLinearGrowth(
             from: texts(1), to: texts(2),
             atMost: WorkCount(
-                regions: 48_000_000, regexCharacters: 13_000_000, regexBacktracking: 470_000,
+                regions: 25_000_000, regexCharacters: 13_000_000, regexBacktracking: 470_000,
                 allocatedBytes: 510_000_000)
         ) { texts in
             for text in texts { _ = SnippetLanguageDetector.detect(text) }

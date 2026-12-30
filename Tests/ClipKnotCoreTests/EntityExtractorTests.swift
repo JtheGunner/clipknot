@@ -63,7 +63,7 @@ import Testing
 
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 5_600_000, regexCharacters: 1_000_000, regexBacktracking: 170_000,
+                regions: 3_600_000, regexCharacters: 1_000_000, regexBacktracking: 170_000,
                 allocatedBytes: 32_000_000)
         ) {
             for _ in 0..<20 { _ = EntityExtractor.extract(from: text) }

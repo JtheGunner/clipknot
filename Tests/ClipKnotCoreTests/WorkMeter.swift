@@ -1,10 +1,11 @@
+import ClipKnotAllocationCounter
 import Darwin
 import Foundation
 import MachO
 import Testing
 
 /// The work a block of code did, as numbers that do not depend on how fast or how busy the machine
-/// is. The same input always gives the same counts, so a limit on them cannot fail by chance.
+/// is. The same input gives the same counts, as long as no other code of this package runs.
 struct WorkCount: Equatable, CustomStringConvertible {
     /// How often code of this package ran, counted once per function, branch and loop pass.
     var regions = 0
@@ -37,12 +38,12 @@ enum WorkMeter {
     static func count(_ work: () throws -> Void) rethrows -> WorkCount {
         RegexWork.install()
         let regexBefore = RegexWork.current
-        AllocatedBytes.start()
+        if isEnforced { startCountingAllocations() }
         let regionsBefore = executedRegions()
-        defer { AllocatedBytes.stop() }
+        defer { if isEnforced { stopCountingAllocations() } }
         try work()
         let regions = executedRegions() &- regionsBefore
-        let bytes = AllocatedBytes.stop()
+        let bytes = isEnforced ? Int(clamping: stopCountingAllocations()) : 0
         let regex = RegexWork.current
         return WorkCount(
             regions: Int(clamping: regions),
@@ -149,7 +150,7 @@ extension WorkMeter {
     /// disappear in the sum.
     ///
     /// Work inside the standard library and Foundation has no counters. `ProcessorTime` looks for
-    /// it with a method that other work on the machine cannot make fail by chance.
+    /// it: other work on the machine makes it fail only if it slows down every one of 25 rounds.
     ///
     /// With `limit`, `double` may not take more steps than that either, see `expectWork`. Outside the
     /// counting run `double` runs once.
@@ -282,38 +283,5 @@ struct ProcessorTime: CustomStringConvertible {
         let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         body()
         return .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))
-    }
-}
-
-// Only the measured thread writes them, and only a counting process measures. They are globals
-// because a C function cannot capture anything.
-nonisolated(unsafe) private var allocatedBytes = 0
-nonisolated(unsafe) private var measuredThread: pthread_t?
-
-/// Adds up the sizes that one thread asks `malloc` for. The allocator calls the function in its
-/// variable `malloc_logger`, which leak checkers use as well, for every allocation.
-private enum AllocatedBytes {
-    private typealias Logger =
-        @convention(c) (UInt32, UInt, UInt, UInt, UInt, UInt32) -> Void
-
-    nonisolated(unsafe) private static let logger = dlsym(
-        UnsafeMutableRawPointer(bitPattern: -2), "malloc_logger")?
-        .assumingMemoryBound(to: Logger?.self)
-
-    static func start() {
-        guard WorkMeter.isEnforced, let logger else { return }
-        allocatedBytes = 0
-        measuredThread = pthread_self()
-        logger.pointee = { type, _, second, third, _, _ in
-            // 2: allocation, 4: release. Both together: realloc, with the size in the next argument.
-            guard type & 2 != 0, pthread_equal(measuredThread, pthread_self()) != 0 else { return }
-            allocatedBytes &+= Int(truncatingIfNeeded: type & 4 != 0 ? third : second)
-        }
-    }
-
-    @discardableResult static func stop() -> Int {
-        guard WorkMeter.isEnforced, let logger else { return 0 }
-        logger.pointee = nil
-        return allocatedBytes
     }
 }

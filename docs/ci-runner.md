@@ -291,6 +291,9 @@ after the other, and starts the processes side by side. It finds these suites by
 run, the same tests check only that the code ends with the right result. In an optimized run without
 the script they fail, because nothing would enforce their limits.
 
+Allocations are counted in C (`Tests/ClipKnotAllocationCounter`), because that code has no such
+counters itself: system threads allocate memory at any time, which would change the counted regions.
+
 These counters do not see work inside the standard library and Foundation, such as a search through
 a string. Copies show in the allocated memory. For the rest, `expectLinearGrowth` also compares the
 processor time of both sizes. It repeats the comparison until the fastest runs show linear growth,
@@ -304,6 +307,13 @@ change the limit. Run single suites with:
 ```sh
 ./scripts/test-release.sh SnippetMarkdownTests SecretDetectorFormTests
 ```
+
+## The end of a test process
+
+Swift Testing ends the process on a thread of its own, and SQLCipher then cleans up. If the main
+thread releases a SwiftUI view with an open database after that, the process crashes although all
+tests passed. `Tests/ClipKnotTestExit` therefore stops the main thread before SQLCipher cleans up. It
+works by being linked: give it as a dependency to a test target that shows views.
 
 ## Adding a job
 

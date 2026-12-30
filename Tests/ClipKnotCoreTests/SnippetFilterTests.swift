@@ -134,7 +134,7 @@ import Testing
         WorkMeter.expectLinearGrowth(
             from: texts(1), to: texts(2),
             atMost: WorkCount(
-                regions: 17_000_000, regexCharacters: 5_200_000, regexBacktracking: 2_400,
+                regions: 4_500_000, regexCharacters: 5_200_000, regexBacktracking: 2_400,
                 allocatedBytes: 160_000_000)
         ) { texts in
             for text in texts { _ = SnippetFilter.evaluate(text) }
@@ -236,7 +236,7 @@ import Testing
 
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 270_000, regexCharacters: 16_000, regexBacktracking: 180,
+                regions: 190_000, regexCharacters: 16_000, regexBacktracking: 180,
                 allocatedBytes: 3_800_000)
         ) {
             _ = SnippetFilter.evaluate(text)

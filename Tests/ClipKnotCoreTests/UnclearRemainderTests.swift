@@ -27,7 +27,10 @@ import Testing
         ("bash -c “DB_PASSWORD=<VALUE> pass phrase’ ls”", " pass phrase’"),
         ("DB_PASSWORD=<VALUE> battery <TOKEN>” ls", " battery <TOKEN>”"),
         ("DB_PASSWORD=<VALUE> battery <TOKEN> staple” ls", " battery <TOKEN> staple”"),
+        ("DB_PASSWORD=<VALUE> pass phrase”tail ls", " pass phrase”tail"),
         ("DB_PASSWORD=<VALUE> pass phrase”tail; ls", " pass phrase”tail"),
+        ("DB_PASSWORD=<VALUE> pass phrase;” ls", " pass phrase;”"),
+        ("DB_PASSWORD=<VALUE> pass phrase,“ ls", " pass phrase,“"),
         ("DB_PASSWORD=<VALUE> pass phrase=”", " pass phrase=”"),
         ("DB_PASSWORD=<VALUE> pass phrase ” ls", " pass phrase ”"),
         // A stray closing quote in ordinary text.

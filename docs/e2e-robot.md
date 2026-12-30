@@ -10,9 +10,9 @@ The robot itself does not exist yet.
 
 | Verdict | Steps | Share |
 | --- | --- | --- |
-| Automatic, confidence high | 217 | 58.2 % |
-| Automatic, confidence low | 108 | 29.0 % |
-| By hand | 48 | 12.9 % |
+| Automatic, confidence high | 217 | 58.0 % |
+| Automatic, confidence low | 109 | 29.1 % |
+| By hand | 48 | 12.8 % |
 
 The target is 70 %, which is 262 steps. The steps with high confidence alone do not reach it: at least
 45 of the 109 others have to work too. The classification is a forecast made from the checklist and the

@@ -28,6 +28,25 @@ private final class TextLog: @unchecked Sendable {
     func add(_ text: String) { lock.withLock { values.append(text) } }
 }
 
+private final class SteppingPasteboard: PasteboardReading, @unchecked Sendable {
+    private let lock = NSLock()
+    private var current = PasteboardSnapshot(changeCount: 0)
+
+    var changeCount: Int { lock.withLock { current.changeCount } }
+    func snapshot() -> PasteboardSnapshot? { lock.withLock { current } }
+    func put(_ text: String) {
+        lock.withLock {
+            current = PasteboardSnapshot(changeCount: current.changeCount + 1, text: text)
+        }
+    }
+}
+
+private struct EditorSource: SourceAppProviding {
+    func sources(from start: Date, to end: Date) -> [CopyContext] {
+        [CopyContext(appBundleID: "com.example.editor")]
+    }
+}
+
 @Suite struct PasteQueueTests {
     private func queue(_ texts: String...) -> PasteQueue {
         let queue = PasteQueue()
@@ -342,5 +361,89 @@ private final class TextLog: @unchecked Sendable {
             source: CopyContext(appBundleID: "com.example.editor"))
 
         #expect(log.texts.isEmpty)
+    }
+
+    /// The clipboard and the script interface share one pipeline and one queue, as in the app.
+    private struct SharedPipelineFixture {
+        let temp: TemporaryDatabase
+        let queue = PasteQueue()
+        let sink = RecordingSecretSink()
+        let pipeline: CapturePipeline
+        let handler: ScriptCommandHandler
+
+        init() throws {
+            temp = try TemporaryDatabase()
+            let database = try temp.open()
+            let queue = queue
+            queue.setSequenceMode(true)
+            pipeline = CapturePipeline(
+                store: ContentStore(database: database), secretSink: sink,
+                onRecorded: { queue.appendCopy($0) })
+            handler = ScriptCommandHandler(
+                database: database, search: SearchService(database: database), filters: { [] },
+                pipeline: pipeline, clipboard: RecordingScriptClipboard())
+        }
+
+        /// Feeds a copy through the poller, the way the running app does.
+        func copy(_ text: String) -> CaptureOutcome? {
+            let pasteboard = SteppingPasteboard()
+            let poller = ClipboardPoller(
+                pasteboard: pasteboard, source: EditorSource(), pipeline: pipeline)
+            pasteboard.put(text)
+            return poller.poll()
+        }
+    }
+
+    @Test func aScriptAddStaysOutOfTheQueueWhileClipboardCopiesAreAppended() throws {
+        let fixture = try SharedPipelineFixture()
+        defer { fixture.temp.remove() }
+
+        _ = fixture.copy("copied first")
+        let reply = fixture.handler.handle(.add(text: "added by a script"))
+        _ = fixture.copy("copied second")
+
+        guard case .added(_, isDuplicate: false) = reply else {
+            Issue.record("Expected a new entry, got \(reply)")
+            return
+        }
+        #expect(fixture.queue.entries.map(\.text) == ["copied first", "copied second"])
+    }
+
+    @Test func aTextAddedByAScriptIsQueuedOnceTheUserCopiesIt() throws {
+        let fixture = try SharedPipelineFixture()
+        defer { fixture.temp.remove() }
+
+        _ = fixture.handler.handle(.add(text: "same text"))
+        #expect(fixture.queue.entries.isEmpty)
+        _ = fixture.copy("same text")
+        _ = fixture.handler.handle(.add(text: "same text"))
+
+        #expect(fixture.queue.entries.map(\.text) == ["same text"])
+    }
+
+    @Test func theShortcutsActionStaysOutOfTheQueue() async throws {
+        let fixture = try SharedPipelineFixture()
+        defer { fixture.temp.remove() }
+        let actions = ScriptActions(readinessTimeout: 600)
+        actions.connect(
+            handler: fixture.handler, interfaceSwitch: ScriptInterfaceSwitch(isOn: true))
+
+        let id = try await actions.add("added by a shortcut")
+
+        #expect(try await actions.text(id: id, filter: nil) == "added by a shortcut")
+        #expect(fixture.queue.entries.isEmpty)
+    }
+
+    @Test func aSecretIsParkedOnBothPathsAndNeverQueued() throws {
+        let fixture = try SharedPipelineFixture()
+        defer { fixture.temp.remove() }
+        let copied = "sk-ant-api03-" + String(repeating: "aB3dE6gH9k", count: 8)
+        let added = "sk-ant-api03-" + String(repeating: "kL4mN7pQ2r", count: 8)
+
+        #expect(fixture.copy(copied) == .skipped(.secret))
+        #expect(fixture.handler.handle(.add(text: added)) == .notStored(reason: "secret"))
+
+        #expect(fixture.sink.texts == [copied, added])
+        #expect(fixture.queue.entries.isEmpty)
     }
 }

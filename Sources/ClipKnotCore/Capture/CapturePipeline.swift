@@ -151,9 +151,17 @@ public enum CaptureStages {
     }
 }
 
+/// How a text reaches the capture pipeline. Every capture rule applies to both.
+public enum CaptureOrigin: Sendable, Equatable {
+    /// The user copied it.
+    case clipboard
+    /// The scriptable interface added it (`clipknot add` or the Shortcuts action).
+    case script
+}
+
 /// Turns one pasteboard snapshot into at most one stored copy. `onRecorded` receives the text of
-/// every copy that was stored, for example to feed the paste queue; skipped copies and secrets
-/// never reach it.
+/// every clipboard copy that was stored, for example to feed the paste queue; skipped copies,
+/// secrets and text added by a script never reach it.
 public struct CapturePipeline: Sendable {
     private let store: ContentStore
     private let configuration: CaptureConfiguration
@@ -190,16 +198,18 @@ public struct CapturePipeline: Sendable {
     }
 
     public func process(
-        _ snapshot: PasteboardSnapshot, source: CopyContext, at copiedAt: Date = Date()
+        _ snapshot: PasteboardSnapshot, source: CopyContext, at copiedAt: Date = Date(),
+        origin: CaptureOrigin = .clipboard
     ) throws -> CaptureOutcome {
-        try process(snapshot, sources: [source], at: copiedAt)
+        try process(snapshot, sources: [source], at: copiedAt, origin: origin)
     }
 
     /// `sources` are the apps that may have made the copy, oldest first. If any of them is
     /// blocked the copy is dropped; otherwise it is attributed to the first one. Without a
     /// known app (no bundle identifier) the copy is kept.
     public func process(
-        _ snapshot: PasteboardSnapshot, sources: [CopyContext], at copiedAt: Date = Date()
+        _ snapshot: PasteboardSnapshot, sources: [CopyContext], at copiedAt: Date = Date(),
+        origin: CaptureOrigin = .clipboard
     ) throws -> CaptureOutcome {
         let pauseGeneration = control.pauseGeneration
         if control.isPaused { return .skipped(.paused) }
@@ -264,7 +274,7 @@ public struct CapturePipeline: Sendable {
             inTransaction: { connection, copy in
                 try FlavourStore.replace(contentID: copy.contentID, with: flavours, in: connection)
             })
-        onRecorded?(text)
+        if origin == .clipboard { onRecorded?(text) }
         return .recorded(recorded)
     }
 

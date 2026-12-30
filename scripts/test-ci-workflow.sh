@@ -77,7 +77,7 @@ expect "every macOS job uses the chosen runner" "" "$(ruby -ryaml -e '
 
 expect "the test jobs prepare the keychain before the tests" "" "$(ruby -ryaml -e '
   jobs = YAML.load_file(".github/workflows/ci.yml")["jobs"]
-  wrong = { "test-debug" => "./scripts/test.sh", "test-release" => "./scripts/test-release.sh" }.reject do |name, test|
+  wrong = { "test-debug" => "./scripts/test-debug.sh", "test-release" => "./scripts/test-release.sh" }.reject do |name, test|
     runs = jobs[name]["steps"].map { |step| step["run"] }
     keychain = runs.index("./scripts/ci-keychain.sh")
     keychain && runs.index(test) && keychain < runs.index(test)

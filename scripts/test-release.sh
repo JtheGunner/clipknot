@@ -33,79 +33,28 @@ counted_suites() {
     /@Test/ && name != "" && !seen[name]++ { print name }'
 }
 
-developer="$(xcode-select -p)"
-helper="$developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec/swift/pm/swiftpm-testing-helper"
-[[ -x "$helper" ]] || {
-  echo "error: this run needs a full Xcode, and xcode-select points to $developer." >&2
-  exit 1
-}
-platform="$developer/Platforms/MacOSX.platform/Developer"
-export LLVM_PROFILE_FILE=/dev/null
+source scripts/test-processes.sh
 
-products="$(swift build "${flags[@]}" --show-bin-path)"
-# Newer versions of SwiftPM write one bundle per test target, older ones one bundle for all.
-bundle_of() {
-  local bundle
-  for bundle in "$1" ClipKnotPackageTests; do
-    bundle="$products/$bundle.xctest/Contents/MacOS/$bundle"
-    [[ ! -x "$bundle" ]] || { echo "$bundle"; return; }
-  done
-  echo "No test bundle for $1 in $products." >&2
-  return 1
-}
-
-logs="${LOG_DIR:-}"
-if [[ -n "$logs" ]]; then
-  mkdir -p "$logs"
-else
-  logs="$(mktemp -d)"
-  trap 'rm -rf "$logs"' EXIT
-fi
-
-# run <name> <target> <CLIPKNOT_COUNT_WORK> <argument ...>
-run() {
-  local name="$1" target="$2" count="$3" log="$logs/$1.log" started=$SECONDS status=0 bundle
-  shift 3
-  bundle="$(bundle_of "$target")"
-  # Random hash seeds would change the number of collisions, and so the counts.
-  [[ "$count" != 1 ]] || export SWIFT_DETERMINISTIC_HASHING=1
-  # macOS removes the DYLD variables when a system program such as xargs starts, so set them here.
-  DYLD_FRAMEWORK_PATH="$platform/Library/Frameworks" DYLD_LIBRARY_PATH="$platform/usr/lib" \
-    CLIPKNOT_COUNT_WORK="$count" "$helper" --test-bundle-path "$bundle" "$bundle" \
-    --testing-library swift-testing "$@" > "$log" 2>&1 < /dev/null || status=$?
-  # A filter that matches nothing would pass without checking anything.
-  if [[ $status -eq 0 ]] && ! grep -qE 'Test run with [1-9][0-9]* tests? .*passed' "$log"; then
-    status=1
-  fi
-  echo "$name: exit $status after $((SECONDS - started)) s," \
-    "$(grep -oE 'Test run with [0-9]+ tests?' "$log" | tail -1)"
-  [[ $status -eq 0 ]] || {
-    grep -E 'recorded an issue|failed after|error:|Fatal' "$log" | cut -c1-600 | head -40 || true
-    grep -vE '(started|passed after)' "$log" | tail -40 | cut -c1-600 || true
-  }
-  return "$status"
-}
 run_counted() { run "$1" ClipKnotCoreTests 1 --no-parallel --filter "\\.$1/"; }
-export -f run run_counted bundle_of
-export helper platform products logs
+export -f run_counted
 
 failed=0
-pids=()
 suites=("$@")
 if [[ ${#suites[@]} -eq 0 ]]; then
   while read -r suite; do suites+=("$suite"); done < <(counted_suites)
   counted="$(IFS='|'; echo "${suites[*]}")"
   # "elsewhere" makes WorkMeter fail a test that uses it here, where nothing would be enforced.
-  run ClipKnotUITests ClipKnotUITests elsewhere --filter '^ClipKnotUITests\.' & pids+=($!)
-  run ClipKnotCoreTests ClipKnotCoreTests elsewhere --filter '^ClipKnotCoreTests\.' \
-    --skip "\\.($counted)/" & pids+=($!)
-  run ClipKnotCommandLineTests ClipKnotCommandLineTests elsewhere \
-    --filter '^ClipKnotCommandLineTests\.' & pids+=($!)
-  run ClipKnotWireTests ClipKnotWireTests elsewhere --filter '^ClipKnotWireTests\.' & pids+=($!)
+  start_ui_tests elsewhere
+  start ClipKnotCoreTests ClipKnotCoreTests elsewhere --filter '^ClipKnotCoreTests\.' \
+    --skip "\\.($counted)/"
+  start ClipKnotCommandLineTests ClipKnotCommandLineTests elsewhere \
+    --filter '^ClipKnotCommandLineTests\.'
+  start ClipKnotWireTests ClipKnotWireTests elsewhere --filter '^ClipKnotWireTests\.'
+  require_every_test || failed=1
 fi
 printf '%s\n' "${suites[@]}" |
   xargs -P "${JOBS:-$(sysctl -n hw.ncpu)}" -I{} bash -c 'set -euo pipefail; run_counted "$1"' _ {} ||
   failed=1
-for pid in ${pids[@]+"${pids[@]}"}; do wait "$pid" || failed=1; done
+wait_for_all || failed=1
 [[ $failed -eq 0 ]] || { echo "error: release tests failed" >&2; exit 1; }
 echo "Release tests passed (${#suites[@]} suites with counted work)."

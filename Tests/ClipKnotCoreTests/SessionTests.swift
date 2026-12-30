@@ -926,6 +926,89 @@ import Testing
         try expectStableRebuild(fixture)
     }
 
+    @Test func copyingADeletedTextAgainDoesNotPassOnTheLockedTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let a1 = try copy(fixture, "a1", minute: 0, url: "https://a.example/1")
+        try copy(fixture, "a2", minute: 1, url: "https://a.example/2")
+        let topic = try link(fixture, a1, locked: true)
+        let b1 = try copy(fixture, "b1", minute: 2, url: "https://b.example/1")
+        try ItemActions(database: fixture.database).delete(contentID: b1.contentID)
+        try copy(fixture, "b2", minute: 3, url: "https://b.example/2")
+        #expect(try links(fixture).map(\.topicID) == [topic])
+
+        // Brings the first b1 back as well, so the switch is confirmed from there on.
+        try copy(fixture, "b1", minute: 4, url: "https://b.example/1")
+
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        #expect(try links(fixture).map(\.isLocked) == [true, false])
+        #expect(try fixture.service.sessions().map(\.eventCount) == [3, 2])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func copyingADeletedTextAgainSeparatesTheNeighbourWithoutTheLockedTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let (topic, b1) = try lockedSessionWithUnlockedNeighbour(fixture)
+        try ItemActions(database: fixture.database).delete(contentID: b1.contentID)
+        #expect(try links(fixture).map(\.topicID) == [topic])
+
+        try copy(fixture, "b1", minute: 4, url: "https://b.example/1")
+
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        #expect(try links(fixture).map(\.isLocked) == [true, false])
+        try expectStableRebuild(fixture)
+    }
+
+    /// Known limit: once the sessions are joined, nothing stored tells the neighbour's entries
+    /// from those of the locked session, so an undo separates them like any locked session that
+    /// falls apart.
+    @Test func undoingADeletionThatJoinedTheNeighbourLocksTheNeighbourToo() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let (topic, b1) = try lockedSessionWithUnlockedNeighbour(fixture)
+        let actions = ItemActions(database: fixture.database)
+        try actions.delete(contentID: b1.contentID)
+        #expect(try links(fixture).map(\.topicID) == [topic])
+
+        try actions.restore(contentID: b1.contentID)
+
+        #expect(try links(fixture).map(\.topicID) == [topic, topic])
+        #expect(try links(fixture).map(\.isLocked) == [true, true])
+        try expectStableRebuild(fixture)
+    }
+
+    /// [a1, a2] locked to the returned topic, directly followed by [b1, b2] without a topic.
+    private func lockedSessionWithUnlockedNeighbour(
+        _ fixture: Fixture
+    ) throws -> (topic: Int64, b1: RecordedCopy) {
+        let a1 = try copy(fixture, "a1", minute: 0, url: "https://a.example/1")
+        try copy(fixture, "a2", minute: 1, url: "https://a.example/2")
+        let b1 = try copy(fixture, "b1", minute: 2, url: "https://b.example/1")
+        try copy(fixture, "b2", minute: 3, url: "https://b.example/2")
+        let topic = try link(fixture, a1, locked: true)
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        return (topic, b1)
+    }
+
+    @Test func aContextSwitchDuringABulkImportDoesNotPassOnTheLockedTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let a1 = try copy(fixture, "a1", minute: 0, url: "https://a.example/1")
+        try copy(fixture, "a2", minute: 1, url: "https://a.example/2")
+        try copy(fixture, "b1", minute: 2, url: "https://b.example/1")
+        let topic = try link(fixture, a1, locked: true)
+        // The import is still running: its entry has no session yet.
+        _ = try ContentStore(database: fixture.database, sessions: nil)
+            .record(text: "imported", copiedAt: at(3))
+
+        try copy(fixture, "b2", minute: 4, url: "https://b.example/2")
+
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        #expect(try links(fixture).map(\.isLocked) == [true, false])
+        try expectStableRebuild(fixture)
+    }
+
     /// How a copy older than the newest one gets into the history.
     enum LateArrival: CaseIterable { case record, bulkImport }
 

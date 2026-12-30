@@ -173,8 +173,8 @@ is a fault that shows only in code without optimization, which is never shipped.
 (`scripts/test-processes.sh`). The tests of the keyboard focus and of the search in the toolbar mostly
 wait for windows and must run one after the other within a process, so they get processes of their own.
 Every test that no filter names runs in the last process of its target. The run fails if a filter
-matches no test or if a test target of `Package.swift` has no process. So a new or renamed test cannot
-get lost.
+matches no test, if a test target of `Package.swift` has no process, or if a test uses XCTest, which
+these processes do not run. So a new or renamed test cannot get lost.
 
 ### Stalls in the debug test run
 

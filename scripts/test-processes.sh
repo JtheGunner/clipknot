@@ -64,10 +64,15 @@ pids=()
 started_targets=()
 start() { run "$@" & pids+=($!); started_targets+=("$2"); }
 
-# Fails if Package.swift has a test target whose tests nothing has started. Call it after the last
-# start of a run of all tests.
-require_every_target() {
+# Fails if there are tests that nothing has started: a test target of Package.swift without a process,
+# or tests written with XCTest, which the processes do not run. Call it after the last start of a run
+# of all tests.
+require_every_test() {
   local names name missing=0
+  if grep -rnE '^[^/]*import (class )?XCTest' Tests >&2; then
+    echo "error: these tests use XCTest and would not run, write them with Swift Testing" >&2
+    missing=1
+  fi
   names="$(tr -d '\n' < Package.swift | grep -oE '\.testTarget\( *name: *"[^"]+"' | cut -d'"' -f2)"
   if [[ "$(grep -c . <<< "$names")" -ne "$(grep -c '\.testTarget(' Package.swift)" ]]; then
     echo "error: cannot read the names of all test targets in Package.swift" >&2
@@ -87,7 +92,7 @@ start_ui_tests() {
   local count="$1" focus='^ClipKnotUITests\.KeyboardFocusTests/'
   local toolbar="${focus}ToolbarSearchWindowTests/" areas='commandFSearchesTheShownAreaOnly'
   start ToolbarSearchInAreas ClipKnotUITests "$count" --filter "$toolbar$areas"
-  start ToolbarSearch ClipKnotUITests "$count" --filter "$toolbar" --skip "/$areas"
+  start ToolbarSearch ClipKnotUITests "$count" --filter "$toolbar" --skip "$toolbar$areas"
   start KeyboardFocus ClipKnotUITests "$count" --filter "$focus" --skip "$toolbar"
   start ClipKnotUITests ClipKnotUITests "$count" --filter '^ClipKnotUITests\.' --skip "$focus"
 }

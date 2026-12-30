@@ -24,7 +24,7 @@ start ClipKnotCoreTests ClipKnotCoreTests "" --filter '^ClipKnotCoreTests\.' --s
 start ClipKnotCommandLineTests ClipKnotCommandLineTests "" --filter '^ClipKnotCommandLineTests\.'
 start ClipKnotWireTests ClipKnotWireTests "" --filter '^ClipKnotWireTests\.'
 failed=0
-require_every_target || failed=1
+require_every_test || failed=1
 wait_for_all || failed=1
 [[ $failed -eq 0 ]] || { echo "error: debug tests failed" >&2; exit 1; }
 echo "Debug tests passed."

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the checks of CI side by side and prints one result per check. The local VM runs all of them
-# on one machine, the hosted jobs run one each. See docs/ci-runner.md.
+# Runs the checks of CI side by side and prints one result per check. Use it to run all of
+# them on one machine; the jobs of ci.yml run one or two each. See docs/ci-runner.md.
 #
 # Usage: ./scripts/ci-checks.sh [compiler] [lint] [debug] [release] [bundle]   (default: all)
 set -euo pipefail
@@ -14,7 +14,7 @@ checks=("$@")
 run_check() {
   case "$1" in
     compiler) ./scripts/check-compiler.sh ;;
-    lint) ./scripts/lint.sh ;;
+    lint) ./scripts/test-ci-workflow.sh && ./scripts/lint.sh ;;
     debug) ./scripts/test.sh ;;
     release) SCRATCH_PATH=.build/release-tests ./scripts/test-release.sh ;;
     bundle) SCRATCH_PATH=.build/bundle CODESIGN_IDENTITY=- REQUIRE_APP_INTENTS=1 ./scripts/bundle-app.sh ;;

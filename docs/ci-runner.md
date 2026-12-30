@@ -289,9 +289,8 @@ Two failed runs had causes of their own, which have been addressed since:
 fast enough. Such a test counts work instead, see below. A test that waits for an event waits for that
 event itself, with a time limit only so that a hang ends. Times are still compared in two cases: a lower
 limit shows that a timeout did not fire early, which a busy machine cannot turn red, and
-`expectLinearGrowth` compares the processor time of two sizes, which it turns red only if it slows
-down the larger size in every one of 25 rounds. After three rounds it stops earlier when the larger
-size takes five seconds or longer, about ten times the slowest of these tests today.
+`expectLinearGrowth` compares the processor time of two sizes until the result is clear, see
+"Counted work".
 
 To repeat the measurements, build once and run one variant at a time:
 
@@ -349,9 +348,16 @@ itself, and so would every allocation of a system thread.
 
 These counters do not see work inside the standard library and Foundation, such as a search through
 a string. Copies show in the allocated memory. For the rest, `expectLinearGrowth` also compares the
-processor time of both sizes. It repeats the comparison until the fastest runs show linear growth,
-and fails when 25 rounds do not: other work on the machine can only slow a round down. A size that
-takes five seconds or longer counts as a hang and gets three rounds.
+processor time of both sizes.
+
+A virtual machine books the pauses that its host makes as processor time. A short measurement often
+fits between two pauses while a longer one never does, so even the fastest of many runs can show
+growth that is not there. The comparison therefore sets one run of the double size against two runs of
+the single size, which take equally long when the work is linear, and the two take turns in going
+first. It fails when the double size takes 1.5 times as long; growth with the square gives 2. It
+measures at least five rounds and goes on until the mean is five standard errors away from that limit,
+or until the double size has used 20 seconds. Work of 20 ms or less is not compared. When a count is
+already over its limit, the times are not measured.
 
 To add such a test, start with the limit `WorkCount()`. The failure prints the counts; use about three
 times each of them. Each kind of work has its own limit, because in a sum the largest would hide the

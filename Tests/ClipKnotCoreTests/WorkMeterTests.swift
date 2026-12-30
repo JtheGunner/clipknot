@@ -103,16 +103,18 @@ import Testing
         )
     }
 
-    @Test func aSlowRoundDoesNotHideOrInventGrowth() {
-        var linear = ProcessorTime()
-        linear.add(single: .milliseconds(50), double: .milliseconds(400))
-        #expect(!linear.isLinear)
-        linear.add(single: .milliseconds(90), double: .milliseconds(100))
-        #expect(linear.isLinear)
-
-        var square = ProcessorTime()
-        square.add(single: .milliseconds(50), double: .milliseconds(200))
-        square.add(single: .milliseconds(500), double: .milliseconds(210))
-        #expect(!square.isLinear)
+    /// The search runs in the standard library, where nothing is counted and nothing is copied.
+    @Test func searchesInTheStandardLibraryAreFound() {
+        guard WorkMeter.isEnforced else { return }
+        withKnownIssue {
+            WorkMeter.expectLinearGrowth(from: 10_000, to: 20_000) { count in
+                let bytes = [UInt8](repeating: 1, count: count)
+                var found = 0
+                for start in 0..<count where bytes[start...].contains(0) { found += 1 }
+                withExtendedLifetime(found) {}
+            }
+        } matching: {
+            $0.comments.contains { $0.rawValue.contains("processor time") }
+        }
     }
 }

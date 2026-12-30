@@ -269,6 +269,161 @@ private final class ParkedLog: @unchecked Sendable {
         #expect(try fixture.events(text: secret) == 1)
     }
 
+    // MARK: - Marks and pasteboards
+
+    private struct Marks: Equatable {
+        var pinned: Bool
+        var starred: Bool
+        var feedback: Int64
+        var pastes: Int64
+    }
+
+    private func marks(of contentID: Int64, in fixture: Fixture) throws -> Marks? {
+        try fixture.database.read {
+            try $0.query(
+                """
+                SELECT pinned, starred, feedback,
+                    (SELECT count(*) FROM paste_events WHERE content_id = contents.id)
+                FROM contents WHERE id = ?
+                """, [.int(contentID)]
+            ) {
+                Marks(
+                    pinned: $0.int(0) == 1, starred: $0.int(1) == 1, feedback: $0.int(2),
+                    pastes: $0.int(3))
+            }.first
+        }
+    }
+
+    private func contentID(of text: String, in fixture: Fixture) throws -> Int64 {
+        try #require(
+            try fixture.database.read {
+                try $0.query("SELECT id FROM contents WHERE text = ?", [.text(text)]) { $0.int(0) }
+            }.first)
+    }
+
+    private func addPaste(of contentID: Int64, in fixture: Fixture) throws {
+        try fixture.database.write {
+            try $0.execute(
+                "INSERT INTO paste_events (content_id, pasted_at) VALUES (?, ?)",
+                [.int(contentID), SQLValue(base)])
+        }
+    }
+
+    @Test func undoingKeepsMarksFeedbackAndPastes() throws {
+        let fixture = try Fixture()
+        _ = try fixture.copy(secret, at: base, context: browser)
+        let parked = try #require(try fixture.parker.pending().first)
+        let placeholder = try #require(parked.contentID)
+        let actions = ItemActions(database: fixture.database)
+        try actions.setPinned(true, contentID: placeholder)
+        try actions.setStarred(true, contentID: placeholder)
+        try actions.moreLikeThis(contentID: placeholder)
+        try addPaste(of: placeholder, in: fixture)
+
+        try fixture.parker.markNotSecret(id: parked.id)
+
+        let id = try contentID(of: secret, in: fixture)
+        #expect(
+            try marks(of: id, in: fixture)
+                == Marks(pinned: true, starred: true, feedback: 1, pastes: 1))
+        #expect(try actions.events(contentID: id).map(\.action) == [.pin, .star, .more])
+    }
+
+    @Test func undoingKeepsPasteboardsWithShortcutAndOrder() throws {
+        let fixture = try Fixture()
+        _ = try fixture.copy(secret, at: base, context: browser)
+        let parked = try #require(try fixture.parker.pending().first)
+        let placeholder = try #require(parked.contentID)
+        let boards = PasteboardStore(database: fixture.database)
+        let work = try boards.create(name: "Work")
+        let home = try boards.create(name: "Home")
+        for (offset, text) in ["older", "newer"].enumerated() {
+            let id = try fixture.store.record(text: text, copiedAt: base).contentID
+            try boards.add(
+                contentID: id, to: work.id, now: base.addingTimeInterval(Double(offset) * 20))
+        }
+        try boards.add(contentID: placeholder, to: work.id, now: base.addingTimeInterval(10))
+        try boards.setShortcut("key", contentID: placeholder, in: work.id)
+        try boards.add(contentID: placeholder, to: home.id, now: base)
+
+        try fixture.parker.markNotSecret(id: parked.id)
+
+        let entries = try boards.entries(in: work.id)
+        #expect(entries.map(\.text) == ["newer", secret, "older"])
+        #expect(entries.map(\.shortcut) == [nil, "key", nil])
+        #expect(try boards.entry(forShortcut: "key")?.text == secret)
+        #expect(try boards.entries(in: home.id).map(\.text) == [secret])
+    }
+
+    /// The text can be a normal entry already, from before the detector knew the key format.
+    @Test func undoingMergesWithAnEntryThatHasTheTextAlready() throws {
+        let fixture = try Fixture()
+        let normal = try fixture.store.record(text: secret, copiedAt: base).contentID
+        _ = try fixture.copy(secret, at: base.addingTimeInterval(60), context: browser)
+        let parked = try #require(try fixture.parker.pending().first)
+        let placeholder = try #require(parked.contentID)
+        let actions = ItemActions(database: fixture.database)
+        try actions.setPinned(true, contentID: normal)
+        try actions.setStarred(true, contentID: placeholder)
+        for id in [normal, placeholder] {
+            for _ in 0..<2 { try actions.moreLikeThis(contentID: id) }
+            try addPaste(of: id, in: fixture)
+        }
+        let boards = PasteboardStore(database: fixture.database)
+        // Shared by both, with a shortcut on the placeholder, on both, and only one of them in it.
+        let one = try boards.create(name: "One")
+        let both = try boards.create(name: "Both")
+        let only = try boards.create(name: "Only")
+        for board in [one, both] {
+            try boards.add(contentID: normal, to: board.id, now: base)
+            try boards.add(contentID: placeholder, to: board.id, now: base.addingTimeInterval(5))
+        }
+        try boards.add(contentID: placeholder, to: only.id, now: base)
+        try boards.setShortcut("one", contentID: placeholder, in: one.id)
+        try boards.setShortcut("mine", contentID: normal, in: both.id)
+        try boards.setShortcut("other", contentID: placeholder, in: both.id)
+
+        try fixture.parker.markNotSecret(id: parked.id)
+
+        #expect(try fixture.contents().map(\.text) == [secret])
+        #expect(
+            try marks(of: normal, in: fixture)
+                == Marks(
+                    pinned: true, starred: true, feedback: Int64(ItemActions.feedbackLimit),
+                    pastes: 2))
+        #expect(try fixture.events(text: secret) == 2)
+        for (board, shortcut) in [(one, "one"), (both, "mine"), (only, nil)] {
+            let entries = try boards.entries(in: board.id)
+            #expect(entries.map(\.contentID) == [normal], "\(board.name)")
+            #expect(entries.map(\.shortcut) == [shortcut], "\(board.name)")
+            #expect(entries.map(\.addedAt) == [base], "\(board.name)")
+        }
+    }
+
+    @Test func aSharedPlaceholderKeepsItsMarksAndPasteboards() throws {
+        let fixture = try Fixture()
+        let other = "sk-ant-api03-" + String(repeating: "Zz9yY8xX7w", count: 8)
+        _ = try fixture.copy(secret, at: base, context: browser)
+        _ = try fixture.copy(other, at: base, context: browser)
+        let parked = try #require(try fixture.parker.pending().first)
+        let placeholder = try #require(parked.contentID)
+        let actions = ItemActions(database: fixture.database)
+        try actions.setPinned(true, contentID: placeholder)
+        try actions.setStarred(true, contentID: placeholder)
+        let boards = PasteboardStore(database: fixture.database)
+        let work = try boards.create(name: "Work")
+        try boards.add(contentID: placeholder, to: work.id, now: base)
+        try boards.setShortcut("key", contentID: placeholder, in: work.id)
+        let before = try boards.entries(in: work.id)
+
+        try fixture.parker.markNotSecret(id: parked.id)
+
+        #expect(try boards.entries(in: work.id) == before)
+        #expect(
+            try marks(of: placeholder, in: fixture)
+                == Marks(pinned: true, starred: true, feedback: 0, pastes: 0))
+    }
+
     @Test func aCopyWaitingForTheLockIsNotParkedAfterTheException() async throws {
         let fixture = try Fixture()
         _ = try fixture.copy(secret, at: base, context: browser)

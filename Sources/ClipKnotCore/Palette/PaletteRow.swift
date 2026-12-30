@@ -141,7 +141,7 @@ public struct PaletteRow: Sendable, Equatable {
     }
 
     /// The first non-empty line, cut to fit one row.
-    static func title(of text: String) -> String {
+    public static func title(of text: String) -> String {
         let line =
             text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }

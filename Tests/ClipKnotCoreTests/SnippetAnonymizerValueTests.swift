@@ -245,45 +245,53 @@ private let harmless: [String] = [
     }
 
     @Test(arguments: [
-        String(repeating: "password=\(Fake.head);", count: 8_000),
-        String(repeating: "password=", count: 20_000),
-        String(repeating: "password=\"x(", count: 15_000),
-        String(repeating: "password='' ", count: 15_000),
-        "password=\"" + String(repeating: "password=''a ", count: 15_000),
-        String(repeating: "a \"b' ", count: 30_000) + "password=\(Fake.head)",
-        String(repeating: " ", count: 100_000) + String(repeating: "- ", count: 20_000)
-            + "password: \(Fake.head)",
+        SizedText("password=\(Fake.head);", 8_000),
+        SizedText("password=", 20_000),
+        SizedText("password=\"x(", 15_000),
+        SizedText("password='' ", 15_000),
+        SizedText(.once("password=\""), .many("password=''a ", 15_000)),
+        SizedText(.many("a \"b' ", 30_000), .once("password=\(Fake.head)")),
+        SizedText(.many(" ", 100_000), .many("- ", 20_000), .once("password: \(Fake.head)")),
     ])
-    func staysFastOnLargeInput(text: String) {
-        let elapsed = ContinuousClock().measure { _ = anonymizer.anonymize(text) }
-
-        #expect(elapsed < .seconds(PerformanceBudget.limit(1)))
+    func staysFastOnLargeInput(input: SizedText) {
+        WorkMeter.expectLinearGrowth(
+            from: input.text(halves: 1), to: input.text(),
+            atMost: WorkCount(
+                regions: 1_800_000_000, regexCharacters: 6_200_000, regexBacktracking: 370_000,
+                allocatedBytes: 440_000_000)
+        ) { _ = anonymizer.anonymize($0) }
     }
 
     /// Every pass only recognises the last key, so the text takes all passes there are. That costs
-    /// a constant factor: about 0.9 s for this size on an Apple silicon Mac in a release build.
+    /// a constant factor, which the limit on the work covers.
     @Test func staysLinearWhenEveryPassFindsAnotherValue() {
         let unit = "$(token: \""
-        let text = "password=\"" + String(repeating: unit, count: 32 * 1_024 / unit.utf8.count)
-        let elapsed = ContinuousClock().measure { _ = anonymizer.anonymize(text) }
+        let input = SizedText(.once("password=\""), .many(unit, 32 * 1_024 / unit.utf8.count))
 
-        #expect(elapsed < .seconds(PerformanceBudget.limit(5)))
+        WorkMeter.expectLinearGrowth(
+            from: input.text(halves: 1), to: input.text(),
+            atMost: WorkCount(
+                regions: 20_000_000, regexCharacters: 810_000, regexBacktracking: 100,
+                allocatedBytes: 120_000_000)
+        ) { _ = anonymizer.anonymize($0) }
     }
 
     /// The `''` inputs of `AssignedValueScanner.closingQuote` at the largest size a snippet can
-    /// have. Each takes about 0.12 s at most on an Apple silicon Mac in a release build; the limit
-    /// leaves room for a CI runner and still catches a scan that grows with the square of the
-    /// input.
+    /// have, where a scan that grows with the square of the input would show.
     @Test(arguments: [
         // Every second key searches for its closing quote and finds it in the key behind it.
-        String(repeating: "password='''x ", count: SnippetCapture.maximumSourceBytes / 14),
+        SizedText("password='''x ", SnippetCapture.maximumSourceBytes / 14),
         // Only the first key searches, to the end of the text.
-        "password='''x "
-            + String(repeating: "password=''x ", count: SnippetCapture.maximumSourceBytes / 13 - 1),
+        SizedText(
+            .once("password='''x "),
+            .many("password=''x ", SnippetCapture.maximumSourceBytes / 13 - 1)),
     ])
-    func staysFastOnQuotePairsAtTheLargestSize(text: String) {
-        let elapsed = ContinuousClock().measure { _ = anonymizer.anonymize(text) }
-
-        #expect(elapsed < .seconds(PerformanceBudget.limit(3)))
+    func staysFastOnQuotePairsAtTheLargestSize(input: SizedText) {
+        WorkMeter.expectLinearGrowth(
+            from: input.text(halves: 1), to: input.text(),
+            atMost: WorkCount(
+                regions: 170_000_000, regexCharacters: 920_000, regexBacktracking: 100,
+                allocatedBytes: 64_000_000)
+        ) { _ = anonymizer.anonymize($0) }
     }
 }

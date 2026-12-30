@@ -513,84 +513,97 @@ import Testing
 
     // MARK: - Scale
 
+    /// Adds the sessions `sessions` with `perSession` copies each. In SQL, because preparing a
+    /// statement per row takes far longer than all lookups.
+    private func fill(_ database: Database, sessions: Range<Int>, perSession: Int) throws {
+        func series(_ name: String) -> String {
+            "WITH RECURSIVE \(name)(n) AS "
+                + "(SELECT ?1 UNION ALL SELECT n + 1 FROM \(name) WHERE n < ?2)"
+        }
+        func bounds(_ range: Range<Int>) -> [SQLValue] {
+            [.int(Int64(range.lowerBound)), .int(Int64(range.upperBound - 1))]
+        }
+        let entries = (sessions.lowerBound * perSession)..<(sessions.upperBound * perSession)
+        let size = SQLValue.int(Int64(perSession))
+        try database.write { connection in
+            try connection.execute(
+                """
+                \(series("r"))
+                INSERT INTO sessions (id, started_at, ended_at, event_count, first_event_id)
+                SELECT n + 1, n * 7200, n * 7200 + 3000, ?3, n * ?3 + 1 FROM r
+                """, bounds(sessions) + [size])
+            try connection.execute(
+                """
+                \(series("r"))
+                INSERT INTO contents
+                    (id, hash, normalized_hash, text, search_text, first_seen_at, last_copied_at)
+                SELECT n + 1, 'h' || n, 'n' || n, 'item ' || n, 'item ' || n,
+                    (n / ?3) * 7200, (n / ?3) * 7200
+                FROM r
+                """, bounds(entries) + [size])
+            try connection.execute(
+                """
+                \(series("r"))
+                INSERT INTO copy_events (id, content_id, copied_at, session_id)
+                SELECT n + 1, n + 1, (n / ?3) * 7200 + n % ?3, n / ?3 + 1 FROM r
+                """, bounds(entries) + [size])
+        }
+    }
+
+    private struct MeasuredLookup {
+        let name: String
+        let growth: SQLiteGrowth
+        /// About one and a half times today's steps with all entries: catches more work per
+        /// row, which growth alone does not show.
+        let maximumSteps: Int
+        let run: () throws -> Void
+    }
+
+    private func measuredLookups(_ fixture: Fixture) -> [MeasuredLookup] {
+        let oldDay = Date(timeIntervalSince1970: 7_200 * 10)
+        return [
+            MeasuredLookup(name: "first session page", growth: .bounded, maximumSteps: 4_000) {
+                _ = try fixture.browser.sessions(limit: 50)
+            },
+            MeasuredLookup(name: "session page far back", growth: .bounded, maximumSteps: 1_000) {
+                let oldest = SessionSummary(
+                    id: 10, startedAt: oldDay, endedAt: Date(), eventCount: 1, start: .first,
+                    dominantApps: [], topEntities: [], topicID: nil)
+                _ = try fixture.browser.sessions(limit: 50, after: oldest)
+            },
+            // Walks the entries newest first until it reaches the day.
+            MeasuredLookup(name: "listing of an old day", growth: .linear, maximumSteps: 1_400_000)
+            {
+                _ = try SearchService(database: fixture.database).search(
+                    "", filter: SearchFilter.copiedOn(oldDay, limit: 200))
+            },
+            MeasuredLookup(
+                name: "every day with a session", growth: .linear, maximumSteps: 3_500_000
+            ) {
+                _ = try fixture.browser.days()
+            },
+        ]
+    }
+
     @Test func aHundredThousandEntriesStayFast() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let sessionCount = 2_000
         let perSession = 50
-        try fixture.database.write { connection in
-            for session in 0..<sessionCount {
-                let start = Double(session) * 7_200
-                try connection.execute(
-                    """
-                    INSERT INTO sessions (started_at, ended_at, event_count, first_event_id)
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    [
-                        .double(start), .double(start + 3_000), .int(Int64(perSession)),
-                        .int(Int64(session * perSession + 1)),
-                    ])
-                let sessionID = connection.lastInsertRowID
-                for offset in 0..<perSession {
-                    let index = session * perSession + offset
-                    try connection.execute(
-                        """
-                        INSERT INTO contents
-                            (hash, normalized_hash, text, search_text, first_seen_at, last_copied_at)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                        """,
-                        [
-                            .text("h\(index)"), .text("n\(index)"), .text("item \(index)"),
-                            .text("item \(index)"), .double(start), .double(start),
-                        ])
-                    try connection.execute(
-                        """
-                        INSERT INTO copy_events (content_id, copied_at, session_id)
-                        VALUES (?, ?, ?)
-                        """,
-                        [
-                            .int(connection.lastInsertRowID), .double(start + Double(offset)),
-                            .int(sessionID),
-                        ])
-                }
-            }
+        let lookups = measuredLookups(fixture)
+        try fill(fixture.database, sessions: 0..<(sessionCount / 2), perSession: perSession)
+        let single = try lookups.map {
+            try SQLiteStepCounter.work(on: fixture.database, $0.run)
         }
+        try fill(
+            fixture.database, sessions: (sessionCount / 2)..<sessionCount, perSession: perSession)
 
-        func best(_ work: () throws -> Void) throws -> Double {
-            try (0..<3).map { _ in
-                let started = Date()
-                try work()
-                return Date().timeIntervalSince(started)
-            }.min() ?? .infinity
-        }
         let firstPage = try fixture.browser.sessions(limit: 50)
         #expect(firstPage.count == 50)
-        let timings: [(String, Double)] = [
-            ("first session page", try best { _ = try fixture.browser.sessions(limit: 50) }),
-            (
-                "session page far back",
-                try best {
-                    let oldest = SessionSummary(
-                        id: 10, startedAt: Date(timeIntervalSince1970: 7_200 * 10), endedAt: Date(),
-                        eventCount: 1, start: .first, dominantApps: [], topEntities: [],
-                        topicID: nil)
-                    _ = try fixture.browser.sessions(limit: 50, after: oldest)
-                }
-            ),
-            (
-                "listing of an old day",
-                try best {
-                    let day = Date(timeIntervalSince1970: 7_200 * 10)
-                    _ = try SearchService(database: fixture.database).search(
-                        "", filter: SearchFilter.copiedOn(day, limit: 200))
-                }
-            ),
-            ("every day with a session", try best { _ = try fixture.browser.days() }),
-        ]
-        for (name, seconds) in timings {
-            #expect(
-                !PerformanceBudget.isEnforced || seconds < 0.1,
-                "\(name) took \(Int(seconds * 1000)) ms")
+        for (lookup, before) in zip(lookups, single) {
+            let after = try SQLiteStepCounter.work(on: fixture.database, lookup.run)
+            lookup.growth.expect(from: before, to: after, lookup.name)
+            #expect(after.steps <= lookup.maximumSteps, "\(lookup.name): \(after)")
         }
     }
 }

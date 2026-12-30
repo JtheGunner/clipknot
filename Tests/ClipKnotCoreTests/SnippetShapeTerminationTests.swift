@@ -71,39 +71,45 @@ import Testing
     func adversarialMegabyteInputsTerminate(language: SnippetLanguage) {
         let megabyte = 1_048_576
         let inputs = [
-            "\"" + String(repeating: "a", count: megabyte),
-            "'" + String(repeating: "a b", count: megabyte / 3),
-            "`" + String(repeating: "a", count: megabyte),
-            String(repeating: "$(", count: megabyte / 2),
-            String(repeating: "(", count: megabyte), String(repeating: ")", count: megabyte),
-            String(repeating: "<(", count: megabyte / 2),
-            String(repeating: ">(", count: megabyte / 2),
-            String(repeating: "<( ", count: megabyte / 3),
-            String(repeating: "a <(b) ", count: megabyte / 7),
-            String(repeating: "x\r\n", count: megabyte / 3),
-            String(repeating: "😀 é ", count: megabyte / 8),
-            String(repeating: "& ", count: megabyte / 2),
-            String(repeating: "!a ", count: megabyte / 3),
-            String(repeating: "- ", count: megabyte / 2),
-            String(repeating: "[{", count: megabyte / 2),
-            String(repeating: "2>&1 ", count: megabyte / 5),
-            String(repeating: "> x ", count: megabyte / 4),
-            String(repeating: "<<", count: megabyte / 2),
-            String(repeating: "\\", count: megabyte),
-            String(repeating: "a: ", count: megabyte / 3),
-            String(repeating: "'", count: megabyte),
-            String(repeating: "--", count: megabyte / 2),
-            String(repeating: "sudo ", count: megabyte / 5),
-            String(repeating: "ssh -p ", count: megabyte / 7),
+            SizedText(.once("\""), .many("a", megabyte)),
+            SizedText(.once("'"), .many("a b", megabyte / 3)),
+            SizedText(.once("`"), .many("a", megabyte)),
+            SizedText("$(", megabyte / 2),
+            SizedText("(", megabyte),
+            SizedText(")", megabyte),
+            SizedText("<(", megabyte / 2),
+            SizedText(">(", megabyte / 2),
+            SizedText("<( ", megabyte / 3),
+            SizedText("a <(b) ", megabyte / 7),
+            SizedText("x\r\n", megabyte / 3),
+            SizedText("😀 é ", megabyte / 8),
+            SizedText("& ", megabyte / 2),
+            SizedText("!a ", megabyte / 3),
+            SizedText("- ", megabyte / 2),
+            SizedText("[{", megabyte / 2),
+            SizedText("2>&1 ", megabyte / 5),
+            SizedText("> x ", megabyte / 4),
+            SizedText("<<", megabyte / 2),
+            SizedText("\\", megabyte),
+            SizedText("a: ", megabyte / 3),
+            SizedText("'", megabyte),
+            SizedText("--", megabyte / 2),
+            SizedText("sudo ", megabyte / 5),
+            SizedText("ssh -p ", megabyte / 7),
         ]
-        // One megabyte takes about three seconds on a shared CI runner; a hang or a quadratic scan
-        // takes minutes, so the budget leaves room for runner noise and still catches both.
-        for text in inputs {
-            let start = Date()
-            _ = checkedShape(text, language)
-            #expect(
-                Date().timeIntervalSince(start) < PerformanceBudget.limit(10.0),
-                "\(text.prefix(8).debugDescription)")
+        for input in inputs {
+            let text = input.text()
+            WorkMeter.expectLinearGrowth(
+                from: input.text(halves: 1, dividedBy: 8), to: input.text(dividedBy: 8),
+                input.testDescription
+            ) { _ = SnippetShape.of($0, language: language) }
+            WorkMeter.expectWork(
+                atMost: WorkCount(
+                    regions: 400_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                    allocatedBytes: 1_000_000_000), input.testDescription
+            ) {
+                _ = checkedShape(text, language)
+            }
         }
     }
 

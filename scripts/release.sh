@@ -38,7 +38,7 @@ zip="build/ClipKnot-$VERSION.zip"
 checksum="$zip.sha256"
 
 if [[ -z "${SKIP_TESTS:-}" ]]; then
-  ./scripts/test.sh -c release -Xswiftc -enable-testing
+  ./scripts/test-release.sh
 fi
 # A release without the Shortcuts actions is a broken release.
 APP_INTENTS=1 REQUIRE_APP_INTENTS=1 ./scripts/bundle-app.sh

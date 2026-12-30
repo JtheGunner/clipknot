@@ -1299,7 +1299,12 @@ private let positiveForms: [Form] = [
     /// machine is.
     @Test(arguments: largeInputs)
     fileprivate func timeGrowsLinearlyWithTheInput(input: LargeInput) {
-        PerformanceBudget.expectLinearGrowth(from: input.text(times: 1), to: input.text(times: 2)) {
+        WorkMeter.expectLinearGrowth(
+            from: input.text(times: 1), to: input.text(times: 2),
+            atMost: WorkCount(
+                regions: 1_700_000_000, regexCharacters: 13_000_000, regexBacktracking: 250_000,
+                allocatedBytes: 1_600_000_000)
+        ) {
             _ = detector.detect(in: $0)
         }
     }
@@ -1311,7 +1316,12 @@ private let positiveForms: [Form] = [
             String(repeating: margin, count: count * 18)
                 + String(repeating: String(repeating: "a", count: 17) + " ", count: count)
         }
-        PerformanceBudget.expectLinearGrowth(from: text(12_000), to: text(24_000)) {
+        WorkMeter.expectLinearGrowth(
+            from: text(12_000), to: text(24_000),
+            atMost: WorkCount(
+                regions: 26_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 100_000)
+        ) {
             _ = detector.detect(in: $0)
         }
     }

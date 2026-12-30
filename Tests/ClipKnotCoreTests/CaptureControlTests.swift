@@ -70,12 +70,14 @@ import os
     }
 
     @Test(arguments: ["(a+)+$", "(a+)\\1c"])
-    func catastrophicPatternsCountAsMatchedInsteadOfHanging(pattern: String) {
+    func catastrophicPatternsCountAsMatchedInsteadOfHanging(pattern: String) throws {
         let control = CaptureControl(rules: IgnoreRules(patterns: [pattern]))
         let text = String(repeating: "a", count: 5_000) + "b"
-        let start = Date()
         #expect(control.matchesPattern(text))
-        #expect(Date().timeIntervalSince(start) < PerformanceBudget.limit(0.5))
+        // The text does not match, so a search run to its end would say `.noMatch`: the budget
+        // stopped it. How soon the budget does so is checked with clocks moved by hand below.
+        let expression = try NSRegularExpression(pattern: pattern)
+        #expect(CaptureControl.matchResult(of: [expression], in: text) == .timedOut)
     }
 
     @Test func unreadableSettingsKeepCaptureOff() throws {

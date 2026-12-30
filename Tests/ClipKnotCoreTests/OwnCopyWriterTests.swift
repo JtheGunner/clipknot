@@ -40,7 +40,13 @@ import Testing
         defer { pasteboard.releaseGlobally() }
 
         OwnCopyWriter(pasteboard: pasteboard).copySecret("hunter2", clearAfter: 0.05)
-        try await Task.sleep(for: .milliseconds(400))
+        // The bound only ends the test if the secret is never removed.
+        let start = ContinuousClock.now
+        while pasteboard.string(forType: .string) != nil,
+            ContinuousClock.now - start < .seconds(600)
+        {
+            try await Task.sleep(for: .milliseconds(10))
+        }
 
         #expect(pasteboard.string(forType: .string) == nil)
     }
@@ -52,7 +58,11 @@ import Testing
 
         writer.copySecret("hunter2", clearAfter: 0.2)
         writer.copy("something else")
-        try await Task.sleep(for: .milliseconds(500))
+        // Timers of the main queue fire in the order of their deadlines, so once this later one
+        // has fired, the removal of the secret has had its turn.
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { continuation.resume() }
+        }
 
         #expect(pasteboard.string(forType: .string) == "something else")
     }

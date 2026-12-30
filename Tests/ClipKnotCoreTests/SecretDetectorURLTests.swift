@@ -270,9 +270,6 @@ private let surroundings: [@Sendable (String) -> String] = [
         #expect(detector.containsSecret(in: "\"page_token\": \"\(Random.chars(14))\""))
     }
 
-    /// Compares each text with one four times its size: linear work takes about four times as
-    /// long, quadratic work sixteen times. Measures the processor time of its own thread, as the
-    /// other tests run at the same time, and both sizes in turn, as the load changes.
     @Test(arguments: [
         "https://example.com/\(Random.id)?id=\(Random.id) ",
         "https://example.com/?",
@@ -287,16 +284,13 @@ private let surroundings: [@Sendable (String) -> String] = [
         "/a:b:\(Random.id)",
     ])
     func scanStaysLinear(_ unit: String) {
-        func seconds(_ count: Int) -> Double {
-            let text = "https://example.com/?a=1" + String(repeating: unit, count: count)
-            let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
-            _ = detector.detect(in: text)
-            return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e9
-        }
-        let count = 40_000 / unit.count
-        let rounds = (0..<3).map { _ in (short: seconds(count), long: seconds(count * 4)) }
-        let short = rounds.map(\.short).min()!
-        let long = rounds.map(\.long).min()!
-        #expect(long < max(short, 0.005) * 10)
+        let text = SizedText(
+            .once("https://example.com/?a=1"), .many(unit, 160_000 / unit.count))
+        WorkMeter.expectLinearGrowth(
+            from: text.text(halves: 1), to: text.text(),
+            atMost: WorkCount(
+                regions: 55_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 37_000_000)
+        ) { _ = detector.detect(in: $0) }
     }
 }

@@ -37,7 +37,12 @@ private struct FakeBitwardenCLI {
                 else echo "Invalid master password." >&2; exit 1; fi ;;
               lock) echo "Your vault is locked." ;;
               sync) need_session; echo "Syncing complete." ;;
-              hang) sleep 30 ;;
+              hang)
+                # A grandchild that outlives the shell and keeps its pipes open for ten minutes.
+                (i=0
+                  while [ -d "$DIR" ] && [ $i -lt 600 ]; do sleep 1; i=$((i+1)); done
+                  [ -d "$DIR" ] && : > "$DIR/pipes-released") &
+                wait ;;
               list)
                 need_session
                 if [ "$2" = folders ]; then cat "$DIR/folders.json" 2>/dev/null || echo '[]'
@@ -74,7 +79,8 @@ private struct FakeBitwardenCLI {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path.path)
     }
 
-    func runner(timeout: TimeInterval = 20) -> ProcessCommandRunner {
+    /// The default only ends a test whose command hangs, so no slow machine reaches it.
+    func runner(timeout: TimeInterval = 600) -> ProcessCommandRunner {
         ProcessCommandRunner(searchDirectories: [directory.path], timeout: timeout)
     }
 
@@ -167,15 +173,13 @@ private final class MemoryVault: SecretVault, @unchecked Sendable {
         let fake = try FakeBitwardenCLI()
         defer { fake.remove() }
         let runner = fake.runner(timeout: 0.5)
-        let started = Date()
         await #expect(throws: CommandError.timedOut) {
             try await runner.run(arguments: ["hang"], environment: [:], standardInput: nil)
         }
-        // The shell is killed, but its `sleep` keeps the pipes open: the call still ends after
-        // the timeout plus a short drain period, long before the 30 s `sleep` is over. Parallel
-        // debug runs on a shared runner can delay the test itself by more than that, so the bound
-        // is only enforced in the serial release run (see `PerformanceBudget`).
-        #expect(!PerformanceBudget.isEnforced || Date().timeIntervalSince(started) < 20)
+        // The shell is killed, but its grandchild keeps the pipes open. The call gave up on them
+        // instead of waiting until the grandchild let them go.
+        let released = fake.directory.appendingPathComponent("pipes-released")
+        #expect(!FileManager.default.fileExists(atPath: released.path))
     }
 
     // MARK: - End to end

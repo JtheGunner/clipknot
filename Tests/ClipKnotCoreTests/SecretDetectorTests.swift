@@ -216,11 +216,17 @@ private enum Fixture {
 
     @Test func manyMatchesFinishQuickly() {
         let token = Fixture.chars(Fixture.alnum + "-_", 32)
-        let text = Array(repeating: token, count: 20_000).joined(separator: " ")
-        let started = Date()
+        func text(_ halves: Int) -> String {
+            Array(repeating: token, count: 10_000 * halves).joined(separator: " ")
+        }
 
-        _ = detector.detect(in: text)
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(5))
+        WorkMeter.expectLinearGrowth(
+            from: text(1), to: text(2),
+            atMost: WorkCount(
+                regions: 330_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 380_000_000)
+        ) {
+            _ = detector.detect(in: $0)
+        }
     }
 }

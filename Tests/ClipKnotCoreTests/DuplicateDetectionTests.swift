@@ -1,5 +1,4 @@
 import Foundation
-import SQLCipher
 import Testing
 
 @testable import ClipKnotCore
@@ -338,11 +337,12 @@ import Testing
                 }
             }
         }
-        let counter = SQLiteStepCounter()
-        try database.write { counter.start(on: $0) }
-        let recorded = try store.record(text: article)
-        try database.write { counter.stop(on: $0) }
-        return (counter.steps, try store.duplicateLinks(of: recorded.contentID).count)
+        var recorded: RecordedCopy?
+        let work = try SQLiteStepCounter.work(on: database) {
+            recorded = try store.record(text: article)
+        }
+        let contentID = try #require(recorded).contentID
+        return (work.steps, try store.duplicateLinks(of: contentID).count)
     }
 
     @Test func bandsAreIndexedEvenWhileLinkingIsOff() throws {
@@ -394,32 +394,5 @@ import Testing
         #expect(
             try store.duplicateLinks(of: decomposed.contentID).first?.relatedID
                 == composed.contentID)
-    }
-}
-
-/// Adds up the virtual machine steps of every statement that finishes on a connection.
-private final class SQLiteStepCounter {
-    private(set) var steps = 0
-
-    /// The connection keeps an unretained reference, so the counter must outlive the counting.
-    func start(on connection: Connection) {
-        let countSteps:
-            @convention(c) (
-                UInt32, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?
-            ) -> Int32 = { _, context, statement, _ in
-                guard let context, let statement else { return 0 }
-                let counter = Unmanaged<SQLiteStepCounter>.fromOpaque(context).takeUnretainedValue()
-                counter.steps += Int(
-                    sqlite3_stmt_status(
-                        OpaquePointer(statement), SQLITE_STMTSTATUS_VM_STEP, 0))
-                return 0
-            }
-        sqlite3_trace_v2(
-            connection.handle, UInt32(SQLITE_TRACE_PROFILE), countSteps,
-            Unmanaged.passUnretained(self).toOpaque())
-    }
-
-    func stop(on connection: Connection) {
-        sqlite3_trace_v2(connection.handle, 0, nil, nil)
     }
 }

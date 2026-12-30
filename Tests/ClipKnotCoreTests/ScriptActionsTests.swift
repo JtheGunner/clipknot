@@ -238,18 +238,24 @@ private final class ProbingScriptClipboard: ScriptClipboard, @unchecked Sendable
         #expect(refusal == .unavailable)
     }
 
-    @Test func actionFailsAtOnceWhenTheDatabaseCannotBeOpened() async {
-        // An action that waits despite markUnavailable() takes the whole timeout, twice the limit of
-        // the release run, and fails there. The debug run can stall for minutes between two lines,
-        // so it only checks the error (see `PerformanceBudget`).
-        let actions = ScriptActions(readinessTimeout: 60)
+    @Test func actionFailsAtOnceWhenTheDatabaseCannotBeOpened() async throws {
+        let fixture = try Fixture(isConnected: false)
+        defer { fixture.temp.remove() }
+        // Without a readiness timeout, an action that waits despite markUnavailable() never fails.
+        let actions = ScriptActions(readinessTimeout: .infinity)
         actions.markUnavailable()
-        let started = Date()
+        // Ends such a wait with a reply instead of the error, so the test fails and does not hang.
+        let handler = fixture.handler
+        let interfaceSwitch = fixture.interfaceSwitch
+        let rescue = Task {
+            try await Task.sleep(for: .seconds(600))
+            actions.connect(handler: handler, interfaceSwitch: interfaceSwitch)
+        }
+        defer { rescue.cancel() }
 
         let refusal = await error { _ = try await actions.search("", limit: 20) }
 
         #expect(refusal == .unavailable)
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(30))
     }
 
     @MainActor

@@ -961,7 +961,12 @@ import Testing
             String(repeating: unit, count: bytes / unit.utf8.count)
         }
         let size = SnippetFilter.Threshold.maximumBytes
-        PerformanceBudget.expectLinearGrowth(from: text(size), to: text(2 * size)) {
+        WorkMeter.expectLinearGrowth(
+            from: text(size), to: text(2 * size),
+            atMost: WorkCount(
+                regions: 28_000_000, regexCharacters: 1_100_000, regexBacktracking: 200_000,
+                allocatedBytes: 170_000_000)
+        ) {
             _ = CodeCredentialCheck.holdsLiteralValue($0, language: language)
         }
     }

@@ -317,7 +317,7 @@ struct HiddenAreaTests {
         try await area.show(.hidden)
         _ = try contents.record(text: "zwei")
         // Longer than the polling interval of the area.
-        try await Task.sleep(for: .milliseconds(2500))
+        try await waitForControlPoll(every: .milliseconds(2500))
         #expect(model.rows.map(\.row.title) == ["eins"])
 
         try await area.show(.settled)

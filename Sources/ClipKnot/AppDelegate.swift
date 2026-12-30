@@ -518,11 +518,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Whether the palette may show `mode`: its module is on.
     private func isAvailable(_ mode: PaletteMode) -> Bool {
-        switch mode {
-        case .snippets: modules?.isEnabled(.snippets) ?? true
-        case .templates: modules?.isEnabled(.templates) ?? true
-        case .clipboard, .suggestions, .queue: true
-        }
+        mode.isAvailable { modules?.isEnabled($0) ?? true }
     }
 
     /// A module was switched on or off: the shortcuts and the sticky notes follow it.

@@ -3,20 +3,6 @@ import ClipKnotCore
 import ClipKnotUI
 import os
 
-/// What the palette searches.
-enum PaletteMode {
-    case clipboard
-    /// Suggested, pinned and starred clipboard history entries.
-    case suggestions
-    case snippets
-    case templates
-    /// The paste queue, in paste order.
-    case queue
-
-    /// Whether the rows are clipboard history entries, whose ids can be looked up as such.
-    var showsClipboardEntries: Bool { self == .clipboard || self == .suggestions }
-}
-
 /// The rounded bar behind the palette's search field. Its fill is resolved in `updateLayer`, so it
 /// follows a switch between light and dark without any extra bookkeeping.
 private final class PaletteFieldBar: NSView {
@@ -83,10 +69,6 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     private var appearanceObserver: NSObjectProtocol?
     private var rows: [PaletteRow] = []
     private(set) var mode: PaletteMode = .clipboard
-    /// The modes in Tab order, which is also the order of the switcher segments.
-    private static let modeOrder: [PaletteMode] = [
-        .clipboard, .suggestions, .snippets, .templates, .queue,
-    ]
     /// What the switcher currently shows.
     private var switcherState: PaletteSwitcher<PaletteMode> = PaletteSwitcher(
         order: [], active: .clipboard, isAvailable: { _ in true })
@@ -157,7 +139,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         background.layer?.cornerRadius = Metrics.Radius.panel
         background.layer?.masksToBounds = true
 
-        field.placeholderString = Self.placeholder(for: mode)
+        field.placeholderString = mode.placeholder
         field.font = Typography.paletteInput
         field.focusRingType = .none
         field.isBordered = false
@@ -312,39 +294,19 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         table.sizeLastColumnToFit()
     }
 
-    private static func placeholder(for mode: PaletteMode) -> String {
-        switch mode {
-        case .clipboard: String(localized: "Search the clipboard … (@Pasteboard filters)")
-        case .suggestions: String(localized: "Suggestions (typing searches the clipboard)")
-        case .snippets: String(localized: "Search snippets …")
-        case .templates: String(localized: "Search templates …")
-        case .queue: String(localized: "Queue (⌥↑ ⌥↓ reorder, ⌘⌫ remove)")
-        }
-    }
-
-    private static func title(for mode: PaletteMode) -> String {
-        switch mode {
-        case .clipboard: String(localized: "Clipboard")
-        case .suggestions: String(localized: "Suggestions")
-        case .snippets: "Snippets"
-        case .templates: "Templates"
-        case .queue: String(localized: "Queue")
-        }
-    }
-
     private func setMode(_ mode: PaletteMode) {
         self.mode = mode
-        field.placeholderString = Self.placeholder(for: mode)
+        field.placeholderString = mode.placeholder
         refreshSwitcher()
     }
 
     /// Shows one segment per available mode and highlights the active one.
     func refreshSwitcher() {
         switcherState = PaletteSwitcher(
-            order: Self.modeOrder, active: mode, isAvailable: isModeAvailable)
+            order: PaletteMode.allCases, active: mode, isAvailable: isModeAvailable)
         switcher.segmentCount = switcherState.segments.count
         for (index, available) in switcherState.segments.enumerated() {
-            switcher.setLabel(Self.title(for: available), forSegment: index)
+            switcher.setLabel(available.title, forSegment: index)
         }
         switcher.selectedSegment = switcherState.selectedIndex
     }
@@ -361,12 +323,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     /// Cycles clipboard history, suggestions, snippets, templates and queue. The query stays, so the
     /// same words search the next source (the queue ignores it).
     private func switchMode() {
-        let order = Self.modeOrder
-        let start = order.firstIndex(of: mode) ?? 0
-        let next = (1...order.count)
-            .map { order[(start + $0) % order.count] }
-            .first(where: isModeAvailable)
-        switchMode(to: next ?? .clipboard)
+        switchMode(to: mode.next(isAvailable: isModeAvailable))
     }
 
     /// Switches to `target` keeping the query, like Tab.

@@ -40,7 +40,6 @@ import Testing
         #expect(Double(search(8_000)) / Double(search(4_000)) > 3)
     }
 
-    /// The standard library has no counters, but its copies ask for memory.
     /// A limit on the sum would hide more code behind the reports of a regular expression.
     @Test func eachKindOfWorkHasItsOwnLimit() {
         guard WorkMeter.isEnforced else { return }
@@ -59,6 +58,7 @@ import Testing
         withExtendedLifetime(value) {}
     }
 
+    /// The standard library has no counters, but its copies ask for memory.
     @Test func copiesInTheStandardLibraryAreFound() {
         guard WorkMeter.isEnforced else { return }
         withKnownIssue {

@@ -51,6 +51,9 @@ The profile needs these settings in the dashboard of Namespace:
 Namespace bills every minute of a job. Each macOS job therefore stops after 30 minutes. The plan also
 limits how many vCPUs run at once, so a job can wait for another one to end.
 
+To compare two sizes or processors, change only that setting of the profile and start all jobs of the
+same run again. Every macOS job prints its processor, cores and memory in the step "Show the machine".
+
 The login keychain of these machines is locked, so tests that store a key would fail with error
 `-25308`. `./scripts/ci-keychain.sh` therefore gives the test jobs an unlocked keychain of their own, on
 every runner. It refuses to run outside GitHub Actions, because it replaces the default keychain.

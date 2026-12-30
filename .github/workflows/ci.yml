@@ -46,6 +46,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Show the machine
+        run: sysctl machdep.cpu.brand_string hw.ncpu hw.memsize
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
       - name: Create a keychain for the tests
@@ -60,6 +62,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Show the machine
+        run: sysctl machdep.cpu.brand_string hw.ncpu hw.memsize
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
       - name: Create a keychain for the tests
@@ -74,6 +78,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Show the machine
+        run: sysctl machdep.cpu.brand_string hw.ncpu hw.memsize
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
       - name: Test the logic of this workflow

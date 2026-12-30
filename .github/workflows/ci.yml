@@ -5,78 +5,85 @@ on:
   push:
     branches: [main]
 
-# A new push to a pull request cancels the run of the previous one. The local VM tests only the tip of
-# a branch, one run at a time, so with it a new commit on main does the same. On the hosted runners,
-# every commit on main is tested.
+# A new push to a pull request cancels the run of the previous one. Every commit on main is tested.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || (vars.USE_LOCAL_VM == 'true' && github.ref) || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 env:
   # The Xcode with the compiler in .swift-version. "macos-15" changes its default Xcode over time.
   DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
 
-# This repository is public, so it has no self-hosted runner. Pushes to main and pull requests from
-# its own branches are tested in a VM that the private repository mac-ci starts; everything else runs
-# on GitHub-hosted runners. See docs/ci-runner.md.
+# Pull requests from branches of this repository can use the paid macOS runners of Namespace.
+# Everything else runs on GitHub-hosted runners, which are free. See docs/ci-runner.md.
 jobs:
   route:
     runs-on: ubuntu-latest
     outputs:
-      local-vm: ${{ steps.route.outputs.local-vm }}
+      runner: ${{ steps.route.outputs.runner }}
     steps:
       - id: route
         env:
-          # Forks and Dependabot get no secrets. The variable switches the VM off, for example when
-          # the Mac is not running.
-          LOCAL_VM: ${{ vars.USE_LOCAL_VM == 'true' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}
-        run: echo "local-vm=$LOCAL_VM" >> "$GITHUB_OUTPUT"
-
-  local-vm:
-    needs: route
-    if: needs.route.outputs.local-vm == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Test in the local VM
-        env:
-          GH_TOKEN: ${{ secrets.MAC_CI_TOKEN }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          REQUEST_ID: clipknot-${{ github.run_id }}-${{ github.run_attempt }}
-        run: ./scripts/run-mac-ci.sh
+          # Set this variable to "true" to use Namespace, and to anything else to switch it off.
+          USE_NAMESPACE: ${{ vars.USE_NAMESPACE }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          runner=macos-15
+          if [[ "$USE_NAMESPACE" == "true" && "$EVENT_NAME" == "pull_request" \
+            && "$HEAD_REPOSITORY" == "$REPOSITORY" && "$AUTHOR" != "dependabot[bot]" ]]; then
+            runner=namespace-profile-macos-sequoia-arm64
+          fi
+          echo "Runner: $runner"
+          echo "runner=$runner" >> "$GITHUB_OUTPUT"
 
   test-debug:
     needs: route
-    if: needs.route.outputs.local-vm == 'false'
-    runs-on: macos-15
+    runs-on: ${{ needs.route.outputs.runner }}
+    # Namespace bills by the minute, so a hanging job must not run for hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Show the machine
+        run: sysctl machdep.cpu.brand_string hw.ncpu hw.memsize
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
+      - name: Create a keychain for the tests
+        run: ./scripts/ci-keychain.sh
       - name: Test (debug)
         run: ./scripts/test-debug.sh
 
   test-release:
     needs: route
-    if: needs.route.outputs.local-vm == 'false'
-    runs-on: macos-15
+    runs-on: ${{ needs.route.outputs.runner }}
+    # Namespace bills by the minute, so a hanging job must not run for hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Show the machine
+        run: sysctl machdep.cpu.brand_string hw.ncpu hw.memsize
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
+      - name: Create a keychain for the tests
+        run: ./scripts/ci-keychain.sh
       - name: Test (release, enforces the limits on counted work)
         run: ./scripts/test-release.sh
 
   lint-bundle:
     needs: route
-    if: needs.route.outputs.local-vm == 'false'
-    runs-on: macos-15
+    runs-on: ${{ needs.route.outputs.runner }}
+    # Namespace bills by the minute, so a hanging job must not run for hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Show the machine
+        run: sysctl machdep.cpu.brand_string hw.ncpu hw.memsize
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
+      - name: Test the logic of this workflow
+        run: ./scripts/test-ci-workflow.sh
       - name: Install formatter
         run: brew install swift-format
       - name: Lint
@@ -89,22 +96,17 @@ jobs:
 
   # The ruleset of main requires the check "build-test", so keep the name of the job.
   build-test:
-    needs: [route, local-vm, test-debug, test-release, lint-bundle]
+    needs: [route, test-debug, test-release, lint-bundle]
     # Without always(), a failed or cancelled job above would skip this one, and GitHub counts a
     # skipped job as a passed check.
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Check that every job of the chosen route passed
+      - name: Check that every job passed
         env:
           NEEDS: ${{ toJSON(needs) }}
         # Only "success" counts. A job that never got a runner reports "abandoned", a result that
         # the documentation of GitHub does not list.
         run: |
           jq -c 'map_values(.result)' <<< "$NEEDS"
-          jq -e '
-            .route.outputs["local-vm"] as $local_vm
-            | if $local_vm == "true" then .["local-vm"].result == "success"
-              elif $local_vm == "false" then
-                del(.route, .["local-vm"]) | length > 0 and all(.[]; .result == "success")
-              else false end' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"

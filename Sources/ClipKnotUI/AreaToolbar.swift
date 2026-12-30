@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The search field of an `AreaToolbar`.
+/// The search field of an `AreaToolbar`. The area view needs it too, as
+/// `toolbarSearchPopover(_:)`, for a search button in the overflow menu.
 struct AreaToolbarSearch {
     let text: Binding<String>
     let prompt: String
+    let presentation: ToolbarSearchPresentation
 }
 
 /// The header bar every area builds from: actions first (add, rename, delete), then the help
@@ -64,7 +66,7 @@ struct AreaToolbar<Actions: View, Filters: View>: ToolbarContent {
                 Self.gap
             #endif
             ToolbarItem {
-                ToolbarSearchField(text: search.text, prompt: search.prompt)
+                ToolbarSearchField(search: search)
             }
         }
     }

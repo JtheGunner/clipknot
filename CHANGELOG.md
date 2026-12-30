@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The button "Not a secret" in the notification about a secured secret follows the language of the app; in German it reads "Kein Secret". Before, it was always English.
 - Text added with `clipknot add` or the "Add entry" action of the Shortcuts app no longer lands in the paste queue while the sequence mode is on. Before, a script could change what is pasted next.
 - "Adopt snippets from the clipboard …" keeps showing the edited text of a snippet. Before, the original text came back from the clipboard history and took its place in the list and the palette. It is now added as a further variant with a count of 0 and is shown only when you copy it again.
+- ⌘F and "Find" open the search field also when the search button has moved into the » menu of the toolbar in a narrow window. Before, the field closed again at once, mostly in "Clipboard" with its many filters.
 
 ## [0.6.0] - 2026-12-29
 

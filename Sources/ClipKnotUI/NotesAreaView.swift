@@ -5,10 +5,17 @@ import SwiftUI
 struct NotesAreaView: View {
     @Bindable var model: NotesAreaModel
     @State private var confirmsDeletion = false
+    @State private var searchPresentation = ToolbarSearchPresentation()
     @Environment(\.areaPresence) private var presence
     @Environment(\.showsAreaToolbar) private var showsAreaToolbar
 
     private typealias NoteSort = AreaTableSort<Note, NoteSortKey>
+
+    private var search: AreaToolbarSearch {
+        AreaToolbarSearch(
+            text: $model.searchText,
+            prompt: String(localized: "Search notes"), presentation: searchPresentation)
+    }
 
     var body: some View {
         AreaListDetail(area: "notes", isEmpty: model.notes.isEmpty) {
@@ -21,8 +28,7 @@ struct NotesAreaView: View {
         .toolbar {
             if showsAreaToolbar {
                 AreaToolbar(
-                    search: AreaToolbarSearch(
-                        text: $model.searchText, prompt: String(localized: "Search notes")),
+                    search: search,
                     help: HelpTexts.notes,
                     actions: {
                         Button("New note", systemImage: "plus") { model.createNote() }
@@ -30,6 +36,7 @@ struct NotesAreaView: View {
                 )
             }
         }
+        .toolbarSearchPopover(search)
         .confirmationDialog("Delete note?", isPresented: $confirmsDeletion) {
             Button("Delete", role: .destructive) { model.editor?.delete() }
             Button("Cancel", role: .cancel) {}

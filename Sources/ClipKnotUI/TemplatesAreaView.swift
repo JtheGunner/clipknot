@@ -6,8 +6,15 @@ struct TemplatesAreaView: View {
     @Bindable var model: TemplatesModel
     /// The template the open confirmation is about; nil while no deletion is asked.
     @State private var pendingDeletion: Template?
+    @State private var searchPresentation = ToolbarSearchPresentation()
     @Environment(\.areaPresence) private var presence
     @Environment(\.showsAreaToolbar) private var showsAreaToolbar
+
+    private var search: AreaToolbarSearch {
+        AreaToolbarSearch(
+            text: $model.searchText,
+            prompt: String(localized: "Search templates"), presentation: searchPresentation)
+    }
 
     var body: some View {
         AreaListDetail(area: "templates", isEmpty: false) {
@@ -20,8 +27,7 @@ struct TemplatesAreaView: View {
         .toolbar {
             if showsAreaToolbar {
                 AreaToolbar(
-                    search: AreaToolbarSearch(
-                        text: $model.searchText, prompt: String(localized: "Search templates")),
+                    search: search,
                     help: HelpTexts.templatesHelp,
                     actions: {
                         Button("New template", systemImage: "plus") { model.startNew() }
@@ -29,6 +35,7 @@ struct TemplatesAreaView: View {
                 )
             }
         }
+        .toolbarSearchPopover(search)
         .confirmationDialog(
             "Delete template?",
             isPresented: Binding(

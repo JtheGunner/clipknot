@@ -163,16 +163,18 @@ struct SecretDetectorProseTests {
         for text in [text, text + "\n"] { #expect(values(text) == [value], "\(text)") }
     }
 
+    /// No value but `generated` is one that would be found without the line around it.
     private static let loneValues: [(template: String, value: String)] = [
         ("API key:\n%", hex), ("## API key\n\n%", hex), ("API key\n```\n%\n```", shortHex),
+        ("## API-Schlüssel\n%", hex), ("**Token:**\n%", key),
         ("Here is the token for the mailer:\n\n%", shortHex),
         ("Here is the password for the mailer:\n%", words), ("# db password\n%", random),
-        ("user: anna\n%", generated), ("anna@example.ch\n%", generated),
-        ("https://nas.example.ch\nanna\n%", generated),
-        ("$ cat db-password.txt\n%", generated), ("$ openssl rand -hex 32\n%", hex),
-        ("$ pwgen -s 12 1\n%", random), ("%\n\nthat's the new wifi password", generated),
-        ("%\nthis is the API key for the mailer", hex), ("%", generated),
-        ("%\nCan you try this one?", generated),
+        ("https://nas.example.ch\nanna\n%", random), ("nas.example.ch\nanna\n%", random),
+        ("anna@example.ch\n%", random), ("%\n\nthat's the new wifi password", random),
+        ("%\nthis is the API key for the mailer", hex), ("%\nthats the password", random),
+        ("%\nit's the password for the NAS", random), ("%\nthat is my password", random),
+        ("%\ndas ist das Passwort", random), ("%\ndies ist mein Passwort", random),
+        ("%", generated), ("%\nCan you try this one?", generated),
     ]
 
     @Test(arguments: loneValues)
@@ -180,11 +182,69 @@ struct SecretDetectorProseTests {
         expectFound(template, value)
     }
 
+    @Test(arguments: [
+        "openssl rand -hex 16", "pwgen -s 12 1", "makepasswd --chars 12", "apg -n 1 -m 12",
+        "bw generate -uln --length 12", "head -c 9 /dev/urandom | base64", "wg genkey", "wg genpsk",
+        "python3 -c 'import secrets; print(secrets.token_hex(6))'",
+        "python3 -c 'import secrets; print(secrets.token_urlsafe(9))'", "cat db-password.txt",
+        "echo $DB_PASSWORD", "printenv DB_PASSWORD", "pass show mail/password",
+        "op read op://office/db/password", "type password.txt",
+        "security find-generic-password -w -s db", "vault kv get -field=password secret/db",
+        "gh auth token",
+    ])
+    func findsWhatACommandPrints(command: String) {
+        expectFound("$ \(command)\n%", Self.hex)
+        for output in [
+            "********", "<password>", "[REDACTED]", "REDACTED_1a2b3c", "error: no such item",
+        ] {
+            #expect(values("$ \(command)\n\(output)") == [], "\(command): \(output)")
+        }
+    }
+
+    @Test(arguments: [
+        "user", "username", "login", "email", "mail", "account", "benutzer", "benutzername",
+        "konto", "name",
+    ])
+    func findsAPasswordBelowAnAccount(label: String) {
+        expectFound("\(label): anna\n%", Self.random)
+        for below in ["********", "<password>", "REDACTED_1a2b3c", "server-room-12"] {
+            #expect(values("\(label): anna\n\(below)") == [], "\(label): \(below)")
+        }
+    }
+
+    @Test(arguments: [
+        "network key", "wifi key", "wi-fi key", "wlan key", "network security key",
+        "WLAN-Schlüssel", "WLANSchlüssel", "Netzwerkschlüssel", "Sicherheitsschlüssel",
+        "gemeinsamer Schlüssel", "SSID Garden, key", "WiFi Garden, key", "Wi-Fi Garden, key",
+        "WLAN Garden, key",
+    ])
+    func readsTheKeyOfANetworkLikeAPassword(name: String) {
+        expectFound("\(name): %", Self.words)
+        for value in ["********", "<password>", "[REDACTED]", "REDACTED_1a2b3c", "WPA2"] {
+            #expect(values("\(name): \(value)") == [], "\(name): \(value)")
+        }
+    }
+
+    @Test(arguments: [
+        "old", "api", "access", "deploy", "auth", "client", "webhook",
+    ])
+    func findsAKeyInFrontOfItsName(word: String) {
+        let name = word == "old" ? "old API token" : "\(word) token"
+        for link in ["is the", "was the", ", it's the", ", that's the"] {
+            expectFound("%\(link.hasPrefix(",") ? "" : " ")\(link) \(name).", Self.hex)
+            for value in ["********", "<token>", "[REDACTED]", "REDACTED_1a2b3c"] {
+                #expect(values("\(value) \(link) \(name).") == [], "\(value) \(link) \(name)")
+            }
+        }
+        #expect(values("\(Self.hex) is the \(name) refresh commit") == [])
+    }
+
     private static let valuesInASentence: [(template: String, value: String)] = [
         ("SSID Garden, key %", words), ("The network key is %", words),
         ("WLAN-Schlüssel: %", words), ("% is the API key", hex),
         ("Please revoke %, it's the old deploy token.", hex), ("Please use %.", key),
         ("Try the other one (%) instead", key), ("Passwort\t%", words),
+        ("% ist das alte Passwort.", words), ("% war mein alter API-Token.", hex),
     ]
 
     @Test(arguments: valuesInASentence)
@@ -219,6 +279,15 @@ struct SecretDetectorProseTests {
         "SSID Garden, key rotation is off", "The network key is required",
         "REQUEST_ID=\(key)", "x-amz-version-id: \(key)", "TraceId: \(hex)",
         "Please use IPv6-Tunnel2024.",
+        "Please use <token>.", "Please use REDACTED_1a2b3c.", "Try the other one (<token>) instead",
+        "Try the other one (REDACTED_1a2b3c) instead", "Passwort\t********", "Passwort\t<password>",
+        "<password> ist das alte Passwort.", "SSID Garden, key ********",
+        // Next to a line that says what the value is.
+        "https://nas.example.ch\nanna\n********", "anna@example.ch\n<password>",
+        "[REDACTED]\n\nthat's the new wifi password", "********\nthis is the API key",
+        "**Token:**\n<token>", "## API-Schlüssel\n[REDACTED]",
+        // The IDs of requests.
+        "X-Request-Id: \(key)", "span_id=\(key)", "correlation-id: \(key)", "version_id=\(key)",
         // The names of things.
         "pvc-0f8fad5b-d9cb-469f-a165-70867728950e", "vpc-0d7a4c91be25f3a68",
         "deployment/mail-writer-6d9f7c8b54-qx7mz", "targetgroup/web-front/9c4e1f7a2b3d5e60",
@@ -229,10 +298,37 @@ struct SecretDetectorProseTests {
         for text in [text, text + "\n"] { #expect(values(text) == [], "\(text)") }
     }
 
+    @Test(arguments: [
+        "vpc", "subnet", "sg", "eni", "ami", "igw", "rtb", "acl", "nat", "vol", "snap", "eipalloc",
+        "pvc", "pv", "lt",
+    ])
+    func theNumberOfAThingInACloudIsNoSecret(kind: String) {
+        for number in ["0d7a4c91be25f3a68", "0f8fad5b-d9cb-469f-a165-70867728950e"] {
+            for text in ["\(kind)-\(number)", "Restart \(kind)-\(number) first."] {
+                #expect(values(text) == [], "\(text)")
+            }
+        }
+        // Behind the name of a password it is one.
+        expectFound("password: %", "\(kind)-" + "Tiger!Lamp4821")
+    }
+
+    /// In a manual a name without a value, or with a redacted one, stays plain text.
+    @Test func aNameInALongTextIsNoSecret() {
+        let prose = String(
+            repeating: "The mailer sends one message a day. Nobody has to restart it.\n", count: 60)
+        for line in [
+            "## API key\n\n[REDACTED]", "API key: <your-key>", "API key: REDACTED_1a2b3c",
+            "Password:\n********", "The API key of the commit \(Self.shortHex) was removed.",
+        ] {
+            #expect(values(prose + line + "\n" + prose) == [], "\(line)")
+        }
+    }
+
     private static let blackedOut: [String] = [
         "REDACTED_1a2b3c", "redacted-7f3a", "MASKED_VALUE_01", "****5678", "sk-...a1B2",
         "XXXXXXXXXXXXAB12", "process.env.DB_PASSWORD", "vault:secret/data/db#password",
-        "@@DB_PASSWORD2@@",
+        "@@DB_PASSWORD2@@", "censored_4f2a", "sanitized-2024", "sanitised-2024", "anonymized_1a2b",
+        "anonymised_1a2b", "HIDDEN_VALUE_2", "REMOVED-7F3A", "import.meta.env.API_KEY",
     ]
 
     @Test(arguments: blackedOut)

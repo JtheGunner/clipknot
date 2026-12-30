@@ -311,6 +311,10 @@ private let surroundings: [@Sendable (String) -> String] = [
             "https://%:x-oauth-basic@git.example.ch/a/b.git",
             "9acf34ff1e738bcd" + "6d5daf102a8cfcb8", ["%", "x-oauth-basic"]
         ),
+        (
+            "https://vpn.example.ch/subscription/%", "hR8tK2vQ9m" + "Xz4LpW7bNcF3sD6g",
+            ["https://vpn.example.ch/subscription/%"]
+        ),
         ("https://%@git.example.ch/a/b.git", "9acf34ff1e738bcd" + "6d5daf102a8cfcb8", ["%"]),
     ]
 
@@ -328,6 +332,10 @@ private let surroundings: [@Sendable (String) -> String] = [
         "https://example.ch/sub/getting-started-2024", "https://example.ch/subscribe/newsletter",
         "https://vpn.example.ch/sub/<token>", "https://[REDACTED]@git.example.ch/a/b.git",
         "https://vpn.example.ch/sub/REDACTED_1a2b3c",
+        "https://vpn.example.ch/subscription/<token>",
+        "https://example.ch/subscription/premium-2024",
+        "https://vpn.example.ch/api/v1/client/subscribe/[REDACTED]",
+        "https://<token>:x-oauth-basic@git.example.ch/a/b.git",
     ])
     func whatLooksLikeSuchAnAddressHoldsNoKey(url: String) {
         for text in [url, url + "\n"] {

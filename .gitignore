@@ -7,4 +7,3 @@ build/
 *.xcodeproj
 .worktrees/
 eval/local/
-.gstack/

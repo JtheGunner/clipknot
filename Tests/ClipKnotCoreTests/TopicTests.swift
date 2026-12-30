@@ -430,6 +430,73 @@ import Testing
         #expect(try fixture.topics.topics().isEmpty)
     }
 
+    /// How the first entry of a session disappears for good.
+    enum Removal: CaseIterable { case purge, retention }
+
+    @Test(arguments: Removal.allCases, [true, false])
+    func removingTheFirstEntryKeepsTheTopic(removal: Removal, isManual: Bool) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try fill(fixture, [swiftText, kubeText])
+        try fixture.topics.cluster(now: later)
+        let ids = try fixture.sessions.sessions().map(\.id)  // newest first
+        let (kube, swift) = (ids[0], ids[1])
+        if isManual {
+            let topic = try #require(try fixture.topics.topic(ofSession: kube)?.topicID)
+            #expect(try fixture.topics.assign(sessionID: swift, toTopic: topic))
+        }
+        let before = try #require(try fixture.topics.topic(ofSession: swift))
+        #expect(before.isLocked == isManual)
+
+        switch removal {
+        case .purge:
+            let first = try #require(
+                try fixture.database.read {
+                    try $0.query("SELECT content_id FROM copy_events ORDER BY copied_at LIMIT 1") {
+                        $0.int(0)
+                    }
+                }.first)
+            let actions = ItemActions(database: fixture.database)
+            try actions.delete(contentID: first, now: base)
+            #expect(try actions.purgeDeleted(olderThanDays: 0, now: later) == 1)
+        case .retention:
+            let ranking = RankingService(
+                database: fixture.database,
+                configuration: RankingConfiguration(policy: TierPolicy(archiveRetentionDays: 100)))
+            // Half a minute after the first entry expired, the second one has not yet.
+            let now = base.addingTimeInterval(100 * 86_400 + 30)
+            #expect(try ranking.applyRetention(now: now) == 1)
+        }
+
+        #expect(try fixture.sessions.sessions().map(\.id) == ids)
+        #expect(try fixture.sessions.sessions(ids: [swift]).map(\.eventCount) == [2])
+        #expect(try fixture.topics.topic(ofSession: swift) == before)
+        try fixture.sessions.rebuild()
+        #expect(try fixture.topics.topic(ofSession: swift) == before)
+        guard isManual else { return }
+        try fixture.topics.recluster(now: later)
+        #expect(try fixture.topics.topic(ofSession: swift) == before)
+    }
+
+    @Test func aCopyAfterDeletingAWholeSessionDoesNotInheritItsTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let only = try fixture.store.record(text: swiftText[0], copiedAt: base)
+        try fixture.topics.cluster(now: later)
+        let topic = try #require(try fixture.topics.topics().first)
+        try fixture.topics.rename(topic: topic.id, to: "Mein Thema")
+        try ItemActions(database: fixture.database).delete(contentID: only.contentID, now: base)
+
+        _ = try fixture.store.record(text: kubeText[0], copiedAt: base.addingTimeInterval(60))
+
+        let session = try #require(try fixture.sessions.sessions().first)
+        let link = try #require(try fixture.topics.topic(ofSession: session.id))
+        #expect(link.topicID == nil && !link.isLocked && link.reason.isEmpty)
+        try fixture.topics.cluster(now: later)
+        #expect(try fixture.topics.topics().map(\.label).contains("Mein Thema") == false)
+        #expect(try fixture.topics.topics().count == 1)
+    }
+
     @Test func renamedTopicKeepsItsLabelWhenTheThresholdDrops() throws {
         let strict = try Fixture(configuration: TopicConfiguration(similarityThreshold: 0.6))
         defer { strict.temp.remove() }

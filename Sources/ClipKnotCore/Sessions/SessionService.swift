@@ -27,8 +27,10 @@ public struct SessionSummary: Sendable, Equatable {
 
 /// Groups copy events into sessions and keeps the grouping current.
 ///
-/// Sessions are identified by their first event, so recomputing never changes ids or topic links
-/// of sessions whose start did not move. `rebuild` is idempotent.
+/// Sessions are identified by their first event. If that event is gone, for example after a purge
+/// or the retention cleanup, the session is recognised by its earliest remaining event instead, so
+/// it keeps its id and its topic. `SessionMatcher` holds the rules, also for sessions that split or
+/// are joined. `rebuild` is idempotent.
 public struct SessionService: Sendable {
     private static let topApps = 3
     private static let topEntities = 5
@@ -293,7 +295,8 @@ public struct SessionService: Sendable {
                 CASE WHEN c.deleted_at IS NULL THEN
                     (SELECT value FROM entities WHERE content_id = e.content_id AND kind = 'repo'
                         ORDER BY value LIMIT 1)
-                END
+                END,
+                e.session_id, c.deleted_at IS NOT NULL
             FROM copy_events e JOIN contents c ON c.id = e.content_id
             """
         var parameters: [SQLValue] = []
@@ -311,42 +314,52 @@ public struct SessionService: Sendable {
         }
         if !eventBounds.isEmpty { sql += " WHERE " + eventBounds.joined(separator: " AND ") }
         sql += " ORDER BY e.copied_at, e.id"
+        var memberships: [Int64: SessionMatcher.Membership] = [:]
         let events = try connection.query(sql, parameters) { row in
-            SessionEvent(
+            memberships[row.int(0)] = SessionMatcher.Membership(
+                sessionID: row.isNull(5) ? nil : row.int(5), isDeleted: row.int(6) != 0)
+            return SessionEvent(
                 id: row.int(0), time: Date(timeIntervalSince1970: row.double(1)),
                 appBundleID: row.optionalText(2),
                 context: row.optionalText(4) ?? row.optionalText(3).flatMap(host(of:)))
         }
         let drafts = SessionSegmenter.segment(events, configuration: configuration)
 
+        let columns = "id, first_event_id, topic_id, topic_reason, topic_score, topic_locked"
         let existing = try connection.query(
             sessionBounds.isEmpty
-                ? "SELECT id, first_event_id FROM sessions"
-                : "SELECT id, first_event_id FROM sessions WHERE "
+                ? "SELECT \(columns) FROM sessions"
+                : "SELECT \(columns) FROM sessions WHERE "
                     + sessionBounds.joined(separator: " AND "),
             parameters
-        ) { (id: $0.int(0), firstEvent: $0.isNull(1) ? nil : $0.int(1)) }
-        var sessionByFirstEvent: [Int64: Int64] = [:]
-        var staleIDs = Set<Int64>()
-        for session in existing {
-            if let firstEvent = session.firstEvent { sessionByFirstEvent[firstEvent] = session.id }
-            staleIDs.insert(session.id)
+        ) {
+            SessionMatcher.Stored(
+                id: $0.int(0), firstEventID: $0.isNull(1) ? nil : $0.int(1),
+                topic: SessionTopic(
+                    topicID: $0.isNull(2) ? nil : $0.int(2), reason: $0.text(3),
+                    similarity: $0.double(4), isLocked: $0.int(5) != 0))
         }
+        let matches = SessionMatcher(stored: existing, memberships: memberships)
+            .matches(for: drafts)
+        var staleIDs = Set(existing.map(\.id))
 
         var touched: [Int64] = []
-        for (index, draft) in drafts.enumerated() {
+        for (index, (draft, match)) in zip(drafts, matches).enumerated() {
             let sessionID: Int64
-            if let known = sessionByFirstEvent[draft.firstEventID] {
+            if let known = match.stored?.id {
                 sessionID = known
                 staleIDs.remove(known)
                 try connection.execute(
-                    "UPDATE sessions SET started_at = ?, ended_at = ?, event_count = ? WHERE id = ?",
+                    """
+                    UPDATE sessions SET started_at = ?, ended_at = ?, event_count = ?,
+                        first_event_id = ? WHERE id = ?
+                    """,
                     [
                         SQLValue(draft.startedAt), SQLValue(draft.endedAt),
-                        .int(Int64(draft.events.count)), .int(known),
+                        .int(Int64(draft.events.count)), .int(draft.firstEventID), .int(known),
                     ])
                 // The first session of a tail re-cut keeps the reason decided before the tail.
-                if !(preserveFirstStart && index == 0) {
+                if !(preserveFirstStart && index == 0 && match.keepsFirstEvent) {
                     try connection.execute(
                         "UPDATE sessions SET start_reason = ?, start_detail = ? WHERE id = ?",
                         [.text(draft.start.code), .text(draft.start.detail), .int(known)])
@@ -366,6 +379,9 @@ public struct SessionService: Sendable {
                     ])
                 sessionID = connection.lastInsertRowID
             }
+            if match.topic != match.stored?.topic ?? SessionMatcher.noTopic {
+                try setTopic(match.topic, ofSession: sessionID, in: connection)
+            }
             for ids in draft.events.map(\.id).chunked(into: chunk) {
                 let marks = Array(repeating: "?", count: ids.count).joined(separator: ",")
                 try connection.execute(
@@ -381,6 +397,29 @@ public struct SessionService: Sendable {
             try connection.execute("DELETE FROM sessions WHERE id = ?", [.int(id)])
         }
         return drafts.count
+    }
+
+    private static func setTopic(
+        _ topic: SessionTopic, ofSession sessionID: Int64, in connection: Connection
+    ) throws {
+        let topicID = topic.topicID.map(SQLValue.int) ?? .null
+        try connection.execute(
+            """
+            UPDATE sessions SET topic_id = ?, topic_reason = ?, topic_score = ?, topic_locked = ?
+            WHERE id = ?
+            """,
+            [
+                topicID, .text(topic.reason), .double(topic.similarity),
+                .int(topic.isLocked ? 1 : 0), .int(sessionID),
+            ])
+        // The session left its old topic, so clustering must not revive that topic, with its
+        // label, for the entries that are in the session now.
+        try connection.execute(
+            """
+            UPDATE topics SET anchor_session_id = NULL
+            WHERE anchor_session_id = ? AND id IS NOT ?
+            """,
+            [.int(sessionID), topicID])
     }
 
     /// Event count, dominant apps and recurring entities, counted over items that are not deleted.

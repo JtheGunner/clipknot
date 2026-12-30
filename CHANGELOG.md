@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The Markdown export of a day, a topic or a session no longer takes over access rights that a shared folder passes on to new files. Before, other users of the Mac could read the file in such a folder.
 - "Not a secret" keeps the pin, the star, the "more/less like this" rating and the pasteboards of an entry, with shortcut and position. Before, all of them were lost. If the text is already a normal entry, the two are merged; in a pasteboard that holds both with a shortcut each, the normal entry keeps its own.
 - Importing a backup checks the window title and the address of each clipboard copy for secrets, as copying does. A flagged value is left out and the entry itself is imported; texts marked "Not a secret" stay excepted. Before, both were stored unchecked.
+- "Adopt snippets from the clipboard …" keeps showing the edited text of a snippet. Before, the original text came back from the clipboard history and took its place in the list and the palette. It is now added as a further variant with a count of 0 and is shown only when you copy it again.
 
 ## [0.6.0] - 2026-12-29
 

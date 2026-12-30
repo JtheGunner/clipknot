@@ -190,16 +190,16 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 5d-11	a8a40bd1fb	auto	high	sandbox	once	any	Shortcuts after a restart, reset	Restart, compare, reset, compare with the defaults.	
 5a-1	7248910c72	auto	high	sandbox	once	any	Ways to open snippets	Use the menu and the shortcuts; compare area and palette mode.	
 5a-2	f462c52e09	auto	high	sandbox	once	any	⌃⌥S opens snippet mode	Press it and read the mode.	
-5a-3	4bde69af89	auto	low	sandbox	all	any	Snippets table	Compare columns, count and frames; drag the divider and restart; check contrast in both appearances.	Quotes "Open snippets …"; the entry has no ellipsis any more.
+5a-3	bd684e29f2	auto	low	sandbox	all	any	Snippets table	Compare columns, count and frames; drag the divider and restart; check contrast in both appearances.	
 5a-4	aaf69e196a	auto	high	sandbox	once	any	Sort the table	Click each header twice; compare the order with the data.	
-5a-5	eaf559f868	auto	high	sandbox	lang	any	Filter by language, topic, text	Compare rows, topic counts and the count line with the data.	Quotes the German "N von M Snippets"; in English it is "N of M snippets".
+5a-5	0e51aa62f2	auto	high	sandbox	lang	any	Filter by language, topic, text	Compare rows, topic counts and the count line with the data.	
 5a-6	d7023ccf92	auto	high	sandbox	lang	any	Topic list in a low window	Run with 8 and with 7 topics; compare the frame with the window and each key.	
-5a-7	859a01a2a3	auto	high	sandbox	lang	any	Select and copy a snippet	Compare the text and details; copy in three ways; the history stays the same.	
+5a-7	c6811589d2	auto	high	sandbox	lang	any	Select and copy a snippet	Compare the text and details; copy in three ways; the history stays the same.	
 5a-8	2b9218fb53	auto	high	sandbox	lang	any	Selection leaves the filter	Narrow and relax the filters; compare selection, buttons and message.	
-5a-9	ddab7f99c7	auto	high	sandbox	lang	any	Snippet with variants	Copy the examples; compare the row, the variant menu, the copied text and the palette row.	
+5a-9	c5ea59c79d	auto	high	sandbox	lang	any	Snippet with variants	Copy the examples; compare the row, the variant menu, the copied text and the palette row.	
 5a-10	47ab8699cb	auto	high	sandbox	lang	any	Add a snippet, suggested language	Type each example; compare the language; pick one by hand and type on.	
-5a-11	1b4382719c	auto	high	sandbox	lang	any	Save an added snippet	Save empty, too large, secret and valid texts; compare message, selection and stored text.	
-5a-12	b1d1326edd	auto	high	sandbox	lang	any	Added snippet joins	Add the examples; compare variants, line and comment; add a deleted one again.	
+5a-11	f9e5952e02	auto	high	sandbox	lang	any	Save an added snippet	Save empty, too large, secret and valid texts; compare message, selection and stored text.	
+5a-12	17e28dc78e	auto	high	sandbox	lang	any	Added snippet joins	Add the examples; compare variants, line and comment; add a deleted one again.	
 5a-13	de33ac0941	auto	high	sandbox	lang	any	Joined snippet keeps its comment	Add the examples with comments; compare the comment, the line and the refused secret.	
 5a-14	c61ba605be	auto	high	sandbox	lang	any	Comment field	Leave the field in each way; compare the stored comment, the search, the cut at 2000 and both kinds of secret.	
 5a-15	93e7570029	auto	high	sandbox	lang	any	Refused comment is kept	Walk through each way to leave the snippet; compare draft and message; quit and start.	
@@ -208,7 +208,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 5a-18	d588d9c146	auto	low	sandbox	look	any	Syntax colours	Measure the colours of each kind of token in both appearances; they differ and reach a contrast of 4.5:1; compare the copied text.	
 5a-19	eb939597c1	auto	high	sandbox	lang	any	Language menus	Compare the entries and their order in all five menus; type a name; reach the last entry in a small window.	
 5a-20	9fe1bbdd1f	auto	low	sandbox	look	any	Colours of more languages	The same colour check for each language; compare tile and column; export and import into a fresh sandbox.	
-5a-21	bce923846c	auto	high	sandbox	lang	any	Syntax check	Enter each example; compare the line in the detail and in the add sheet; save an invalid one.	
+5a-21	db340a89a8	auto	high	sandbox	lang	any	Syntax check	Enter each example; compare the status above the code and in the add sheet; save an invalid one.	
 5a-22	d14db3e9de	auto	high	sandbox	once	any	Delete a snippet	Confirm the question, copy the text again; it stays gone.	
 5a-23	7f50ba73a3	auto	high	sandbox	lang	any	Delete key in snippets	Press and hold ⌫ with and without a selection and in each text field; compare question and data.	
 5a-24	c747e83ab6	auto	high	sandbox	lang	any	Snippet captured meanwhile	Copy code, leave and return to the window; the row is there; compare the empty text.	

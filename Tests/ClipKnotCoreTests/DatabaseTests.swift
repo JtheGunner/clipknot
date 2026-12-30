@@ -87,6 +87,32 @@ import Testing
 }
 
 @Suite struct DatabaseRobustnessTests {
+    /// Guards opening at the same time in general. It does not prove on its own that SQLCipher is
+    /// initialised before the first use: that moment exists once per process and is usually over
+    /// when this test runs.
+    @Test func manyDatabasesOpenAtTheSameTime() async throws {
+        let expected = (0..<32).map(String.init)
+
+        let stored = try await withThrowingTaskGroup(of: [String].self) { group in
+            for value in expected {
+                group.addTask {
+                    let temp = try TemporaryDatabase()
+                    defer { temp.remove() }
+                    let database = try temp.open()
+                    try database.write {
+                        try $0.execute("INSERT INTO settings VALUES ('k', ?)", [.text(value)])
+                    }
+                    return try database.read {
+                        try $0.query("SELECT value FROM settings") { $0.text(0) }
+                    }
+                }
+            }
+            return try await group.reduce(into: []) { $0 += $1 }
+        }
+
+        #expect(stored.sorted() == expected.sorted())
+    }
+
     @Test func textWithEmbeddedNulRoundTrips() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }

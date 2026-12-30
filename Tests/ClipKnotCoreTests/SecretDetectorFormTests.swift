@@ -71,6 +71,8 @@ private let largeInputs: [LargeInput] = [
     LargeInput("\"a://b:", count: 25_000),
     LargeInput("'a://b:'$c ", count: 15_000),
     LargeInput("--password ", count: 15_000),
+    LargeInput("—password ", count: 15_000),
+    LargeInput("curl —user ", count: 15_000),
     LargeInput("identified by '", count: 12_000),
     LargeInput("identified with a by '", count: 8_000),
     LargeInput("create user a identified by ", count: 6_000),
@@ -1056,6 +1058,59 @@ private let positiveForms: [Form] = [
         let text = first + Fake.short + second + Fake.mixed + end
 
         #expect(values(text) == [Fake.short, Fake.mixed])
+    }
+
+    private static let filler = String(
+        repeating: "some ordinary words in a line.\n", count: 100)
+
+    /// macOS put `—` in place of a typed `--`. The same counts behind it, in short and long texts.
+    @Test(
+        arguments: [
+            positiveForms.map(\.text), commandNegatives, commandLineNegatives,
+            passwordOptionNegatives,
+            [
+                "tool --password qwrtzpsdf x", "[\"tool\", \"--password\", \"Ab12cdef\"]",
+                "tool --password 'Gr33n!Tree' \\", "tool --password --port=5432 --host=db1",
+            ],
+        ].flatMap { $0 }.filter { text in
+            ["--password", "--user", "--proxy-user"].contains(where: text.contains)
+        })
+    func anEmDashIsReadLikeTwoHyphens(text: String) {
+        let replaced = text.replacing("--", with: "—")
+        #expect(values(replaced) == values(text))
+        #expect(values(Self.filler + replaced) == values(Self.filler + text))
+        #expect(
+            values(Self.filler + replaced + "\n" + Self.filler)
+                == values(Self.filler + text + "\n" + Self.filler))
+    }
+
+    /// Among them values so short that only the option in front gives them away.
+    @Test(arguments: [
+        Form("mysql —password=", "Ab1" + "!xy"),
+        Form("mysql -u root —password='", "Ab1" + "!xy", "' app"),
+        Form("curl —user admin:", Fake.short, " url"),
+        Form("curl —user=\"admin:", Fake.short, "\" url"),
+        Form("curl —proxy-user admin:", Fake.short, " url"),
+        Form("tool —password ", Fake.mixed, " x"),
+        Form("tool —password \"", Fake.phrase, "\" x"),
+        Form("(—password '", Fake.phrase, "')"),
+    ])
+    fileprivate func findsTheValueBehindAnEmDash(form: Form) {
+        #expect(values(form.text) == [form.value])
+        #expect(values(Self.filler + form.text) == [form.value])
+    }
+
+    /// The dash of a sentence, one within a word, and the shorter en dash.
+    @Test(arguments: [
+        "tool — password \"\(Fake.phrase)\"", "word—password \"\(Fake.phrase)\"",
+        "Menü—password \"\(Fake.phrase)\"", "x_—password \"\(Fake.phrase)\"",
+        "-—password \"\(Fake.phrase)\"", "7—password \"\(Fake.phrase)\"",
+        "tool –password \"\(Fake.phrase)\"", "mysql –password=\(Fake.short)",
+        "curl — user admin:\(Fake.short) url", "curl –user admin:\(Fake.short) url",
+        "tool —password —username admin",
+    ])
+    func anotherDashIsNoOption(text: String) {
+        #expect(values(text) == [])
     }
 
     @Test func aProxyPlaceholderDoesNotHideTheUserPassword() {

@@ -307,6 +307,21 @@ the same line that nothing in front of it opens. Such a mark can also be a stray
 text; the text between is removed then too and cannot be restored. A `’` behind an `s` is taken for
 an apostrophe (`the users’ login`), so a rest that ends that way stays.
 
+macOS also replaces a typed `--` by an em dash. `—password`, and `—user` and `—proxy-user` of `curl`,
+are read like `--password`, `--user` and `--proxy-user`, with the same limits, and the text keeps its
+dash: `tool —password “Ab3 pass phrase”` becomes `tool —password “<VALUE>”`. "Clean up password
+remnants …" and the import of a backup replace a value directly behind such an option too, whichever
+quotes it has. Not read as an option are
+
+- a dash with a blank behind it, or with a letter, digit, `_` or `-` in front:
+  `Login — password`, `word—password`,
+- the shorter en dash: `–password`,
+- other options, such as `—api-key` or `—master-user-password`. A value behind them is still found
+  when it stands behind `=` or is recognised without the option.
+
+Behind `—password` and a blank, `—` and a small letter is taken for the next option
+(`—password —username me`), not for a value.
+
 ## Variables in single quotes
 
 A `$name` in single quotes is taken literally, also behind `user:` or a header name. So

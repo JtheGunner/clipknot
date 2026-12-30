@@ -1,3 +1,5 @@
+import Foundation
+
 /// Rules for credentials that no key names: their position in a URL, command or statement marks
 /// them. Each captures the value only. Where a form allows several ways of quoting, each has its
 /// own capture group and the unquoted one comes last.
@@ -23,7 +25,7 @@ extension SecretDetector {
                 // `find -name mysql` and `docker run --name mysql` only name something.
                 notBehind: #"(?:\A|[\s"'(\[,])--?i?name(?:=|[ \t]{1,4})"#)
                 // Behind a space, --password takes no value: MySQL then asks for it.
-                + "(?:-p" + notFindPrimary + "|--password=)" + shellValue,
+                + "(?:-p" + notFindPrimary + "|" + optionDash + "password=)" + shellValue,
             groups: [1, 2, 3], check: .mysqlPassword, trimsLastGroup: true,
             wordRest: .shell,
             requiredLiterals: [["mysql", "mariadb"]]),
@@ -38,13 +40,13 @@ extension SecretDetector {
             requiredLiterals: [["sshpass"]]),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
-            pattern: #"(?<![A-Za-z0-9_\-])--password"# + space
+            pattern: #"(?:(?<![A-Za-z0-9_\-])--|"# + emDash + ")password" + space
                 // A quote followed by a space closes a string in code: "--password " + value.
                 + #"(?:"(?!\s)((?:[^"\\\r\n]|\\.){1,512})"|'(?!\s)([^'\r\n]{1,512})'|"#
                 + unquotedValue + ")",
             groups: [1, 2, 3], check: .passwordOption, trimsLastGroup: true,
             wordRest: .shell,
-            requiredLiterals: [["--password"]]),
+            requiredLiterals: [["--password", "—password"]]),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: #"(?i)(?<![A-Za-z0-9_])"# + identifiedByPattern
@@ -163,13 +165,53 @@ extension SecretDetector {
     private static func curlRule(short: String, long: String) -> Rule {
         Rule(
             kind: .keyValueSecret, confidence: .medium,
-            pattern: command("curl", names: "curl")
-                // Also behind flags without an argument (-sSu).
-                + "(?:-[sSkvLfgiIN#]{0,6}?" + short + "(?:" + space + ")?+|--" + long
-                + "(?:=|" + space + "))" + curlCredentials,
+            // Also behind flags without an argument (-sSu).
+            pattern: curlPattern(
+                option: "(?:-[sSkvLfgiIN#]{0,6}?" + short + "(?:" + space + ")?+|" + optionDash
+                    + long + "(?:=|" + space + "))"),
             groups: [1, 2, 3, 4, 5, 6, 7], check: .position, trimsLastGroup: true,
             wordRest: .shell,
             requiredLiterals: [["curl"]])
+    }
+
+    private static func curlPattern(option: String) -> String {
+        command("curl", names: "curl") + option + curlCredentials
+    }
+
+    /// `--`, or the `—` macOS put in its place while typing.
+    private static let optionDash = "(?:--|—)"
+
+    /// A `—` that may begin an option. One right behind a word belongs to a sentence.
+    private static let emDash = #"(?<![\p{L}\p{M}\p{N}_\-])—"#
+
+    /// Options with `—` and the value behind them, which is the group that takes part.
+    private static let emDashOptions: [NSRegularExpression] = [
+        emDash + "password(?:=|" + space + #")(?:\$?["'])?(\S)"#,
+        curlPattern(option: "—user(?:=|" + space + ")"),
+        curlPattern(option: "—proxy-user(?:=|" + space + ")"),
+    ].map { try! NSRegularExpression(pattern: $0) }
+
+    /// Where a finding directly behind such an option may start, ordered by position: at the value
+    /// or at the quotes that open it. Whether a secret stands there is up to `detect`.
+    static func valueStartsBehindEmDash(in text: String) -> [ClosedRange<String.Index>] {
+        guard text.unicodeScalars.contains("—") else { return [] }
+        let scalars = text.unicodeScalars
+        let whole = NSRange(text.startIndex..., in: text)
+        var starts: [ClosedRange<String.Index>] = []
+        for match in emDashOptions.flatMap({ $0.matches(in: text, range: whole) }) {
+            let groups = (1..<match.numberOfRanges).lazy.compactMap {
+                indices(of: match.range(at: $0), in: text)
+            }
+            guard let value = groups.first else { continue }
+            var start = value.lowerBound
+            while start > scalars.startIndex,
+                "\"'$".unicodeScalars.contains(scalars[scalars.index(before: start)])
+            {
+                start = scalars.index(before: start)
+            }
+            starts.append(start...value.lowerBound)
+        }
+        return starts.sorted { $0.lowerBound < $1.lowerBound }
     }
 
     /// A value with spaces or `;` in quotes behind a key. It applies only where the key/value rule

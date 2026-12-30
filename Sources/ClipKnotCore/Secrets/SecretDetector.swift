@@ -574,7 +574,10 @@ public struct SecretDetector: Sendable {
 
     private static func passesPasswordOption(_ value: Substring) -> Bool {
         let argument = passwordArgument(value)
-        return argument.count >= minimumValueLength && !argument.hasPrefix("-")
+        // `—password —username me`: the next option, whose `--` macOS replaced as well.
+        let isEmDashOption =
+            argument.first == "—" && argument.dropFirst().first?.isLowercase == true
+        return argument.count >= minimumValueLength && !argument.hasPrefix("-") && !isEmDashOption
             && !isConcatenation(value) && looksLikeSecretValue(argument)
     }
 

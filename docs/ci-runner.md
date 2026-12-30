@@ -233,9 +233,11 @@ Two failed runs had causes of their own, which have been addressed since:
   the stall is not the reason. Values that start with a dollar sign are now judged without a search
   (380be5a).
 
-**Consequence for tests.** No test compares a duration with a limit. A test that shows that code is
-fast enough counts work instead, see below. A test that waits for an event waits for that event
-itself, with a time limit only so that a hang ends.
+**Consequence for tests.** No test compares an elapsed time with an upper limit to show that code is
+fast enough. Such a test counts work instead, see below. A test that waits for an event waits for that
+event itself, with a time limit only so that a hang ends. Times are still compared in two cases that a
+busy machine cannot turn red: a lower limit shows that a timeout did not fire early, and
+`expectLinearGrowth` compares the processor time of two sizes.
 
 To repeat the measurements, build once and run one variant at a time:
 

@@ -38,9 +38,9 @@ private struct FakeBitwardenCLI {
               lock) echo "Your vault is locked." ;;
               sync) need_session; echo "Syncing complete." ;;
               hang)
-                # A grandchild that outlives the shell and keeps its pipes open for two minutes.
+                # A grandchild that outlives the shell and keeps its pipes open for ten minutes.
                 (i=0
-                  while [ -d "$DIR" ] && [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done
+                  while [ -d "$DIR" ] && [ $i -lt 600 ]; do sleep 1; i=$((i+1)); done
                   [ -d "$DIR" ] && : > "$DIR/pipes-released") &
                 wait ;;
               list)

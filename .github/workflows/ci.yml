@@ -75,6 +75,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Check the compiler version
+        run: ./scripts/check-compiler.sh
       - name: Install formatter
         run: brew install swift-format
       - name: Lint

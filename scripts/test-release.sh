@@ -35,6 +35,10 @@ counted_suites() {
 
 developer="$(xcode-select -p)"
 helper="$developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec/swift/pm/swiftpm-testing-helper"
+[[ -x "$helper" ]] || {
+  echo "error: this run needs a full Xcode, and xcode-select points to $developer." >&2
+  exit 1
+}
 platform="$developer/Platforms/MacOSX.platform/Developer"
 export LLVM_PROFILE_FILE=/dev/null
 

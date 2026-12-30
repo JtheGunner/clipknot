@@ -17,7 +17,7 @@ struct SettingsSnippetCaptureSection: View {
         }
         .onAreaVisit(leave: {
             confirmsBackfill = false
-            model.cancelRemainderCleanup()
+            model.leaveRemainderCleanup()
         })
     }
 
@@ -41,8 +41,17 @@ struct SettingsSnippetCaptureSection: View {
             Button("Cancel", role: .cancel) { model.cancelRemainderCleanup() }
         } message: { affected in
             Text(
-                "Affected snippets: \(affected). They still hold a remnant of a replaced value behind a placeholder such as <VALUE>, or a password in typographic quotes such as “…”. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone."
+                "Affected snippets: \(affected). They still hold a remnant of a replaced value behind a placeholder such as <VALUE>, a password in typographic quotes such as “…”, or a password behind an option whose “--” macOS replaced, such as “—password”. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone."
             )
+        }
+        .sheet(
+            item: Binding(
+                get: { model.remainderReview },
+                set: { if $0 == nil { model.cancelRemainderReview() } })
+        ) { review in
+            RemainderReviewSheet(
+                review: review, apply: model.applyRemainderReview,
+                cancel: model.cancelRemainderReview)
         }
         if case .finished(let text) = model.remainderCleanup {
             Text(text).font(AreaFont.note).foregroundStyle(.secondary)

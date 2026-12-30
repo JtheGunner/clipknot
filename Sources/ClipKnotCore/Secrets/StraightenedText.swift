@@ -366,7 +366,12 @@ private struct QuotePairs {
         {
             before -= 1
         }
-        return bytes[before + 1] == UInt8(ascii: "-")
+        let start = before + 1
+        if bytes[start] == UInt8(ascii: "-") { return true }
+        // `—password “…”`: macOS put the dash in place of a typed `--`. One with a blank behind it
+        // belongs to a sentence.
+        return start + 3 < index && bytes[start] == 0xE2 && bytes[start + 1] == 0x80
+            && bytes[start + 2] == 0x94 && isWord(at: start + 3)
     }
 
     private static let maximumOptionLength = 64

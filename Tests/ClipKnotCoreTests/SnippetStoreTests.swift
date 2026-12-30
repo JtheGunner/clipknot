@@ -293,6 +293,28 @@ import Testing
         #expect(snippet.origin == .auto)
     }
 
+    @Test func olderVariantIsShownWhenCopiedAtTheSameTime() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let texts = ["ls -la /a/", "ls -la /b/", "ls -la /c/"]
+        for text in texts {
+            _ = try fixture.store.add(
+                text: text, language: .shell, origin: .auto, appName: nil, at: base)
+        }
+
+        let tied = try #require(try fixture.store.list(limit: 10).first)
+        #expect(tied.text == texts[0])
+        #expect(try fixture.store.variants(of: tied.id).map(\.text) == texts)
+
+        _ = try fixture.store.add(
+            text: texts[2], language: .shell, origin: .auto, appName: nil,
+            at: base.addingTimeInterval(1))
+
+        #expect(try fixture.store.list(limit: 10).map(\.text) == [texts[2]])
+        #expect(
+            try fixture.store.variants(of: tied.id).map(\.text) == [texts[2], texts[0], texts[1]])
+    }
+
     @Test func deleteRejectsEveryVariant() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }

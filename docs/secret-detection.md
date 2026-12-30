@@ -301,11 +301,44 @@ well. Not read as quotes are
 - a pair of the same opening marks, such as `“…“`, unless it stands behind `=` or `:`.
 
 Earlier versions took the opening mark for a letter. When the first word was long enough, they
-replaced only that word and kept the rest: `DB_PASSWORD=<VALUE> battery staple”`. "Clean up password
-remnants …" and the import of a backup remove the text between a placeholder and a closing mark on
-the same line that nothing in front of it opens. Such a mark can also be a stray one in ordinary
-text; the text between is removed then too and cannot be restored. A `’` behind an `s` is taken for
-an apostrophe (`the users’ login`), so a rest that ends that way stays.
+replaced only that word and kept the rest: `DB_PASSWORD=<VALUE> battery staple”`. Only the closing
+mark tells such a rest, and it does not tell it for certain. So ClipKnot decides nothing here:
+"Clean up password remnants …" shows the text between a placeholder and such a mark on the same
+line, and you keep or clean each place. These places are shown:
+
+- a closing mark that nothing in front of it opens. It can end a rest or be a stray one in ordinary
+  text,
+- a `’` behind an `s` that nothing on its line opens: `battery horses’` is a rest, `the users’
+  login` is not,
+- a closing mark whose opening mark stands on an earlier line. That one may never have been closed,
+  or the two belong together, as in a script over several lines behind `bash -c “`.
+
+Marks that belong together on one line and apostrophes inside a word (`don’t`) are not shown. So a
+rest stays unnoticed when an opening mark in front of the placeholder on the same line was never
+closed: `echo “a; DB_PASSWORD=<VALUE> battery staple”`. The same holds when a complete pair stands
+between the placeholder and the closing mark: `DB_PASSWORD=<VALUE> battery “x” staple”`. A place you
+keep is shown again the next time. If a snippet changes while its places are shown, it is left as it is and its places count as
+open.
+
+The import of a backup removes nothing at such a place. It imports the snippet unchanged and says
+how many of the new snippets have one, in the text, the comment or the topic. A backup from which
+such a place was imported and then cleaned brings the uncleaned text back when it is imported again.
+
+macOS also replaces a typed `--` by an em dash. `—password`, and `—user` and `—proxy-user` of `curl`,
+are read like `--password`, `--user` and `--proxy-user`, with the same limits, and the text keeps its
+dash: `tool —password “Ab3 pass phrase”` becomes `tool —password “<VALUE>”`. "Clean up password
+remnants …" and the import of a backup replace a value directly behind such an option too, whichever
+quotes it has. Not read as an option are
+
+- a dash with a blank behind it, or with a letter, digit, `_` or `-` in front:
+  `Login — password`, `word—password`,
+- the shorter en dash: `–password`,
+- other options, such as `—api-key` or `—master-user-password`. A value behind them is still found
+  when it stands behind `=` or is recognised without the option.
+
+Behind `—password` and a blank, `—` and a small letter is taken for the next option
+(`—password —username me`), not for a value, unless it is recognised without the option. Behind the
+real `--password` it counts as a value.
 
 ## Variables in single quotes
 

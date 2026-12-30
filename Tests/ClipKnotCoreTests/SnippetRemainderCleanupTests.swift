@@ -82,60 +82,82 @@ import Testing
         #expect(SnippetAnonymizer().removingRemainders(from: text) == expected)
     }
 
-    /// Earlier versions took the opening quote for a part of the first word and replaced only that.
-    @Test(arguments: [
-        ("DB_PASSWORD=<VALUE> battery staple” ./run.sh", "DB_PASSWORD=<VALUE> ./run.sh"),
-        ("DB_PASSWORD=<VALUE> battery staple“ ./run.sh", "DB_PASSWORD=<VALUE> ./run.sh"),
-        ("password=<VALUE> it’s staple’ x", "password=<VALUE> x"),
-        ("mysql -p<VALUE> pass phrase” db", "mysql -p<VALUE> db"),
-        ("A=<VALUE> B=<TOKEN> pass phrase» db", "A=<VALUE> B=<TOKEN> db"),
-        ("DB_PASSWORD=<VALUE> pass phrase” echo “x y”", "DB_PASSWORD=<VALUE> echo “x y”"),
-        ("echo “a b”; DB_PASSWORD=<VALUE> pass phrase” ls", "echo “a b”; DB_PASSWORD=<VALUE> ls"),
-        ("echo “a\nb”\nDB_PASSWORD=<VALUE> pass phrase” ls", "echo “a\nb”\nDB_PASSWORD=<VALUE> ls"),
-        ("bash -c “DB_PASSWORD=<VALUE> pass phrase’ ls”", "bash -c “DB_PASSWORD=<VALUE> ls”"),
-        // Another placeholder in the rest.
-        ("DB_PASSWORD=<VALUE> battery <TOKEN>” ls", "DB_PASSWORD=<VALUE> ls"),
-        ("DB_PASSWORD=<VALUE> battery <TOKEN> staple” ls", "DB_PASSWORD=<VALUE> ls"),
-        // What is glued to the closing quote belongs to the value.
-        ("DB_PASSWORD=<VALUE> pass phrase”tail ls", "DB_PASSWORD=<VALUE> ls"),
-        ("DB_PASSWORD=<VALUE> pass phrase”tail; ls", "DB_PASSWORD=<VALUE>; ls"),
-        // The value ends with a punctuation mark or a blank.
-        ("DB_PASSWORD=<VALUE> pass phrase;” ls", "DB_PASSWORD=<VALUE> ls"),
-        ("DB_PASSWORD=<VALUE> pass phrase=”", "DB_PASSWORD=<VALUE>"),
-        ("DB_PASSWORD=<VALUE> pass phrase ” ls", "DB_PASSWORD=<VALUE> ls"),
-        ("DB_PASSWORD=<VALUE> pass phrase,“ ls", "DB_PASSWORD=<VALUE> ls"),
-    ])
-    func theRestInFrontOfALoneClosingQuoteIsCleaned(text: String, expected: String) {
-        #expect(SnippetAnonymizer().removingRemainders(from: text) == expected)
-        #expect(
-            SnippetAnonymizer().removingRemainders(
-                from: text.lowercased(), ignoringPlaceholderCase: true) == expected.lowercased())
-    }
-
-    @Test(arguments: [
-        "DB_PASSWORD=<VALUE> ./run.sh “x y” ‘z’", "bash -c “DB_PASSWORD=<VALUE> ./run.sh”",
-        "say „DB_PASSWORD=<VALUE> ./run.sh“ now", "DB_PASSWORD=<VALUE> don’t",
-        "DB_PASSWORD=<VALUE>\necho staple”", "DB_PASSWORD=“<VALUE>” ./run.sh", "echo staple”",
-        "DB_PASSWORD=<VALUE> echo x=“y z”",
-        "DB_PASSWORD=<VALUE> echo “ y z”", "DB_PASSWORD=<VALUE> echo a“b c”",
-        // Opened on an earlier line.
-        "bash -c “export A=1\nDB_PASSWORD=<VALUE> ./run.sh”",
-        "x „a\n\nDB_PASSWORD=<VALUE> ./run.sh“ y",
-        // An apostrophe at the end of a word.
-        "password=<VALUE> before the users’ login",
-        "DB_PASSWORD=<VALUE> echo x=“ y”", "DB_PASSWORD=<VALUE> echo „a“b",
-        "DB_PASSWORD=<VALUE> echo ”y z”",
-    ])
-    func textBehindAPlaceholderStaysWithoutALoneClosingQuote(text: String) {
-        #expect(SnippetAnonymizer().removingRemainders(from: text) == text)
-    }
-
     @Test(arguments: [
         "DB_PASSWORD=\"Fake0 pass phrase\" ./run.sh", "echo “hello world”",
         "echo “x y”; DB_PASSWORD=Fake0passphrase",
     ])
     func cleaningLeavesValuesOutsideTypographicQuotes(text: String) {
         #expect(SnippetAnonymizer().removingRemainders(from: text) == text)
+    }
+
+    /// macOS replaced a typed `--` as well, and earlier versions did not read an option behind `—`.
+    @Test(arguments: [
+        ("tool —password Fake0passphrase x", "tool —password <VALUE> x"),
+        ("tool —password \"Fake0 pass phrase\" x", "tool —password \"<VALUE>\" x"),
+        ("tool —password 'Fake0 pass phrase' x", "tool —password '<VALUE>' x"),
+        ("tool —password “Fake0 pass phrase” x", "tool —password “<VALUE>” x"),
+        ("tool —password “Fake0 \"it's\" phrase” x", "tool —password “<VALUE>” x"),
+        ("tool —password=Fake0passphrase x", "tool —password=<VALUE> x"),
+        ("tool —password=\"Fake0 pass phrase\" x", "tool —password=\"<VALUE>\" x"),
+        ("tool —password=“Fake0 pass phrase” x", "tool —password=“<VALUE>” x"),
+        ("tool —password $'Fake0passphrase' x", "tool —password $'<VALUE>' x"),
+        ("tool —password \\\n  Fake0passphrase", "tool —password \\\n  <VALUE>"),
+        ("mysql —password=Ab1!xy db", "mysql —password=<VALUE> db"),
+        ("mysql —password='Ab1!xy' db", "mysql —password='<VALUE>' db"),
+        ("curl —user admin:Ab1!xy url", "curl —user admin:<VALUE> url"),
+        ("curl —user=\"admin:Ab1!xy\" url", "curl —user=\"admin:<VALUE>\" url"),
+        ("curl —user “admin:Ab1!xy” url", "curl —user “admin:<VALUE>” url"),
+        (
+            "curl —proxy-user p:Ab1!xy —user admin:Cd2!zw url",
+            "curl —proxy-user p:<VALUE> —user admin:<VALUE> url"
+        ),
+        // A known key within the value.
+        (
+            "tool —password ab,AKIAQWERTYUIOPAS1234,cd x",
+            "tool —password <VALUE><AWS_ACCESS_KEY_ID><VALUE> x"
+        ),
+        // Only the value behind the option goes.
+        (
+            "DB_PASSWORD=Fake0passphrase tool —password Fake1passphrase",
+            "DB_PASSWORD=Fake0passphrase tool —password <VALUE>"
+        ),
+        (
+            "tool --password Fake0passphrase; tool —password Fake1passphrase",
+            "tool --password Fake0passphrase; tool —password <VALUE>"
+        ),
+    ])
+    func aValueBehindAnOptionWithAnEmDashIsCleaned(text: String, expected: String) {
+        let anonymizer = SnippetAnonymizer()
+        #expect(anonymizer.removingRemainders(from: text) == expected)
+        #expect(anonymizer.removingRemainders(from: expected) == expected)
+    }
+
+    @Test(arguments: [
+        "tool --password Fake0passphrase x", "tool --password \"Fake0 pass phrase\" x",
+        "Login — password vergessen", "Login —password vergessen",
+        "tool —password \"$DB_PASSWORD\" x", "tool —password; DB_PASSWORD=Fake0passphrase",
+        "tool —api-key=Fake0passphrase", "tool —user token:Fake0passphrase",
+        "tool –password \"Fake0 pass phrase\" x", "word—password=Fake0passphrase x",
+    ])
+    func cleaningLeavesWhatStandsBehindNoSuchOption(text: String) {
+        #expect(SnippetAnonymizer().removingRemainders(from: text) == text)
+    }
+
+    @Test func aStoredValueBehindAnEmDashIsCleaned() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.store("tool —password \"Fake0 pass phrase\" x")
+        _ = try fixture.snippets.setComment(id: id, comment: "curl —user me:Ab1!xy url")
+        _ = try fixture.snippets.setTopic(id: id, topic: "tool —password Fake0passphrase")
+        #expect(try fixture.affected() == 1)
+
+        #expect(try fixture.cleanUp() == SnippetRemainderReport(cleaned: 1, needingReview: 0))
+
+        let snippet = try #require(try fixture.snippets.snippet(id: id))
+        #expect(snippet.text == "tool —password \"<VALUE>\" x")
+        #expect(snippet.comment == "curl —user me:<VALUE> url")
+        #expect(snippet.topicOverride == "tool —password <value>")
+        #expect(try fixture.affected() == 0)
     }
 
     @Test func countingChangesNothing() throws {
@@ -245,7 +267,13 @@ import Testing
         #expect(try fixture.snippets.count() == 2)
     }
 
-    @Test func importingABackupCleansRemainders() throws {
+    @Test(arguments: [
+        (leftOver, clean),
+        ("tool —password “Fake0 pass phrase” x", "tool —password “<VALUE>” x"),
+        ("tool —password Fake0passphrase x", "tool —password <VALUE> x"),
+        ("mysql —password=Ab1!xy db", "mysql —password=<VALUE> db"),
+    ])
+    func importingABackupCleansRemainders(text: String, expected: String) throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let date = fixture.start
@@ -257,7 +285,7 @@ import Testing
                 language: "shell", origin: "auto", createdAt: date,
                 variants: [
                     ExportDocument.Variant(
-                        text: Self.leftOver, origin: "auto", createdAt: date,
+                        text: text, origin: "auto", createdAt: date,
                         lastCopiedAt: date, copyCount: 1)
                 ])
         ]
@@ -266,6 +294,69 @@ import Testing
         #expect(try importer.run(document).snippets == 1)
         #expect(try importer.run(document).snippets == 0)
 
-        #expect(try fixture.snippets.list(limit: 10).map(\.text) == [Self.clean])
+        #expect(try fixture.snippets.list(limit: 10).map(\.text) == [expected])
+    }
+
+    private func backup(
+        _ snippets: [(texts: [String], comment: String?, topic: String?)], at date: Date
+    ) -> ExportDocument {
+        var document = ExportDocument(
+            exportedAt: date, withheldSecrets: 0, clipboard: [], snippets: [], notes: [],
+            pasteboards: [], templates: [])
+        document.snippets = snippets.map { snippet in
+            var exported = ExportDocument.Snippet(
+                language: "shell", origin: "auto", createdAt: date,
+                variants: snippet.texts.map {
+                    ExportDocument.Variant(
+                        text: $0, origin: "auto", createdAt: date, lastCopiedAt: date,
+                        copyCount: 1)
+                })
+            exported.comment = snippet.comment
+            exported.topic = snippet.topic
+            return exported
+        }
+        return document
+    }
+
+    @Test func importingABackupKeepsUnclearPlacesAndCountsTheirSnippets() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let texts = [
+            "DB_PASSWORD=<VALUE> battery staple” ./run.sh",
+            "psql -h db; X_TOKEN=<TOKEN> battery horses’ ls",
+        ]
+        let comment = "password=<VALUE> before the users’ login"
+        let document = backup(
+            [
+                ([texts[0]], comment, nil), ([texts[1]], nil, nil),
+                (["ls -la /tmp"], comment, nil), (["git status --short"], nil, "x=<VALUE> horse”"),
+                (["docker ps --all"], "all users’ containers", "docker"),
+                ([Self.leftOver], nil, nil),
+            ], at: fixture.start)
+        let importer = BackupImporter(database: fixture.database)
+
+        let report = try importer.run(document)
+
+        #expect(report.snippets == 6)
+        #expect(report.snippetsWithUnclearRemainders == 4)
+        let stored = try fixture.snippets.list(limit: 10)
+        #expect(Set(stored.map(\.text)).isSuperset(of: texts))
+        #expect(stored.map(\.text).contains(Self.clean))
+        #expect(stored.filter { $0.comment == comment }.count == 2)
+        #expect(stored.contains { $0.topicOverride == "x=<value> horse”" })
+        #expect(try importer.run(document).snippetsWithUnclearRemainders == 0)
+    }
+
+    @Test func importingABackupCountsOnlySnippetsItCreated() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let text = "DB_PASSWORD=<VALUE> battery staple” ./run.sh"
+        try fixture.store(text)
+
+        let report = try BackupImporter(database: fixture.database).run(
+            backup([([text], nil, nil), (["ls -la /tmp"], nil, nil)], at: fixture.start))
+
+        #expect(report.snippets == 1)
+        #expect(report.snippetsWithUnclearRemainders == 0)
     }
 }

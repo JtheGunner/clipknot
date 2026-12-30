@@ -64,30 +64,81 @@ public struct SnippetAnonymizer: Sendable {
     }
 
     /// Cleans what an earlier version left behind: a placeholder followed by the rest of the
-    /// value it stood for (`<VALUE>;rest`), and values in typographic quotes, which it did not
-    /// read. Nothing else is redacted.
+    /// value it stood for (`<VALUE>;rest`), and what it did not read: values in typographic quotes
+    /// and those behind an option whose `--` macOS replaced (`—password`). Nothing else is redacted.
+    /// What may be ordinary text stays; see `unclearRemainders`.
     ///
     /// - Parameter ignoringPlaceholderCase: for topics, which are stored in lower case.
     public func removingRemainders(
         from text: String, ignoringPlaceholderCase: Bool = false
     ) -> String {
-        let swallowed = SwallowedQuoteRemainder(ignoringPlaceholderCase: ignoringPlaceholderCase)
-        return Self.settled(text) { current in
-            var current = swallowed.removed(from: current)
+        Self.settled(text) { current in
+            var current = current
             current.makeContiguousUTF8()
-            let remainders = Self.reading(current) { text in
-                AssignedValueScanner(
-                    text: text, detector: detector, remaindersOnly: true,
-                    ignoringPlaceholderCase: ignoringPlaceholderCase
-                ).scan().values.map(Redaction.init)
+            let found = remainderRedactions(
+                in: current, ignoringPlaceholderCase: ignoringPlaceholderCase)
+            return Self.applying(found, to: current)
+        }
+    }
+
+    /// The places behind a placeholder that may be the rest of a value or ordinary text, in order
+    /// and without overlap: what stands in front of a typographic closing quote whose opening quote
+    /// is not on the same line. What `removingRemainders` replaces is not among them.
+    ///
+    /// - Parameter text: a text with contiguous UTF-8; the ranges are positions in it.
+    func unclearRemainders(
+        in text: String, ignoringPlaceholderCase: Bool = false
+    ) -> [Range<String.Index>] {
+        let places = SwallowedQuoteRemainder(ignoringPlaceholderCase: ignoringPlaceholderCase)
+            .places(in: text)
+        guard !places.isEmpty else { return [] }
+        let clear = remainderRedactions(in: text, ignoringPlaceholderCase: ignoringPlaceholderCase)
+            .map(\.range).sorted { $0.lowerBound < $1.lowerBound }
+        var index = 0
+        /// How far the clear ranges that start in front of the end of a place go.
+        var reached = text.startIndex
+        return places.filter { place in
+            while index < clear.count, clear[index].lowerBound < place.upperBound {
+                reached = max(reached, clear[index].upperBound)
+                index += 1
             }
-            guard let straightened = StraightenedText(current) else {
-                return Self.applying(remainders, to: current)
-            }
-            let quoted = Self.reading(current, by: redactions).filter {
-                straightened.touchesQuoted($0.range)
-            }
-            return Self.applying(remainders + quoted, to: current)
+            return reached <= place.lowerBound
+        }
+    }
+
+    /// What `removingRemainders` replaces in one pass over a text that has contiguous bytes.
+    private func remainderRedactions(
+        in text: String, ignoringPlaceholderCase: Bool
+    ) -> [Redaction] {
+        let remainders = Self.reading(text) { text in
+            AssignedValueScanner(
+                text: text, detector: detector, remaindersOnly: true,
+                ignoringPlaceholderCase: ignoringPlaceholderCase
+            ).scan().values.map(Redaction.init)
+        }
+        let dashed = Self.reading(text, by: redactionsBehindEmDash)
+        guard let straightened = StraightenedText(text) else { return remainders + dashed }
+        let quoted = Self.reading(text, by: redactions).filter {
+            straightened.touchesQuoted($0.range)
+        }
+        return remainders + dashed + quoted
+    }
+
+    /// The redactions directly behind an option with `—`. A value that holds a known key has several,
+    /// one right behind the other.
+    private func redactionsBehindEmDash(in text: String) -> [Redaction] {
+        let starts = SecretDetector.valueStartsBehindEmDash(in: text)
+        guard !starts.isEmpty else { return [] }
+        var index = 0
+        var reached: String.Index?
+        return redactions(in: text).sorted { $0.range.lowerBound < $1.range.lowerBound }.filter {
+            let start = $0.range.lowerBound
+            while index < starts.count, starts[index].upperBound < start { index += 1 }
+            let isBehindOption = index < starts.count && starts[index].contains(start)
+            let goesOn = reached.map { start <= $0 } ?? false
+            guard isBehindOption || goesOn else { return false }
+            reached = max(reached ?? start, $0.range.upperBound)
+            return true
         }
     }
 

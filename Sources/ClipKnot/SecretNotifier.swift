@@ -30,7 +30,8 @@ final class SecretNotifier: NSObject, UNUserNotificationCenterDelegate, @uncheck
         guard let center else { return }
         center.delegate = self
         let undo = UNNotificationAction(
-            identifier: Self.actionID, title: "Not a secret", options: [.authenticationRequired])
+            identifier: Self.actionID, title: String(localized: "Not a secret"),
+            options: [.authenticationRequired])
         center.setNotificationCategories([
             UNNotificationCategory(
                 identifier: Self.categoryID, actions: [undo], intentIdentifiers: [])

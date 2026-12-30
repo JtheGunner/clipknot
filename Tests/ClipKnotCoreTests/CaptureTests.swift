@@ -20,6 +20,43 @@ private final class FakePasteboard: PasteboardReading, @unchecked Sendable {
     func set(_ snapshot: PasteboardSnapshot) { lock.withLock { current = snapshot } }
 }
 
+/// Every access waits a second for the main thread and returns a second after the value was taken,
+/// on a clock of its own, so that no test has to wait for real.
+private final class SlowPasteboard: PasteboardReading, @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 1
+    private var time = Date(timeIntervalSince1970: 1_800_000_000)
+    private var lastTaken = Date.distantPast
+    var now: Date { lock.withLock { time } }
+    /// When the value of the last access was taken.
+    var lastTakenAt: Date { lock.withLock { lastTaken } }
+    var changeCount: Int { access { count } }
+    func snapshot() -> PasteboardSnapshot? {
+        access { PasteboardSnapshot(changeCount: count, text: "copy number \(count)") }
+    }
+    func copy() { lock.withLock { count += 1 } }
+    private func access<Value>(_ read: () -> Value) -> Value {
+        lock.withLock {
+            time += 1
+            lastTaken = time
+            defer { time += 1 }
+            return read()
+        }
+    }
+}
+
+/// Safari all the time, except for a password manager that was in front at one moment only.
+private final class BriefPasswordManager: SourceAppProviding, @unchecked Sendable {
+    private let lock = NSLock()
+    private var moment = Date.distantFuture
+    func cameToFront(at date: Date) { lock.withLock { moment = date } }
+    func sources(from start: Date, to end: Date) -> [CopyContext] {
+        let safari = CopyContext(appBundleID: "com.apple.Safari")
+        guard lock.withLock({ start <= moment && moment <= end }) else { return [safari] }
+        return [safari, CopyContext(appBundleID: "com.bitwarden.desktop"), safari]
+    }
+}
+
 private struct FakeSource: SourceAppProviding {
     var contexts = [CopyContext(appBundleID: "com.example.editor", appName: "Editor")]
     func sources(from start: Date, to end: Date) -> [CopyContext] { contexts }
@@ -28,11 +65,26 @@ private struct FakeSource: SourceAppProviding {
 private final class WindowRecorder: SourceAppProviding, @unchecked Sendable {
     private let lock = NSLock()
     private var starts: [Date] = []
+    private var ends: [Date] = []
     var windowStarts: [Date] { lock.withLock { starts } }
+    var windowEnds: [Date] { lock.withLock { ends } }
     func sources(from start: Date, to end: Date) -> [CopyContext] {
-        lock.withLock { starts.append(start) }
+        lock.withLock {
+            starts.append(start)
+            ends.append(end)
+        }
         return [CopyContext(appBundleID: "com.example.editor")]
     }
+}
+
+private final class FrontApp: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: CopyContext?
+    var context: CopyContext? {
+        get { lock.withLock { current } }
+        set { lock.withLock { current = newValue } }
+    }
+    init(_ context: CopyContext) { current = context }
 }
 
 private final class RecordingSink: SecretSink, @unchecked Sendable {
@@ -366,6 +418,61 @@ private final class ErrorLog: @unchecked Sendable {
         #expect(recorder.windowStarts == [base])
     }
 
+    /// What the poll before the copy under test finds.
+    enum EarlierPoll: CaseIterable {
+        case unchanged, pauseEnded, processed
+    }
+
+    /// The watcher can go on well after the pasteboard was looked at on the main thread. A copy
+    /// made in between belongs to the next window, and so does the app that made it.
+    @Test(arguments: EarlierPoll.allCases)
+    func aBlockedAppRightAfterThePasteboardWasLookedAtBlocksItsCopy(_ earlier: EarlierPoll) throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let pasteboard = SlowPasteboard()
+        let source = BriefPasswordManager()
+        let control = CaptureControl()
+        let poller = ClipboardPoller(
+            pasteboard: pasteboard, source: source,
+            pipeline: CapturePipeline(
+                store: ContentStore(database: try temp.open()), control: control),
+            now: pasteboard.now, clock: { pasteboard.now })
+        if earlier != .unchanged { pasteboard.copy() }
+        if earlier == .pauseEnded {
+            try control.setPaused(true)
+            try control.setPaused(false)
+        }
+        let outcome = poller.poll()
+        switch earlier {
+        case .unchanged: #expect(outcome == nil)
+        case .pauseEnded: #expect(outcome == .skipped(.paused))
+        case .processed:
+            guard case .recorded = outcome else {
+                Issue.record("Expected the earlier copy to be recorded")
+                return
+            }
+        }
+        source.cameToFront(at: pasteboard.lastTakenAt)
+        pasteboard.copy()
+        #expect(poller.poll() == .skipped(.blockedApp))
+    }
+
+    /// An app that came to the front while the poll waited for the pasteboard may have made the
+    /// copy, so the window reaches up to the read.
+    @Test func thePollWindowEndsWhenThePasteboardWasRead() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let pasteboard = SlowPasteboard()
+        let recorder = WindowRecorder()
+        let poller = ClipboardPoller(
+            pasteboard: pasteboard, source: recorder,
+            pipeline: CapturePipeline(store: ContentStore(database: try temp.open())),
+            now: pasteboard.now, clock: { pasteboard.now })
+        pasteboard.copy()
+        poller.poll()
+        #expect(try #require(recorder.windowEnds.first) >= pasteboard.lastTakenAt)
+    }
+
     @Test func aBlockedAppAnywhereInThePollWindowBlocksTheCopy() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }
@@ -522,9 +629,9 @@ private final class ErrorLog: @unchecked Sendable {
 
     @Test func trackerAttributesToTheAppActiveAtTheStartOfTheWindow() {
         let base = Date(timeIntervalSince1970: 1_800_000_000)
-        let tracker = FrontmostApplicationTracker(now: base)
         let editor = CopyContext(appBundleID: "com.example.editor")
         let browser = CopyContext(appBundleID: "com.example.browser")
+        let tracker = FrontmostApplicationTracker(now: base) { browser }
         tracker.record(editor, at: base.addingTimeInterval(1))
         tracker.record(browser, at: base.addingTimeInterval(2.2))
         let window = tracker.sources(
@@ -534,5 +641,20 @@ private final class ErrorLog: @unchecked Sendable {
             tracker.sources(from: base.addingTimeInterval(3), to: base.addingTimeInterval(4)) == [
                 browser
             ])
+    }
+
+    /// While the main thread is busy, the notice of an app switch waits as well.
+    @Test func trackerCountsTheAppInFrontWhoseSwitchWasNotReportedYet() {
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let browser = CopyContext(appBundleID: "com.example.browser")
+        let passwordManager = CopyContext(appBundleID: "com.bitwarden.desktop")
+        let front = FrontApp(browser)
+        let tracker = FrontmostApplicationTracker(now: base) { front.context }
+        let end = base.addingTimeInterval(1)
+        #expect(tracker.sources(from: base, to: end) == [browser])
+        front.context = passwordManager
+        #expect(tracker.sources(from: base, to: end) == [browser, passwordManager])
+        front.context = nil
+        #expect(tracker.sources(from: base, to: end) == [browser])
     }
 }

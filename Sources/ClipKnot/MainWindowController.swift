@@ -4,17 +4,19 @@ import SwiftUI
 
 /// Owns the one main window. The window is created on first use, never at launch, so the app
 /// still starts quietly in the menu bar (also when it is started at login), and closing it only
-/// hides it: capture keeps running. The Dock icon exists only while the window is open.
+/// hides it: capture keeps running. It reports both to `DockPresence`, which owns the Dock icon.
 @MainActor
 final class MainWindowController: NSObject, NSWindowDelegate {
     private static let frameAutosaveName = "li.wuermli.clipknot.mainWindow"
     private static let defaultSize = NSSize(width: 1120, height: 720)
 
     private let coordinator: MainWindowCoordinator
+    private let dockPresence: DockPresence
     private var window: NSWindow?
 
-    init(coordinator: MainWindowCoordinator) {
+    init(coordinator: MainWindowCoordinator, dockPresence: DockPresence) {
         self.coordinator = coordinator
+        self.dockPresence = dockPresence
         super.init()
         coordinator.presentWindow = { [weak self] in self?.present() }
         coordinator.dismissWindow = { [weak self] in self?.window?.performClose(nil) }
@@ -25,7 +27,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         let window = window ?? makeWindow()
         self.window = window
         // The Dock icon and the application menu are needed before the window comes forward.
-        apply(BackgroundPresence.mode(isMainWindowOpen: true))
+        dockPresence.windowOpened(.main)
         // SwiftUI delivers the title only after its first render; without this a freshly made
         // window would show "Untitled" for that moment. Later changes still come from SwiftUI.
         window.title = coordinator.windowTitle
@@ -35,16 +37,9 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         NSApp.activate()
     }
 
-    /// Closing (not minimising) the window ends the Dock presence; capture is not affected.
+    /// Only closing (not minimising) the window reports it as gone; capture is not affected.
     func windowWillClose(_ notification: Notification) {
-        apply(BackgroundPresence.mode(isMainWindowOpen: false))
-    }
-
-    private func apply(_ mode: PresenceMode) {
-        switch mode {
-        case .regular: NSApp.setActivationPolicy(.regular)
-        case .accessory: NSApp.setActivationPolicy(.accessory)
-        }
+        dockPresence.windowClosed(.main)
     }
 
     private func makeWindow() -> NSWindow {

@@ -495,7 +495,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         Task { [pasteCoordinator, notice, suggestions] in
             let outcome = await pasteCoordinator.paste(
                 content, into: target, restorePrevious: restorePrevious)
-            if let message = Self.notice(for: outcome) { notice.show(message) }
+            if let message = outcome.notice { notice.show(message) }
             if outcome != .copyFailed, let loggedID {
                 do {
                     try suggestions?.recordPaste(
@@ -597,20 +597,6 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
             app.processIdentifier != ProcessInfo.processInfo.processIdentifier
         else { return nil }
         return PasteTarget(processID: app.processIdentifier, bundleID: app.bundleIdentifier)
-    }
-
-    /// The hint shown when an entry was not pasted; nil after a successful paste.
-    static func notice(for outcome: PasteOutcome) -> String? {
-        switch outcome {
-        case .pasted: nil
-        case .copiedOnly(.accessibilityMissing):
-            String(localized: "Copied only – allow Accessibility in Settings to paste.")
-        case .copiedOnly(.noTargetApp):
-            String(localized: "Copied only – no other app in the foreground.")
-        case .copiedOnly(.focusNotReturned):
-            String(localized: "Copied only – the previous app could not be activated.")
-        case .copyFailed: String(localized: "Copying failed.")
-        }
     }
 
     /// Command+Delete in snippet mode; in clipboard history mode it stays a text edit of the query.

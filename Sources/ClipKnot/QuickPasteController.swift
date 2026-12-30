@@ -114,7 +114,7 @@ final class QuickPasteController {
         Task { [coordinator, notice] in
             let outcome = await coordinator.paste(
                 content, into: target, restorePrevious: restorePrevious)
-            if let message = PaletteController.notice(for: outcome) { notice.show(message) }
+            if let message = outcome.notice { notice.show(message) }
         }
     }
 }

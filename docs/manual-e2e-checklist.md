@@ -252,7 +252,7 @@ Needs the Accessibility permission for the ClipKnot build under test (Settings >
 Needs the Accessibility permission, like section 5b. Uses a web form or a text editor with several fields or lines.
 
 - [ ] Settings > Clipboard > Pasting shows "Queue: empty" while the queue is empty, a "Sequence mode" switch, "Show queue …" and "Clear queue" (the latter greyed out when the queue is empty). The menu bar menu has no queue entry any more; <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> still pastes the next entry.
-- [ ] With "Sequence mode" on, copy three different texts: the area shows "Queue: 3 Entries" within a couple of seconds. With it off, a further copy does not change the count.
+- [ ] With "Sequence mode" on, copy three different texts: the area shows "Queue: 3 Entries" within a couple of seconds. With the mode still on and the scripting interface enabled (section 1f), `echo scripted | clipknot add --stdin` does not change the count. With the mode off, a further copy does not change it either.
 - [ ] Place the cursor in the first form field and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd>: the first copied text is pasted and a note says "Pasted – 2 left in the queue." Click into the next field and press it again: the second text follows, then the third with "Pasted – the queue is empty."
 - [ ] A fourth press says "The queue is empty." and pastes nothing.
 - [ ] The pasted texts do not appear as new clipboard history entries and are not appended to the queue again.

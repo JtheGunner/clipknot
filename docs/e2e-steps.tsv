@@ -168,7 +168,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 5b-14	af1518ebe0	auto	low	sandbox-ax	lang	any	Suggestion for the target app	Paste often into one app, open the palette there; compare the reason, search and look for duplicates.	
 5b-15	164da38e18	auto	high	sandbox-ax	once	any	Suggestions switched off	Switch off, paste; compare the rows, the stored paste log and the switch after a restart.	
 5c-1	efab36776b	auto	high	sandbox-ax	lang	any	Queue in the settings	Compare the texts and enabled states with an empty and a filled queue and read the menu; press ⌃⌥N with a filled queue and compare the text in the editor.	Says the menu bar menu has no queue entry; it has "Search palette: Queue" (PaletteMenuEntry.swift).
-5c-2	6cecba92d5	auto	high	sandbox	lang	any	Sequence mode fills the queue	Copy three texts, then one more with the mode off; compare the count.	
+5c-2	4d6d0f1f21	auto	high	sandbox	lang	any	Sequence mode fills the queue	Copy three texts, add one with clipknot add, then copy one more with the mode off; compare the count each time.	
 5c-3	196357967c	auto	high	sandbox-ax	lang	any	Paste the queue in order	Paste into three fields; compare the texts and notes.	
 5c-4	9fbece98c4	auto	high	sandbox-ax	lang	any	Empty queue	Press once more; compare the note and the unchanged field.	
 5c-5	2dcc6b6d7a	auto	high	sandbox-ax	once	any	Queue pastes are not copies	Compare entry count and queue before and after.	

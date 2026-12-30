@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The Dock icon and the application menu stay while the filter editor or the shortcuts window is open. Before, they disappeared with the main window, and a covered window was hard to find again.
 - A newer release always has a higher build number (`CFBundleVersion`), computed from the version: 0.7.0 is 700. Before, every release had the build number 1, so macOS and other tools could not tell releases apart by it.
 - The button "Not a secret" in the notification about a secured secret follows the language of the app; in German it reads "Kein Secret". Before, it was always English.
+- Text added with `clipknot add` or the "Add entry" action of the Shortcuts app no longer lands in the paste queue while the sequence mode is on. Before, a script could change what is pasted next.
 
 ## [0.6.0] - 2026-12-29
 

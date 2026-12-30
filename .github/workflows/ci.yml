@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test in the local VM
         env:
           GH_TOKEN: ${{ secrets.MAC_CI_TOKEN }}
@@ -52,9 +52,19 @@ jobs:
     if: needs.route.outputs.local-vm == 'false'
     runs-on: macos-15
     steps:
+<<<<<<< HEAD
       - uses: actions/checkout@v4
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
+||||||| 52334e8
+      - uses: actions/checkout@v4
+      - name: Build
+        run: swift build
+=======
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        run: swift build
+>>>>>>> origin/main
       - name: Test (debug)
         run: ./scripts/test.sh
 
@@ -63,20 +73,38 @@ jobs:
     if: needs.route.outputs.local-vm == 'false'
     runs-on: macos-15
     steps:
+<<<<<<< HEAD
       - uses: actions/checkout@v4
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
       - name: Test (release, enforces the limits on counted work)
         run: ./scripts/test-release.sh
+||||||| 52334e8
+      - uses: actions/checkout@v4
+      # Serial, so a heavy import test cannot slow down a test that asserts a latency budget.
+      - name: Test (release, enforces timing budgets)
+        run: ./scripts/test.sh -c release -Xswiftc -enable-testing --no-parallel
+=======
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Serial, so a heavy import test cannot slow down a test that asserts a latency budget.
+      - name: Test (release, enforces timing budgets)
+        run: ./scripts/test.sh -c release -Xswiftc -enable-testing --no-parallel
+>>>>>>> origin/main
 
   lint-bundle:
     needs: route
     if: needs.route.outputs.local-vm == 'false'
     runs-on: macos-15
     steps:
+<<<<<<< HEAD
       - uses: actions/checkout@v4
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
+||||||| 52334e8
+      - uses: actions/checkout@v4
+=======
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+>>>>>>> origin/main
       - name: Install formatter
         run: brew install swift-format
       - name: Lint

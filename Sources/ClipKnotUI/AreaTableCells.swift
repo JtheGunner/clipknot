@@ -170,24 +170,6 @@ struct AreaShortcutCell: View {
     }
 }
 
-/// A status in a table column: the tone's icon and a text, so it reads without the colour.
-struct AreaStatusCell: View {
-    let tone: AreaTone
-    let text: String
-
-    var body: some View { ToneLabel(tone: tone, text: text) }
-}
-
-/// A symbol in a table column, such as the type of an entry.
-struct AreaSymbolCell: View {
-    let systemImage: String
-    var tone: AreaTone?
-
-    var body: some View {
-        Image(systemName: systemImage).foregroundStyle(tone?.color ?? Color.secondary)
-    }
-}
-
 /// The icon buttons of a row, at the end of the table: the same `EntryRowButton`s the lists
 /// showed, in a column of fixed width.
 struct AreaRowActionsCell<Actions: View>: View {

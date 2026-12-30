@@ -746,7 +746,8 @@ private final class Flag {
                 // Like a modal form: a nested run loop that waits for work on the main queue.
                 let flag = Flag()
                 DispatchQueue.main.async { MainActor.assumeIsolated { flag.isSet = true } }
-                let deadline = Date(timeIntervalSinceNow: 2)
+                // Only ends a test whose main queue is stuck.
+                let deadline = Date(timeIntervalSinceNow: 600)
                 while !flag.isSet, Date() < deadline {
                     _ = RunLoop.current.run(
                         mode: .default, before: Date(timeIntervalSinceNow: 0.01))

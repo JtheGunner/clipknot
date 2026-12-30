@@ -294,17 +294,11 @@ import Testing
         #expect(SnippetValidator.check(text, language: .shell) == .notChecked)
     }
 
-    @Test func statusTextShowsTheResult() {
-        #expect(SnippetCheck.valid.statusText == "✓ Syntax valid")
-        #expect(
-            SnippetCheck.invalid(hint: "Bracket ( not closed").statusText
-                == "✗ Syntax invalid: Bracket ( not closed")
-        #expect(SnippetCheck.notChecked.statusText == nil)
-    }
-
-    @Test func messageCarriesTheVerdictWithoutGlyph() {
+    @Test func messageCarriesTheVerdict() {
         #expect(SnippetCheck.valid.message == "Syntax valid")
-        #expect(SnippetCheck.invalid(hint: "x").message == "Syntax invalid: x")
+        #expect(
+            SnippetCheck.invalid(hint: "Bracket ( not closed").message
+                == "Syntax invalid: Bracket ( not closed")
         #expect(SnippetCheck.notChecked.message == nil)
     }
 

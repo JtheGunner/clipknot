@@ -98,12 +98,13 @@ import Testing
 
     /// Pairs in pairs are read level by level, but not without end.
     @Test func deepNestingIsReadInBoundedTime() {
-        let depth = 2_000
-        let text =
-            String(repeating: "x=“‘", count: depth) + "a" + String(repeating: "’”", count: depth)
-        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
-        _ = SnippetAnonymizer().anonymize(text)
-        #expect(Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e9 < 10)
+        let text = SizedText(.many("x=“‘", 2_000), .once("a"), .many("’”", 2_000))
+        WorkMeter.expectLinearGrowth(
+            from: text.text(halves: 1), to: text.text(),
+            atMost: WorkCount(
+                regions: 2_700_000, regexCharacters: 150_000, regexBacktracking: 25_000,
+                allocatedBytes: 3_400_000)
+        ) { _ = SnippetAnonymizer().anonymize($0) }
     }
 
     @Test(arguments: [
@@ -171,33 +172,26 @@ import Testing
         #expect(detector.detect(in: "DB_PASSWORD=“Fake0passphrase”").isEmpty)
     }
 
-    /// Twice the text may take about twice the time, not four times.
     @Test(arguments: ["“", "‘", "“ \"'” ", "x=“", "x=“\"'” ", "-“ \"'” ", "“\"'"])
     func readingManyQuotesStaysLinear(unit: String) {
-        func seconds(_ count: Int) -> Double {
-            let text = String(repeating: unit, count: count)
-            return (0..<3).map { _ in
-                let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
-                _ = StraightenedText(text)
-                return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e9
-            }.min() ?? 0
-        }
-        #expect(seconds(80_000) < seconds(20_000) * 10 + 0.01)
+        let text = SizedText(unit, 80_000)
+        WorkMeter.expectLinearGrowth(
+            from: text.text(halves: 1), to: text.text(),
+            atMost: WorkCount(
+                regions: 33_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 150_000_000)
+        ) { _ = StraightenedText($0) }
     }
 
     /// Many opening quotes share one closing quote far behind them.
     @Test func manyQuotesBeforeALongBlankStayLinear() {
-        func seconds(_ count: Int) -> Double {
-            let text =
-                String(repeating: "“", count: count) + "\"'" + String(repeating: " ", count: count)
-                + "”"
-            return (0..<3).map { _ in
-                let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
-                _ = StraightenedText(text)
-                return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e9
-            }.min() ?? 0
-        }
-        #expect(seconds(20_000) < seconds(5_000) * 10 + 0.01)
+        let text = SizedText(.many("“", 20_000), .once("\"'"), .many(" ", 20_000), .once("”"))
+        WorkMeter.expectLinearGrowth(
+            from: text.text(halves: 1), to: text.text(),
+            atMost: WorkCount(
+                regions: 15_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 2_000_000)
+        ) { _ = StraightenedText($0) }
     }
 
     private func found(in text: String) -> [String] {

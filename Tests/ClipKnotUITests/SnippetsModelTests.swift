@@ -278,15 +278,15 @@ import Testing
                 == ["zebra --help", "alpha --help"])
     }
 
-    @Test func theInfoLineLeadsWithTheSyntaxCheck() throws {
+    @Test func theSyntaxCheckFollowsTheSelectedSnippet() throws {
         let fixture = try Fixture()
         let valid = try fixture.add("ls -la | grep foo")
         let broken = try fixture.add("echo \"abc")
         fixture.model.reload()
         fixture.model.select(valid)
-        #expect(fixture.model.infoLine.hasPrefix("✓ Syntax valid"))
+        #expect(fixture.model.syntaxCheck.message == "Syntax valid")
         fixture.model.select(broken)
-        #expect(fixture.model.infoLine.hasPrefix("✗ Syntax invalid"))
+        #expect(fixture.model.syntaxCheck.message?.hasPrefix("Syntax invalid") == true)
     }
 
     @Test func syntaxCheckIsSeparateFromTheDetailLine() throws {
@@ -299,7 +299,7 @@ import Testing
             return
         }
         #expect(!fixture.model.detailLine.contains("Syntax"))
-        #expect(fixture.model.infoLine.hasSuffix(fixture.model.detailLine))
+        #expect(fixture.model.detailLine.hasPrefix("Shell"))
     }
 
     @Test func topicsAreCountedPerLanguage() throws {
@@ -360,13 +360,13 @@ import Testing
             ])
     }
 
-    @Test func theInfoLineNamesLanguageAndOrigin() throws {
+    @Test func theDetailLineNamesLanguageAndOrigin() throws {
         let fixture = try Fixture()
         let id = try fixture.add("echo hallo")
         fixture.model.reload()
         fixture.model.select(id)
-        #expect(fixture.model.infoLine.contains("Shell"))
-        #expect(fixture.model.infoLine.contains("added by hand"))
+        #expect(fixture.model.detailLine.contains("Shell"))
+        #expect(fixture.model.detailLine.contains("added by hand"))
     }
 
     // MARK: - Editing

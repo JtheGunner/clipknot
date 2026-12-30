@@ -257,9 +257,43 @@ struct SecretValueReader {
         let next = range.upperBound == bytes.count ? 0x20 : bytes[range.upperBound]
         // A ULID names a record.
         let isRecord = range.count == 26 && bytes[range.lowerBound] == UInt8(ascii: "0")
-        return Self.isBlankOrQuote(before) && Self.isBlankOrQuote(next) && !isRecord
+        let isOpen = Self.isBlankOrQuote(before) || before == UInt8(ascii: "(")
+        return (isOpen || isAssigned(range)) && !isRecord
+            && (Self.isBlankOrQuote(next) || endsSentence(at: range.upperBound))
+            && !names(range, thing: SecretContext(bytes: bytes).namesInFront(of: range.lowerBound))
             && !SecretContext(bytes: bytes).isData(range)
             && SecretPosition(bytes: bytes).encodedText(range) == nil
+    }
+
+    /// Whether the mark at `index` ends a sentence or a remark, not the first half of a word.
+    private func endsSentence(at index: Int) -> Bool {
+        guard ".)!?:".utf8.contains(bytes[index]) else { return false }
+        return index + 1 == bytes.count || Self.isBlankOrQuote(bytes[index + 1])
+            || ".)".utf8.contains(bytes[index + 1])
+    }
+
+    /// `SERVICE_X=<value>`: only a name and the `=` stand in front, not an address.
+    private func isAssigned(_ range: Range<Int>) -> Bool {
+        guard range.lowerBound > 1, bytes[range.lowerBound - 1] == UInt8(ascii: "=") else {
+            return false
+        }
+        let end = range.lowerBound - 1
+        var start = end
+        while start > 0, end - start < 64, ASCIISet.dotted.contains(bytes[start - 1]) { start -= 1 }
+        let name = bytes[start..<end]
+        let isMixedCase =
+            name.contains(where: ASCIISet.lowercase.contains)
+            && name.contains { $0 >= 0x41 && $0 <= 0x5A }
+        return !name.isEmpty && !isMixedCase
+            && (start == 0 || Self.isBlankOrQuote(bytes[start - 1]))
+    }
+
+    /// `REQUEST_ID=<value>`, `vpc-<value>`: what the value names opens nothing.
+    private func names(_ range: Range<Int>, thing words: NameWords) -> Bool {
+        let label = bytes[range].prefix { $0 != UInt8(ascii: "-") }
+        return label.count < range.count && SecretPrefixedKey.isHarmless(label)
+            || bytes[max(0, range.lowerBound - 3)..<range.lowerBound]
+                .contains(where: { "=:".utf8.contains($0) }) && words.isHarmless
     }
 
     /// More blanks than that around a value are no longer looked at.
@@ -308,11 +342,21 @@ struct SecretValueReader {
         placeholderWords.isAny(in: value) || value.starts(with: "password".utf8)
     }
 
+    /// `/Dv4zYoFt…PU=`: 32 random bytes in Base64, of which one key in 64 starts like a path.
+    static func isEncodedKey(_ value: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        guard value.count == 44, value.first == UInt8(ascii: "/"), value.last == UInt8(ascii: "="),
+            value.dropLast().allSatisfy({ ASCIISet.base64.contains($0) && $0 != 0x3D })
+        else { return false }
+        let randomness = SecretRandomness(value)
+        return randomness.bits >= 130 && randomness.isMixedCase
+    }
+
     /// Whether a value is a placeholder, a reference or an expression.
     /// - Parameter inProse: `&` joins the parameters of a query, but nothing in a sentence.
     static func standsForValue(
         _ value: Slice<UnsafeBufferPointer<UInt8>>, inProse: Bool = false
     ) -> Bool {
+        if isEncodedKey(value) { return false }
         if value.first == UInt8(ascii: "$") || value.first == UInt8(ascii: "%")
             || value.first == UInt8(ascii: "/") || value.first == UInt8(ascii: "@")
         {

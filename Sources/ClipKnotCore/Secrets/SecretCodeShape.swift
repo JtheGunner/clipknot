@@ -6,6 +6,7 @@ struct SecretCodeShape {
     /// Whether `value` is code or a name. In quotes only what no password looks like counts.
     static func isCode(_ value: Value, isQuoted: Bool) -> Bool {
         guard let first = value.first else { return true }
+        if SecretValueReader.isEncodedKey(value) { return false }
         if isPlainAddress(value) || isMaskedOut(value) || isSequence(value) { return true }
         if isNumberLiteral(value) || isPlaceholderPhrase(value) { return true }
         if isListOfRules(value) { return true }

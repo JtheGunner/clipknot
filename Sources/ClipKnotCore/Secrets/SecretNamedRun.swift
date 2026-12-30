@@ -216,7 +216,8 @@ struct SecretNamedRun {
             return false
         }
         if name.last.strength() == .strong, name.isAssigned || !isDocument { return true }
-        if isDocument { return false }
+        // `API key: …` in a manual, not a sentence that only speaks of one.
+        if isDocument { return name.isAssigned && name.phrase.strength() == .strong }
         if name.phrase.strength() == .strong { return true }
         if name.isAssigned, name.last.endsWithTokens { return true }
         // `new AcmeClient("…")`, `Bot("…")`.

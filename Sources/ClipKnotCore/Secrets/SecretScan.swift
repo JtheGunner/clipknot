@@ -73,6 +73,8 @@ struct SecretScan {
             case word(Word)
             /// The same for what stands next to a password.
             case argument(SecretArguments.Form)
+            /// The same with other words in between.
+            case directive(SecretDirectives.Form)
         }
 
         let action: Action
@@ -162,9 +164,17 @@ struct SecretScan {
             ("://", .position), ("dentified", .position), ("curl", .command),
             ("mysql", .command), ("mariadb", .command), ("sshpass", .command),
             ("--password", .command), ("password", .emDashOption),
-            ("-----begin", .privateKey), ("eyj", .jwt),
+            ("-----begin", .privateKey), ("putty-user-key-file-", .privateKey),
+            ("---- begin ssh2 ", .privateKey), ("eyj", .jwt),
             ("pw", .spoken(.password)), ("contraseña", .spoken(.password)),
             ("mot de passe", .spoken(.password)),
+            ("network key", .spoken(.password)), ("wifi key", .spoken(.password)),
+            ("wi-fi key", .spoken(.password)), ("wlan key", .spoken(.password)),
+            ("network security key", .spoken(.password)),
+            ("wlan-schlüssel", .spoken(.password)), ("wlanschlüssel", .spoken(.password)),
+            ("netzwerkschlüssel", .spoken(.password)),
+            ("sicherheitsschlüssel", .spoken(.password)),
+            ("gemeinsamer schlüssel", .spoken(.password)),
             ("pre-shared key", .spoken(.password)), ("preshared key", .spoken(.password)),
             ("parola d'ordine", .spoken(.password)),
             ("schlüssel", .spoken(.key)), ("login", .spoken(.login)),
@@ -177,6 +187,9 @@ struct SecretScan {
         for (word, kind) in words { add(.word(kind), Array(word.utf8), ignoringCase: true) }
         for (word, form) in SecretArguments.anchors {
             add(.argument(form), Array(word.utf8), ignoringCase: true)
+        }
+        for (word, form) in SecretDirectives.anchors {
+            add(.directive(form), Array(word.utf8), ignoringCase: true)
         }
         for (key, list) in lists {
             triggers.table[key] = UInt16(triggers.lists.count)
@@ -234,7 +247,10 @@ struct SecretScan {
                     if index - runStart >= 16 { examine(run: runStart..<index) }
                     runStart = -1
                 }
-                if kind == 2 { endLine(at: index) }
+                if kind == 2 {
+                    readLine(until: index)
+                    endLine(at: index)
+                }
                 if kind == 3 { readForeignLabel(at: index) }
             }
             if index + 1 < count, (byte | bytes[index + 1]) < 0x80 {
@@ -244,6 +260,7 @@ struct SecretScan {
             index += 1
         }
         if runStart >= 0, count - runStart >= 16 { examine(run: runStart..<count) }
+        readLine(until: count)
         closeRegion(at: count)
     }
 
@@ -279,6 +296,11 @@ struct SecretScan {
         case .argument(let form):
             let arguments = SecretArguments(bytes: bytes)
             if let range = arguments.password(form, from: index, end: end) { appendValue(range) }
+        case .directive(let form):
+            // A command may take several, in any order.
+            for range in SecretDirectives(bytes: bytes).passwords(form, from: index, end: end) {
+                appendPassword(range)
+            }
         case .word(let kind):
             switch kind {
             case .credential: credentialName(at: index, end: end)
@@ -566,13 +588,16 @@ struct SecretScan {
             appendValue(secret)
             return
         }
+        // The full stop of a sentence is no part of the name.
+        var spokenEnd = nameEnd
+        while spokenEnd > wordEnd, bytes[spokenEnd - 1] == UInt8(ascii: ".") { spokenEnd -= 1 }
         // A longer name may hold two of the words; the last one speaks for it.
         if bytes[nameStart] != UInt8(ascii: "-"),
             !SecretPosition(bytes: bytes).isOptionBeforeOption(nameStart..<nameEnd),
-            let cue = SecretProse.cue(named: nameStart..<nameEnd, in: bytes)
+            let cue = SecretProse.cue(named: nameStart..<spokenEnd, in: bytes)
         {
             readTable()
-            readSentence(around: nameStart..<nameEnd, cue: cue)
+            readSentence(around: nameStart..<spokenEnd, cue: cue)
         }
         let isParameter = nameStart > 0 && "?&;".utf8.contains(bytes[nameStart - 1])
         if isParameter, name.isPageToken { return }
@@ -737,6 +762,8 @@ struct SecretScan {
         let prose = SecretProse(bytes: bytes)
         // A public key may be told in the same words.
         if cue == .key, prose.isPublic(before: name.lowerBound) { return }
+        // `SSID Garden, key …`: what opens a network is chosen by a person.
+        let cue = cue == .key && prose.speaksOfNetwork(before: name.lowerBound) ? .password : cue
         let value = prose.value(
             behind: name.upperBound, cue: cue,
             allowsShort: !isDocument && prose.isPasswordLabel(name))
@@ -749,7 +776,30 @@ struct SecretScan {
         {
             passwords.insert(value.lowerBound)
             append(spoken: value)
+        } else if cue == .key, let value = prose.key(before: name) {
+            append(spoken: value)
         }
+    }
+
+    /// Reads the value the form of a line gives away. The line ends at `end`.
+    private mutating func readLine(until end: Int) {
+        guard let start = lineStarts.last,
+            let value = SecretLines(bytes: bytes, isDocument: isDocument).value(
+                from: start, to: end)
+        else { return }
+        // A line of an encoded file stands alone as well.
+        if value.count >= 16, SecretContext(bytes: bytes).isData(value) { return }
+        appendPassword(value)
+    }
+
+    /// A value whose place says that it is a password, whatever was found further on already.
+    private mutating func appendPassword(_ value: Range<Int>) {
+        passwords.insert(value.lowerBound)
+        values.append(
+            Finding(
+                range: value, kind: value.count >= 30 ? .highEntropyToken : .keyValueSecret,
+                confidence: .medium))
+        valuesUpTo = max(valuesUpTo, value.upperBound)
     }
 
     /// Reads the table whose header the current line may be.

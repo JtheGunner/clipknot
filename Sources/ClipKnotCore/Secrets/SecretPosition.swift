@@ -80,7 +80,7 @@ struct SecretPosition {
             name.lowerBound == lineStart(name.lowerBound, reach: 128)
                 || bytes[lineStart(name.lowerBound, reach: 128)..<name.lowerBound]
                     .allSatisfy({ $0 == 0x20 || $0 == 0x09 || $0 == UInt8(ascii: "-") }),
-            ":=".utf8.contains(bytes[name.upperBound]),
+            isAssignment(behind: name.upperBound),
             !slice.contains(where: { $0 <= 0x20 || "(){}[]<>/|\\\"'`".utf8.contains($0) }),
             !"$%@.&#*:=".utf8.contains(slice[slice.startIndex]),
             !SecretValueReader.holdsPlaceholder(slice)
@@ -98,6 +98,13 @@ struct SecretPosition {
             || slice.contains(where: { "!@#$%^&*+;,?~".utf8.contains($0) })
             || bytes[name.upperBound] == UInt8(ascii: "=")
                 && bytes[name].allSatisfy(ASCIISet.word.contains)
+    }
+
+    /// Whether `:` or `=` follows, perhaps behind blanks.
+    private func isAssignment(behind end: Int) -> Bool {
+        var index = end
+        while index < bytes.count, bytes[index] == 0x20, index - end < 16 { index += 1 }
+        return index < bytes.count && ":=".utf8.contains(bytes[index])
     }
 
     /// `Secr3t@123`: letters, digits and a character no name holds.

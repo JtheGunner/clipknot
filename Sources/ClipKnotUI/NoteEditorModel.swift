@@ -29,6 +29,7 @@ public final class NoteEditorModel {
     /// Text that is not stored yet and must outlive its text view: a save failed, or the view
     /// went away first. Held in memory only.
     @ObservationIgnored private var unsavedText: NSAttributedString?
+    @ObservationIgnored private var isQuitting = false
 
     public init(note: Note, store: NoteStore, saveDelay: Duration = .milliseconds(600)) {
         self.note = note
@@ -198,9 +199,17 @@ public final class NoteEditorModel {
         }
     }
 
+    /// Writes pending edits because the app is about to quit. macOS then closes every window,
+    /// which must not count as the user closing the note: it opens again at the next launch.
+    public func prepareForQuit() {
+        isQuitting = true
+        flush()
+    }
+
     /// Hides the note: pending edits are written and the note stays stored.
     public func close() {
         flush()
+        guard !isQuitting else { return }
         do {
             try store.setOpen(id: note.id, false)
         } catch {

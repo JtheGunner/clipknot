@@ -136,7 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         watcher?.stop()
-        notes?.flush()
+        notes?.prepareForQuit()
         scriptInterface?.shutdown()
         MaintenanceScheduler.stop()
         lockBitwardenBeforeExit()

@@ -87,6 +87,18 @@ import Testing
         #expect(NSAttributedString(rtf: stored.rtf, documentAttributes: nil)?.string == "bleibt")
     }
 
+    /// macOS closes every window while the app quits, which is not the user closing the note.
+    @Test func aWindowClosedByQuittingLeavesTheNoteOpen() throws {
+        let fixture = try Fixture()
+        fixture.type("bleibt offen")
+        fixture.model.prepareForQuit()
+        fixture.model.close()
+        let stored = try fixture.stored()
+        #expect(stored.isOpen)
+        #expect(
+            NSAttributedString(rtf: stored.rtf, documentAttributes: nil)?.string == "bleibt offen")
+    }
+
     @Test func deletingRemovesTheNoteAndDiscardsPendingEdits() throws {
         let fixture = try Fixture()
         var deleted = false

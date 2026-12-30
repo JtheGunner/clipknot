@@ -1473,6 +1473,22 @@
         }
       }
     },
+    "Action" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktion"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Action"
+          }
+        }
+      }
+    },
     "Add" : {
       "localizations" : {
         "de" : {
@@ -2989,6 +3005,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Click a shortcut and press the new key combination. Esc cancels."
+          }
+        }
+      }
+    },
+    "ClipKnot cannot tell whether the marked text is the rest of a password or ordinary text. Decide for each place. Removed text cannot be restored; places you keep are shown again next time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot kann nicht erkennen, ob der markierte Text ein Passwortrest oder normaler Text ist. Entscheide für jede Stelle. Entfernter Text lässt sich nicht wiederherstellen; behaltene Stellen erscheinen beim nächsten Mal wieder."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot cannot tell whether the marked text is the rest of a password or ordinary text. Decide for each place. Removed text cannot be restored; places you keep are shown again next time."
           }
         }
       }
@@ -5721,6 +5753,70 @@
         }
       }
     },
+    "In the comment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Kommentar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the comment"
+          }
+        }
+      }
+    },
+    "In the text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Text"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the text"
+          }
+        }
+      }
+    },
+    "In the text of one of %lld variants" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Text einer von %lld Varianten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the text of one of %lld variants"
+          }
+        }
+      }
+    },
+    "In the topic" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Thema"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the topic"
+          }
+        }
+      }
+    },
     "Inconsistent indentation" : {
       "localizations" : {
         "de" : {
@@ -5941,6 +6037,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "JSON has no ' quotation marks"
+          }
+        }
+      }
+    },
+    "Keep" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep"
           }
         }
       }
@@ -9945,6 +10057,22 @@
         }
       }
     },
+    "Selected for cleanup: %lld of %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Bereinigen ausgewählt: %lld von %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected for cleanup: %lld of %lld"
+          }
+        }
+      }
+    },
     "Separator lines (---, ===)" : {
       "localizations" : {
         "de" : {
@@ -10357,6 +10485,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Snippets are collected code and configuration texts. Shell, SQL, YAML and common programming languages are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; Shell, SQL and YAML texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand; its language is suggested from the text, or plain text when ClipKnot is not sure. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies."
+          }
+        }
+      }
+    },
+    "Snippets with possible password remnants: %lld. They were imported unchanged; check them under Settings > Snippets with “Clean up password remnants …”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snippets mit möglichen Passwortresten: %lld. Sie wurden unverändert importiert; prüfe sie unter Einstellungen > Snippets mit „Reste von Passwörtern bereinigen …“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snippets with possible password remnants: %lld. They were imported unchanged; check them under Settings > Snippets with “Clean up password remnants …”."
           }
         }
       }
@@ -11261,6 +11405,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The check failed."
+          }
+        }
+      }
+    },
+    "The check for unclear places failed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Prüfung auf unklare Stellen ist fehlgeschlagen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The check for unclear places failed."
           }
         }
       }
@@ -12785,6 +12945,22 @@
         }
       }
     },
+    "The unclear places could not be cleaned and are unchanged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die unklaren Stellen konnten nicht bereinigt werden und sind unverändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The unclear places could not be cleaned and are unchanged."
+          }
+        }
+      }
+    },
     "The variant that is shown and copied with “Copy”" : {
       "localizations" : {
         "de" : {
@@ -13217,6 +13393,54 @@
         }
       }
     },
+    "Unclear password remnants" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unklare Passwortreste"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unclear password remnants"
+          }
+        }
+      }
+    },
+    "Unclear place" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unklare Stelle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unclear place"
+          }
+        }
+      }
+    },
+    "Unclear places: %lld cleaned, %lld open." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unklare Stellen: %lld bereinigt, %lld offen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unclear places: %lld cleaned, %lld open."
+          }
+        }
+      }
+    },
     "Undo" : {
       "localizations" : {
         "de" : {
@@ -13581,6 +13805,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Without both permissions nothing happens when you type. After you allow Input Monitoring, ClipKnot may have to be restarted. "
+          }
+        }
+      }
+    },
+    "Would be removed: %@. Before it: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Würde entfernt: %@. Davor: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Would be removed: %@. Before it: %@"
           }
         }
       }

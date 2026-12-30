@@ -21,6 +21,9 @@ public struct BackupImportReport: Sendable, Equatable {
     /// Abbreviations of imported elements that are invalid, look like a secret, collide, or
     /// would have replaced the one the element already has.
     public var abbreviationsNotImported = 0
+    /// Snippets created by the import with a place that may be the rest of a value or ordinary
+    /// text. They are imported unchanged; "Clean up password remnants …" asks about them.
+    public var snippetsWithUnclearRemainders = 0
 
     public init() {}
 
@@ -262,8 +265,9 @@ public struct BackupImporter: Sendable {
         let store = SnippetStore(database: database)
         let creator = SnippetCreator(store: store, residualDetector: detector)
         // A backup made by an earlier version can carry the rest of a value behind its
-        // placeholder.
+        // placeholder. What may be ordinary text is kept and counted.
         let anonymizer = SnippetAnonymizer(detector: detector)
+        var allCreatedIDs: Set<Int64> = []
         var created: [String: VariantStatistics] = [:]
         for snippet in snippets {
             guard let language = SnippetLanguage(rawValue: snippet.language) else {
@@ -307,7 +311,12 @@ public struct BackupImporter: Sendable {
                 try restoreAbbreviation(snippet.abbreviation, for: .snippet(id), into: &report)
             }
             if createdIDs.isEmpty { report.skipped += 1 } else { report.snippets += 1 }
+            allCreatedIDs.formUnion(createdIDs)
         }
+        guard !allCreatedIDs.isEmpty else { return }
+        // Last, as a later snippet in the file can add a variant to one created before.
+        let unclear = try store.unclearRemainders(using: anonymizer, in: allCreatedIDs)
+        report.snippetsWithUnclearRemainders = Set(unclear.map(\.snippetID)).count
     }
 
     // MARK: - Notes

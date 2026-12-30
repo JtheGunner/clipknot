@@ -16,13 +16,21 @@ public struct SnippetRemainderReport: Sendable, Equatable {
 
 /// Earlier versions replaced only the start of some values, so a stored snippet can hold a
 /// placeholder followed by the rest of the value. This finds and removes those rests in variant
-/// texts, comments and topics. It never deletes a snippet.
+/// texts, comments and topics. It never deletes a snippet. Places that may be ordinary text are left
+/// to the user; see `unclearRemainders`.
 extension SnippetStore {
     private struct Cleaning {
         let snippetID: Int64
         var variants: [(id: Int64, text: String)] = []
         var comment: String??
         var topic: String??
+    }
+
+    /// The variant that holds a cleaned text.
+    struct RewrittenVariant {
+        let id: Int64
+        /// The variant that was merged into it and is gone.
+        let merged: Int64?
     }
 
     /// How many snippets hold a remainder. Changes nothing.
@@ -46,6 +54,7 @@ extension SnippetStore {
                 for variant in cleaning.variants {
                     if try Self.rewrite(
                         connection, variant: variant.id, of: cleaning.snippetID, to: variant.text)
+                        != nil
                     {
                         changed = true
                     } else {
@@ -116,19 +125,20 @@ extension SnippetStore {
     }
 
     /// Gives a variant its cleaned text. A variant of the same snippet that already has it is
-    /// merged with this one, keeping the older of the two. Returns false, changing nothing, when
+    /// merged with this one, keeping the older of the two. Returns nil, changing nothing, when
     /// another snippet holds the text.
-    private static func rewrite(
+    static func rewrite(
         _ connection: Connection, variant id: Int64, of snippetID: Int64, to text: String
-    ) throws -> Bool {
+    ) throws -> RewrittenVariant? {
         let hash = ContentHashing.canonicalHash(text)
         let existing = try connection.query(
             "SELECT id, snippet_id FROM snippet_variants WHERE hash = ? AND id != ?",
             [.text(hash), .int(id)]
         ) { (id: $0.int(0), snippetID: $0.int(1)) }
         var keeper = id
+        var removed: Int64?
         if let twin = existing.first {
-            guard twin.snippetID == snippetID else { return false }
+            guard twin.snippetID == snippetID else { return nil }
             let ids = try connection.query(
                 "SELECT id FROM snippet_variants WHERE id IN (?, ?) ORDER BY created_at, id",
                 [.int(id), .int(twin.id)]
@@ -147,16 +157,17 @@ extension SnippetStore {
                 """, [.int(keeper), .int(duplicate)])
             try connection.execute(
                 "DELETE FROM snippet_variants WHERE id = ?", [.int(duplicate)])
+            removed = duplicate
         }
         try connection.execute(
             "UPDATE snippet_variants SET text = ?, hash = ? WHERE id = ?",
             [.text(text), .text(hash), .int(keeper)])
-        return true
+        return RewrittenVariant(id: keeper, merged: removed)
     }
 
     /// Moves the snippet to the shape of its texts when they all agree on one that no other
     /// snippet has. Otherwise it keeps its shape.
-    private static func refreshShape(_ connection: Connection, snippetID: Int64) throws {
+    static func refreshShape(_ connection: Connection, snippetID: Int64) throws {
         let owner = try connection.query(
             "SELECT language FROM snippets WHERE id = ?", [.int(snippetID)]
         ) { $0.text(0) }

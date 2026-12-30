@@ -241,7 +241,7 @@ private let allSamples = scriptSamples + compiledSamples + dataSamples + markupS
             var tokens: [SnippetToken] = []
             WorkMeter.expectWork(
                 atMost: WorkCount(
-                    regions: 13_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                    regions: 12_000_000, regexCharacters: 1_000, regexBacktracking: 100,
                     allocatedBytes: 17_000_000), language.rawValue
             ) {
                 tokens = SnippetHighlighter.scan(text, language: language)

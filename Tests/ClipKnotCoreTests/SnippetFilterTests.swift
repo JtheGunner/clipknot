@@ -99,7 +99,7 @@ import Testing
         // Refused early: the text is over the size limit.
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 75_000, regexCharacters: 1_000, regexBacktracking: 100,
+                regions: 1_000, regexCharacters: 1_000, regexBacktracking: 100,
                 allocatedBytes: 100_000)
         ) {
             _ = SnippetFilter.evaluate(text)
@@ -112,7 +112,7 @@ import Testing
         // Refused early: the text is over the size limit.
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 75_000, regexCharacters: 1_000, regexBacktracking: 100,
+                regions: 1_000, regexCharacters: 1_000, regexBacktracking: 100,
                 allocatedBytes: 100_000)
         ) {
             _ = SnippetFilter.evaluate(text)
@@ -236,7 +236,7 @@ import Testing
 
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 190_000, regexCharacters: 16_000, regexBacktracking: 180,
+                regions: 120_000, regexCharacters: 16_000, regexBacktracking: 180,
                 allocatedBytes: 3_800_000)
         ) {
             _ = SnippetFilter.evaluate(text)

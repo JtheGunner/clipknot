@@ -1,4 +1,4 @@
-import ClipKnotAllocationCounter
+import ClipKnotWorkCounter
 import Darwin
 import Foundation
 import MachO
@@ -62,9 +62,7 @@ enum WorkMeter {
         }
         let count = Int(size) / MemoryLayout<UInt64>.stride
         return section.withMemoryRebound(to: UInt64.self, capacity: count) { counters in
-            var sum: UInt64 = 0
-            for index in 0..<count { sum &+= counters[index] }
-            return sum
+            sumOfCounters(counters, count)
         }
     }
 }
@@ -150,7 +148,8 @@ extension WorkMeter {
     /// disappear in the sum.
     ///
     /// Work inside the standard library and Foundation has no counters. `ProcessorTime` looks for
-    /// it: other work on the machine makes it fail only if it slows down every one of 25 rounds.
+    /// it. It repeats the comparison up to 25 times, but stops after three when `double` takes five
+    /// seconds or longer.
     ///
     /// With `limit`, `double` may not take more steps than that either, see `expectWork`. Outside the
     /// counting run `double` runs once.

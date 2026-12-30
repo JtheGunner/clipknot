@@ -132,7 +132,7 @@ import Testing
         let tokens = checkedTokens(
             text, language,
             atMost: WorkCount(
-                regions: 78_000, regexCharacters: 1_000, regexBacktracking: 100,
+                regions: 3_200, regexCharacters: 1_000, regexBacktracking: 100,
                 allocatedBytes: 100_000))
         let string = text as NSString
         let numbers = tokens.filter { $0.kind == .number }.map { string.substring(with: $0.range) }

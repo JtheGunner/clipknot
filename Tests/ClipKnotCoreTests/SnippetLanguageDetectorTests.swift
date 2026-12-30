@@ -519,7 +519,7 @@ enum NewLanguageExamples {
         // Refused early: the text is far over the size limit.
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 75_000, regexCharacters: 1_000, regexBacktracking: 100,
+                regions: 1_000, regexCharacters: 1_000, regexBacktracking: 100,
                 allocatedBytes: 100_000)
         ) {
             #expect(SnippetLanguageDetector.suggestion(for: text) == .plaintext)

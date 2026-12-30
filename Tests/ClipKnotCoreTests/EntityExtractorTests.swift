@@ -75,7 +75,7 @@ import Testing
 
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 280_000, regexCharacters: 1_000, regexBacktracking: 100,
+                regions: 200_000, regexCharacters: 1_000, regexBacktracking: 100,
                 allocatedBytes: 410_000)
         ) {
             #expect(EntityExtractor.extract(from: text).isEmpty)
@@ -178,7 +178,7 @@ import Testing
 
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 75_000, regexCharacters: 1_000, regexBacktracking: 100,
+                regions: 1_000, regexCharacters: 1_000, regexBacktracking: 100,
                 allocatedBytes: 600_000)
         ) {
             _ = EntityExtractor.extract(from: text)

@@ -271,7 +271,7 @@ private let harmless: [String] = [
         WorkMeter.expectLinearGrowth(
             from: input.text(halves: 1), to: input.text(),
             atMost: WorkCount(
-                regions: 22_000_000, regexCharacters: 810_000, regexBacktracking: 100,
+                regions: 20_000_000, regexCharacters: 810_000, regexBacktracking: 100,
                 allocatedBytes: 120_000_000)
         ) { _ = anonymizer.anonymize($0) }
     }

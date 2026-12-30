@@ -19,7 +19,7 @@ import Testing
         // Stops at the first step over the limit, not after all twenty.
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 76_000, regexCharacters: 1_000, regexBacktracking: 100,
+                regions: 1_000, regexCharacters: 1_000, regexBacktracking: 100,
                 allocatedBytes: 640_000)
         ) {
             #expect(throws: CustomFilterError.outputTooLarge) { try custom.apply(to: "aaaa") }
@@ -50,7 +50,7 @@ import Testing
         let huge = String(repeating: "A", count: CustomFilter.maximumInputBytes + 1)
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 75_000, regexCharacters: 1_000, regexBacktracking: 100,
+                regions: 1_000, regexCharacters: 1_000, regexBacktracking: 100,
                 allocatedBytes: 100_000)
         ) {
             #expect(throws: CustomFilterError.inputTooLarge) { try custom.apply(to: huge) }

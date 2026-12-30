@@ -90,7 +90,7 @@ import Testing
         // Only the start is looked at, however long the text is.
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 75_000, regexCharacters: 1_000, regexBacktracking: 100,
+                regions: 1_000, regexCharacters: 1_000, regexBacktracking: 100,
                 allocatedBytes: 3_300_000)
         ) {
             _ = ContentClassifier.classify(text)
@@ -209,7 +209,7 @@ import Testing
         for sample in samples {
             WorkMeter.expectWork(
                 atMost: WorkCount(
-                    regions: 630_000, regexCharacters: 150_000, regexBacktracking: 3_500,
+                    regions: 540_000, regexCharacters: 150_000, regexBacktracking: 3_500,
                     allocatedBytes: 2_300_000), "\(sample.prefix(20))"
             ) {
                 _ = ContentClassifier.classify(sample)

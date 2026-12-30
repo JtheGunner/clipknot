@@ -239,7 +239,8 @@ fast enough. Such a test counts work instead, see below. A test that waits for a
 event itself, with a time limit only so that a hang ends. Times are still compared in two cases: a lower
 limit shows that a timeout did not fire early, which a busy machine cannot turn red, and
 `expectLinearGrowth` compares the processor time of two sizes, which it turns red only if it slows
-down the larger size in every one of 25 rounds.
+down the larger size in every one of 25 rounds. After three rounds it stops earlier when the larger
+size takes five seconds or longer, about ten times the slowest of these tests today.
 
 To repeat the measurements, build once and run one variant at a time:
 
@@ -291,13 +292,15 @@ after the other, and starts the processes side by side. It finds these suites by
 run, the same tests check only that the code ends with the right result. In an optimized run without
 the script they fail, because nothing would enforce their limits.
 
-Allocations are counted in C (`Tests/ClipKnotAllocationCounter`), because that code has no such
-counters itself: system threads allocate memory at any time, which would change the counted regions.
+The code that reads the counters and adds up the allocations is written in C
+(`Tests/ClipKnotWorkCounter`), because C code has no such counters. Otherwise the meter would count
+itself, and so would every allocation of a system thread.
 
 These counters do not see work inside the standard library and Foundation, such as a search through
 a string. Copies show in the allocated memory. For the rest, `expectLinearGrowth` also compares the
 processor time of both sizes. It repeats the comparison until the fastest runs show linear growth,
-and fails only when 25 rounds do not: other work on the machine can only slow a round down.
+and fails when 25 rounds do not: other work on the machine can only slow a round down. A size that
+takes five seconds or longer counts as a hang and gets three rounds.
 
 To add such a test, start with the limit `WorkCount()`. The failure prints the counts; use about three
 times each of them. Each kind of work has its own limit, because in a sum the largest would hide the

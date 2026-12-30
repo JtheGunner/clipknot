@@ -56,7 +56,7 @@ import Testing
         let sample = "+" + String(repeating: "1 ", count: 15) + "x"
         WorkMeter.expectWork(
             atMost: WorkCount(
-                regions: 78_000, regexCharacters: 1_900, regexBacktracking: 100,
+                regions: 1_600, regexCharacters: 1_900, regexBacktracking: 100,
                 allocatedBytes: 100_000)
         ) {
             _ = ContentClassifier.classify(sample)

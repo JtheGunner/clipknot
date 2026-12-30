@@ -1,8 +1,16 @@
-#include "allocation-counter.h"
+#include "work-counter.h"
 
+#include <dispatch/dispatch.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdbool.h>
-#include <stdint.h>
+#include <stdlib.h>
+
+uint64_t sumOfCounters(const uint64_t *counters, size_t count) {
+    uint64_t sum = 0;
+    for (size_t index = 0; index < count; index++) sum += counters[index];
+    return sum;
+}
 
 typedef void (*MallocLogger)(
     uint32_t type, uintptr_t zone, uintptr_t second, uintptr_t third, uintptr_t result,
@@ -35,4 +43,31 @@ void startCountingAllocations(void) {
 size_t stopCountingAllocations(void) {
     malloc_logger = NULL;
     return allocatedBytes;
+}
+
+static atomic_bool isStopped;
+static pthread_t otherThread;
+static dispatch_semaphore_t hasAllocated;
+
+static void *allocateUntilStopped(void *context) {
+    bool isFirst = true;
+    while (!atomic_load(&isStopped)) {
+        void *volatile memory = malloc(64);
+        free(memory);
+        if (isFirst) dispatch_semaphore_signal(hasAllocated);
+        isFirst = false;
+    }
+    return NULL;
+}
+
+void startAllocatingOnOtherThread(void) {
+    atomic_store(&isStopped, false);
+    hasAllocated = dispatch_semaphore_create(0);
+    if (pthread_create(&otherThread, NULL, allocateUntilStopped, NULL) != 0) abort();
+    dispatch_semaphore_wait(hasAllocated, DISPATCH_TIME_FOREVER);
+}
+
+void stopOtherThread(void) {
+    atomic_store(&isStopped, true);
+    pthread_join(otherThread, NULL);
 }

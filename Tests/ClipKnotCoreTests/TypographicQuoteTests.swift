@@ -193,7 +193,7 @@ import Testing
         WorkMeter.expectLinearGrowth(
             from: text.text(halves: 1), to: text.text(),
             atMost: WorkCount(
-                regions: 33_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                regions: 31_000_000, regexCharacters: 1_000, regexBacktracking: 100,
                 allocatedBytes: 150_000_000)
         ) { _ = StraightenedText($0) }
     }

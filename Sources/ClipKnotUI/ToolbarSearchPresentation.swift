@@ -21,9 +21,16 @@ import SwiftUI
 
     /// Opens the field, or closes it if it is open.
     func toggle() {
-        let usable: Anchor = isButtonShown ? .button : .content
-        // An anchor that is no longer usable shows no popover, so this counts as closed.
-        anchor = anchor == usable ? nil : usable
+        switch anchor {
+        case .content:
+            // The area stays in the window, so the field is open wherever the button is by now.
+            close()
+        case .button where isButtonShown:
+            close()
+        case .button, nil:
+            // A popover closes together with a button that leaves the window.
+            anchor = isButtonShown ? .button : .content
+        }
     }
 
     func close() { anchor = nil }

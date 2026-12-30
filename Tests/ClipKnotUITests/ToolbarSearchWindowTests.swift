@@ -5,19 +5,12 @@ import Testing
 
 @testable import ClipKnotUI
 
-/// A window that never reaches the screen. A popover opened in it is made transparent before it is
-/// shown.
-private final class PopoverHidingWindow: NSWindow {
+/// A window off every screen that counts the popovers opened in it. They follow the window off the
+/// screens, and are transparent in case AppKit moves one back.
+private final class PopoverCountingWindow: OffScreenKeyWindow {
     /// How often a popover was opened. One that points at a view outside the window opens and closes
     /// several times in a row, and chance decides whether it ends open.
     private(set) var popoverOpenings = 0
-
-    /// SwiftUI opens no popover in a window that is not visible.
-    override var isVisible: Bool { true }
-    override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {}
-    override func orderFront(_ sender: Any?) {}
-    override func orderFrontRegardless() {}
-    override func makeKeyAndOrderFront(_ sender: Any?) {}
 
     override func addChildWindow(_ childWin: NSWindow, ordered place: NSWindow.OrderingMode) {
         popoverOpenings += 1
@@ -31,12 +24,12 @@ private final class PopoverHidingWindow: NSWindow {
     }
 }
 
-/// The main window with its real toolbar, never shown. The clipboard holds four entries, two of
+/// The main window with its real toolbar, off every screen. The clipboard holds four entries, two of
 /// them in the pasteboard "Alpha".
 @MainActor private final class HostedMainWindow {
     let services: AppServices
     let state: MainWindowState
-    let window: PopoverHidingWindow
+    let window: PopoverCountingWindow
 
     init(width: CGFloat, showsSidebar: Bool = true) async throws {
         let id = UUID().uuidString
@@ -62,16 +55,17 @@ private final class PopoverHidingWindow: NSWindow {
         // Set up as `MainWindowController` does.
         let hosting = NSHostingController(rootView: MainWindowView(coordinator: coordinator))
         hosting.sceneBridgingOptions = [.title, .toolbars]
-        window = PopoverHidingWindow(contentViewController: hosting)
+        window = PopoverCountingWindow(contentViewController: hosting)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.toolbarStyle = .unified
         window.isReleasedWhenClosed = false
         window.title = coordinator.windowTitle
         // A popover that fades in would undo the transparency.
         NotificationCenter.default.addObserver(
-            window, selector: #selector(PopoverHidingWindow.showWithoutFading),
+            window, selector: #selector(PopoverCountingWindow.showWithoutFading),
             name: NSPopover.willShowNotification, object: nil)
         window.setContentSize(NSSize(width: width, height: 600))
+        window.showOffScreen()
         try await settle()
         if !showsSidebar {
             let content = try #require(window.contentView)
@@ -140,12 +134,28 @@ private final class PopoverHidingWindow: NSWindow {
         return editor
     }
 
-    /// Waits for the focus to stay in the search field, then types as a user does.
-    func typeIntoSearch(_ text: String) async throws {
-        try await settle()
+    var isSearchOpen: Bool { window.childWindows?.isEmpty == false }
+
+    func waitForFocusedSearch() async throws {
         try await TurnWait.require(
             "the search field to have the focus", layingOut: window, deadline: .seconds(10)
         ) { focusedSearchEditor != nil }
+        let windows = [window] + (window.childWindows ?? [])
+        for window in windows {
+            #expect(NSScreen.screens.allSatisfy { !$0.frame.intersects(window.frame) })
+        }
+    }
+
+    func waitForClosedSearch() async throws {
+        try await TurnWait.require(
+            "the search to close", layingOut: window, deadline: .seconds(10)
+        ) { !isSearchOpen }
+    }
+
+    /// Waits for the focus to stay in the search field, then types as a user does.
+    func typeIntoSearch(_ text: String) async throws {
+        try await settle()
+        try await waitForFocusedSearch()
         let editor = try #require(focusedSearchEditor)
         editor.insertText(text, replacementRange: editor.selectedRange())
         try await settle()
@@ -193,11 +203,47 @@ extension KeyboardFocusTests {
             defer { hosted.close() }
             try await hosted.resize(toWidth: CGFloat(width))
 
-            for isOpen in [true, false, true] {
-                try hosted.pressCommandF()
-                try await hosted.settle()
-                #expect((hosted.focusedSearchEditor != nil) == isOpen)
-            }
+            try hosted.pressCommandF()
+            try await hosted.waitForFocusedSearch()
+            try hosted.pressCommandF()
+            try await hosted.waitForClosedSearch()
+            try hosted.pressCommandF()
+            try await hosted.waitForFocusedSearch()
+
+            #expect(hosted.window.popoverOpenings == 2)
+        }
+
+        /// The field stays open below the overflow menu while the button returns to the toolbar.
+        @Test func commandFClosesTheFieldAfterTheWindowWasWidened() async throws {
+            let hosted = try await HostedMainWindow(width: 760)
+            defer { hosted.close() }
+            try #require(try hosted.hasFindInOverflowMenu)
+            try hosted.pressCommandF()
+            try await hosted.waitForFocusedSearch()
+
+            try await hosted.resize(toWidth: 1500)
+            try #require(try !hosted.hasFindInOverflowMenu)
+            try #require(hosted.isSearchOpen)
+            try hosted.pressCommandF()
+            try await hosted.settle()
+            try await hosted.waitForClosedSearch()
+
+            #expect(hosted.window.popoverOpenings == 1)
+        }
+
+        /// The field closes by itself with the button it points at.
+        @Test func commandFOpensTheFieldAgainAfterTheWindowWasNarrowed() async throws {
+            let hosted = try await HostedMainWindow(width: 1500)
+            defer { hosted.close() }
+            try hosted.pressCommandF()
+            try await hosted.waitForFocusedSearch()
+
+            try await hosted.resize(toWidth: 760)
+            try await hosted.waitForClosedSearch()
+            try hosted.pressCommandF()
+            try await hosted.typeIntoSearch("pie")
+
+            #expect(hosted.services.clipboard.query == "pie")
         }
 
         @Test(arguments: [760, 1024])
@@ -241,14 +287,14 @@ extension KeyboardFocusTests {
             let hosted = try await HostedMainWindow(width: CGFloat(width))
             defer { hosted.close() }
             try hosted.pressCommandF()
-            try await hosted.settle()
-            #expect(hosted.focusedSearchEditor != nil)
+            try await hosted.waitForFocusedSearch()
 
-            for area in [AppArea.snippets, .clipboard] {
-                hosted.state.selectedArea = area
-                try await hosted.settle()
-                #expect(hosted.focusedSearchEditor == nil)
-            }
+            hosted.state.selectedArea = .snippets
+            try await hosted.waitForClosedSearch()
+
+            hosted.state.selectedArea = .clipboard
+            try await hosted.settle()
+            #expect(!hosted.isSearchOpen)
         }
     }
 }

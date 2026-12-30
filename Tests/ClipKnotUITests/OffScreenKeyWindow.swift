@@ -3,7 +3,7 @@ import AppKit
 /// A window that is ordered in but lies off every screen, for tests of keyboard focus and typing.
 ///
 /// SwiftUI focus moves only in an ordered key window, and a test process never has a key window.
-final class OffScreenKeyWindow: NSWindow {
+class OffScreenKeyWindow: NSWindow {
     static let offScreenOrigin = NSPoint(x: -20_000, y: -20_000)
 
     override var isKeyWindow: Bool { true }

@@ -71,6 +71,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 1e-5	ff0a044fc1	auto	low	sandbox	lang	any	Taken filter shortcut	Type a taken shortcut; compare the colour of the text and the message on save.	
 1e-6	bb95595683	auto	high	sandbox	lang	any	Export and import filters	Export, import into a fresh sandbox, then import each broken file; compare message and list.	
 1e-7	50dc354089	auto	high	sandbox-ax	once	any	Filters after a restart	Restart, open the filter list with ⌥Return, paste through the filter and compare the text in the editor.	
+1e-8	0b0944b44e	auto	high	sandbox	once	any	Dock icon stays for other windows	Close the main window with each other window open; read the activation policy, the key window and the process after closing, minimising and ⌘Q; repeat with the palette, a note and a notice only.	
 1f-1	cf752948c4	auto	high	testuser	once	any	Helper in the bundle	Check that the file exists and is executable.	
 1f-2	d572935e57	auto	high	testuser	once	any	Interface off by default	Start fresh; compare exit code, standard error and the missing socket.	
 1f-3	1954eb2171	auto	high	testuser	once	any	Socket permissions	Switch on; read the modes of the directory and the socket.	

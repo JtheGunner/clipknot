@@ -254,11 +254,13 @@ struct ProcessorTime: CustomStringConvertible {
     private(set) var double = Duration.seconds(1_000_000)
     private(set) var rounds = 0
 
-    static let minimumRounds = 2
+    static let minimumRounds = 3
     static let maximumRounds = 25
+    /// A hang is not measured again.
+    static let hangLimit = Duration.seconds(5)
 
     /// Too little time says nothing: timer and scheduling noise outweigh the work.
-    var isLinear: Bool { double < .milliseconds(20) || double / single < 3 }
+    var isLinear: Bool { double <= .milliseconds(20) || double / single < 3 }
     var description: String { "\(single), then \(double) in \(rounds) rounds" }
 
     mutating func add(single: Duration, double: Duration) {
@@ -268,7 +270,8 @@ struct ProcessorTime: CustomStringConvertible {
     }
 
     var needsAnotherRound: Bool {
-        rounds < Self.minimumRounds || !isLinear && rounds < Self.maximumRounds
+        rounds < Self.minimumRounds
+            || !isLinear && double < Self.hangLimit && rounds < Self.maximumRounds
     }
 
     mutating func addRound(single: () -> Void, double: () -> Void) {

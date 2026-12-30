@@ -111,6 +111,7 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] A shortcut that another filter or a built-in filter (for example "lowercase") uses turns red while typing and is refused on save, naming the holder.
 - [ ] "Export …" saves a JSON file; "Import …" of that file on a clean database adds the filters again. A text file, a JSON file of another kind, a file with a taken shortcut or a broken filter is rejected with a red message and adds nothing.
 - [ ] After a restart the filters are still there, and <kbd>⌥</kbd><kbd>Return</kbd> in the palette lists them below the built-in filters and pastes the entry through the chosen one.
+- [ ] Open the filter window and close the main window: the filter window stays in front with the keyboard focus, and the Dock icon and the application menu stay, also while the filter window is minimised. ⌘Q does not end the app and leaves the filter window open. Closing the filter window removes the Dock icon. The same holds for the window behind Settings > General > "Shortcuts …" (it cannot be minimised). With no window open, the palette, a floating note and a notice show no Dock icon.
 
 ## 1f. Scriptable interface
 

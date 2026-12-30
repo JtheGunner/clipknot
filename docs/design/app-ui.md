@@ -46,7 +46,8 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 
 ## Window host and application menu
 
-- **Decision (author):** the main window is an `NSWindow` that hosts the SwiftUI `MainWindowView` through `NSHostingController`, created the first time it is requested. The app keeps its AppKit entry point (`main.swift` with `AppDelegate`) and runs as a regular app. A SwiftUI `Window` scene was not used because on macOS 14 a scene window opens at launch, and there is no `defaultLaunchBehavior` to suppress it; the app must start quietly in the menu bar, also when it is started at login.
+- **Decision (author):** the main window is an `NSWindow` that hosts the SwiftUI `MainWindowView` through `NSHostingController`, created the first time it is requested. The app keeps its AppKit entry point (`main.swift` with `AppDelegate`) and runs as a regular app while one of its regular windows is open. A SwiftUI `Window` scene was not used because on macOS 14 a scene window opens at launch, and there is no `defaultLaunchBehavior` to suppress it; the app must start quietly in the menu bar, also when it is started at login.
+- **Dock icon:** the Dock icon and the application menu are there while the main window, the filter editor or the shortcuts window is open, also when it is minimised, and go with the last of them. A new regular window gets a case in `DockWindow` and reports opening and closing to `DockPresence`. The palette, the floating notes and the notices never ask for a Dock icon.
 - The application menu bar (App, Edit, View, Window) is built in code by `MainMenuController`, because a SwiftUI `App` is not what drives the app. The Edit menu is required so text fields in the window support the standard editing commands.
 - The frame is restored through the window's frame autosave name.
 

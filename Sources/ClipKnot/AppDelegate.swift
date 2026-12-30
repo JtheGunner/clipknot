@@ -11,6 +11,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var statusItemController: StatusItemController?
     private let mainWindowCoordinator = MainWindowCoordinator(state: MainWindowState())
+    /// The only place that switches the Dock icon after launch.
+    private let dockPresence = DockPresence { mode in
+        switch mode {
+        case .regular: NSApp.setActivationPolicy(.regular)
+        case .accessory: NSApp.setActivationPolicy(.accessory)
+        }
+    }
     private var mainWindowController: MainWindowController?
     private var filterEditor: FilterEditorWindowController?
     private var customFilters: () -> [CustomFilter] = { [] }
@@ -51,7 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The window itself is only created when someone asks for it, so launching (also at
         // login) stays quiet; only the menu bar item is there until the window opens.
-        mainWindowController = MainWindowController(coordinator: mainWindowCoordinator)
+        mainWindowController = MainWindowController(
+            coordinator: mainWindowCoordinator, dockPresence: dockPresence)
         let menuController = MainMenuController(coordinator: mainWindowCoordinator)
         mainMenuController = menuController
         NSApp.mainMenu = menuController.makeMainMenu()
@@ -475,7 +483,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             control: expansionControl, store: expansions, modules: modules)
         self.expansion = expansion
         expansion.start()
-        let shortcutsWindow = ShortcutsWindowController(registry: hotKeys)
+        let shortcutsWindow = ShortcutsWindowController(
+            registry: hotKeys, dockPresence: dockPresence)
         settingsServices = SettingsServices(
             capture: control, limits: captureLimits, retention: clipboardRetention,
             paste: pasteControl, snippetCapture: snippetControl, modules: modules,
@@ -550,7 +559,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         palette?.isModeAvailable = { [weak self] mode in self?.isAvailable(mode) ?? true }
         palette?.customFilters = load
         customFilters = load
-        let filterEditor = FilterEditorWindowController(store: filters)
+        let filterEditor = FilterEditorWindowController(
+            store: filters, dockPresence: dockPresence)
         self.filterEditor = filterEditor
     }
 

@@ -138,6 +138,76 @@ import Testing
         #expect(SnippetAnonymizer().removingRemainders(from: text) == text)
     }
 
+    /// macOS replaced a typed `--` as well, and earlier versions did not read an option behind `—`.
+    @Test(arguments: [
+        ("tool —password Fake0passphrase x", "tool —password <VALUE> x"),
+        ("tool —password \"Fake0 pass phrase\" x", "tool —password \"<VALUE>\" x"),
+        ("tool —password 'Fake0 pass phrase' x", "tool —password '<VALUE>' x"),
+        ("tool —password “Fake0 pass phrase” x", "tool —password “<VALUE>” x"),
+        ("tool —password “Fake0 \"it's\" phrase” x", "tool —password “<VALUE>” x"),
+        ("tool —password=Fake0passphrase x", "tool —password=<VALUE> x"),
+        ("tool —password=\"Fake0 pass phrase\" x", "tool —password=\"<VALUE>\" x"),
+        ("tool —password=“Fake0 pass phrase” x", "tool —password=“<VALUE>” x"),
+        ("tool —password $'Fake0passphrase' x", "tool —password $'<VALUE>' x"),
+        ("tool —password \\\n  Fake0passphrase", "tool —password \\\n  <VALUE>"),
+        ("mysql —password=Ab1!xy db", "mysql —password=<VALUE> db"),
+        ("mysql —password='Ab1!xy' db", "mysql —password='<VALUE>' db"),
+        ("curl —user admin:Ab1!xy url", "curl —user admin:<VALUE> url"),
+        ("curl —user=\"admin:Ab1!xy\" url", "curl —user=\"admin:<VALUE>\" url"),
+        ("curl —user “admin:Ab1!xy” url", "curl —user “admin:<VALUE>” url"),
+        (
+            "curl —proxy-user p:Ab1!xy —user admin:Cd2!zw url",
+            "curl —proxy-user p:<VALUE> —user admin:<VALUE> url"
+        ),
+        // A known key within the value.
+        (
+            "tool —password ab,AKIAQWERTYUIOPAS1234,cd x",
+            "tool —password <VALUE><AWS_ACCESS_KEY_ID><VALUE> x"
+        ),
+        // Only the value behind the option goes.
+        (
+            "DB_PASSWORD=Fake0passphrase tool —password Fake1passphrase",
+            "DB_PASSWORD=Fake0passphrase tool —password <VALUE>"
+        ),
+        (
+            "tool --password Fake0passphrase; tool —password Fake1passphrase",
+            "tool --password Fake0passphrase; tool —password <VALUE>"
+        ),
+    ])
+    func aValueBehindAnOptionWithAnEmDashIsCleaned(text: String, expected: String) {
+        let anonymizer = SnippetAnonymizer()
+        #expect(anonymizer.removingRemainders(from: text) == expected)
+        #expect(anonymizer.removingRemainders(from: expected) == expected)
+    }
+
+    @Test(arguments: [
+        "tool --password Fake0passphrase x", "tool --password \"Fake0 pass phrase\" x",
+        "Login — password vergessen", "Login —password vergessen",
+        "tool —password \"$DB_PASSWORD\" x", "tool —password; DB_PASSWORD=Fake0passphrase",
+        "tool —api-key=Fake0passphrase", "tool —user token:Fake0passphrase",
+        "tool –password \"Fake0 pass phrase\" x", "word—password=Fake0passphrase x",
+    ])
+    func cleaningLeavesWhatStandsBehindNoSuchOption(text: String) {
+        #expect(SnippetAnonymizer().removingRemainders(from: text) == text)
+    }
+
+    @Test func aStoredValueBehindAnEmDashIsCleaned() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.store("tool —password \"Fake0 pass phrase\" x")
+        _ = try fixture.snippets.setComment(id: id, comment: "curl —user me:Ab1!xy url")
+        _ = try fixture.snippets.setTopic(id: id, topic: "tool —password Fake0passphrase")
+        #expect(try fixture.affected() == 1)
+
+        #expect(try fixture.cleanUp() == SnippetRemainderReport(cleaned: 1, needingReview: 0))
+
+        let snippet = try #require(try fixture.snippets.snippet(id: id))
+        #expect(snippet.text == "tool —password \"<VALUE>\" x")
+        #expect(snippet.comment == "curl —user me:<VALUE> url")
+        #expect(snippet.topicOverride == "tool —password <value>")
+        #expect(try fixture.affected() == 0)
+    }
+
     @Test func countingChangesNothing() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
@@ -245,7 +315,13 @@ import Testing
         #expect(try fixture.snippets.count() == 2)
     }
 
-    @Test func importingABackupCleansRemainders() throws {
+    @Test(arguments: [
+        (leftOver, clean),
+        ("tool —password “Fake0 pass phrase” x", "tool —password “<VALUE>” x"),
+        ("tool —password Fake0passphrase x", "tool —password <VALUE> x"),
+        ("mysql —password=Ab1!xy db", "mysql —password=<VALUE> db"),
+    ])
+    func importingABackupCleansRemainders(text: String, expected: String) throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let date = fixture.start
@@ -257,7 +333,7 @@ import Testing
                 language: "shell", origin: "auto", createdAt: date,
                 variants: [
                     ExportDocument.Variant(
-                        text: Self.leftOver, origin: "auto", createdAt: date,
+                        text: text, origin: "auto", createdAt: date,
                         lastCopiedAt: date, copyCount: 1)
                 ])
         ]
@@ -266,6 +342,6 @@ import Testing
         #expect(try importer.run(document).snippets == 1)
         #expect(try importer.run(document).snippets == 0)
 
-        #expect(try fixture.snippets.list(limit: 10).map(\.text) == [Self.clean])
+        #expect(try fixture.snippets.list(limit: 10).map(\.text) == [expected])
     }
 }

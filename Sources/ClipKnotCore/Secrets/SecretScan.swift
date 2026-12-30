@@ -92,6 +92,9 @@ struct SecretScan {
         case position
         /// The same with a command, whose arguments may go on over several lines.
         case command
+        /// The name of an option, which counts like a command with a `—` in front. The dash is not
+        /// a part of the word, as words have to start in ASCII.
+        case emDashOption
         case privateKey
         case jwt
         /// A word people use for a credential, of which only sentences and tables make use.
@@ -158,7 +161,8 @@ struct SecretScan {
             ("jwt=", .linkOpener), ("license=", .linkOpener), ("ticket=", .linkOpener),
             ("://", .position), ("dentified", .position), ("curl", .command),
             ("mysql", .command), ("mariadb", .command), ("sshpass", .command),
-            ("--password", .command), ("-----begin", .privateKey), ("eyj", .jwt),
+            ("--password", .command), ("password", .emDashOption),
+            ("-----begin", .privateKey), ("eyj", .jwt),
             ("pw", .spoken(.password)), ("contraseña", .spoken(.password)),
             ("mot de passe", .spoken(.password)),
             ("pre-shared key", .spoken(.password)), ("preshared key", .spoken(.password)),
@@ -285,6 +289,9 @@ struct SecretScan {
                 credentialName(at: index, end: end)
             case .position: addRegion(around: index, before: 3, after: 3)
             case .command: addRegion(around: index, before: 1, after: 1, reach: 4_096)
+            case .emDashOption:
+                guard SecretPosition(bytes: bytes).isBehindEmDash(index) else { return }
+                addRegion(around: index - 3, before: 1, after: 1, reach: 4_096)
             case .privateKey: addRegion(around: index, before: 0, after: 0, reach: 17_000)
             case .jwt: matchJWT(at: index)
             case .spoken(let cue): spokenName(at: index, end: end, cue: cue)
@@ -561,6 +568,7 @@ struct SecretScan {
         }
         // A longer name may hold two of the words; the last one speaks for it.
         if bytes[nameStart] != UInt8(ascii: "-"),
+            !SecretPosition(bytes: bytes).isOptionBeforeOption(nameStart..<nameEnd),
             let cue = SecretProse.cue(named: nameStart..<nameEnd, in: bytes)
         {
             readTable()
@@ -596,7 +604,9 @@ struct SecretScan {
             || strength == .strong
                 && SecretPosition(bytes: bytes).isPassword(value, name: nameStart..<nameEnd)
             || strength == .strong && name.namesPassword
-                && (value.isAssigned || name.count == 1 && bytes[nameStart] == UInt8(ascii: "-"))
+                && (value.isAssigned
+                    || name.count == 1
+                        && SecretPosition(bytes: bytes).isOption(nameStart..<nameEnd))
                 && SecretPasswordShape.isUnspellable(bytes[value.range], inCode: true)
             || name.speaksOfPair && value.isAssigned
                 && SecretPosition(bytes: bytes).isEncodedPair(value.range)
@@ -624,7 +634,7 @@ struct SecretScan {
             appendValue(answer)
             return true
         }
-        if bytes[range.lowerBound] == UInt8(ascii: "-"),
+        if SecretPosition(bytes: bytes).isOption(range),
             let item = places.item(behindOption: range.upperBound),
             SecretArguments(bytes: bytes).isPassword(bytes[item])
         {

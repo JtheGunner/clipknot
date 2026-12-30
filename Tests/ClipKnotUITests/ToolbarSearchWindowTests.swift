@@ -157,95 +157,98 @@ private final class PopoverHidingWindow: NSWindow {
     }
 }
 
-@MainActor
-@Suite("Search in the toolbar of the main window", .serialized)
-struct ToolbarSearchWindowTests {
-    /// The window starts wide: a button that had been in the toolbar before it moved into the
-    /// overflow menu opened a popover that closed again at once.
-    @Test(arguments: [760, 900, 1024, 1500], [true, false])
-    func commandFOpensTheFocusedField(width: Int, showsSidebar: Bool) async throws {
-        let hosted = try await HostedMainWindow(width: 1500, showsSidebar: showsSidebar)
-        defer { hosted.close() }
-        let model = hosted.services.clipboard
-        try await hosted.resize(toWidth: CGFloat(width))
-        model.setDayFilter(try #require(model.dayChoices.first).day)
-        model.setPasteboardFilter(id: try #require(model.pasteboardChoices.first).id)
-        try await hosted.settle()
-        if width == 760 { #expect(try hosted.hasFindInOverflowMenu) }
-        if width == 1500 { #expect(try !hosted.hasFindInOverflowMenu) }
-        // Older systems space the toolbar differently.
-        if #available(macOS 26.0, *), width == 900 || (width == 1024 && showsSidebar) {
-            #expect(try hosted.hasFindInOverflowMenu)
+extension KeyboardFocusTests {
+    @MainActor
+    @Suite("Search in the toolbar of the main window", .serialized)
+    struct ToolbarSearchWindowTests {
+        /// The window starts wide: a button that had been in the toolbar before it moved into the
+        /// overflow menu opened a popover that closed again at once.
+        @Test(arguments: [760, 900, 1024, 1500], [true, false])
+        func commandFOpensTheFocusedField(width: Int, showsSidebar: Bool) async throws {
+            let hosted = try await HostedMainWindow(width: 1500, showsSidebar: showsSidebar)
+            defer { hosted.close() }
+            let model = hosted.services.clipboard
+            try await hosted.resize(toWidth: CGFloat(width))
+            model.setDayFilter(try #require(model.dayChoices.first).day)
+            model.setPasteboardFilter(id: try #require(model.pasteboardChoices.first).id)
+            try await hosted.settle()
+            if width == 760 { #expect(try hosted.hasFindInOverflowMenu) }
+            if width == 1500 { #expect(try !hosted.hasFindInOverflowMenu) }
+            // Older systems space the toolbar differently.
+            if #available(macOS 26.0, *), width == 900 || (width == 1024 && showsSidebar) {
+                #expect(try hosted.hasFindInOverflowMenu)
+            }
+
+            try hosted.pressCommandF()
+            try await hosted.typeIntoSearch("pie")
+
+            #expect(hosted.window.popoverOpenings == 1)
+            #expect(model.query == "pie")
+            #expect(model.rows.map(\.row.title) == ["apple pie"])
         }
 
-        try hosted.pressCommandF()
-        try await hosted.typeIntoSearch("pie")
+        @Test(arguments: [760, 1024, 1500])
+        func commandFClosesTheOpenFieldAndOpensItAgain(width: Int) async throws {
+            let hosted = try await HostedMainWindow(width: 1500)
+            defer { hosted.close() }
+            try await hosted.resize(toWidth: CGFloat(width))
 
-        #expect(hosted.window.popoverOpenings == 1)
-        #expect(model.query == "pie")
-        #expect(model.rows.map(\.row.title) == ["apple pie"])
-    }
+            for isOpen in [true, false, true] {
+                try hosted.pressCommandF()
+                try await hosted.settle()
+                #expect((hosted.focusedSearchEditor != nil) == isOpen)
+            }
+        }
 
-    @Test(arguments: [760, 1024, 1500])
-    func commandFClosesTheOpenFieldAndOpensItAgain(width: Int) async throws {
-        let hosted = try await HostedMainWindow(width: 1500)
-        defer { hosted.close() }
-        try await hosted.resize(toWidth: CGFloat(width))
+        @Test(arguments: [760, 1024])
+        func findInTheOverflowMenuOpensTheFocusedField(width: Int) async throws {
+            let hosted = try await HostedMainWindow(width: 1500)
+            defer { hosted.close() }
+            let model = hosted.services.clipboard
+            model.setDayFilter(try #require(model.dayChoices.first).day)
+            try await hosted.resize(toWidth: CGFloat(width))
+            if width == 760 { #expect(try hosted.hasFindInOverflowMenu) }
+            if #available(macOS 26.0, *) { #expect(try hosted.hasFindInOverflowMenu) }
 
-        for isOpen in [true, false, true] {
+            try hosted.chooseFindInOverflowMenu()
+            try await hosted.typeIntoSearch("pie")
+
+            #expect(hosted.window.popoverOpenings == 1)
+            #expect(model.query == "pie")
+        }
+
+        /// Every area with a search is visited, so all of them are alive behind the shown one.
+        @Test(
+            arguments: [AppArea.clipboard, .snippets, .notes, .pasteboards, .templates],
+            [760, 1500])
+        func commandFSearchesTheShownAreaOnly(area: AppArea, width: Int) async throws {
+            let hosted = try await HostedMainWindow(width: CGFloat(width))
+            defer { hosted.close() }
+            for visited in [AppArea.snippets, .notes, .pasteboards, .templates, .clipboard, area] {
+                hosted.state.selectedArea = visited
+                try await hosted.settle()
+            }
+
+            try hosted.pressCommandF()
+            try await hosted.typeIntoSearch("pie")
+
+            #expect(hosted.searchTexts == [area: "pie"])
+            #expect(hosted.window.childWindows?.count == 1)
+        }
+
+        @Test(arguments: [760, 1500])
+        func leavingTheAreaClosesItsSearch(width: Int) async throws {
+            let hosted = try await HostedMainWindow(width: CGFloat(width))
+            defer { hosted.close() }
             try hosted.pressCommandF()
             try await hosted.settle()
-            #expect((hosted.focusedSearchEditor != nil) == isOpen)
-        }
-    }
+            #expect(hosted.focusedSearchEditor != nil)
 
-    @Test(arguments: [760, 1024])
-    func findInTheOverflowMenuOpensTheFocusedField(width: Int) async throws {
-        let hosted = try await HostedMainWindow(width: 1500)
-        defer { hosted.close() }
-        let model = hosted.services.clipboard
-        model.setDayFilter(try #require(model.dayChoices.first).day)
-        try await hosted.resize(toWidth: CGFloat(width))
-        if width == 760 { #expect(try hosted.hasFindInOverflowMenu) }
-        if #available(macOS 26.0, *) { #expect(try hosted.hasFindInOverflowMenu) }
-
-        try hosted.chooseFindInOverflowMenu()
-        try await hosted.typeIntoSearch("pie")
-
-        #expect(hosted.window.popoverOpenings == 1)
-        #expect(model.query == "pie")
-    }
-
-    /// Every area with a search is visited, so all of them are alive behind the shown one.
-    @Test(
-        arguments: [AppArea.clipboard, .snippets, .notes, .pasteboards, .templates], [760, 1500])
-    func commandFSearchesTheShownAreaOnly(area: AppArea, width: Int) async throws {
-        let hosted = try await HostedMainWindow(width: CGFloat(width))
-        defer { hosted.close() }
-        for visited in [AppArea.snippets, .notes, .pasteboards, .templates, .clipboard, area] {
-            hosted.state.selectedArea = visited
-            try await hosted.settle()
-        }
-
-        try hosted.pressCommandF()
-        try await hosted.typeIntoSearch("pie")
-
-        #expect(hosted.searchTexts == [area: "pie"])
-        #expect(hosted.window.childWindows?.count == 1)
-    }
-
-    @Test(arguments: [760, 1500])
-    func leavingTheAreaClosesItsSearch(width: Int) async throws {
-        let hosted = try await HostedMainWindow(width: CGFloat(width))
-        defer { hosted.close() }
-        try hosted.pressCommandF()
-        try await hosted.settle()
-        #expect(hosted.focusedSearchEditor != nil)
-
-        for area in [AppArea.snippets, .clipboard] {
-            hosted.state.selectedArea = area
-            try await hosted.settle()
-            #expect(hosted.focusedSearchEditor == nil)
+            for area in [AppArea.snippets, .clipboard] {
+                hosted.state.selectedArea = area
+                try await hosted.settle()
+                #expect(hosted.focusedSearchEditor == nil)
+            }
         }
     }
 }

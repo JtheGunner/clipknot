@@ -97,7 +97,11 @@ import Testing
         let text = String(repeating: "echo hello | cat\n", count: 2 * 1024 * 1024 / 17)
 
         // Refused early: the text is over the size limit.
-        WorkMeter.expectWork(atMost: 75_000) {
+        WorkMeter.expectWork(
+            atMost: WorkCount(
+                regions: 75_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 100_000)
+        ) {
             _ = SnippetFilter.evaluate(text)
         }
     }
@@ -106,7 +110,11 @@ import Testing
         let text = String(repeating: "a: b\n", count: 50_000)
 
         // Refused early: the text is over the size limit.
-        WorkMeter.expectWork(atMost: 75_000) {
+        WorkMeter.expectWork(
+            atMost: WorkCount(
+                regions: 75_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 100_000)
+        ) {
             _ = SnippetFilter.evaluate(text)
         }
     }
@@ -124,7 +132,10 @@ import Testing
         }
 
         WorkMeter.expectLinearGrowth(
-            from: texts(1), to: texts(2), atMost: 55_000_000
+            from: texts(1), to: texts(2),
+            atMost: WorkCount(
+                regions: 17_000_000, regexCharacters: 5_200_000, regexBacktracking: 2_400,
+                allocatedBytes: 160_000_000)
         ) { texts in
             for text in texts { _ = SnippetFilter.evaluate(text) }
         }
@@ -223,7 +234,11 @@ import Testing
     @Test func thousandsOfLinesBelowTheSizeLimitReturnQuickly() {
         let text = String(repeating: "ls -la x\n", count: 3_300)
 
-        WorkMeter.expectWork(atMost: 2_400_000) {
+        WorkMeter.expectWork(
+            atMost: WorkCount(
+                regions: 270_000, regexCharacters: 16_000, regexBacktracking: 180,
+                allocatedBytes: 3_800_000)
+        ) {
             _ = SnippetFilter.evaluate(text)
         }
 

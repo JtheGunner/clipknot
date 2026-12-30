@@ -103,7 +103,11 @@ import Testing
                 from: input.text(halves: 1, dividedBy: 8), to: input.text(dividedBy: 8),
                 input.testDescription
             ) { _ = SnippetShape.of($0, language: language) }
-            WorkMeter.expectWork(atMost: 430_000_000, input.testDescription) {
+            WorkMeter.expectWork(
+                atMost: WorkCount(
+                    regions: 400_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                    allocatedBytes: 1_000_000_000), input.testDescription
+            ) {
                 _ = checkedShape(text, language)
             }
         }

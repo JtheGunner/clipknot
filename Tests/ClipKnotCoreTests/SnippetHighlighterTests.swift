@@ -104,11 +104,12 @@ import Testing
 
     /// Checks the token invariants and returns the tokens.
     @discardableResult
-    private func checkedTokens(_ text: String, _ language: SnippetLanguage, atMost limit: Int)
-        -> [SnippetToken]
-    {
+    private func checkedTokens(
+        _ text: String, _ language: SnippetLanguage, atMost limit: WorkCount,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) -> [SnippetToken] {
         var tokens: [SnippetToken] = []
-        WorkMeter.expectWork(atMost: limit, language.rawValue) {
+        WorkMeter.expectWork(atMost: limit, language.rawValue, sourceLocation: sourceLocation) {
             tokens = SnippetHighlighter.scan(text, language: language)
         }
         let string = text as NSString
@@ -128,7 +129,11 @@ import Testing
     @Test(arguments: SnippetLanguage.allCases)
     func digitGluedWordsTerminateAndAreNotNumbers(language: SnippetLanguage) {
         let text = "select 2fa, 0xFF, 1_000, 10px, 1e3, 1é from t"
-        let tokens = checkedTokens(text, language, atMost: 60_000)
+        let tokens = checkedTokens(
+            text, language,
+            atMost: WorkCount(
+                regions: 78_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 100_000))
         let string = text as NSString
         let numbers = tokens.filter { $0.kind == .number }.map { string.substring(with: $0.range) }
         for glued in ["2fa", "0xFF", "1_000", "10px", "1e3", "1é"] {
@@ -143,7 +148,13 @@ import Testing
         ]
         for (language, piece) in pieces {
             let text = String(repeating: piece, count: 1_048_576 / piece.utf8.count)
-            #expect(!checkedTokens(text, language, atMost: 150_000_000).isEmpty)
+            #expect(
+                !checkedTokens(
+                    text, language,
+                    atMost: WorkCount(
+                        regions: 38_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                        allocatedBytes: 57_000_000)
+                ).isEmpty)
         }
     }
 
@@ -175,7 +186,11 @@ import Testing
                 from: input.text(halves: 1, dividedBy: 8), to: input.text(dividedBy: 8),
                 input.testDescription
             ) { _ = SnippetHighlighter.scan($0, language: language) }
-            checkedTokens(text, language, atMost: 150_000_000)
+            checkedTokens(
+                text, language,
+                atMost: WorkCount(
+                    regions: 150_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                    allocatedBytes: 120_000_000))
         }
     }
 

@@ -107,7 +107,10 @@ private func rtf(_ body: String) -> [String: Data] {
         }
 
         WorkMeter.expectLinearGrowth(
-            from: flavours(1), to: flavours(2), atMost: 240_000_000
+            from: flavours(1), to: flavours(2),
+            atMost: WorkCount(
+                regions: 240_000_000, regexCharacters: 9_000_000, regexBacktracking: 1_400,
+                allocatedBytes: 54_000_000)
         ) { _ = vetting.accepted($0) }
     }
 
@@ -122,7 +125,10 @@ private func rtf(_ body: String) -> [String: Data] {
         }
 
         WorkMeter.expectLinearGrowth(
-            from: flavours(1), to: flavours(2), atMost: 40_000_000
+            from: flavours(1), to: flavours(2),
+            atMost: WorkCount(
+                regions: 39_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 16_000_000)
         ) { _ = vetting.accepted($0) }
     }
 

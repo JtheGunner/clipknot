@@ -61,7 +61,11 @@ import Testing
         // The first call compiles the static regexes, so warm up.
         _ = EntityExtractor.extract(from: text)
 
-        WorkMeter.expectWork(atMost: 1_800_000_000) {
+        WorkMeter.expectWork(
+            atMost: WorkCount(
+                regions: 5_600_000, regexCharacters: 1_000_000, regexBacktracking: 170_000,
+                allocatedBytes: 32_000_000)
+        ) {
             for _ in 0..<20 { _ = EntityExtractor.extract(from: text) }
         }
     }
@@ -69,7 +73,11 @@ import Testing
     @Test func hugePastesOnlyCostTheAnalysedPrefix() {
         let text = String(repeating: "x", count: 5_000_000) + " CLIPK-9"
 
-        WorkMeter.expectWork(atMost: 300_000) {
+        WorkMeter.expectWork(
+            atMost: WorkCount(
+                regions: 280_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 410_000)
+        ) {
             #expect(EntityExtractor.extract(from: text).isEmpty)
         }
     }
@@ -168,7 +176,11 @@ import Testing
     @Test func combiningMarksCannotDefeatTheCap() {
         let text = "a" + String(repeating: "\u{0301}", count: 2_500_000) + " CLIPK-9"
 
-        WorkMeter.expectWork(atMost: 120_000) {
+        WorkMeter.expectWork(
+            atMost: WorkCount(
+                regions: 75_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 600_000)
+        ) {
             _ = EntityExtractor.extract(from: text)
         }
     }
@@ -186,7 +198,10 @@ import Testing
         }
 
         WorkMeter.expectLinearGrowth(
-            from: texts(1), to: texts(2), atMost: 25_000_000_000
+            from: texts(1), to: texts(2),
+            atMost: WorkCount(
+                regions: 21_000_000, regexCharacters: 4_400_000, regexBacktracking: 2_500_000,
+                allocatedBytes: 2_100_000)
         ) { texts in
             for text in texts { _ = EntityExtractor.extract(from: text) }
         }

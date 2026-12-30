@@ -255,7 +255,10 @@ private let harmless: [String] = [
     ])
     func staysFastOnLargeInput(input: SizedText) {
         WorkMeter.expectLinearGrowth(
-            from: input.text(halves: 1), to: input.text(), atMost: 3_700_000_000
+            from: input.text(halves: 1), to: input.text(),
+            atMost: WorkCount(
+                regions: 1_800_000_000, regexCharacters: 6_200_000, regexBacktracking: 370_000,
+                allocatedBytes: 440_000_000)
         ) { _ = anonymizer.anonymize($0) }
     }
 
@@ -266,7 +269,10 @@ private let harmless: [String] = [
         let input = SizedText(.once("password=\""), .many(unit, 32 * 1_024 / unit.utf8.count))
 
         WorkMeter.expectLinearGrowth(
-            from: input.text(halves: 1), to: input.text(), atMost: 31_000_000
+            from: input.text(halves: 1), to: input.text(),
+            atMost: WorkCount(
+                regions: 22_000_000, regexCharacters: 810_000, regexBacktracking: 100,
+                allocatedBytes: 120_000_000)
         ) { _ = anonymizer.anonymize($0) }
     }
 
@@ -282,7 +288,10 @@ private let harmless: [String] = [
     ])
     func staysFastOnQuotePairsAtTheLargestSize(input: SizedText) {
         WorkMeter.expectLinearGrowth(
-            from: input.text(halves: 1), to: input.text(), atMost: 260_000_000
+            from: input.text(halves: 1), to: input.text(),
+            atMost: WorkCount(
+                regions: 170_000_000, regexCharacters: 920_000, regexBacktracking: 100,
+                allocatedBytes: 64_000_000)
         ) { _ = anonymizer.anonymize($0) }
     }
 }

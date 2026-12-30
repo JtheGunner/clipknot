@@ -209,7 +209,10 @@ private let allSamples = scriptSamples + compiledSamples + dataSamples + markupS
         let (half, all) = (text(1), text(2))
         for language in SnippetLanguage.allCases {
             WorkMeter.expectLinearGrowth(
-                from: half, to: all, atMost: 43_000_000, language.rawValue
+                from: half, to: all,
+                atMost: WorkCount(
+                    regions: 40_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                    allocatedBytes: 61_000_000), language.rawValue
             ) {
                 _ = SnippetHighlighter.scan($0, language: language)
             }
@@ -236,7 +239,11 @@ private let allSamples = scriptSamples + compiledSamples + dataSamples + markupS
                 }
             }
             var tokens: [SnippetToken] = []
-            WorkMeter.expectWork(atMost: 13_000_000, language.rawValue) {
+            WorkMeter.expectWork(
+                atMost: WorkCount(
+                    regions: 13_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                    allocatedBytes: 17_000_000), language.rawValue
+            ) {
                 tokens = SnippetHighlighter.scan(text, language: language)
             }
             var previousEnd = 0

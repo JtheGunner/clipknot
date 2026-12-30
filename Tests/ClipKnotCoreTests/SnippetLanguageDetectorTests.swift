@@ -517,7 +517,11 @@ enum NewLanguageExamples {
         let text = String(repeating: "const a = b;\n", count: 200_000)
 
         // Refused early: the text is far over the size limit.
-        WorkMeter.expectWork(atMost: 75_000) {
+        WorkMeter.expectWork(
+            atMost: WorkCount(
+                regions: 75_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 100_000)
+        ) {
             #expect(SnippetLanguageDetector.suggestion(for: text) == .plaintext)
         }
     }
@@ -544,7 +548,10 @@ enum NewLanguageExamples {
         }
 
         WorkMeter.expectLinearGrowth(
-            from: texts(1), to: texts(2), atMost: 5_700_000_000
+            from: texts(1), to: texts(2),
+            atMost: WorkCount(
+                regions: 51_000_000, regexCharacters: 14_000_000, regexBacktracking: 560_000,
+                allocatedBytes: 520_000_000)
         ) { texts in
             for text in texts { _ = SnippetLanguageDetector.detect(text) }
         }

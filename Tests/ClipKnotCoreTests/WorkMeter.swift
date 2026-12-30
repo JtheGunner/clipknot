@@ -10,7 +10,8 @@ struct WorkCount: Equatable, CustomStringConvertible {
     var regions = 0
     /// Characters handed to `NSRegularExpression`, summed over all searches.
     var regexCharacters = 0
-    /// Steps of `NSRegularExpression` beyond one look at every character, in units of 10,000.
+    /// Progress reports of `NSRegularExpression` beyond one per character. It sends at least one for
+    /// every position where it starts to match, and one more for every 10,000 steps from there.
     var regexBacktracking = 0
     /// Bytes asked for with `malloc`. They show copies that the standard library and Foundation
     /// make, whose code has no counters.
@@ -20,9 +21,6 @@ struct WorkCount: Equatable, CustomStringConvertible {
         "\(regions) regions, \(regexCharacters) regex characters, "
             + "\(regexBacktracking) regex backtracking, \(allocatedBytes) bytes"
     }
-
-    /// One number for a limit on all of the work.
-    var total: Int { regions + regexCharacters + regexBacktracking * 10_000 + allocatedBytes / 16 }
 }
 
 /// Counts work instead of measuring time. See "Counted work" in `docs/ci-runner.md`.
@@ -132,17 +130,16 @@ private enum RegexWork {
 }
 
 extension WorkMeter {
-    /// Fails when `work` does more than `limit` steps, a limit that is about three times what it
-    /// does today. Outside the counting run `work` only runs.
+    /// Fails when `work` does more of any kind of work than `limit`, which is about three times what
+    /// it does today. Each kind has its own limit: in a sum, the largest would hide the others.
+    /// Outside the counting run `work` only runs.
     static func expectWork(
-        atMost limit: Int, _ comment: @autoclosure () -> String = "",
+        atMost limit: WorkCount, _ comment: @autoclosure () -> String = "",
         sourceLocation: SourceLocation = #_sourceLocation, _ work: () throws -> Void
     ) rethrows {
         let count = try count(work)
         guard requireCounters(sourceLocation) else { return }
-        #expect(
-            count.total <= limit, "\(count), limit \(limit). \(comment())",
-            sourceLocation: sourceLocation)
+        check(count, atMost: limit, comment(), sourceLocation)
     }
 
     /// Fails when `work` does more than about twice the steps for `double`, a text of twice the
@@ -157,7 +154,7 @@ extension WorkMeter {
     /// With `limit`, `double` may not take more steps than that either, see `expectWork`. Outside the
     /// counting run `double` runs once.
     static func expectLinearGrowth<Input>(
-        from single: Input, to double: Input, atMost limit: Int? = nil,
+        from single: Input, to double: Input, atMost limit: WorkCount? = nil,
         _ comment: @autoclosure () -> String = "",
         sourceLocation: SourceLocation = #_sourceLocation, _ work: (Input) -> Void
     ) {
@@ -176,9 +173,7 @@ extension WorkMeter {
             double: { doubleCount = count { work(double) } })
         guard requireCounters(sourceLocation) else { return }
         if let limit {
-            #expect(
-                doubleCount.total <= limit, "\(doubleCount), limit \(limit). \(comment())",
-                sourceLocation: sourceLocation)
+            check(doubleCount, atMost: limit, comment(), sourceLocation)
         }
         for part in parts {
             // Below the floor, which is less than a millisecond of work, single steps such as a
@@ -213,6 +208,20 @@ extension WorkMeter {
             Part(name: "regex backtracking steps", count: \.regexBacktracking, floor: 100),
             Part(name: "allocated bytes", count: \.allocatedBytes, floor: 16_000_000),
         ]
+    }
+
+    private static func check(
+        _ count: WorkCount, atMost limit: WorkCount, _ comment: String,
+        _ sourceLocation: SourceLocation
+    ) {
+        for part in parts {
+            let done = count[keyPath: part.count]
+            let allowed = limit[keyPath: part.count]
+            #expect(
+                done <= allowed,
+                "\(done) \(part.name), at most \(allowed). All: \(count). \(comment)",
+                sourceLocation: sourceLocation)
+        }
     }
 
     /// Whether the counts may be checked. Fails the test if the counting run has no counters,

@@ -962,7 +962,10 @@ import Testing
         }
         let size = SnippetFilter.Threshold.maximumBytes
         WorkMeter.expectLinearGrowth(
-            from: text(size), to: text(2 * size), atMost: 2_000_000_000
+            from: text(size), to: text(2 * size),
+            atMost: WorkCount(
+                regions: 28_000_000, regexCharacters: 1_100_000, regexBacktracking: 200_000,
+                allocatedBytes: 170_000_000)
         ) {
             _ = CodeCredentialCheck.holdsLiteralValue($0, language: language)
         }

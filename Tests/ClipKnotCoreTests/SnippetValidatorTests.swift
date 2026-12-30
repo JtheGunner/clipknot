@@ -315,7 +315,11 @@ import Testing
         ]
         for (language, piece) in pieces {
             let text = String(repeating: piece, count: 1_048_576 / piece.utf8.count)
-            WorkMeter.expectWork(atMost: 52_000_000, language.rawValue) {
+            WorkMeter.expectWork(
+                atMost: WorkCount(
+                    regions: 51_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                    allocatedBytes: 38_000_000), language.rawValue
+            ) {
                 _ = SnippetValidator.check(text, language: language)
                 _ = SnippetValidator.evaluate(text, language: language)
             }
@@ -359,7 +363,11 @@ import Testing
                 from: input.text(halves: 1, dividedBy: 8), to: input.text(dividedBy: 8),
                 input.testDescription
             ) { _ = SnippetValidator.evaluate($0, language: language) }
-            WorkMeter.expectWork(atMost: 130_000_000, input.testDescription) {
+            WorkMeter.expectWork(
+                atMost: WorkCount(
+                    regions: 130_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                    allocatedBytes: 59_000_000), input.testDescription
+            ) {
                 _ = SnippetValidator.evaluate(input.text(), language: language)
             }
         }
@@ -384,7 +392,10 @@ import Testing
             let text = input.text()
             #expect(text.utf8.count <= SnippetValidator.maximumUTF8Length)
             WorkMeter.expectLinearGrowth(
-                from: input.text(halves: 1), to: text, atMost: 17_000_000, input.testDescription
+                from: input.text(halves: 1), to: text,
+                atMost: WorkCount(
+                    regions: 17_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                    allocatedBytes: 10_000_000), input.testDescription
             ) {
                 _ = SnippetValidator.check($0, language: language)
             }

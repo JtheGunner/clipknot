@@ -235,7 +235,10 @@ private enum Matrix {
     ])
     func staysFastWithManyOverlappingKeys(input: SizedText) {
         WorkMeter.expectLinearGrowth(
-            from: input.text(halves: 1), to: input.text(), atMost: 1_900_000_000
+            from: input.text(halves: 1), to: input.text(),
+            atMost: WorkCount(
+                regions: 1_800_000_000, regexCharacters: 3_700_000, regexBacktracking: 250,
+                allocatedBytes: 440_000_000)
         ) { _ = anonymizer.anonymize($0) }
     }
 

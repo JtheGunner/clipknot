@@ -41,6 +41,24 @@ import Testing
     }
 
     /// The standard library has no counters, but its copies ask for memory.
+    /// A limit on the sum would hide more code behind the reports of a regular expression.
+    @Test func eachKindOfWorkHasItsOwnLimit() {
+        guard WorkMeter.isEnforced else { return }
+        var limit = WorkMeter.count { Self.loop(1_000) }
+        limit.regexCharacters = 1_000_000_000
+        limit.regexBacktracking = 1_000_000_000
+        limit.allocatedBytes = 1_000_000_000
+
+        WorkMeter.expectWork(atMost: limit) { Self.loop(1_000) }
+        withKnownIssue { WorkMeter.expectWork(atMost: limit) { Self.loop(10_000) } }
+    }
+
+    private static func loop(_ passes: Int) {
+        var value = 1
+        for pass in 0..<passes where pass % 2 == 0 { value = value &* 31 &+ pass }
+        withExtendedLifetime(value) {}
+    }
+
     @Test func copiesInTheStandardLibraryAreFound() {
         guard WorkMeter.isEnforced else { return }
         withKnownIssue {

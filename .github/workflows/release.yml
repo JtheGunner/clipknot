@@ -25,6 +25,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Check the compiler version
+        run: ./scripts/check-compiler.sh
+
       - name: Check the tag
         run: |
           version="${GITHUB_REF_NAME#v}"

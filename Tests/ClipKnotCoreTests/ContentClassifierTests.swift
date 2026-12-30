@@ -88,7 +88,11 @@ import Testing
         let text = String(repeating: "lorem ipsum dolor sit amet\n", count: 40_000)
 
         // Only the start is looked at, however long the text is.
-        WorkMeter.expectWork(atMost: 280_000) {
+        WorkMeter.expectWork(
+            atMost: WorkCount(
+                regions: 75_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 3_300_000)
+        ) {
             _ = ContentClassifier.classify(text)
         }
     }
@@ -104,7 +108,10 @@ import Testing
         }
 
         WorkMeter.expectLinearGrowth(
-            from: texts(1), to: texts(2), atMost: 21_000_000
+            from: texts(1), to: texts(2),
+            atMost: WorkCount(
+                regions: 3_400_000, regexCharacters: 2_000_000, regexBacktracking: 1_500,
+                allocatedBytes: 2_100_000)
         ) { texts in
             for text in texts { _ = ContentClassifier.classify(text) }
         }
@@ -200,7 +207,11 @@ import Testing
         for sample in samples { _ = ContentClassifier.classify(sample) }
 
         for sample in samples {
-            WorkMeter.expectWork(atMost: 36_000_000, "\(sample.prefix(20))") {
+            WorkMeter.expectWork(
+                atMost: WorkCount(
+                    regions: 630_000, regexCharacters: 150_000, regexBacktracking: 3_500,
+                    allocatedBytes: 2_300_000), "\(sample.prefix(20))"
+            ) {
                 _ = ContentClassifier.classify(sample)
             }
         }
@@ -224,7 +235,10 @@ import Testing
         }
 
         WorkMeter.expectLinearGrowth(
-            from: texts(1), to: texts(2), atMost: 120_000_000
+            from: texts(1), to: texts(2),
+            atMost: WorkCount(
+                regions: 9_400_000, regexCharacters: 5_700_000, regexBacktracking: 11_000,
+                allocatedBytes: 7_500_000)
         ) { texts in
             for text in texts { _ = ContentClassifier.classify(text) }
         }

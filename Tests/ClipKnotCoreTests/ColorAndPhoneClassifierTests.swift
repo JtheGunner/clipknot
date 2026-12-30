@@ -54,7 +54,11 @@ import Testing
 
     @Test func longDigitRunsAreFastToReject() {
         let sample = "+" + String(repeating: "1 ", count: 15) + "x"
-        WorkMeter.expectWork(atMost: 450_000) {
+        WorkMeter.expectWork(
+            atMost: WorkCount(
+                regions: 78_000, regexCharacters: 1_900, regexBacktracking: 100,
+                allocatedBytes: 100_000)
+        ) {
             _ = ContentClassifier.classify(sample)
         }
     }

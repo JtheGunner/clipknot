@@ -58,8 +58,9 @@ gh run rerun <run-id>
 Do not add `--failed` here: it keeps the result of the `route` job, so the run waits for the Mac again.
 The request in `mac-ci` stays queued and runs when the Mac is back, unless you cancel it there too.
 
-The checks are listed twice: in `ci.yml` and in `projects/clipknot.sh` of `mac-ci`. Change both.
-`./scripts/ci-checks.sh` runs all of them side by side on one machine and prints one result per check.
+The checks are listed twice: in `ci.yml` and in `./scripts/ci-checks.sh`. Change both. The script runs
+all of them side by side on one machine and prints one result per check. `projects/clipknot.sh` of
+`mac-ci` only calls it.
 
 ## No self-hosted runners
 
@@ -87,7 +88,7 @@ gh api repos/JtheGunner/clipknot/actions/runners --jq '.runners[].name'
 
 CI uses the Swift version in `.swift-version`. `ci.yml` selects the Xcode that contains it, and
 `./scripts/check-compiler.sh` fails when the compiler is another one. To change the version, change
-`.swift-version`, `DEVELOPER_DIR` in `ci.yml` and the VM image together, then check the limits on
+`.swift-version`, `DEVELOPER_DIR` in `ci.yml` and `release.yml`, and the VM image together, then check the limits on
 counted work: another compiler can count a little differently.
 
 This version can be older than the one on your Mac. Code that builds locally may fail in CI.
@@ -295,8 +296,9 @@ a string. Copies show in the allocated memory. For the rest, `expectLinearGrowth
 processor time of both sizes. It repeats the comparison until the fastest runs show linear growth,
 and fails only when 25 rounds do not: other work on the machine can only slow a round down.
 
-To add such a test, start with a limit of 0. The failure prints the count; use about three times that
-number. When a change makes a count exceed its limit, find out what the extra work is before you
+To add such a test, start with the limit `WorkCount()`. The failure prints the counts; use about three
+times each of them. Each kind of work has its own limit, because in a sum the largest would hide the
+others. When a change makes a count exceed its limit, find out what the extra work is before you
 change the limit. Run single suites with:
 
 ```sh
@@ -313,7 +315,7 @@ change the limit. Run single suites with:
    `if: needs.route.outputs.local-vm == 'false'`, like the other macOS jobs. `build-test` ignores the
    result of such a job when the local VM is used. A job that must also run then needs its own rule in
    the check of `build-test`.
-5. Add the commands of such a job to `projects/clipknot.sh` in `mac-ci` as well.
+5. Add the commands of such a job to `./scripts/ci-checks.sh` as well.
 6. Add the job to the table at the top of this page.
 
 ## When a job does not start

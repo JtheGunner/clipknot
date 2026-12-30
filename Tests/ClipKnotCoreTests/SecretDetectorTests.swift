@@ -221,7 +221,10 @@ private enum Fixture {
         }
 
         WorkMeter.expectLinearGrowth(
-            from: text(1), to: text(2), atMost: 360_000_000
+            from: text(1), to: text(2),
+            atMost: WorkCount(
+                regions: 330_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 380_000_000)
         ) {
             _ = detector.detect(in: $0)
         }

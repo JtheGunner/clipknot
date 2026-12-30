@@ -40,6 +40,14 @@ import Testing
         ("echo \"password=“Fake0 it's phrase”\" x", "echo \"password=“<VALUE>”\" x"),
         ("mysql -p“Fake0 \"it's\" phrase” db", "mysql -p“<VALUE>” db"),
         ("tool --password “Fake0 \"it's\" phrase” x", "tool --password “<VALUE>” x"),
+        // The dash macOS put in place of `--`.
+        ("tool —password “Fake0 pass phrase” x", "tool —password “<VALUE>” x"),
+        ("tool —password ‘Fake0 pass phrase’ x", "tool —password ‘<VALUE>’ x"),
+        ("tool —password=“Fake0 pass phrase” x", "tool —password=“<VALUE>” x"),
+        ("mysql —password=“Ab1!xy” db", "mysql —password=“<VALUE>” db"),
+        ("curl —user “admin:Ab1!xy” url", "curl —user “admin:<VALUE>” url"),
+        ("curl —proxy-user admin:“Ab1!xy” url", "curl —proxy-user admin:“<VALUE>” url"),
+        ("tool —password “Fake0 \"it's\" phrase” x", "tool —password “<VALUE>” x"),
         // An earlier quote without a partner on the line.
         ("say “hi; DB_PASSWORD=“Fake0 pass phrase\nls", "say “hi; DB_PASSWORD=“<VALUE>\nls"),
         ("x=“abc password=„Fake0 pass phrase“ y", "x=“abc password=„<VALUE>“ y"),
@@ -133,6 +141,13 @@ import Testing
         let result = SnippetAnonymizer().anonymize(typographic)
             .replacing("“", with: "\"").replacing("”", with: "\"")
         #expect(result == SnippetAnonymizer().anonymize(straight))
+    }
+
+    /// A dash with a blank behind it is no option, so what the quotes behind it hold is read.
+    @Test func aDashInASentenceStartsNoValue() {
+        let text = "say — “\"it's\" DB_PASSWORD=‘Fake0 pass phrase’; ls”"
+        let expected = "say — “\"it's\" DB_PASSWORD=‘<VALUE>’; ls”"
+        #expect(SnippetAnonymizer().anonymize(text) == expected)
     }
 
     @Test func aSecretInsideQuotedCodeIsStillFound() {

@@ -64,8 +64,8 @@ public struct SnippetAnonymizer: Sendable {
     }
 
     /// Cleans what an earlier version left behind: a placeholder followed by the rest of the
-    /// value it stood for (`<VALUE>;rest`), and values in typographic quotes, which it did not
-    /// read. Nothing else is redacted.
+    /// value it stood for (`<VALUE>;rest`), and what it did not read: values in typographic quotes
+    /// and those behind an option whose `--` macOS replaced (`—password`). Nothing else is redacted.
     ///
     /// - Parameter ignoringPlaceholderCase: for topics, which are stored in lower case.
     public func removingRemainders(
@@ -81,13 +81,32 @@ public struct SnippetAnonymizer: Sendable {
                     ignoringPlaceholderCase: ignoringPlaceholderCase
                 ).scan().values.map(Redaction.init)
             }
+            let dashed = Self.reading(current, by: redactionsBehindEmDash)
             guard let straightened = StraightenedText(current) else {
-                return Self.applying(remainders, to: current)
+                return Self.applying(remainders + dashed, to: current)
             }
             let quoted = Self.reading(current, by: redactions).filter {
                 straightened.touchesQuoted($0.range)
             }
-            return Self.applying(remainders + quoted, to: current)
+            return Self.applying(remainders + dashed + quoted, to: current)
+        }
+    }
+
+    /// The redactions directly behind an option with `—`. A value that holds a known key has several,
+    /// one right behind the other.
+    private func redactionsBehindEmDash(in text: String) -> [Redaction] {
+        let starts = SecretDetector.valueStartsBehindEmDash(in: text)
+        guard !starts.isEmpty else { return [] }
+        var index = 0
+        var reached: String.Index?
+        return redactions(in: text).sorted { $0.range.lowerBound < $1.range.lowerBound }.filter {
+            let start = $0.range.lowerBound
+            while index < starts.count, starts[index].upperBound < start { index += 1 }
+            let isBehindOption = index < starts.count && starts[index].contains(start)
+            let goesOn = reached.map { start <= $0 } ?? false
+            guard isBehindOption || goesOn else { return false }
+            reached = max(reached ?? start, $0.range.upperBound)
+            return true
         }
     }
 

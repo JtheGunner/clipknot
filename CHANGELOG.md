@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The backup, JSON and CSV files of an export are readable for your macOS user only. Before, other users of the Mac could read them in a shared folder. An export that fails leaves no half-written file behind.
 - The Markdown export of a day, a topic or a session no longer takes over access rights that a shared folder passes on to new files. Before, other users of the Mac could read the file in such a folder.
 - Importing a backup checks the window title and the address of each clipboard copy for secrets, as copying does. A flagged value is left out and the entry itself is imported; texts marked "Not a secret" stay excepted. Before, both were stored unchecked.
+- A newer release always has a higher build number (`CFBundleVersion`), computed from the version: 0.7.0 is 700. Before, every release had the build number 1, so macOS and other tools could not tell releases apart by it.
 
 ## [0.6.0] - 2026-12-29
 

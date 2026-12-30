@@ -41,7 +41,8 @@ the types, the markers, the text length, the front window title and the browser 
    (browser addresses) improve grouping but are not required for capture.
 4. **Secrets.** Do not rely on pasteboard markers; the content detector decides.
 5. **Main thread only.** The app reads and writes the pasteboard on the main thread; code that runs
-   in the background goes through `PasteboardLane`. AppKit keeps a cache per `NSPasteboard` that is
+   in the background goes through `PasteboardLane`. `OwnCopyWriter` is bound to the main actor, so the
+   compiler rejects a write from the background. AppKit keeps a cache per `NSPasteboard` that is
    not safe for two threads: simultaneous use can end the app with an `NSRangeException` in
    `-[NSPasteboard _updateTypeCacheIfNeeded]`. Only `changeCount` and the snapshot of a new copy
    are read there; the polling timer, the secret detection and the database stay on a background
@@ -49,3 +50,9 @@ the types, the markers, the text length, the front window title and the browser 
    that arrives slowly stops the interface for that time. There is no size limit against this.
    A copy requested by a script waits at most two seconds for the main thread to begin; after that
    it is withdrawn and reported as failed.
+6. **Ignored apps.** A copy is dropped when an ignored app was in front at any time since the
+   pasteboard was last looked at. The time before that look counts as well, so a late background
+   thread leaves no gap. macOS reports an app switch through the main run loop, late when the main
+   thread is busy; the app in front right after the read is therefore checked too. One limit
+   remains: an ignored app that comes to the front, copies and leaves again while the main thread is
+   busy can be missed. The secret detection still checks such a copy.

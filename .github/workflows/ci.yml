@@ -65,7 +65,7 @@ jobs:
       - name: Create a keychain for the tests
         run: ./scripts/ci-keychain.sh
       - name: Test (debug)
-        run: ./scripts/test.sh
+        run: ./scripts/test-debug.sh
 
   test-release:
     needs: route

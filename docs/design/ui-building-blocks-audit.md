@@ -1,5 +1,10 @@
 # UI building blocks audit
 
+> [!NOTE]
+> Historical snapshot from late November and early December 2026, kept for reference. The app has
+> changed since: names, counts, statuses and recommendations below may no longer apply. Check the
+> code and [`app-ui.md`](app-ui.md) for the current state.
+
 ## Purpose
 
 This audit lists which UI elements of the main window are built once and reused, and which are

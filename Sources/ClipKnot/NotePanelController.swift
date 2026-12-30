@@ -23,12 +23,15 @@ final class NotePanelController: NSObject, NSWindowDelegate {
 
     init(note: Note, store: NoteStore) {
         editor = NoteEditorModel(note: note, store: store)
-        let frame = note.frame.sanitised(screens: Self.visibleScreens())
+        let stored = note.frame.sanitised(screens: Self.visibleScreens())
+        let frame = NSRect(x: stored.x, y: stored.y, width: stored.width, height: stored.height)
         panel = NotePanel(
-            contentRect: NSRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height),
+            contentRect: frame,
             styleMask: [.titled, .closable, .resizable, .utilityWindow, .fullSizeContentView],
             backing: .buffered, defer: false)
         super.init()
+        // Creating a window moves it onto the main screen; this puts it back on its own.
+        panel.setFrame(frame, display: false)
         configurePanel()
         panel.contentView = NSHostingView(
             rootView: NoteView(model: editor, leadingInset: Self.windowButtonsWidth(of: panel))

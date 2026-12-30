@@ -75,7 +75,8 @@ expect "build-test waits for every other job" "" "$(ruby -ryaml -e '
 # shellcheck disable=SC2016 # The expression belongs to GitHub, not to the shell.
 expect "every macOS job uses the chosen runner and its Xcode" "" "$(ruby -ryaml -e '
   jobs = YAML.load_file(".github/workflows/ci.yml")["jobs"]
-  wrong = %w[test-debug test-release lint-bundle].reject do |name|
+  macos = jobs.keys.reject { |name| jobs[name]["runs-on"] == "ubuntu-latest" }
+  wrong = (macos | %w[test-debug test-release lint-bundle]).reject do |name|
     jobs[name]["runs-on"] == "${{ needs.route.outputs.runner }}" && Array(jobs[name]["needs"]) == ["route"] &&
       jobs[name].dig("env", "DEVELOPER_DIR") == "${{ needs.route.outputs.developer-dir }}"
   end

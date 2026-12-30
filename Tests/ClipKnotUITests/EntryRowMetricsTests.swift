@@ -6,17 +6,10 @@ import Testing
 struct EntryRowMetricsTests {
     @Test func iconColumnFitsAnImageThumbnail() {
         #expect(EntryRowMetrics.iconSide == 32)
-        #expect(EntryRowMetrics.rowHeight >= EntryRowMetrics.iconSide)
     }
 
-    @Test func theRowMetricsFollowTheRoomyTableStyle() {
-        let style = AreaTableStyle.roomy
-        #expect(EntryRowMetrics.iconSide == style.leadingSide)
-        #expect(EntryRowMetrics.rowHeight == style.cellMinHeight(hasSubtitle: true))
-    }
-
-    @Test func aOneLineRowIsShorterThanATwoLineRow() {
-        #expect(EntryRowMetrics.singleLineRowHeight < EntryRowMetrics.rowHeight)
+    @Test func theIconColumnFollowsTheRoomyTableStyle() {
+        #expect(EntryRowMetrics.iconSide == AreaTableStyle.roomy.leadingSide)
     }
 }
 

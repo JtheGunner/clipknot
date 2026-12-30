@@ -17,15 +17,6 @@ public enum SnippetCheck: Sendable, Equatable {
         case .notChecked: nil
         }
     }
-
-    /// The verdict led by a glyph, for plain text lines.
-    public var statusText: String? {
-        switch self {
-        case .valid: message.map { "✓ " + $0 }
-        case .invalid: message.map { "✗ " + $0 }
-        case .notChecked: nil
-        }
-    }
 }
 
 /// Checks the structure of a snippet without ever running it: quotes, brackets, dangling operators

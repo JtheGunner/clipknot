@@ -236,7 +236,9 @@ A fixed limit depends on how fast the runner is, and GitHub-hosted runners vary:
 room fails now and then without any change to the code. Where a test only has to show that a rule
 stays linear, measure the input and twice the input on the same machine and compare the two, as
 `PerformanceBudget.expectLinearGrowth` does: linear work takes about twice as long, work over the
-rest of the text at every position four times as long. Where the input is capped, as a snippet is
+rest of the text at every position four times as long. It keeps the fastest time per size and
+measures again, up to 25 rounds, while the result is not linear, so other work on the machine does
+not fail the test. Where the input is capped, as a snippet is
 at `SnippetFilter.Threshold.maximumBytes`, compare half the cap with all of it
 (`SnippetLanguageMixtureTests.hostileMixturesStayFast`).
 

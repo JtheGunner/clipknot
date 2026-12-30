@@ -23,12 +23,15 @@ final class NotePanelController: NSObject, NSWindowDelegate {
 
     init(note: Note, store: NoteStore) {
         editor = NoteEditorModel(note: note, store: store)
-        let frame = note.frame.sanitised(screens: Self.visibleScreens())
+        let stored = note.frame.sanitised(screens: Self.visibleScreens())
+        let frame = NSRect(x: stored.x, y: stored.y, width: stored.width, height: stored.height)
         panel = NotePanel(
-            contentRect: NSRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height),
+            contentRect: frame,
             styleMask: [.titled, .closable, .resizable, .utilityWindow, .fullSizeContentView],
             backing: .buffered, defer: false)
         super.init()
+        // Creating a window moves it onto the main screen; this puts it back on its own.
+        panel.setFrame(frame, display: false)
         configurePanel()
         panel.contentView = NSHostingView(
             rootView: NoteView(model: editor, leadingInset: Self.windowButtonsWidth(of: panel))
@@ -56,9 +59,9 @@ final class NotePanelController: NSObject, NSWindowDelegate {
         editor.focusText()
     }
 
-    /// Writes any pending change at once; used when the app quits.
-    func flush() {
-        editor.flush()
+    /// Writes any pending change at once and keeps the note marked as open.
+    func prepareForQuit() {
+        editor.prepareForQuit()
     }
 
     // MARK: - Setup
@@ -155,7 +158,8 @@ final class NotePanelController: NSObject, NSWindowDelegate {
         return true
     }
 
-    /// The close button hides the note; it stays stored and is listed in the notes area.
+    /// The close button hides the note; it stays stored and is listed in the notes area. macOS
+    /// also calls this for every window after `applicationWillTerminate`.
     func windowWillClose(_ notification: Notification) {
         editor.close()
         onClosed?(noteID)

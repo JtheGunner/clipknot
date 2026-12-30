@@ -85,9 +85,9 @@ final class NotesController {
     /// The editors of the note windows, hidden ones included.
     var editors: [NoteEditorModel] { panels.values.map(\.editor) }
 
-    /// Writes pending edits of all open notes; called when the app quits.
-    func flush() {
-        for panel in panels.values { panel.flush() }
+    /// Writes pending edits of all open notes, which open again at the next launch.
+    func prepareForQuit() {
+        for panel in panels.values { panel.prepareForQuit() }
         area?.flush()
     }
 

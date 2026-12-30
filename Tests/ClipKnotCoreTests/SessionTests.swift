@@ -593,6 +593,553 @@ import Testing
         #expect(try fixture.service.rebuildIfNeeded())
     }
 
+    // MARK: - Topic links across re-cuts
+
+    /// Topic fields of every session, oldest first.
+    private struct StoredLink: Equatable {
+        let sessionID: Int64
+        let topicID: Int64?
+        let isLocked: Bool
+        let reason: String
+    }
+
+    private func links(_ fixture: Fixture) throws -> [StoredLink] {
+        try fixture.database.read { connection in
+            try connection.query(
+                """
+                SELECT id, topic_id, topic_locked, topic_reason
+                FROM sessions ORDER BY started_at, first_event_id
+                """
+            ) {
+                StoredLink(
+                    sessionID: $0.int(0), topicID: $0.isNull(1) ? nil : $0.int(1),
+                    isLocked: $0.int(2) != 0, reason: $0.text(3))
+            }
+        }
+    }
+
+    /// Gives the session of a copy a topic of its own and returns the topic's id.
+    @discardableResult
+    private func link(_ fixture: Fixture, _ copy: RecordedCopy, locked: Bool) throws -> Int64 {
+        try fixture.database.write { connection in
+            try connection.execute("INSERT INTO topics (label, created_at) VALUES ('t', 0)")
+            let topicID = connection.lastInsertRowID
+            try connection.execute(
+                """
+                UPDATE sessions SET topic_id = ?, topic_locked = ?, topic_reason = ?
+                WHERE id = (SELECT session_id FROM copy_events WHERE content_id = ?)
+                """,
+                [
+                    .int(topicID), .int(locked ? 1 : 0), .text("reason \(topicID)"),
+                    .int(copy.contentID),
+                ])
+            return topicID
+        }
+    }
+
+    private func purge(_ fixture: Fixture, _ copies: RecordedCopy...) throws {
+        let actions = ItemActions(database: fixture.database)
+        for copy in copies { try actions.delete(contentID: copy.contentID, now: at(1_000)) }
+        try actions.purgeDeleted(olderThanDays: 0, now: at(1_000))
+    }
+
+    /// Rebuilds twice; neither run may change a session or its topic fields.
+    private func expectStableRebuild(_ fixture: Fixture) throws {
+        let state = try fullState(fixture)
+        let stored = try links(fixture)
+        for _ in 0..<2 {
+            try fixture.service.rebuild()
+            #expect(try fullState(fixture) == state)
+            #expect(try links(fixture) == stored)
+        }
+    }
+
+    @Test func purgingTheFirstEventKeepsTheRowAndTakesTheNewStartReason() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try copy(fixture, "earlier", minute: 0)
+        let first = try copy(fixture, "first", minute: 60)
+        try copy(fixture, "second", minute: 65)
+        let topic = try link(fixture, first, locked: true)
+        let before = try links(fixture)
+
+        try purge(fixture, first)
+
+        #expect(try links(fixture) == before)
+        #expect(try links(fixture).last?.topicID == topic)
+        #expect(try fixture.service.sessions().first?.start == .gap(minutes: 65))
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func aMissingFirstEventAlsoKeepsTheRowOnTheNextCopy() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try copy(fixture, "earlier", minute: 0)
+        let first = try copy(fixture, "first", minute: 60)
+        try copy(fixture, "second", minute: 61)
+        try link(fixture, first, locked: true)
+        let before = try links(fixture)
+        // The event is gone, but no rebuild ran yet.
+        try fixture.database.write {
+            try $0.execute("DELETE FROM contents WHERE id = ?", [.int(first.contentID)])
+        }
+        try copy(fixture, "third", minute: 62)
+        #expect(try links(fixture) == before)
+        try fixture.service.rebuild()
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func everyPartOfASplitLockedSessionKeepsItsTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let first = try copy(fixture, "one", minute: 0)
+        let bridge = try copy(fixture, "bridge", minute: 20)
+        try copy(fixture, "two", minute: 40)
+        let topic = try link(fixture, first, locked: true)
+        let row = try #require(try links(fixture).first)
+
+        try purge(fixture, bridge)
+
+        let parts = try links(fixture)
+        #expect(parts.count == 2)
+        #expect(parts.first == row)
+        #expect(parts.allSatisfy { $0.topicID == topic && $0.isLocked && $0.reason == row.reason })
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func theEarliestPartKeepsTheRowWhenTheFirstEventIsGone() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let first = try copy(fixture, "one", minute: 0)
+        try copy(fixture, "two", minute: 20)
+        let bridge = try copy(fixture, "bridge", minute: 40)
+        try copy(fixture, "three", minute: 60)
+        let topic = try link(fixture, first, locked: true)
+        let row = try #require(try links(fixture).first)
+
+        try purge(fixture, first, bridge)
+
+        let parts = try links(fixture)
+        #expect(parts.count == 2)
+        #expect(parts.first == row)
+        #expect(parts.last?.topicID == topic && parts.last?.isLocked == true)
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func aSplitOffPartWithoutVisibleEntriesGetsNoTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let first = try copy(fixture, "one", minute: 0)
+        let bridge = try copy(fixture, "bridge", minute: 20)
+        let hidden = try copy(fixture, "hidden", minute: 40)
+        let topic = try link(fixture, first, locked: true)
+        // Deleted too recently to be purged together with the bridge.
+        try ItemActions(database: fixture.database)
+            .delete(contentID: hidden.contentID, now: at(2_000))
+
+        try purge(fixture, bridge)
+
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        #expect(try links(fixture).map(\.isLocked) == [true, false])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func aSplitAutomaticSessionKeepsTheTopicOnlyOnItsRow() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let first = try copy(fixture, "one", minute: 0)
+        let bridge = try copy(fixture, "bridge", minute: 20)
+        try copy(fixture, "two", minute: 40)
+        let topic = try link(fixture, first, locked: false)
+
+        try purge(fixture, bridge)
+
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        #expect(try links(fixture).allSatisfy { !$0.isLocked })
+        try expectStableRebuild(fixture)
+    }
+
+    /// Which of two merged sessions passes on its topic.
+    enum MergeWinner { case earlier, later }
+
+    @Test(arguments: [
+        (true, true, MergeWinner.earlier), (true, false, .earlier), (false, true, .later),
+        (false, false, .earlier),
+    ])
+    func mergedSessionsPreferTheLockedTopic(
+        earlierLocked: Bool, laterLocked: Bool, winner: MergeWinner
+    ) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let earlier = try copy(fixture, "earlier", minute: 0)
+        let later = try copy(fixture, "later", minute: 40)
+        let earlierTopic = try link(fixture, earlier, locked: earlierLocked)
+        let laterTopic = try link(fixture, later, locked: laterLocked)
+        let row = try #require(try links(fixture).first)
+
+        // A late copy closes the pause between the two.
+        try copy(fixture, "between", minute: 20)
+
+        let merged = try #require(try links(fixture).first)
+        #expect(try links(fixture).count == 1)
+        #expect(merged.sessionID == row.sessionID)
+        #expect(merged.topicID == (winner == .earlier ? earlierTopic : laterTopic))
+        #expect(merged.isLocked == (earlierLocked || laterLocked))
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func aLockedTopicAlsoWinsOverASessionWithoutTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try copy(fixture, "earlier", minute: 0)
+        let later = try copy(fixture, "later", minute: 40)
+        let topic = try link(fixture, later, locked: true)
+        try copy(fixture, "between", minute: 20)
+        #expect(try links(fixture).map(\.topicID) == [topic])
+        #expect(try links(fixture).map(\.isLocked) == [true])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test(arguments: [true, false])
+    func aSessionWithoutVisibleEntriesPassesOnNoTopic(laterLocked: Bool) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let earlier = try copy(fixture, "earlier", minute: 0)
+        let later = try copy(fixture, "later", minute: 40)
+        try link(fixture, earlier, locked: true)
+        let laterTopic = try link(fixture, later, locked: laterLocked)
+        try ItemActions(database: fixture.database).delete(contentID: earlier.contentID)
+
+        try copy(fixture, "between", minute: 20)
+
+        #expect(try links(fixture).map(\.topicID) == [laterTopic])
+        #expect(try links(fixture).map(\.isLocked) == [laterLocked])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func aPartWhoseRowIsTakenGetsANewRowInsteadOfTheNextSessions() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let first = try copy(fixture, "one", minute: 0)
+        let bridge = try copy(fixture, "bridge", minute: 20)
+        try copy(fixture, "two", minute: 40)
+        let later = try copy(fixture, "later", minute: 80)
+        let topic = try link(fixture, first, locked: true)
+        try link(fixture, later, locked: true)
+        let before = try links(fixture)
+        // One rebuild both splits the first session and joins its second part with the later one.
+        try fixture.database.write {
+            try $0.execute("DELETE FROM contents WHERE id = ?", [.int(bridge.contentID)])
+        }
+        try copy(fixture, "between", minute: 60)
+
+        let after = try links(fixture)
+        #expect(after.count == 2)
+        #expect(after.first == before.first)
+        #expect(!before.map(\.sessionID).contains(try #require(after.last).sessionID))
+        #expect(after.last?.topicID == topic && after.last?.isLocked == true)
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func deletingAWholeLockedSessionLeavesTheMergedOneToTheNextTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let a1 = try copy(fixture, "a1", minute: 0, url: "https://a.example/1")
+        let a2 = try copy(fixture, "a2", minute: 1, url: "https://a.example/2")
+        let b1 = try copy(fixture, "b1", minute: 2, url: "https://b.example/1")
+        try copy(fixture, "b2", minute: 3, url: "https://b.example/2")
+        let lost = try link(fixture, a1, locked: true)
+        let kept = try link(fixture, b1, locked: true)
+        let row = try #require(try links(fixture).first).sessionID
+        #expect(try links(fixture).map(\.topicID) == [lost, kept])
+
+        let actions = ItemActions(database: fixture.database)
+        try actions.delete(contentID: a1.contentID)
+        #expect(try links(fixture).map(\.topicID) == [lost, kept])
+        try actions.delete(contentID: a2.contentID)
+        #expect(try links(fixture).map(\.sessionID) == [row])
+        #expect(try links(fixture).map(\.topicID) == [kept])
+        #expect(try links(fixture).map(\.isLocked) == [true])
+        try expectStableRebuild(fixture)
+
+        // Undo: the parts separate again and both carry the topic of the merged session.
+        try actions.restore(contentID: a1.contentID)
+        try actions.restore(contentID: a2.contentID)
+        #expect(try links(fixture).map(\.topicID) == [kept, kept])
+        #expect(try links(fixture).map(\.isLocked) == [true, true])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func aContextSwitchWhileCopyingDoesNotPassOnTheLockedTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let a1 = try copy(fixture, "a1", minute: 0, url: "https://a.example/1")
+        try copy(fixture, "a2", minute: 1, url: "https://a.example/2")
+        let topic = try link(fixture, a1, locked: true)
+        let row = try #require(try links(fixture).first)
+
+        // The first copy of a new website still joins the running session, the second one cuts.
+        try copy(fixture, "b1", minute: 2, url: "https://b.example/1")
+        #expect(try links(fixture) == [row])
+        try copy(fixture, "b2", minute: 3, url: "https://b.example/2")
+        try copy(fixture, "c1", minute: 4, url: "https://c.example/1")
+        try copy(fixture, "c2", minute: 5, url: "https://c.example/2")
+
+        #expect(try links(fixture).first == row)
+        #expect(try links(fixture).map(\.topicID) == [topic, nil, nil])
+        #expect(try links(fixture).map(\.isLocked) == [true, false, false])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func aContextConfirmedAfterAnAppSwitchDoesNotPassOnTheLockedTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let a1 = try copy(fixture, "a1", minute: 0, app: "T", url: "https://a.example/1")
+        try copy(fixture, "a2", minute: 1, app: "T", url: "https://a.example/2")
+        try copy(fixture, "b1", minute: 2, app: "T", url: "https://b.example/1")
+        let topic = try link(fixture, a1, locked: true)
+        let note = try copy(fixture, "n1", minute: 13, app: "X")
+        let noteTopic = try link(fixture, note, locked: true)
+
+        // Cuts b1 off, although the new copy itself lands in the last session.
+        try copy(fixture, "b2", minute: 14, app: "X", url: "https://b.example/2")
+
+        #expect(try links(fixture).map(\.topicID) == [topic, nil, noteTopic])
+        #expect(try links(fixture).map(\.isLocked) == [true, false, true])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func aNewCopyAfterAMissingBridgeKeepsTheTopicOnBothParts() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let first = try copy(fixture, "one", minute: 0)
+        let bridge = try copy(fixture, "bridge", minute: 20)
+        try copy(fixture, "two", minute: 40)
+        let topic = try link(fixture, first, locked: true)
+        // The deletion splits the session, but the next copy is the first to re-cut it.
+        try fixture.database.write {
+            try $0.execute("DELETE FROM contents WHERE id = ?", [.int(bridge.contentID)])
+        }
+        try copy(fixture, "three", minute: 41)
+        #expect(try links(fixture).map(\.topicID) == [topic, topic])
+        #expect(try links(fixture).map(\.isLocked) == [true, true])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func copyingADeletedTextAgainDoesNotPassOnTheLockedTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let a1 = try copy(fixture, "a1", minute: 0, url: "https://a.example/1")
+        try copy(fixture, "a2", minute: 1, url: "https://a.example/2")
+        let topic = try link(fixture, a1, locked: true)
+        let b1 = try copy(fixture, "b1", minute: 2, url: "https://b.example/1")
+        try ItemActions(database: fixture.database).delete(contentID: b1.contentID)
+        try copy(fixture, "b2", minute: 3, url: "https://b.example/2")
+        #expect(try links(fixture).map(\.topicID) == [topic])
+
+        // Brings the first b1 back as well, so the switch is confirmed from there on.
+        try copy(fixture, "b1", minute: 4, url: "https://b.example/1")
+
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        #expect(try links(fixture).map(\.isLocked) == [true, false])
+        #expect(try fixture.service.sessions().map(\.eventCount) == [3, 2])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func copyingADeletedTextAgainSeparatesTheNeighbourWithoutTheLockedTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let (topic, b1) = try lockedSessionWithUnlockedNeighbour(fixture)
+        try ItemActions(database: fixture.database).delete(contentID: b1.contentID)
+        #expect(try links(fixture).map(\.topicID) == [topic])
+
+        try copy(fixture, "b1", minute: 4, url: "https://b.example/1")
+
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        #expect(try links(fixture).map(\.isLocked) == [true, false])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func aDeletedTextCopiedAgainLeavesTheTopicOfTheEntriesAfterItAlone() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let x = try copy(fixture, "x", minute: 0, url: "https://a.example/1")
+        try ItemActions(database: fixture.database).delete(contentID: x.contentID)
+        let b1 = try copy(fixture, "b1", minute: 1, url: "https://b.example/1")
+        try copy(fixture, "b2", minute: 2, url: "https://b.example/2")
+        let topic = try link(fixture, b1, locked: true)
+        #expect(try links(fixture).count == 1)
+
+        // The old x gets its website back, which separates it from b1 and b2.
+        try copy(fixture, "x", minute: 3, url: "https://a.example/1")
+
+        #expect(try links(fixture).map(\.topicID) == [topic, topic])
+        #expect(try links(fixture).map(\.isLocked) == [true, true])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func aDeletedRemainderOfALockedSessionPassesOnNoTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try copy(fixture, "p", minute: 0)
+        let r1 = try copy(fixture, "r1", minute: 30)
+        let bridge = try copy(fixture, "bridge", minute: 50)
+        let r2 = try copy(fixture, "r2", minute: 70)
+        try copy(fixture, "s", minute: 100)
+        let topic = try link(fixture, r1, locked: true)
+        let actions = ItemActions(database: fixture.database)
+        try actions.delete(contentID: bridge.contentID, now: at(1_000))
+        // Deleted too recently to be purged together with the bridge.
+        try actions.delete(contentID: r2.contentID, now: at(2_000))
+        // An import joins r1 with p and r2 with s; the purge separates r1 from r2.
+        let bulk = ContentStore(database: fixture.database, sessions: nil)
+        _ = try bulk.record(text: "imported one", copiedAt: at(15))
+        _ = try bulk.record(text: "imported two", copiedAt: at(85))
+        try actions.purgeDeleted(olderThanDays: 0, now: at(1_000))
+
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        #expect(try links(fixture).map(\.isLocked) == [true, false])
+        try expectStableRebuild(fixture)
+    }
+
+    /// Known limit: once the sessions are joined, nothing stored tells the neighbour's entries
+    /// from those of the locked session, so an undo separates them like any locked session that
+    /// falls apart.
+    @Test func undoingADeletionThatJoinedTheNeighbourLocksTheNeighbourToo() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let (topic, b1) = try lockedSessionWithUnlockedNeighbour(fixture)
+        let actions = ItemActions(database: fixture.database)
+        try actions.delete(contentID: b1.contentID)
+        #expect(try links(fixture).map(\.topicID) == [topic])
+
+        try actions.restore(contentID: b1.contentID)
+
+        #expect(try links(fixture).map(\.topicID) == [topic, topic])
+        #expect(try links(fixture).map(\.isLocked) == [true, true])
+        try expectStableRebuild(fixture)
+    }
+
+    /// [a1, a2] locked to the returned topic, directly followed by [b1, b2] without a topic.
+    private func lockedSessionWithUnlockedNeighbour(
+        _ fixture: Fixture
+    ) throws -> (topic: Int64, b1: RecordedCopy) {
+        let a1 = try copy(fixture, "a1", minute: 0, url: "https://a.example/1")
+        try copy(fixture, "a2", minute: 1, url: "https://a.example/2")
+        let b1 = try copy(fixture, "b1", minute: 2, url: "https://b.example/1")
+        try copy(fixture, "b2", minute: 3, url: "https://b.example/2")
+        let topic = try link(fixture, a1, locked: true)
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        return (topic, b1)
+    }
+
+    @Test func aContextSwitchDuringABulkImportDoesNotPassOnTheLockedTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let a1 = try copy(fixture, "a1", minute: 0, url: "https://a.example/1")
+        try copy(fixture, "a2", minute: 1, url: "https://a.example/2")
+        try copy(fixture, "b1", minute: 2, url: "https://b.example/1")
+        let topic = try link(fixture, a1, locked: true)
+        // The import is still running: its entry has no session yet.
+        _ = try ContentStore(database: fixture.database, sessions: nil)
+            .record(text: "imported", copiedAt: at(3))
+
+        try copy(fixture, "b2", minute: 4, url: "https://b.example/2")
+
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        #expect(try links(fixture).map(\.isLocked) == [true, false])
+        try expectStableRebuild(fixture)
+    }
+
+    /// How a copy older than the newest one gets into the history.
+    enum LateArrival: CaseIterable { case record, bulkImport }
+
+    @Test(arguments: LateArrival.allCases)
+    func aContextConfirmedByAnOlderCopyKeepsTheTopicOfStoredEntries(arrival: LateArrival) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let a1 = try copy(fixture, "a1", minute: 0, url: "https://a.example/1")
+        try copy(fixture, "a2", minute: 1, url: "https://a.example/2")
+        try copy(fixture, "b1", minute: 2, url: "https://b.example/1")
+        let topic = try link(fixture, a1, locked: true)
+        try copy(fixture, "much later", minute: 200)
+
+        let context = CopyContext(url: "https://b.example/2")
+        switch arrival {
+        case .record:
+            _ = try fixture.store.record(text: "b2", copiedAt: at(3), context: context)
+        case .bulkImport:
+            _ = try ContentStore(database: fixture.database, sessions: nil)
+                .record(text: "b2", copiedAt: at(3), context: context)
+            try fixture.service.rebuild()
+        }
+
+        #expect(try links(fixture).map(\.topicID) == [topic, topic, nil])
+        #expect(try links(fixture).map(\.isLocked) == [true, true, false])
+        try expectStableRebuild(fixture)
+    }
+
+    /// Known consequence: the merged session takes the topic of the visible entries, and an undo
+    /// does not bring back the topic that was set by hand.
+    @Test(arguments: [true, false])
+    func undoingADeletionAfterAMergeDoesNotBringBackTheLockedTopic(
+        neighbourHasTopic: Bool
+    ) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let a1 = try copy(fixture, "a1", minute: 0, url: "https://a.example/1")
+        let b1 = try copy(fixture, "b1", minute: 1, url: "https://b.example/1")
+        try copy(fixture, "b2", minute: 2, url: "https://b.example/2")
+        try link(fixture, a1, locked: true)
+        let neighbour = neighbourHasTopic ? try link(fixture, b1, locked: false) : nil
+        #expect(try links(fixture).map(\.isLocked) == [true, false])
+
+        let actions = ItemActions(database: fixture.database)
+        try actions.delete(contentID: a1.contentID)
+        #expect(try links(fixture).map(\.topicID) == [neighbour])
+        #expect(try links(fixture).map(\.isLocked) == [false])
+
+        try actions.restore(contentID: a1.contentID)
+        #expect(try links(fixture).map(\.topicID) == [neighbour, nil])
+        #expect(try links(fixture).map(\.isLocked) == [false, false])
+        try expectStableRebuild(fixture)
+    }
+
+    /// Known consequence: a copy made between the deletion and its undo takes over the session
+    /// without a topic, and the undo does not bring the topic back.
+    @Test func undoingADeletionAfterANewCopyDoesNotBringBackTheLockedTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let only = try copy(fixture, "only", minute: 0)
+        try link(fixture, only, locked: true)
+        let row = try #require(try links(fixture).first).sessionID
+
+        let actions = ItemActions(database: fixture.database)
+        try actions.delete(contentID: only.contentID)
+        try copy(fixture, "new", minute: 5)
+        try actions.restore(contentID: only.contentID)
+
+        #expect(
+            try links(fixture) == [
+                StoredLink(sessionID: row, topicID: nil, isLocked: false, reason: "")
+            ])
+        #expect(try fixture.service.sessions().map(\.eventCount) == [2])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func undoingTheDeletionOfAStandaloneSessionKeepsItsTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let only = try copy(fixture, "only", minute: 0)
+        try copy(fixture, "other", minute: 60)
+        try link(fixture, only, locked: true)
+        let before = try links(fixture)
+        let actions = ItemActions(database: fixture.database)
+        try actions.delete(contentID: only.contentID)
+        try actions.restore(contentID: only.contentID)
+        #expect(try links(fixture) == before)
+    }
+
     @Test func contextConfirmationSkipsCopiesWithoutContext() {
         let events = [
             SessionEvent(id: 1, time: Date(timeIntervalSince1970: 0), context: "a"),

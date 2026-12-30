@@ -54,7 +54,7 @@ again, then add or correct its row. Do not only replace the hash.
 
 Nobody has measured how long the checklist takes. Without that number the saving cannot be shown, so
 measure before the robot replaces anything. Either run the whole checklist, or this fixed part of it:
-sections 1e, 3, 5c, 6a and 10 (55 steps, 15 %). Multiplying the time of the part by 6.8 gives a rough
+sections 1e, 3, 5c, 6a and 10 (57 steps, 15 %). Multiplying the time of the part by 6.6 gives a rough
 estimate for all steps. It is rough because these sections need no real vault and no re-login.
 
 Run it in one language and one appearance, as today. Start the clock when the app is ready and note

@@ -142,3 +142,133 @@ struct SecretDetectorProseTests {
         #expect(values("The public key is \(Self.hex)") == [])
     }
 }
+
+/// Values that stand alone on a line, in a sentence or in a long text, and what looks like them.
+@Suite struct SecretDetectorLineTests {
+    private let detector = SecretDetector()
+
+    private func values(_ text: String) -> [String] {
+        detector.detect(in: text).map { String(text[$0.range]) }
+    }
+
+    private static let words = "Copper!Lantern" + "4821"
+    private static let random = "vT7q" + "Lm2XbR9w"
+    private static let generated = "k8!wQ0b@" + "$v2mRkPt"
+    private static let key = "hR8tK2vQ9m" + "Xz4LpW7bNcF3"
+    private static let hex = "9acf34ff1e738bcd" + "6d5daf102a8cfcb8"
+    private static let shortHex = "4be81f09c6d2" + "7a53e90b1fd8"
+
+    private func expectFound(_ template: String, _ value: String) {
+        let text = template.replacingOccurrences(of: "%", with: value)
+        for text in [text, text + "\n"] { #expect(values(text) == [value], "\(text)") }
+    }
+
+    private static let loneValues: [(template: String, value: String)] = [
+        ("API key:\n%", hex), ("## API key\n\n%", hex), ("API key\n```\n%\n```", shortHex),
+        ("Here is the token for the mailer:\n\n%", shortHex),
+        ("Here is the password for the mailer:\n%", words), ("# db password\n%", random),
+        ("user: anna\n%", generated), ("anna@example.ch\n%", generated),
+        ("https://nas.example.ch\nanna\n%", generated),
+        ("$ cat db-password.txt\n%", generated), ("$ openssl rand -hex 32\n%", hex),
+        ("$ pwgen -s 12 1\n%", random), ("%\n\nthat's the new wifi password", generated),
+        ("%\nthis is the API key for the mailer", hex), ("%", generated),
+        ("%\nCan you try this one?", generated),
+    ]
+
+    @Test(arguments: loneValues)
+    func findsAValueAloneOnItsLine(template: String, value: String) {
+        expectFound(template, value)
+    }
+
+    private static let valuesInASentence: [(template: String, value: String)] = [
+        ("SSID Garden, key %", words), ("The network key is %", words),
+        ("WLAN-Schlüssel: %", words), ("% is the API key", hex),
+        ("Please revoke %, it's the old deploy token.", hex), ("Please use %.", key),
+        ("Try the other one (%) instead", key), ("Passwort\t%", words),
+    ]
+
+    @Test(arguments: valuesInASentence)
+    func findsAValueInASentence(template: String, value: String) {
+        expectFound(template, value)
+    }
+
+    /// The text is long enough to be judged as a document.
+    private static let valuesInALongText: [(template: String, value: String)] = [
+        ("## API key\n\n%", hex), ("API key: %", shortHex), ("Password:\n%", generated),
+    ]
+
+    @Test(arguments: valuesInALongText)
+    func findsAValueInALongText(template: String, value: String) {
+        let prose = String(
+            repeating: "The mailer sends one message a day. Nobody has to restart it.\n", count: 60)
+        expectFound(prose + template, value)
+        expectFound(prose + template + "\n" + prose + "The end", value)
+    }
+
+    private static let harmless: [String] = [
+        // Alone on a line, but no value or no name for it.
+        "## Password policy\n\nPassword-Policy2024", "Commit:\n\(hex)", "SHA-256\n\(hex)",
+        "$ git rev-parse HEAD\n\(hex)", "$ sha256sum token.txt\n\(hex)", hex, "Release-2024.12!",
+        "user: anna\nserver-room-12", "anna@example.ch\nRechnung-2024-118",
+        "\(hex)\nthat's the commit for the token refresh", "Token count:\n128000",
+        "## API key\n\n[REDACTED]", "API key:\n****************", "Password:\n<your-password>",
+        "Password:\nREDACTED_1a2b3c", "API key:\n${API_KEY}",
+        "$ cat db-password.txt\ncat: db-password.txt: No such file or directory",
+        // In a sentence.
+        "\(hex) is the token refresh commit", "\(hex) is the checksum", "The primary key is \(hex)",
+        "SSID Garden, key rotation is off", "The network key is required",
+        "REQUEST_ID=\(key)", "x-amz-version-id: \(key)", "TraceId: \(hex)",
+        "Please use IPv6-Tunnel2024.",
+        // The names of things.
+        "pvc-0f8fad5b-d9cb-469f-a165-70867728950e", "vpc-0d7a4c91be25f3a68",
+        "deployment/mail-writer-6d9f7c8b54-qx7mz", "targetgroup/web-front/9c4e1f7a2b3d5e60",
+    ]
+
+    @Test(arguments: harmless)
+    func whatLooksAlikeHoldsNoSecret(text: String) {
+        for text in [text, text + "\n"] { #expect(values(text) == [], "\(text)") }
+    }
+
+    private static let blackedOut: [String] = [
+        "REDACTED_1a2b3c", "redacted-7f3a", "MASKED_VALUE_01", "****5678", "sk-...a1B2",
+        "XXXXXXXXXXXXAB12", "process.env.DB_PASSWORD", "vault:secret/data/db#password",
+        "@@DB_PASSWORD2@@",
+    ]
+
+    @Test(arguments: blackedOut)
+    func aBlackedOutValueIsNoSecret(value: String) {
+        for name in ["DB_PASSWORD=", "password: ", "api_key = \"", "- token: "] {
+            let text = name + value + (name.hasSuffix("\"") ? "\"" : "")
+            #expect(values("host: db.example.ch\n" + text) == [], "\(text)")
+            #expect(values("host: db.example.ch\n" + text + "\n") == [], "\(text)")
+        }
+    }
+
+    /// Only the build of a value blacks it out, not a word in it.
+    private static let notBlackedOut: [String] = [
+        "Redacted!" + "Tiger2024x", "Hidden-" + "tiger!2024", "xxxxTiger" + "!Lamp2024",
+    ]
+
+    @Test(arguments: notBlackedOut)
+    func aPasswordWithSuchAWordStaysOne(value: String) {
+        expectFound("DB_PASSWORD=%", value)
+    }
+
+    private static let repeated: [String] = [
+        "$ cat token\n", "user: a\n", "API key:\n\n", "```\n", "Kx7!mPq2$vRw\n", "a b c d *\n",
+        "network key ", "that's the ", "\n", "Creds: a b\n", "anna@example.ch:x\n",
+    ]
+
+    @Test(arguments: repeated)
+    func scanStaysLinear(unit: String) {
+        func text(_ halves: Int) -> String {
+            String(repeating: unit, count: halves * 80_000 / unit.utf8.count)
+        }
+        WorkMeter.expectLinearGrowth(
+            from: text(1), to: text(2),
+            atMost: WorkCount(
+                regions: 125_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 90_000_000)
+        ) { _ = detector.detect(in: $0) }
+    }
+}

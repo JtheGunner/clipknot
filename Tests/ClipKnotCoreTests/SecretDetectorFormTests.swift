@@ -1364,3 +1364,137 @@ private let positiveForms: [Form] = [
         #expect(SnippetAnonymizer().anonymize(text) == text)
     }
 }
+
+/// Passwords whose place a command, a configuration or the form of a line fixes.
+@Suite struct SecretDetectorDirectiveTests {
+    private let detector = SecretDetector()
+
+    private func values(_ text: String) -> [String] {
+        detector.detect(in: text).map { String(text[$0.range]) }
+    }
+
+    private static let words = "Copper!Lantern" + "4821"
+    private static let random = "vT7qL!m2" + "XbR9w#Kd"
+    private static let key = "hR8tK2vQ9m" + "Xz4LpW7bNc"
+    private static let plain = "Copper-Lantern" + "4821"
+    private static let joined = "Copper_Lantern" + "4821"
+    private static let short = "vT7qLm2X" + "bR9wKd"
+    private static let pair = Data(("\0anna\0Tiger" + "!42").utf8).base64EncodedString()
+
+    private func expectFound(_ template: String, _ value: String) {
+        let text = template.replacingOccurrences(of: "%", with: value)
+        for text in [text, text + "\n"] { #expect(values(text) == [value], "\(text)") }
+    }
+
+    // Typed on its own, as the compiler gives up on long expressions inside `@Test`.
+    private static let assignments: [(template: String, value: String)] = [
+        ("SERVICE_X=%", key), ("user=anna:%", random), ("login=anna:%", random),
+        ("export SMTPPASS=%", words), ("remotepass: %", words),
+    ]
+
+    private static let commands: [(template: String, value: String)] = [
+        ("rabbitmqctl add_user anna %", random), ("net user anna % /add", random),
+        ("wpa_passphrase Garden %", joined), ("htpasswd -nb anna %", joined),
+        ("htpasswd -bc users.txt anna %", plain), ("zip -r -P % files.zip files", random),
+        ("7z x -p% files.7z", random), ("openssl enc -aes-256-cbc -k % -in a -out b", random),
+        ("mosquitto_pub -h mqtt.example.ch -u anna -P % -t a -m b", random),
+        ("snmpwalk -v2c -c % 192.0.2.7", random), ("gpg --batch --passphrase % -d a.gpg", joined),
+        ("keytool -list -keystore a.jks -storepass %", random),
+        ("echo % | openconnect vpn.example.ch", random),
+    ]
+
+    private static let settings: [(template: String, value: String)] = [
+        ("crypto isakmp key % address 192.0.2.7", random), ("pre-shared-key local %", random),
+        ("wpa-psk ascii 0 %", random), ("radius-server host 192.0.2.7 key 7 %", random),
+        ("tacacs-server host 192.0.2.7 key %", random), ("rocommunity % 192.0.2.0/24", random),
+        ("snmp-server user anna admins v3 auth sha % priv aes 128 x", random),
+        ("ip ospf message-digest-key 1 md5 %", random), ("anna : PSK \"%\"", plain),
+        ("uci set wireless.radio0.key='%'", random), ("option key '%'", random),
+        ("rasdial Office anna %", random), ("Key Content            : %", random),
+        ("WIFI:T:WPA;S:Garden;P:%;;", words), ("anna l2tpd \"%\" *", random),
+        ("[smtp.example.ch]:587 anna:%", random), ("anna:{PLAIN}%:1000:1000::/home/anna", random),
+        ("a1 LOGIN anna %", random), ("AUTH PLAIN %", pair), ("anna@example.ch:%", random),
+        ("anna@example.ch / %", random), ("Wi-Fi: Garden / %", random), ("Creds: admin %", random),
+    ]
+
+    private static let addresses: [(template: String, value: String)] = [
+        ("trojan://%@vpn.example.ch:443", short), ("hysteria2://%@vpn.example.ch:443", short),
+    ]
+
+    @Test(arguments: assignments)
+    func findsTheValueBehindAName(template: String, value: String) {
+        expectFound(template, value)
+    }
+
+    @Test(arguments: commands)
+    func findsThePasswordOfACommand(template: String, value: String) {
+        expectFound(template, value)
+    }
+
+    @Test(arguments: settings)
+    func findsThePasswordOfAMailOrNetworkSetting(template: String, value: String) {
+        expectFound(template, value)
+    }
+
+    @Test(arguments: addresses)
+    func findsTheKeyInTheAddressOfAProxy(template: String, value: String) {
+        expectFound(template, value)
+    }
+
+    /// 32 random bytes in Base64 may start with `/` and are no path.
+    @Test func findsAnEncodedKeyThatStartsLikeAPath() {
+        let value = "/Dv4zYoFt/8Lw2Rk" + "Xb7NcQ9m/z5HsJ1gVa3" + "PeUy6KdU="
+
+        #expect(value.count == 44)
+        expectFound("The WireGuard key is %", value)
+        expectFound("$ wg genkey\n%", value)
+    }
+
+    private static let harmless: [String] = [
+        // The same places with a placeholder, a mask or a name in them.
+        "crypto isakmp key <removed> address 192.0.2.7",
+        "crypto isakmp key ****** address 192.0.2.7",
+        "crypto isakmp key $PSK address 192.0.2.7", "pre-shared-key local [REDACTED]",
+        "radius-server host 192.0.2.7 key 7 <removed>", "radius-server host 192.0.2.7 timeout 5",
+        "anna : PSK \"<your-psk>\"", "uci set wireless.radio0.key='$KEY'", "option key '********'",
+        "WIFI:T:WPA;S:Garden;P:<password>;;", "WIFI:T:nopass;S:Garden;;",
+        "wpa-psk ascii 0 REDACTED_1a2b3c", "anna l2tpd \"********\" *", "rocommunity directive",
+        "[smtp.example.ch]:587 anna:<password>", "AUTH PLAIN LOGIN CRAM-MD5", "a1 LOGIN anna ****",
+        "anna@example.ch / +41 44 000 00 00", "anna@example.ch / Accounting2024",
+        "Wi-Fi: Garden / Office", "Creds: admin [REDACTED]", "git@github.com:team/project-2024",
+        // Commands without a password in that place.
+        "net user anna /delete", "rabbitmqctl add_user anna $PASSWORD", "7z x -p files2.7z",
+        "zip -r files-2024.zip files", "unzip -P $ZIP_PASSWORD a.zip", "echo $PW | openconnect vpn",
+        "snmpwalk -v2c -c $COMMUNITY 192.0.2.7", "openssl enc -d -aes-256-cbc -in a.enc -out a.txt",
+        "gpg --passphrase-file pass-2024.txt -d a.gpg", "keytool -storepass <password>",
+        // Names and addresses.
+        "user=anna:admin", "trojan://<password>@vpn.example.ch", "SERVICE_X=mail-writer-2024",
+        "/usr/local/share/doc/packages/Mailer2024/a=",
+    ]
+
+    @Test(arguments: harmless)
+    func whatLooksAlikeHoldsNoSecret(text: String) {
+        for text in [text, text + "\n"] { #expect(values(text) == [], "\(text)") }
+    }
+
+    private static let repeated: [String] = [
+        "crypto isakmp key ", "radius-server host key ", "uci set wireless.a", "WIFI:S:a;",
+        "zip -P ",
+        "7z -p", "snmpwalk -A ", "snmp-server user auth sha ", "trojan://a", "user=a:",
+        "<th>Password</th>", "<tr><th>Token</th></tr>", "<td>Password</td>", "auth plain ",
+        "key content : ", "[a.example.ch]:25 a:b\n",
+    ]
+
+    @Test(arguments: repeated)
+    func scanStaysLinear(unit: String) {
+        func text(_ halves: Int) -> String {
+            String(repeating: unit, count: halves * 80_000 / unit.utf8.count)
+        }
+        WorkMeter.expectLinearGrowth(
+            from: text(1), to: text(2),
+            atMost: WorkCount(
+                regions: 200_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 48_000_000)
+        ) { _ = detector.detect(in: $0) }
+    }
+}

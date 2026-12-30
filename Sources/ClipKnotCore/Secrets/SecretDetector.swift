@@ -73,6 +73,12 @@ public struct SecretDetector: Sendable {
                 #"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]{0,16384}?-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----)?"#,
             requiredLiterals: [["-----begin"]]),
         Rule(
+            kind: .privateKey, confidence: .high, pattern: SecretKeyFiles.putty,
+            requiredLiterals: [["putty-user-key-file-"], ["private-lines:"]]),
+        Rule(
+            kind: .privateKey, confidence: .high, pattern: SecretKeyFiles.ssh2,
+            requiredLiterals: [["---- begin ssh2 "]]),
+        Rule(
             kind: .openAIKey, confidence: .high,
             pattern: boundary
                 + #"sk-(?!ant-)(?=[A-Za-z0-9_\-]*\d)(?:proj-|svcacct-)?[A-Za-z0-9_\-]{20,512}"#,
@@ -359,7 +365,14 @@ public struct SecretDetector: Sendable {
             guard match.kind == .keyValueSecret || match.kind == .highEntropyToken else {
                 return surroundings.isDocumentedKey(range, in: kind)
             }
+            // The stars of a mask may have been read as the ones around a bold word.
+            var masked = range.lowerBound
+            while masked > 0, range.lowerBound - masked < 64, $0[masked - 1] == UInt8(ascii: "*") {
+                masked -= 1
+            }
+            if SecretStandIn.standsForSecret($0[masked..<range.upperBound]) { return true }
             if match.kind == .highEntropyToken {
+                if SecretStandIn.namesThing($0[range]) { return true }
                 // `#/components/schemas/…` is a place in the same document.
                 if $0[range].starts(with: "#/".utf8) || surroundings.isPublicPage(range) {
                     return true

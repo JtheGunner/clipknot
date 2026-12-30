@@ -259,3 +259,51 @@ struct SecretDetectorTableTests {
         #expect(detector.detect(in: text).map { String(text[$0.range]) } == [key])
     }
 }
+
+/// Cells whose column or neighbour names a credential.
+@Suite struct SecretDetectorCellTests {
+    private let detector = SecretDetector()
+
+    private func values(_ text: String) -> [String] {
+        detector.detect(in: text).map { String(text[$0.range]) }
+    }
+
+    private static let words = "Copper!Lantern" + "4821"
+    private static let starred = "Copper_Lantern" + "4821*"
+    private static let hex = "4be81f09c6d2" + "7a53e90b1fd8"
+
+    private static let theNamedCell: [(template: String, value: String)] = [
+        ("\"url\",\"username\",\"password\"\n\"https://a.example.ch\",\"anna\",\"%\"", words),
+        ("\"url\",\"username\",\"password\"\n\"https://a.example.ch\",\"anna\",\"%\"", starred),
+        ("service,api key\nmailer,%", hex), ("service\tapi key\nmailer\t%", hex),
+        ("| Service | Token |\n|---|---|\n| Mailer | % |", words),
+        ("<tr><td>Passwort</td><td>%</td></tr>", words),
+        ("<dl><dt>API key</dt><dd><code>%</code></dd></dl>", hex),
+        (
+            "<table><tr><th>Host</th><th>Password</th></tr><tr><td>nas</td><td>%</td></tr></table>",
+            words
+        ),
+    ]
+
+    @Test(arguments: theNamedCell)
+    func findsTheNamedCell(template: String, value: String) {
+        let text = template.replacingOccurrences(of: "%", with: value)
+        for text in [text, text + "\n"] { #expect(values(text) == [value], "\(text)") }
+    }
+
+    private static let harmless: [String] = [
+        "\"url\",\"username\",\"password\"\n\"https://a.example.ch\",\"anna\",\"\"",
+        "\"url\",\"username\",\"password\"\n\"https://a.example.ch\",\"anna\",\"********\"",
+        "service,api key\nmailer,REDACTED_1a2b3c", "key,name\n\(hex),mailer",
+        "service,commit\nmailer,\(hex)", "| Service | Token |\n|---|---|\n| Mailer | yes |",
+        "<tr><td>Passwort</td><td>required</td></tr>", "<tr><td>Commit</td><td>\(hex)</td></tr>",
+        "<tr><td>Passwort</td><td>[REDACTED]</td></tr>", "<dt>API key</dt><dd>a string</dd>",
+        "<table><tr><th>Name</th><th>Password</th></tr><tr><td>Length</td><td>12 characters</td></tr>",
+        "<table><tr><th>Password</th><th>Commit</th></tr><tr><td>none</td><td>\(hex)</td></tr>",
+    ]
+
+    @Test(arguments: harmless)
+    func whatLooksAlikeHoldsNoSecret(text: String) {
+        for text in [text, text + "\n"] { #expect(values(text) == [], "\(text)") }
+    }
+}

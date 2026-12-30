@@ -62,7 +62,7 @@ struct SecretProse {
     // MARK: - The words between name and value
 
     private static let links =
-        ("is was ist war lautet lautete isch wär heisst heißt est è es era sarà será sera ser be "
+        ("is was it's that's ist war lautet lautete isch wär heisst heißt est è es era sarà será sera ser be "
             + "sein wäre → -> = reads sei soit nimmst 是 为 為 は 는 은")
     /// `changed to …`, `auf … geändert`: a value may follow, but a place or purpose as well.
     private static let weakLinks = ("to auf zu als as with mit con avec – — - nun today")
@@ -329,11 +329,46 @@ struct SecretProse {
         return word.upperBound == bytes.count || "\r\n".utf8.contains(bytes[word.upperBound])
     }
 
+    private static let networks = NameWords.set("wifi wlan ssid")
+
+    /// Whether the line in front of the name speaks of a wireless network.
+    func speaksOfNetwork(before start: Int) -> Bool {
+        SecretContext(bytes: bytes).namesInFront(of: start, reach: 64).holds(any: Self.networks)
+    }
+
+    /// `… is the API key for the mailer`, `…, it's the old deploy token`. The name has to be one
+    /// of a credential, as a digest is the key or token of many a thing.
+    func key(before name: Range<Int>) -> Range<Int>? {
+        var index = name.upperBound
+        while index < bytes.count, ".,;:!)".utf8.contains(bytes[index]) { index += 1 }
+        if index == name.upperBound, index < bytes.count, bytes[index] == 0x20 {
+            var end = index + 1
+            while end < bytes.count, end - index < 12, bytes[end] > 0x20 { end += 1 }
+            guard Self.behindKey.contains(bytes[(index + 1)..<end].map(ASCIISet.lowercased)) else {
+                return nil
+            }
+        } else if index < bytes.count, bytes[index] > 0x20 {
+            return nil
+        }
+        var start = name.lowerBound
+        while start > 0, name.lowerBound - start < 24,
+            ASCIISet.dotted.contains(bytes[start - 1]) || bytes[start - 1] == 0x20
+        {
+            start -= 1
+        }
+        let words = NameWords(bytes[start..<name.upperBound])
+        guard words.strength() == .strong, !words.namesHash else { return nil }
+        return value(before: name.lowerBound, cue: .key)
+    }
+
+    /// What may follow the name when it is the last noun: not `the token refresh`.
+    private static let behindKey = NameWords.set("for für of to from von zum zur and und that")
+
     /// `… is the password`, `… als Passwort`: the value in front of the name.
-    func value(before start: Int) -> Range<Int>? {
+    func value(before start: Int, cue: Shape.Cue = .login) -> Range<Int>? {
         var end = start
         var isLinked = false
-        for _ in 0..<5 {
+        for _ in 0..<6 {
             while end > 0, start - end < 80, " \t\"'`,)".utf8.contains(bytes[end - 1]) { end -= 1 }
             var from = end
             while from > 0, end - from < 128, bytes[from - 1] > 0x20 { from -= 1 }
@@ -346,7 +381,7 @@ struct SecretProse {
                 guard isLinked else { return nil }
                 while from < end, "\"'`(*".utf8.contains(bytes[from]) { from += 1 }
                 let value = trimmed(from..<end)
-                return Shape.fits(bytes[value], .login) ? value : nil
+                return Shape.fits(bytes[value], cue) ? value : nil
             }
             end = from
         }
@@ -355,7 +390,7 @@ struct SecretProse {
 
     private static let determiners =
         ("the a my our your das dein mein unser ihr s new neue neues current aktuelle root admin "
-            + "temporary")
+            + "temporary old alte alter api access deploy auth client webhook")
 
     /// Whether the word in front of the name makes it public: `the public key`.
     func isPublic(before start: Int) -> Bool {
@@ -381,7 +416,7 @@ struct SecretProse {
         if byte == UInt8(ascii: "="), index + 1 < bytes.count {
             return "\"'".utf8.contains(bytes[index + 1])
         }
-        return byte == 0x20 || byte >= 0x80 || ":?)/`*\"'>".utf8.contains(byte)
+        return byte == 0x20 || byte == 0x09 || byte >= 0x80 || ":?)/`*\"'>".utf8.contains(byte)
     }
 
     /// The end of `<code>`, `</em>` and their like, which only say how a word looks.

@@ -1107,10 +1107,26 @@ private let positiveForms: [Form] = [
         "-—password \"\(Fake.phrase)\"", "7—password \"\(Fake.phrase)\"",
         "tool –password \"\(Fake.phrase)\"", "mysql –password=\(Fake.short)",
         "curl — user admin:\(Fake.short) url", "curl –user admin:\(Fake.short) url",
-        "tool —password —username admin",
+        "tool —password —username admin", "tool —password —winter7river x",
+        "tool —password \\\n  —winter7river",
     ])
     func anotherDashIsNoOption(text: String) {
         #expect(values(text) == [])
+    }
+
+    /// Only behind `—password` is a `—` in front of a small letter the next option.
+    @Test(arguments: [
+        ("", "—winter7river", " x"), ("\"", "—winter7river", "\" x"),
+        ("\"", "—winter7 river stone", "\" x"), ("'", "—winter7 river stone", "' x"),
+        ("\\\n  ", "—winter7river", ""),
+    ])
+    func aValueWithAnEmDashInFrontCountsBehindTwoHyphens(
+        before: String, value: String, after: String
+    ) {
+        let text = "tool --password " + before + value + after
+
+        #expect(values(text) == [value])
+        #expect(values(Self.filler + text) == [value])
     }
 
     @Test func aProxyPlaceholderDoesNotHideTheUserPassword() {

@@ -574,11 +574,22 @@ public struct SecretDetector: Sendable {
 
     private static func passesPasswordOption(_ value: Substring) -> Bool {
         let argument = passwordArgument(value)
-        // `—password —username me`: the next option, whose `--` macOS replaced as well.
-        let isEmDashOption =
-            argument.first == "—" && argument.dropFirst().first?.isLowercase == true
-        return argument.count >= minimumValueLength && !argument.hasPrefix("-") && !isEmDashOption
-            && !isConcatenation(value) && looksLikeSecretValue(argument)
+        return argument.count >= minimumValueLength && !argument.hasPrefix("-")
+            && !isNextEmDashOption(argument) && !isConcatenation(value)
+            && looksLikeSecretValue(argument)
+    }
+
+    /// `—password —username me`: the next option, whose `--` macOS replaced as well. Behind the
+    /// real `--password` such a word counts as a value.
+    private static func isNextEmDashOption(_ argument: Substring) -> Bool {
+        guard argument.first == "—", argument.dropFirst().first?.isLowercase == true else {
+            return false
+        }
+        let front = argument.base.unicodeScalars[..<argument.startIndex]
+        let between = " \t\r\n\\\"'$([".unicodeScalars
+        guard let end = front.lastIndex(where: { !between.contains($0) }) else { return false }
+        let option = "—password".unicodeScalars
+        return front[...end].suffix(option.count).elementsEqual(option)
     }
 
     /// The range in `text`, also when it ends within a character: a joiner or an accent behind a

@@ -320,7 +320,8 @@ quotes it has. Not read as an option are
   when it stands behind `=` or is recognised without the option.
 
 Behind `—password` and a blank, `—` and a small letter is taken for the next option
-(`—password —username me`), not for a value.
+(`—password —username me`), not for a value, unless it is recognised without the option. Behind the
+real `--password` it counts as a value.
 
 ## Variables in single quotes
 

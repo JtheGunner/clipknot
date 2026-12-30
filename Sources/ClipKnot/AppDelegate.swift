@@ -92,19 +92,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let unsaved = mainWindowCoordinator.services.saveBeforeQuit(
             noteWindows: notes?.editors ?? [])
         if let summary = unsaved.summary, !confirmsDiscarding(summary) { return }
-        var openArguments = ["-n"]
-        if let directory = ProcessInfo.processInfo.environment[Sandbox.environmentKey] {
-            openArguments += ["--env", "\(Sandbox.environmentKey)=\(directory)"]
-        }
-        openArguments.append(Bundle.main.bundleURL.path)
         let helper = Process()
-        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
-        helper.arguments =
-            [
-                "-c",
-                #"pid=$1; shift; while kill -0 "$pid" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open "$@""#,
-                "sh", String(ProcessInfo.processInfo.processIdentifier),
-            ] + openArguments
+        helper.executableURL = URL(fileURLWithPath: RelaunchCommand.executablePath)
+        helper.arguments = RelaunchCommand.arguments(
+            processID: ProcessInfo.processInfo.processIdentifier,
+            bundlePath: Bundle.main.bundleURL.path,
+            environment: ProcessInfo.processInfo.environment)
         do {
             try helper.run()
         } catch {
@@ -452,7 +445,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.bitwarden = bitwarden
         statusItemController?.attach(control: control)
-        // One for everything that pastes, so that overlapping pastes restore the original.
+        // Shared by the palette, the paste queue and the quick-paste shortcuts. The abbreviation
+        // expansion has its own: what overlapping pastes must share to restore the original is
+        // kept once per pasteboard, not in the coordinator.
         let pasteCoordinator = PasteCoordinator(writer: OwnCopyWriter(), system: SystemPaste())
         let palette = PaletteController(
             clipboard: search, snippets: SnippetPaletteSearch(store: snippets),
@@ -518,11 +513,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Whether the palette may show `mode`: its module is on.
     private func isAvailable(_ mode: PaletteMode) -> Bool {
-        switch mode {
-        case .snippets: modules?.isEnabled(.snippets) ?? true
-        case .templates: modules?.isEnabled(.templates) ?? true
-        case .clipboard, .suggestions, .queue: true
-        }
+        mode.isAvailable { modules?.isEnabled($0) ?? true }
     }
 
     /// A module was switched on or off: the shortcuts and the sticky notes follow it.

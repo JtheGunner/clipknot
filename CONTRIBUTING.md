@@ -73,3 +73,8 @@ always use GitHub-hosted runners. Do not add a job with another self-hosted labe
 - Code, comments, identifiers, commit messages and documentation are written in English.
 - Only user-facing text in the app (menus, dialogs, notifications) may be German or English.
 - ClipKnot makes no network connections; changes must not add any.
+
+`ClipKnotCore` may import AppKit for system access and data types: the pasteboard, `NSWorkspace`,
+key events, `NSAttributedString`. Windows, views, menus and dialogs belong in `ClipKnotUI` or
+`ClipKnot`. The `ClipKnot` app target has no tests, so put decision logic in a library target,
+where it can be tested.

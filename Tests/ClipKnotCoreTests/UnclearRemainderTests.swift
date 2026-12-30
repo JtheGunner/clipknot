@@ -86,6 +86,25 @@ import Testing
         #expect(places(text).isEmpty)
         #expect(anonymizer.removingRemainders(from: text) != text)
     }
+
+    /// A value behind an option with `—` is replaced without the user, also next to an unclear place.
+    @Test(arguments: [
+        ("tool —password Fake0passphrase x", "tool —password <VALUE> x", ""),
+        ("tool —password “Fake0 pass phrase” x", "tool —password “<VALUE>” x", ""),
+        (
+            "tool —password Fake0passphrase; DB_PASSWORD=<VALUE> battery staple” ls",
+            "tool —password <VALUE>; DB_PASSWORD=<VALUE> battery staple” ls", " battery staple”"
+        ),
+        (
+            "DB_PASSWORD=<VALUE> battery staple” tool —password Fake0passphrase",
+            "DB_PASSWORD=<VALUE> battery staple” tool —password <VALUE>", " battery staple”"
+        ),
+    ])
+    func valuesBehindAnEmDashAreClear(text: String, cleaned: String, unclear: String) {
+        #expect(anonymizer.removingRemainders(from: text) == cleaned)
+        #expect(places(text).joined(separator: "|") == unclear)
+        #expect(places(cleaned).joined(separator: "|") == unclear)
+    }
 }
 
 /// Finding and removing the unclear places of the stored snippets.

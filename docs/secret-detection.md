@@ -315,8 +315,9 @@ line, and you keep or clean each place. These places are shown:
 
 Marks that belong together on one line and apostrophes inside a word (`don’t`) are not shown. So a
 rest stays unnoticed when an opening mark in front of the placeholder on the same line was never
-closed: `echo “a; DB_PASSWORD=<VALUE> battery staple”`. A place you keep is shown again the next
-time. If a snippet changes while its places are shown, it is left as it is and its places count as
+closed: `echo “a; DB_PASSWORD=<VALUE> battery staple”`. The same holds when a complete pair stands
+between the placeholder and the closing mark: `DB_PASSWORD=<VALUE> battery “x” staple”`. A place you
+keep is shown again the next time. If a snippet changes while its places are shown, it is left as it is and its places count as
 open.
 
 The import of a backup removes nothing at such a place. It imports the snippet unchanged and says

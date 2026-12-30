@@ -101,7 +101,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 1h-4	27e65ee141	hand	-	release	once	any	Browser address with the release build	Needs the real release identity and a fresh Automation prompt.	
 1h-5	979621f16b	hand	-	release	once	any	Paste with the release build	Needs the real release identity and a note whether macOS asked again.	
 1h-6	8e492cb150	hand	-	release	once	any	Bitwarden with the release build	Needs the real release identity and a test vault.	
-1h-7	8b365b61c2	hand	-	release	once	any	Notifications with the release build	Needs the real release identity installed as an update.	Quotes the German button "Kein Secret"; the app shows "Not a secret" in both languages, because the title is not localised (SecretNotifier.swift).
+1h-7	8b365b61c2	hand	-	release	once	any	Notifications with the release build	Needs the real release identity installed as an update.	Quotes the German button "Kein Secret"; in English it is "Not a secret".
 1h-8	555f2944a8	hand	-	release	once	any	Login item with the release build	Needs the real release identity and a re-login.	Quotes the German setting "Beim Anmelden starten"; in English it is "Launch at login".
 1h-9	47e6bed9f7	hand	-	release	once	any	Hotkeys and actions with the release build	Needs the real release identity installed as an update.	
 1h-10	f38bba5144	hand	-	release	once	any	Foreign code and the grants	An open security question that needs the real release identity and a written judgement.	
@@ -114,15 +114,17 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 3-3	2e674d8838	auto	low	sandbox	all	any	Pause and resume	Pause in both places; copies are not recorded and the logo is measurably dimmed; resume.	
 3-4	fb7f05cd69	auto	high	sandbox	once	any	Capture snippets automatically	Copy each example text; compare the collected snippets and languages; repeat switched off, paused and after a restart.	
 3-5	2504fb63c0	auto	high	sandbox	once	any	Snippets that differ in values merge	Copy the example commands; compare rows, counts and search; remove and copy again; start with a database of an older version.	
-3-6	42f9370ab7	auto	high	sandbox	lang	any	Adopt snippets	Cancel, then run twice; compare the report with the data; removed snippets and secrets stay out.	
+3-6	f81c00bcf6	auto	high	sandbox	lang	any	Adopt snippets	Cancel, then run twice; compare the report with the data; removed snippets and secrets stay out. Edit a copied snippet, adopt; compare its shown text, variants, counts and search; copy the original again.	
 3-7	8289389a53	auto	high	sandbox	once	any	Password placeholder in a snippet	Type the example with key events; the quotes stay straight and no part of the value is in the list, the detail, the search or the clipboard.	
-3-8	c36d5b8983	auto	high	sandbox	lang	any	Clean up password remnants	Run without and with a prepared remnant; compare question, number and stored text.	
+3-8	d8b60d03fc	auto	high	sandbox	lang	any	Clean up password remnants	Run without and with a prepared remnant; compare question, number and stored text.	
 3-9	86928f03e9	auto	high	sandbox	once	any	Ignore an app	Ignore TextEdit, copy there, remove it, copy again; compare the entries.	
 3-10	c471081a0c	auto	high	sandbox	lang	any	Content rules	Add a valid and an invalid pattern, copy matching texts, remove the rule.	
 3-11	c8500802ba	auto	high	sandbox	once	any	Trim whitespace	Copy the examples in both modes; compare stored text, count and the switch after a restart.	
 3-12	5dcc972507	auto	high	sandbox	once	any	Minimum length	Copy texts just below and at the limit; restart.	
 3-13	8a4c7f533d	auto	high	sandbox	once	any	Maximum length	Copy texts just above and at the limit; restart.	
 3-14	c71119aff3	auto	low	sandbox	lang	any	Short secret still secured	Copy a made-up token below the limit; it is parked and the notification shows.	
+3-15	b485fa3055	auto	low	sandbox	once	any	Large copies	Copy a generated text and image over the limits; scroll and type meanwhile and measure the longest pause; compare the typed text and the entries.	
+3-16	d1ddf563d1	auto	low	sandbox	all	any	Unclear password remnants	Import a prepared backup, run the cleaning with cancel, keep and clean, also behind the question; compare the result lines, the marked text and the stored texts.	
 4-1	aeee2ddb23	hand	-	testuser	once	any	Notification permission prompt	macOS asks once per app, and a person has to answer.	Says the first secret asks; the app already asks at its first start (SecretNotifier.swift).
 4-2	b23f7c33a1	auto	low	sandbox	lang	any	Secret secured	Copy made-up secrets; read the notification and the placeholder in the history.	
 4-3	2d32b3b459	auto	low	sandbox	lang	any	Not a secret in the notification	Press the action in the notification; the text is stored and shows in the area within 5 seconds; compare the title of the button with the catalog.	
@@ -168,7 +170,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 5b-14	af1518ebe0	auto	low	sandbox-ax	lang	any	Suggestion for the target app	Paste often into one app, open the palette there; compare the reason, search and look for duplicates.	
 5b-15	164da38e18	auto	high	sandbox-ax	once	any	Suggestions switched off	Switch off, paste; compare the rows, the stored paste log and the switch after a restart.	
 5c-1	efab36776b	auto	high	sandbox-ax	lang	any	Queue in the settings	Compare the texts and enabled states with an empty and a filled queue and read the menu; press ⌃⌥N with a filled queue and compare the text in the editor.	Says the menu bar menu has no queue entry; it has "Search palette: Queue" (PaletteMenuEntry.swift).
-5c-2	6cecba92d5	auto	high	sandbox	lang	any	Sequence mode fills the queue	Copy three texts, then one more with the mode off; compare the count.	
+5c-2	4d6d0f1f21	auto	high	sandbox	lang	any	Sequence mode fills the queue	Copy three texts, add one with clipknot add, then copy one more with the mode off; compare the count each time.	
 5c-3	196357967c	auto	high	sandbox-ax	lang	any	Paste the queue in order	Paste into three fields; compare the texts and notes.	
 5c-4	9fbece98c4	auto	high	sandbox-ax	lang	any	Empty queue	Press once more; compare the note and the unchanged field.	
 5c-5	2dcc6b6d7a	auto	high	sandbox-ax	once	any	Queue pastes are not copies	Compare entry count and queue before and after.	

@@ -220,7 +220,7 @@ extension ClipboardModel {
         let copyWriter = services.copyWriter
         runSecretAction(working: String(localized: "Retrieving the secret …")) {
             let value = try await bitwarden.retrieve(secretID: parked.id)
-            copyWriter.copySecret(value)
+            await copyWriter.copySecret(value)
             return String(localized: "Secret copied to the clipboard (removed after 60 seconds).")
         }
     }

@@ -2,12 +2,14 @@
 /// enough to count, they replaced it together with its opening quote and kept the rest:
 /// `DB_PASSWORD=“Correct7horse battery staple”` became `DB_PASSWORD=<VALUE> battery staple”`.
 ///
-/// What tells such a rest is its closing quote, which nothing in front of it opens.
+/// What tells such a rest is its closing quote. But the quote can also be a stray one, an apostrophe
+/// (`the users’ login`) or the end of something opened on an earlier line. So this only finds the
+/// places; the user decides about each.
 struct SwallowedQuoteRemainder {
     private typealias Scalar = Unicode.Scalar
 
     /// The opening quotes for each closing one.
-    private static let openers: [Scalar: Set<Scalar>] = [
+    private static let openers: [Scalar: [Scalar]] = [
         "”": ["“", "„", "”"], "“": ["„"], "’": ["‘", "‚", "’"], "‘": ["‚"], "»": ["«"], "«": ["»"],
         "›": ["‹"], "‹": ["›"],
     ]
@@ -22,70 +24,101 @@ struct SwallowedQuoteRemainder {
                 ? SnippetAnonymizer.placeholders.map { $0.lowercased() } : [])
     }
 
-    /// The text without such rests, read in one pass.
-    func removed(from text: String) -> String {
+    /// The places that may be such rests, read in one pass, in order and without overlap. Each goes
+    /// from the placeholder, or from the place before it, to the end of the word its closing quote
+    /// is in. A closing quote counts unless its opening quote stands on the same line.
+    func places(in text: String) -> [Range<String.Index>] {
         guard text.contains("<"), text.unicodeScalars.contains(where: Self.marks.contains) else {
-            return text
+            return []
         }
         let scalars = text.unicodeScalars
-        var result = String.UnicodeScalarView()
-        /// Up to here the text is in `result` or left out.
-        var copied = scalars.startIndex
-        /// The end of the last placeholder that a rest may follow.
-        var placeholderEnd: String.Index?
-        /// How many quotes of each kind are open. They stay open over a line break, as in a script
-        /// behind `bash -c`: what closes one of them is no rest.
-        var open: [Scalar: Int] = [:]
+        var places: [Range<String.Index>] = []
+        /// Where the next place starts: behind a placeholder or behind the place before.
+        var start: String.Index?
+        var open = OpenQuotes()
         var previous: Scalar?
         var index = scalars.startIndex
         while index < scalars.endIndex {
             let scalar = scalars[index]
             let next = scalars.index(after: index)
             if scalar == "\n" || scalar == "\r" {
-                placeholderEnd = nil
-            } else if scalar == "<", let end = self.placeholderEnd(at: index, in: scalars) {
+                start = nil
+                open.endLine()
+            } else if scalar == "<", let end = placeholderEnd(at: index, in: scalars) {
                 // One that stands alone is a part of the rest behind the one before.
-                let isPartOfRest = placeholderEnd != nil && previous == " "
-                if !isPartOfRest {
-                    let isFollowedByBlank = end < scalars.endIndex && scalars[end] == " "
-                    placeholderEnd = isFollowedByBlank ? end : nil
-                }
+                let isPartOfRest = start != nil && previous == " "
+                if !isPartOfRest { start = Self.start(at: end, in: scalars) }
                 previous = ">"
                 index = end
                 continue
             } else if Self.marks.contains(scalar) {
                 let following = next < scalars.endIndex ? scalars[next] : nil
                 let isGlued = following?.properties.isAlphabetic == true
+                let openers = Self.openers[scalar] ?? []
                 if Self.opens(scalar, behind: previous, before: following) {
-                    open[scalar, default: 0] += 1
-                    placeholderEnd = nil
+                    open.add(scalar)
+                    start = nil
                 } else if isGlued, "’‘‚›‹".unicodeScalars.contains(scalar) {
                     // An apostrophe.
-                } else if let opener = Self.openers[scalar]?.first(where: {
-                    open[$0, default: 0] > 0
-                }) {
-                    open[opener, default: 0] -= 1
-                    placeholderEnd = nil
-                } else if isGlued, "“„«".unicodeScalars.contains(scalar) {
-                    open[scalar, default: 0] += 1
-                    placeholderEnd = nil
-                } else if scalar == "’", previous == "s" || previous == "S" {
-                    // More likely `the users’ login` than a rest, and what is removed is lost.
-                } else if let end = placeholderEnd, Self.openers[scalar] != nil {
-                    result.append(contentsOf: scalars[copied..<end])
-                    copied = Self.wordEnd(from: next, in: scalars)
-                    placeholderEnd = nil
+                } else if open.closeOnThisLine(openers) {
+                    start = nil
+                } else if !open.closeOnEarlierLine(openers), isGlued,
+                    "“„«".unicodeScalars.contains(scalar)
+                {
+                    open.add(scalar)
+                    start = nil
+                } else if let placeStart = start, !openers.isEmpty {
+                    let end = Self.wordEnd(from: next, in: scalars)
+                    places.append(placeStart..<end)
+                    start = Self.start(at: end, in: scalars)
                     previous = scalar
-                    index = copied
+                    index = end
                     continue
                 }
             }
             previous = scalar
             index = next
         }
-        guard copied > scalars.startIndex else { return text }
-        result.append(contentsOf: scalars[copied...])
-        return String(result)
+        return places
+    }
+
+    /// The quotes that are still open. They stay open over a line break, as in a script behind
+    /// `bash -c`, but one that was never closed looks the same.
+    private struct OpenQuotes {
+        private var onThisLine: [Scalar: Int] = [:]
+        private var onEarlierLines: [Scalar: Int] = [:]
+
+        mutating func add(_ quote: Scalar) { onThisLine[quote, default: 0] += 1 }
+
+        mutating func endLine() {
+            guard !onThisLine.isEmpty else { return }
+            onEarlierLines.merge(onThisLine, uniquingKeysWith: +)
+            onThisLine = [:]
+        }
+
+        /// Closes one of `openers` that is open on this line. Returns whether there was one.
+        mutating func closeOnThisLine(_ openers: [Scalar]) -> Bool {
+            Self.close(openers, in: &onThisLine)
+        }
+
+        mutating func closeOnEarlierLine(_ openers: [Scalar]) -> Bool {
+            Self.close(openers, in: &onEarlierLines)
+        }
+
+        private static func close(_ openers: [Scalar], in counts: inout [Scalar: Int]) -> Bool {
+            guard let opener = openers.first(where: { counts[$0, default: 0] > 0 }) else {
+                return false
+            }
+            counts[opener, default: 0] -= 1
+            return true
+        }
+    }
+
+    /// A rest only starts at a blank.
+    private static func start(
+        at index: String.Index, in scalars: String.UnicodeScalarView
+    ) -> String.Index? {
+        index < scalars.endIndex && scalars[index] == " " ? index : nil
     }
 
     /// Whether a quote opens something: at the start of a word or value, unless it can only close.

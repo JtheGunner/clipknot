@@ -463,4 +463,83 @@ import Testing
 
         #expect(try fixture.clipboardRows() == before)
     }
+
+    // MARK: - Backfill after an edit
+
+    private static let original = "ls -l /tmp/a/"
+    private static let edited = "ls -l /tmp/edited/"
+
+    /// A copied command whose snippet the user edited afterwards; the clipboard history still
+    /// holds the original text with the same copy time as the snippet.
+    private func editedFixture() throws -> (fixture: Fixture, snippetID: Int64) {
+        let fixture = try Fixture()
+        _ = try fixture.record(Self.original, at: base)
+        _ = try fixture.snippets.add(
+            text: Self.original, language: .shell, origin: .auto, appName: "Terminal", at: base)
+        let snippetID = try #require(try fixture.snippets.list(limit: 10).first?.id)
+        let variantID = try #require(try fixture.snippets.variants(of: snippetID).first?.id)
+        #expect(
+            try SnippetCreator(store: fixture.snippets)
+                .editText(ofVariant: variantID, to: Self.edited) == .saved)
+        return (fixture, snippetID)
+    }
+
+    @Test func backfillKeepsShowingAnEditedText() throws {
+        let (fixture, snippetID) = try editedFixture()
+        defer { fixture.temp.remove() }
+
+        #expect(try fixture.promoter.backfill() == BackfillReport(examined: 1, added: 0))
+
+        let stored = try fixture.snippets.list(limit: 10)
+        #expect(stored.map(\.id) == [snippetID])
+        #expect(stored.map(\.text) == [Self.edited])
+        #expect(stored.map(\.appName) == ["Terminal"])
+        let palette = SnippetPaletteSearch(store: fixture.snippets)
+        #expect(try palette.rows(for: "").map(\.text) == [Self.edited])
+        #expect(try palette.rows(for: "edited").map(\.text) == [Self.edited])
+    }
+
+    @Test func backfillAddsTheOriginalOfAnEditedTextAsSecondVariant() throws {
+        let (fixture, snippetID) = try editedFixture()
+        defer { fixture.temp.remove() }
+
+        _ = try fixture.promoter.backfill()
+
+        let variants = try fixture.snippets.variants(of: snippetID)
+        #expect(variants.map(\.text) == [Self.edited, Self.original])
+        #expect(variants.map(\.copyCount) == [1, 0])
+        #expect(variants.map(\.lastCopiedAt) == [base, base])
+        #expect(try fixture.snippets.search("/tmp/a/", limit: 10).map(\.id) == [snippetID])
+    }
+
+    @Test func repeatedBackfillLeavesAnEditedSnippetAlone() throws {
+        let (fixture, snippetID) = try editedFixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.promoter.backfill()
+        let snippets = try fixture.snippets.list(limit: 10)
+        let variants = try fixture.snippets.variants(of: snippetID)
+
+        #expect(try fixture.promoter.backfill() == BackfillReport(examined: 1, added: 0))
+
+        #expect(try fixture.snippets.list(limit: 10) == snippets)
+        #expect(try fixture.snippets.variants(of: snippetID) == variants)
+        #expect(snippets.map(\.text) == [Self.edited])
+        #expect(snippets.map(\.copyCount) == [1])
+        #expect(variants.count == 2)
+    }
+
+    @Test(arguments: [original, "ls -l /tmp/later/"])
+    func aLaterCopyIsShownAfterTheBackfill(copied: String) throws {
+        let (fixture, snippetID) = try editedFixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.promoter.backfill()
+
+        let outcome = try fixture.snippets.add(
+            text: copied, language: .shell, origin: .auto, appName: nil,
+            at: base.addingTimeInterval(1))
+
+        #expect(outcome == .bumped(snippetID))
+        #expect(try fixture.snippets.list(limit: 10).map(\.text) == [copied])
+        #expect(try fixture.snippets.variants(of: snippetID).first?.text == copied)
+    }
 }

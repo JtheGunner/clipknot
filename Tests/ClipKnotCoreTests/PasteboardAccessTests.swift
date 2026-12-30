@@ -28,12 +28,12 @@ private struct FakePasteboardAccessProvider: PasteboardAccessProvider {
         #expect(PasteboardAccess.askEachTime.hint != PasteboardAccess.denied.hint)
     }
 
-    @Test func providerIsReplaceable() {
+    @MainActor @Test func providerIsReplaceable() {
         let provider: any PasteboardAccessProvider = FakePasteboardAccessProvider(access: .denied)
         #expect(provider.current() == .denied)
     }
 
-    @Test func systemProviderAnswersWithoutCrashing() {
+    @MainActor @Test func systemProviderAnswersWithoutCrashing() {
         _ = SystemPasteboardAccessProvider().current()
     }
 }

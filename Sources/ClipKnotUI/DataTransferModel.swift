@@ -194,7 +194,7 @@ public final class DataTransferModel {
         switch result {
         case .success(let report):
             note = Self.summary(of: report)
-            noteTone = .info
+            noteTone = report.snippetsWithUnclearRemainders > 0 ? .warning : .info
         case .failure(let error):
             Self.logger.error(
                 "Backup import failed: \(String(describing: error), privacy: .public)")
@@ -215,13 +215,24 @@ public final class DataTransferModel {
         ]
         .filter { $0.0 > 0 }
         .map { "\($0.0) \($0.1)" }
-        let imported = String(localized: "Imported: ") + parts.joined(separator: ", ") + "."
-        guard report.abbreviationsNotImported > 0 else { return imported }
-        return imported + " "
-            + String(
-                localized:
-                    "Abbreviations not imported (already taken or not allowed): \(report.abbreviationsNotImported)."
-            )
+        var sentences = [
+            String(localized: "Imported: ") + parts.joined(separator: ", ") + "."
+        ]
+        if report.abbreviationsNotImported > 0 {
+            sentences.append(
+                String(
+                    localized:
+                        "Abbreviations not imported (already taken or not allowed): \(report.abbreviationsNotImported)."
+                ))
+        }
+        if report.snippetsWithUnclearRemainders > 0 {
+            sentences.append(
+                String(
+                    localized:
+                        "Snippets with possible password remnants: \(report.snippetsWithUnclearRemainders). They were imported unchanged; check them under Settings > Snippets with “Clean up password remnants …”."
+                ))
+        }
+        return sentences.joined(separator: " ")
     }
 
     static func message(for error: Error) -> String {

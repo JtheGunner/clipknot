@@ -329,11 +329,9 @@ struct SecretProse {
         return word.upperBound == bytes.count || "\r\n".utf8.contains(bytes[word.upperBound])
     }
 
-    private static let networks = NameWords.set("wifi wlan ssid")
-
     /// Whether the line in front of the name speaks of a wireless network.
     func speaksOfNetwork(before start: Int) -> Bool {
-        SecretContext(bytes: bytes).namesInFront(of: start, reach: 64).holds(any: Self.networks)
+        SecretContext(bytes: bytes).namesInFront(of: start, reach: 64).namesNetwork
     }
 
     /// `… is the API key for the mailer`, `…, it's the old deploy token`. The name has to be one

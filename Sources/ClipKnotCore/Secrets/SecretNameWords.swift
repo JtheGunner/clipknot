@@ -79,6 +79,16 @@ struct NameWords {
 
     func holds(any others: SecretWordSet) -> Bool { words.contains(where: others.contains) }
 
+    private static let networks = set("wifi wlan ssid")
+    private static let wi = SecretWord("wi".utf8)
+    private static let fi = SecretWord("fi".utf8)
+
+    /// Whether a wireless network is named. `WiFi` and `Wi-Fi` are two words here.
+    var namesNetwork: Bool {
+        holds(any: Self.networks)
+            || zip(words, words.dropFirst()).contains { $0 == Self.wi && $1 == Self.fi }
+    }
+
     /// Whether any word is one of a credential, or `key` next to a word that makes it one.
     var speakOfCredential: Bool {
         holds(any: Self.strongWords) || words.contains(where: Self.isJoined)

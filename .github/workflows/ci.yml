@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test in the local VM
         env:
           GH_TOKEN: ${{ secrets.MAC_CI_TOKEN }}
@@ -48,7 +48,7 @@ jobs:
     if: needs.route.outputs.local-vm == 'false'
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build
         run: swift build
       - name: Test (debug)
@@ -59,7 +59,7 @@ jobs:
     if: needs.route.outputs.local-vm == 'false'
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Serial, so a heavy import test cannot slow down a test that asserts a latency budget.
       - name: Test (release, enforces timing budgets)
         run: ./scripts/test.sh -c release -Xswiftc -enable-testing --no-parallel
@@ -69,7 +69,7 @@ jobs:
     if: needs.route.outputs.local-vm == 'false'
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install formatter
         run: brew install swift-format
       - name: Lint

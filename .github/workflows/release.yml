@@ -19,7 +19,7 @@ jobs:
       EXPECTED_CERTIFICATE_HASH: 55189c009a4fa306b568687166a3c5fb15771493
       TAP_REPOSITORY: JtheGunner/homebrew-tap
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 

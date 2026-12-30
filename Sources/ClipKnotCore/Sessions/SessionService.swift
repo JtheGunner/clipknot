@@ -36,7 +36,12 @@ public struct SessionSummary: Sendable, Equatable {
 /// Known limit: which entries a joined session got from which of the two is not stored. When a
 /// deletion joins a session with a locked neighbour and an undo, or the return of another deleted
 /// text, separates them again, both carry the locked topic, as if a locked session had fallen
-/// apart.
+/// apart. If the neighbour was locked as well, its own topic is lost.
+///
+/// A second, very rare limit: when the newest copy confirms a context switch and at the same time
+/// joins the start of a locked session with the session before it, the row of the locked session
+/// is free, and the new session takes it over with topic and lock. For this the same deleted text
+/// has to come back from another website, or an import has to fill the pause before the session.
 public struct SessionService: Sendable {
     private static let topApps = 3
     private static let topEntities = 5

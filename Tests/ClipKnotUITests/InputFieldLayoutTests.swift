@@ -4,32 +4,23 @@ import Testing
 
 @testable import ClipKnotUI
 
-/// SwiftUI focus moves only in a key window, which a test process never has.
-private final class KeyWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var canBecomeKey: Bool { true }
-}
-
 /// An input field in a window off every screen, laid out as the app lays it out.
 @MainActor private struct HostedInput {
     static let windowWidth: CGFloat = 500
 
-    let window: NSWindow
+    let window: OffScreenKeyWindow
     let host: NSHostingView<AnyView>
 
     init(_ root: some View) async throws {
-        window = KeyWindow(
-            contentRect: NSRect(x: 0, y: 0, width: Self.windowWidth, height: 200),
-            styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        window = OffScreenKeyWindow(contentSize: NSSize(width: Self.windowWidth, height: 200))
         host = NSHostingView(rootView: AnyView(root))
         host.sizingOptions = []
         window.contentView = host
-        // Shown far off every screen: SwiftUI focus only moves in an ordered window.
-        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-        window.orderFrontRegardless()
+        window.showOffScreen()
         try await settle()
     }
+
+    func close() { window.close() }
 
     func settle() async throws {
         try await TurnWait.settle(window, for: .milliseconds(150))
@@ -108,6 +99,7 @@ extension KeyboardFocusTests {
                     InputField(text: .constant(""), prompt: "Hinweis", isSecure: isSecure)
                 }
                 .formStyle(.grouped))
+            defer { input.close() }
 
             #expect(try input.field().placeholderString == "Hinweis")
             #expect(try input.fieldFrame().minX < leadingLimit)
@@ -122,6 +114,7 @@ extension KeyboardFocusTests {
                     InputField(text: .constant("abc"), prompt: "Hinweis", isSecure: isSecure)
                 }
                 .formStyle(.grouped))
+            defer { input.close() }
             let field = try input.field()
             input.window.makeFirstResponder(field)
             try await input.settle()
@@ -140,6 +133,7 @@ extension KeyboardFocusTests {
                     LabeledContent("Name") { InputField(text: .constant(""), prompt: "Name") }
                 }
                 .formStyle(.columns))
+            defer { input.close() }
 
             #expect(try input.field().placeholderString == "Name")
         }
@@ -148,6 +142,7 @@ extension KeyboardFocusTests {
         @Test func aSeparatelyNamedFieldStillShowsThePrompt() async throws {
             let input = try await HostedInput(
                 InputField(text: .constant(""), prompt: "z. B. abc", accessibilityTitle: "Regel"))
+            defer { input.close() }
 
             #expect(try input.field().placeholderString == "z. B. abc")
         }
@@ -158,6 +153,7 @@ extension KeyboardFocusTests {
             async throws
         {
             let input = try await HostedInput(FocusableInput(binding: binding))
+            defer { input.close() }
             let frame = try input.fieldFrame()
             input.window.makeFirstResponder(nil)
             #expect(!input.isEditing)

@@ -4,11 +4,6 @@ import Testing
 
 @testable import ClipKnotUI
 
-private final class KeyWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var canBecomeKey: Bool { true }
-}
-
 @MainActor @Observable private final class Draft {
     var text = ""
     var isShown = true
@@ -27,8 +22,8 @@ private struct DraftView: View {
     }
 }
 
-/// Code typed into a multi-line field has to stay as typed, whatever macOS would replace.
 extension KeyboardFocusTests {
+    /// Code typed into a multi-line field has to stay as typed, whatever macOS would replace.
     @MainActor
     @Suite("Input text area typing", .serialized)
     struct InputTextAreaTypingTests {
@@ -87,16 +82,12 @@ extension KeyboardFocusTests {
         }
 
         private static func window(_ root: some View) async throws -> NSWindow {
-            let window = KeyWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 500, height: 300), styleMask: [.titled],
-                backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
+            let window = OffScreenKeyWindow(contentSize: NSSize(width: 500, height: 300))
             let host = NSHostingView(rootView: root)
             // Otherwise the window shrinks to nothing while no field is shown.
             host.sizingOptions = []
             window.contentView = host
-            window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-            window.orderFrontRegardless()
+            window.showOffScreen()
             try await TurnWait.settle(window, for: .milliseconds(150))
             return window
         }

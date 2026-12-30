@@ -23,7 +23,7 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 - **Title:** the window title shows the selected area's name, not the app name, and stays short **(HIG: not the app name, under about 15 characters)**.
 - **Toolbar:** unified with the title. Leading: sidebar toggle. Trailing: search and at most one primary action per area. Keep to at most three groups, use system symbols without borders, and offer every toolbar item as a menu command too **(HIG)**. There is no settings button in the toolbar; settings are reached from the sidebar and from the App menu **(HIG)**.
 - **Dividers:** the thin divider style **(HIG)**. The selection is highlighted persistently in every pane that leads to the detail pane **(HIG)**.
-- **Sizes (author, starting values to tune in the shell issue):** default window 1000 × 680 pt, minimum 760 × 480 pt, sidebar 200 pt wide with a minimum of 160 and a maximum of 280. The HIG gives no values.
+- **Sizes (author, starting values to tune in the shell issue):** default window 1120 × 720 pt, minimum 760 × 480 pt, sidebar 200 pt wide with a minimum of 160 and a maximum of 280. The HIG gives no values.
 - **State:** the selected area, the selected settings pane, the window frame and the sidebar visibility are restored on the next launch **(author)**.
 
 ## Settings

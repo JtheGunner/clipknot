@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 /// Timing limits describe the shipped, optimized app. Unoptimized test builds run several times
@@ -32,6 +33,10 @@ enum PerformanceBudget {
     /// machine keeps the check apart from how fast that machine is, which a fixed limit is not.
     /// `double` must be twice the size of `single`. Debug builds only run `double` once, to check
     /// that it ends.
+    ///
+    /// `work` must stay on its thread: the time measured is the processor time of that thread, so
+    /// waiting for a processor does not count. The two sizes take turns, because other work on the
+    /// machine still changes how fast the processor is from one moment to the next.
     static func expectLinearGrowth<Input>(
         from single: Input, to double: Input, hangLimit: Double = 5,
         sourceLocation: SourceLocation = #_sourceLocation, _ work: (Input) -> Void
@@ -40,8 +45,12 @@ enum PerformanceBudget {
             work(double)
             return
         }
-        let singleTime = fastest { work(single) }
-        let doubleTime = fastest { work(double) }
+        let rounds = (0..<3).map { _ in
+            (single: processorTime { work(single) }, double: processorTime { work(double) })
+        }
+        // The fastest round: one slowed by other work on the machine says nothing about the code.
+        let singleTime = rounds.map(\.single).min() ?? .zero
+        let doubleTime = rounds.map(\.double).min() ?? .zero
 
         // A hang still fails, however the times compare.
         #expect(doubleTime < .seconds(hangLimit), sourceLocation: sourceLocation)
@@ -52,10 +61,9 @@ enum PerformanceBudget {
             sourceLocation: sourceLocation)
     }
 
-    /// The fastest of a few runs: a run slowed by other work on the machine says nothing about the
-    /// code.
-    private static func fastest(of runs: Int = 3, _ body: () -> Void) -> Duration {
-        let clock = ContinuousClock()
-        return (0..<runs).map { _ in clock.measure(body) }.min() ?? .zero
+    private static func processorTime(_ body: () -> Void) -> Duration {
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        body()
+        return .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))
     }
 }

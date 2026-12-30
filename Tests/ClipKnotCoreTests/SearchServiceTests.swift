@@ -269,71 +269,102 @@ import Testing
         }
     }
 
+    private let words = [
+        "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel",
+    ]
+    private let apps = ["com.apple.Safari", "com.apple.dt.Xcode", "com.apple.Terminal"]
+
+    private struct MeasuredQuery {
+        let name: String
+        let text: String
+        var filter = SearchFilter()
+        let growth: SQLiteGrowth
+        /// About one and a half times today's steps with all rows: catches more work per row,
+        /// which growth alone does not show.
+        let maximumSteps: Int
+    }
+
+    /// The queries of the large database when it holds `rows` items.
+    private func measuredQueries(rows: Int) -> [MeasuredQuery] {
+        let safari = SearchFilter(appBundleID: "com.apple.Safari")
+        return [
+            MeasuredQuery(
+                name: "unique term", text: "item-\(rows - 1)", growth: .bounded,
+                maximumSteps: 1_600),
+            // The constant score column keeps the listing from using the time index.
+            MeasuredQuery(name: "empty query", text: "", growth: .linear, maximumSteps: 5_000_000),
+            MeasuredQuery(name: "short term", text: "a", growth: .linear, maximumSteps: 5_500_000),
+            MeasuredQuery(
+                name: "common term (1 in 8 items)", text: "alpha", growth: .linear,
+                maximumSteps: 750_000),
+            MeasuredQuery(
+                name: "empty + app filter", text: "", filter: safari, growth: .linear,
+                maximumSteps: 3_500_000),
+            MeasuredQuery(
+                name: "term + app filter", text: "alpha", filter: safari, growth: .linear,
+                maximumSteps: 1_000_000),
+            // Ranks all rows: the worst case.
+            MeasuredQuery(
+                name: "term in every item", text: "payload", growth: .linear,
+                maximumSteps: 3_000_000),
+        ]
+    }
+
+    /// Adds the items `rows`, each copied twice. In SQL, because preparing 300,000 single inserts
+    /// takes far longer than all searches. The texts are lowercase ASCII, so folding them for the
+    /// search would not change them.
+    private func fill(_ database: Database, rows: Range<Int>) throws {
+        func pick(_ values: [String], _ index: String) -> String {
+            let cases = values.enumerated().map { "WHEN \($0.offset) THEN '\($0.element)'" }
+            return "CASE (\(index)) % \(values.count) \(cases.joined(separator: " ")) END"
+        }
+        let series =
+            "WITH RECURSIVE r(n) AS (SELECT ?1 UNION ALL SELECT n + 1 FROM r WHERE n < ?2)"
+        let bounds: [SQLValue] = [
+            .int(Int64(rows.lowerBound)), .int(Int64(rows.upperBound - 1)),
+        ]
+        try database.write { connection in
+            try connection.execute(
+                """
+                \(series)
+                INSERT INTO contents
+                    (id, hash, normalized_hash, text, search_text, first_seen_at, last_copied_at)
+                SELECT n + 1, 'h' || n, 'n' || n, t, t, n, n FROM (
+                    SELECT n, \(pick(words, "n")) || ' ' || \(pick(words, "n / 8"))
+                        || ' item-' || n || ' payload' AS t
+                    FROM r)
+                """, bounds)
+            try connection.execute(
+                """
+                \(series)
+                INSERT INTO copy_events (content_id, copied_at, app_bundle_id, app_name)
+                SELECT n + 1, n + c.copy, \(pick(apps, "n")), 'App'
+                FROM r, (SELECT 0 AS copy UNION ALL SELECT 1) c
+                ORDER BY n, c.copy
+                """, bounds)
+        }
+    }
+
+    private func searchWork(_ fixture: Fixture, _ query: MeasuredQuery) throws -> SQLiteWork {
+        var hits: [SearchHit] = []
+        let work = try SQLiteStepCounter.work(on: fixture.database) {
+            hits = try fixture.search.search(query.text, filter: query.filter)
+        }
+        #expect(!hits.isEmpty, "\(query.name) finds nothing")
+        return work
+    }
+
     @Test func realisticLargeDatabaseStaysFast() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
-        let words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"]
-        let apps = ["com.apple.Safari", "com.apple.dt.Xcode", "com.apple.Terminal"]
-        try fixture.database.write { connection in
-            for index in 0..<100_000 {
-                let text = "\(words[index % 8]) \(words[(index / 8) % 8]) item-\(index) payload"
-                try connection.execute(
-                    """
-                    INSERT INTO contents
-                        (hash, normalized_hash, text, search_text, first_seen_at, last_copied_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    """,
-                    [
-                        .text("h\(index)"), .text("n\(index)"), .text(text),
-                        .text(SearchText.fold(text)), .double(Double(index)),
-                        .double(Double(index)),
-                    ])
-                let contentID = connection.lastInsertRowID
-                for copy in 0..<2 {
-                    try connection.execute(
-                        """
-                        INSERT INTO copy_events (content_id, copied_at, app_bundle_id, app_name)
-                        VALUES (?, ?, ?, ?)
-                        """,
-                        [
-                            .int(contentID), .double(Double(index + copy)),
-                            .text(apps[index % 3]), .text("App"),
-                        ])
-                }
-            }
-        }
+        try fill(fixture.database, rows: 0..<50_000)
+        let single = try measuredQueries(rows: 50_000).map { try searchWork(fixture, $0) }
+        try fill(fixture.database, rows: 50_000..<100_000)
 
-        // Best of three: shared CI machines add noise, but a real slowdown shows in every run.
-        func measure(_ query: String, _ filter: SearchFilter = SearchFilter()) throws -> Double {
-            try (0..<3).map { _ in
-                let started = Date()
-                _ = try fixture.search.search(query, filter: filter)
-                return Date().timeIntervalSince(started)
-            }.min() ?? .infinity
+        for (query, before) in zip(measuredQueries(rows: 100_000), single) {
+            let after = try searchWork(fixture, query)
+            query.growth.expect(from: before, to: after, query.name)
+            #expect(after.steps <= query.maximumSteps, "\(query.name): \(after)")
         }
-
-        let timings: [(String, Double)] = [
-            ("unique term", try measure("item-99999")),
-            ("empty query", try measure("")),
-            ("short term", try measure("a")),
-            ("common term (1 in 8 items)", try measure("alpha")),
-            ("empty + app filter", try measure("", SearchFilter(appBundleID: "com.apple.Safari"))),
-            (
-                "term + app filter",
-                try measure("alpha", SearchFilter(appBundleID: "com.apple.Safari"))
-            ),
-        ]
-        for (name, seconds) in timings {
-            #expect(
-                !PerformanceBudget.isEnforced || seconds < 0.2,
-                "\(name) took \(Int(seconds * 1000)) ms")
-        }
-
-        // A term in every item must rank all 100,000 rows. It is the worst case, so it only
-        // has to stay well within interactive range, with headroom for slow CI machines.
-        let everything = try measure("payload")
-        #expect(
-            !PerformanceBudget.isEnforced || everything < 0.4,
-            "term in every item took \(Int(everything * 1000)) ms")
     }
 }

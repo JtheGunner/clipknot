@@ -179,7 +179,8 @@ public struct SnippetAnonymizer: Sendable {
         guard !redactions.isEmpty else { return text }
         let ordered = redactions.sorted { $0.range.lowerBound < $1.range.lowerBound }
         let scalars = text.unicodeScalars
-        var result = String.UnicodeScalarView()
+        // A string: appending to a view of its scalars copies all of it every time.
+        var result = ""
         var cursor = text.startIndex
         var index = 0
         while index < ordered.count {
@@ -194,18 +195,18 @@ public struct SnippetAnonymizer: Sendable {
             let overlapping = ordered[first..<index]
             let covering = overlapping.first { $0.placeholder != nil && $0.range == union }
             let replacement = covering?.placeholder ?? placeholder(for: .keyValueSecret)
-            result.append(contentsOf: scalars[cursor..<union.lowerBound])
-            result.append(contentsOf: replacement.unicodeScalars)
+            result += Substring(scalars[cursor..<union.lowerBound])
+            result += replacement
             // A closing quote the redaction takes is written again for its opening quote.
             if let closing = overlapping.lazy.compactMap(\.closing).first,
                 closing.index < upperBound
             {
-                result.append(closing.quote)
+                result.unicodeScalars.append(closing.quote)
             }
             cursor = upperBound
         }
-        result.append(contentsOf: scalars[cursor...])
-        return String(result)
+        result += Substring(scalars[cursor...])
+        return result
     }
 
     /// The whole match, except that a plausible `NAME=` before a high-entropy value is kept.

@@ -86,23 +86,28 @@ import Testing
 
     @Test func largeTextIsClassifiedQuickly() {
         let text = String(repeating: "lorem ipsum dolor sit amet\n", count: 40_000)
-        let started = Date()
 
-        _ = ContentClassifier.classify(text)
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.1))
+        // Only the start is looked at, however long the text is.
+        WorkMeter.expectWork(atMost: 280_000) {
+            _ = ContentClassifier.classify(text)
+        }
     }
 
     @Test func longLinesDoNotCauseQuadraticBacktracking() {
-        let started = Date()
-
-        for prefix in ["at ", "  File \"", "#1 0x"] {
-            _ = ContentClassifier.classify(prefix + String(repeating: "a", count: 30_000))
-            _ = ContentClassifier.classify(
-                "x\n" + prefix + String(repeating: "a b", count: 10_000))
+        func texts(_ halves: Int) -> [String] {
+            ["at ", "  File \"", "#1 0x"].flatMap { prefix -> [String] in
+                [
+                    prefix + String(repeating: "a", count: 15_000 * halves),
+                    "x\n" + prefix + String(repeating: "a b", count: 5_000 * halves),
+                ]
+            }
         }
 
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2), atMost: 21_000_000
+        ) { texts in
+            for text in texts { _ = ContentClassifier.classify(text) }
+        }
     }
 
     @Test func oversizedPastesAreTreatedAsText() {
@@ -117,12 +122,6 @@ import Testing
         #expect(
             ContentClassifier.classify("Exception in thread \"main\" X\n" + frames) == .stacktrace)
     }
-}
-
-private func threadCPUSeconds() -> Double {
-    var time = timespec()
-    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time)
-    return Double(time.tv_sec) + Double(time.tv_nsec) / 1e9
 }
 
 @Suite struct ContentClassifierReviewTests {
@@ -197,41 +196,37 @@ private func threadCPUSeconds() -> Double {
             String(repeating: "func f() { return 1; }\n", count: 800),
             String(repeating: "    at com.example.App.run(App.java:42)\n", count: 800),
         ]
-        // The first call compiles the static regexes, so warm up. CPU time of this thread is used
-        // because other tests run in parallel and wall-clock time would include their load.
+        // The first call compiles the static regexes, so warm up.
         for sample in samples { _ = ContentClassifier.classify(sample) }
 
-        let perItem =
-            (0..<3).map { _ -> Double in
-                let started = threadCPUSeconds()
-                for sample in samples { _ = ContentClassifier.classify(sample) }
-                return (threadCPUSeconds() - started) / Double(samples.count)
-            }.min() ?? .infinity
-        #expect(
-            !PerformanceBudget.isEnforced || perItem < 0.005,
-            "took \(perItem * 1000) ms per item")
+        for sample in samples {
+            WorkMeter.expectWork(atMost: 36_000_000, "\(sample.prefix(20))") {
+                _ = ContentClassifier.classify(sample)
+            }
+        }
     }
 }
 
 @Suite struct ClassifierAdversarialInputTests {
     @Test func hostileLinesStayFast() {
-        let inputs = [
-            String(repeating: "@", count: 30_000),
-            "a@" + String(repeating: ":", count: 30_000),
-            String(repeating: "a@b:", count: 8_000),
-            "import " + String(repeating: " ", count: 30_000) + "x",
-            "import " + String(repeating: "a ", count: 15_000),
-            String(repeating: "return ", count: 5_000),
-            "FOO=" + String(repeating: "a=b ", count: 8_000),
-            String(repeating: "$ ", count: 15_000),
-        ]
-        let started = Date()
-
-        for input in inputs {
-            _ = ContentClassifier.classify(input)
-            _ = ContentClassifier.classify("x\n" + input + "\ny")
+        func texts(_ halves: Int) -> [String] {
+            let inputs: [String] = [
+                String(repeating: "@", count: 15_000 * halves),
+                "a@" + String(repeating: ":", count: 15_000 * halves),
+                String(repeating: "a@b:", count: 4_000 * halves),
+                "import " + String(repeating: " ", count: 15_000 * halves) + "x",
+                "import " + String(repeating: "a ", count: 7_500 * halves),
+                String(repeating: "return ", count: 2_500 * halves),
+                "FOO=" + String(repeating: "a=b ", count: 4_000 * halves),
+                String(repeating: "$ ", count: 7_500 * halves),
+            ]
+            return inputs.flatMap { [$0, "x\n" + $0 + "\ny"] }
         }
 
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(1))
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2), atMost: 120_000_000
+        ) { texts in
+            for text in texts { _ = ContentClassifier.classify(text) }
+        }
     }
 }

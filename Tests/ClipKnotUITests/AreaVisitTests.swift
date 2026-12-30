@@ -92,6 +92,16 @@ private struct DismissalRoot: View {
     Thread.sleep(forTimeInterval: seconds)
 }
 
+/// Waits until a poller started now has polled once. A poller with a shorter interval, or one
+/// with the same interval that started earlier, has had its turn by then if it still runs.
+@MainActor func waitForControlPoll(every interval: Duration) async throws {
+    var hasPolled = false
+    let control = Task { await pollUntilCancelled(every: interval) { hasPolled = true } }
+    try await TurnWait.require("the control poll") { hasPolled }
+    control.cancel()
+    await control.value
+}
+
 @MainActor
 @Suite("Area visit", .serialized)
 struct AreaVisitTests {
@@ -174,7 +184,8 @@ struct AreaVisitTests {
         for presence in [AreaPresence.hidden, .arriving] {
             try await probe.show(presence)
             let count = probe.state.pollCount
-            try await Task.sleep(for: .milliseconds(200))
+            // Twenty of the view's intervals.
+            try await waitForControlPoll(every: .milliseconds(200))
             #expect(probe.state.pollCount == count)
         }
 

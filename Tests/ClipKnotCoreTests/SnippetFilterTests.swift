@@ -95,36 +95,39 @@ import Testing
 
     @Test func hugeInputReturnsInBoundedTime() {
         let text = String(repeating: "echo hello | cat\n", count: 2 * 1024 * 1024 / 17)
-        let started = Date()
 
-        _ = SnippetFilter.evaluate(text)
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(1.0))
+        // Refused early: the text is over the size limit.
+        WorkMeter.expectWork(atMost: 75_000) {
+            _ = SnippetFilter.evaluate(text)
+        }
     }
 
     @Test func manyShortLinesReturnInBoundedTime() {
         let text = String(repeating: "a: b\n", count: 50_000)
-        let started = Date()
 
-        _ = SnippetFilter.evaluate(text)
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(1.0))
+        // Refused early: the text is over the size limit.
+        WorkMeter.expectWork(atMost: 75_000) {
+            _ = SnippetFilter.evaluate(text)
+        }
     }
 
     @Test func hostileInputsBelowTheSizeLimitStayFast() {
-        let inputs = [
-            "SELECT " + String(repeating: "a ", count: 15_000),
-            "INSERT INTO t " + String(repeating: "x ", count: 15_000),
-            "WITH x (" + String(repeating: "a,", count: 15_000),
-            String(repeating: "  key: value\n", count: 2_400),
-            "git " + String(repeating: "-", count: 30_000),
-            "FOO=" + String(repeating: "a", count: 30_000) + " ls",
-        ]
-        let started = Date()
+        func texts(_ halves: Int) -> [String] {
+            [
+                "SELECT " + String(repeating: "a ", count: 7_500 * halves),
+                "INSERT INTO t " + String(repeating: "x ", count: 7_500 * halves),
+                "WITH x (" + String(repeating: "a,", count: 7_500 * halves),
+                String(repeating: "  key: value\n", count: 1_200 * halves),
+                "git " + String(repeating: "-", count: 15_000 * halves),
+                "FOO=" + String(repeating: "a", count: 15_000 * halves) + " ls",
+            ]
+        }
 
-        for input in inputs { _ = SnippetFilter.evaluate(input) }
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2), atMost: 55_000_000
+        ) { texts in
+            for text in texts { _ = SnippetFilter.evaluate(text) }
+        }
     }
 
     /// An alert notification as pasted from a web form: headers ending in `:`, items written
@@ -219,12 +222,12 @@ import Testing
 
     @Test func thousandsOfLinesBelowTheSizeLimitReturnQuickly() {
         let text = String(repeating: "ls -la x\n", count: 3_300)
-        let started = Date()
 
-        _ = SnippetFilter.evaluate(text)
+        WorkMeter.expectWork(atMost: 2_400_000) {
+            _ = SnippetFilter.evaluate(text)
+        }
 
         #expect(text.utf8.count < SnippetFilter.Threshold.maximumBytes)
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.1))
     }
 
     @Test func evaluationIsDeterministic() {

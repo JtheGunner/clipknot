@@ -239,17 +239,19 @@ private final class ProbingScriptClipboard: ScriptClipboard, @unchecked Sendable
     }
 
     @Test func actionFailsAtOnceWhenTheDatabaseCannotBeOpened() async {
-        // An action that waits despite markUnavailable() takes the whole timeout, twice the limit of
-        // the release run, and fails there. The debug run can stall for minutes between two lines,
-        // so it only checks the error (see `PerformanceBudget`).
-        let actions = ScriptActions(readinessTimeout: 60)
+        // An action that waits despite markUnavailable() ends by its readiness timeout, with the
+        // same error. So the timeout is half an hour, which no slow machine comes near: ending
+        // before it shows that the action did not wait.
+        let readinessTimeout: TimeInterval = 1_800
+        let actions = ScriptActions(readinessTimeout: readinessTimeout)
         actions.markUnavailable()
-        let started = Date()
+        let clock = SuspendingClock()
+        let started = clock.now
 
         let refusal = await error { _ = try await actions.search("", limit: 20) }
 
         #expect(refusal == .unavailable)
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(30))
+        #expect(clock.now - started < .seconds(readinessTimeout))
     }
 
     @MainActor

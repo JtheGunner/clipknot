@@ -104,12 +104,13 @@ import Testing
 
     /// Checks the token invariants and returns the tokens.
     @discardableResult
-    private func checkedTokens(_ text: String, _ language: SnippetLanguage, limit: Double = 2.0)
+    private func checkedTokens(_ text: String, _ language: SnippetLanguage, atMost limit: Int)
         -> [SnippetToken]
     {
-        let start = Date()
-        let tokens = SnippetHighlighter.scan(text, language: language)
-        #expect(Date().timeIntervalSince(start) < PerformanceBudget.limit(limit))
+        var tokens: [SnippetToken] = []
+        WorkMeter.expectWork(atMost: limit, language.rawValue) {
+            tokens = SnippetHighlighter.scan(text, language: language)
+        }
         let string = text as NSString
         var previousEnd = 0
         for token in tokens {
@@ -127,7 +128,7 @@ import Testing
     @Test(arguments: SnippetLanguage.allCases)
     func digitGluedWordsTerminateAndAreNotNumbers(language: SnippetLanguage) {
         let text = "select 2fa, 0xFF, 1_000, 10px, 1e3, 1é from t"
-        let tokens = checkedTokens(text, language)
+        let tokens = checkedTokens(text, language, atMost: 60_000)
         let string = text as NSString
         let numbers = tokens.filter { $0.kind == .number }.map { string.substring(with: $0.range) }
         for glued in ["2fa", "0xFF", "1_000", "10px", "1e3", "1é"] {
@@ -142,7 +143,7 @@ import Testing
         ]
         for (language, piece) in pieces {
             let text = String(repeating: piece, count: 1_048_576 / piece.utf8.count)
-            #expect(!checkedTokens(text, language).isEmpty)
+            #expect(!checkedTokens(text, language, atMost: 150_000_000).isEmpty)
         }
     }
 
@@ -157,18 +158,25 @@ import Testing
     func adversarialLargeInputsTerminate(language: SnippetLanguage) {
         let megabyte = 1_048_576
         let inputs = [
-            "\"" + String(repeating: "a", count: megabyte),
-            "'" + String(repeating: "a", count: megabyte),
-            String(repeating: "$", count: megabyte),
-            String(repeating: "-", count: megabyte),
-            String(repeating: "$-", count: megabyte / 2),
-            String(repeating: "😀é", count: megabyte / 6),
-            String(repeating: "a: 1\r\n", count: megabyte / 7),
-            String(repeating: "select 2fa 1é 0xFF\r\n", count: megabyte / 22),
-            String(repeating: "\\", count: megabyte),
-            String(repeating: "1", count: megabyte) + "x",
+            SizedText(.once("\""), .many("a", megabyte)),
+            SizedText(.once("'"), .many("a", megabyte)),
+            SizedText("$", megabyte),
+            SizedText("-", megabyte),
+            SizedText("$-", megabyte / 2),
+            SizedText("😀é", megabyte / 6),
+            SizedText("a: 1\r\n", megabyte / 7),
+            SizedText("select 2fa 1é 0xFF\r\n", megabyte / 22),
+            SizedText("\\", megabyte),
+            SizedText(.many("1", megabyte), .once("x")),
         ]
-        for text in inputs { checkedTokens(text, language, limit: 3.0) }
+        for input in inputs {
+            let text = input.text()
+            WorkMeter.expectLinearGrowth(
+                from: input.text(halves: 1, dividedBy: 8), to: input.text(dividedBy: 8),
+                input.testDescription
+            ) { _ = SnippetHighlighter.scan($0, language: language) }
+            checkedTokens(text, language, atMost: 150_000_000)
+        }
     }
 
     @Test func textOverTheHighlightLimitGetsNoTokens() {

@@ -92,34 +92,38 @@ private func rtf(_ body: String) -> [String: Data] {
     }
 
     @Test(arguments: [
-        String(repeating: "<", count: 999_000),
-        String(repeating: "<!--", count: 249_000),
-        String(repeating: "&#", count: 499_000),
-        String(repeating: "<a ", count: 333_000),
-        String(repeating: "-----BEGIN PRIVATE KEY-----", count: 37_000),
-        String(repeating: "-----BEGIN RSA PRIVATE KEY----- ", count: 31_000),
-        String(repeating: "<p>-----BEGIN PRIVATE KEY-----</p>", count: 29_000),
-        String(repeating: "-----BEGIN PRIVATE KEY BLOCK-----", count: 30_000),
+        SizedText("<", 999_000),
+        SizedText("<!--", 249_000),
+        SizedText("&#", 499_000),
+        SizedText("<a ", 333_000),
+        SizedText("-----BEGIN PRIVATE KEY-----", 37_000),
+        SizedText("-----BEGIN RSA PRIVATE KEY----- ", 31_000),
+        SizedText("<p>-----BEGIN PRIVATE KEY-----</p>", 29_000),
+        SizedText("-----BEGIN PRIVATE KEY BLOCK-----", 30_000),
     ])
-    func hostileHTMLOfTheSizeLimitIsVettedQuickly(body: String) {
-        let clock = ContinuousClock()
+    func hostileHTMLOfTheSizeLimitIsVettedQuickly(body: SizedText) {
+        func flavours(_ halves: Int) -> [String: Data] {
+            ["public.html": Data(body.text(halves: halves).utf8)]
+        }
 
-        let elapsed = clock.measure { _ = vetting.accepted(["public.html": Data(body.utf8)]) }
-
-        #expect(elapsed < .seconds(PerformanceBudget.limit(5)))
+        WorkMeter.expectLinearGrowth(
+            from: flavours(1), to: flavours(2), atMost: 240_000_000
+        ) { _ = vetting.accepted($0) }
     }
 
     @Test(arguments: [
-        String(repeating: "{", count: 999_000),
-        String(repeating: "\\", count: 499_000),
-        String(repeating: "\\u1", count: 249_000),
+        SizedText("{", 999_000),
+        SizedText("\\", 499_000),
+        SizedText("\\u1", 249_000),
     ])
-    func hostileRTFOfTheSizeLimitIsVettedQuickly(body: String) {
-        let clock = ContinuousClock()
+    func hostileRTFOfTheSizeLimitIsVettedQuickly(body: SizedText) {
+        func flavours(_ halves: Int) -> [String: Data] {
+            ["public.rtf": Data(body.text(halves: halves).utf8)]
+        }
 
-        let elapsed = clock.measure { _ = vetting.accepted(["public.rtf": Data(body.utf8)]) }
-
-        #expect(elapsed < .seconds(PerformanceBudget.limit(5)))
+        WorkMeter.expectLinearGrowth(
+            from: flavours(1), to: flavours(2), atMost: 40_000_000
+        ) { _ = vetting.accepted($0) }
     }
 
     @Test func theBraceDepthCountsRealBracesOnly() {

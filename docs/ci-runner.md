@@ -59,6 +59,7 @@ Do not add `--failed` here: it keeps the result of the `route` job, so the run w
 The request in `mac-ci` stays queued and runs when the Mac is back, unless you cancel it there too.
 
 The checks are listed twice: in `ci.yml` and in `projects/clipknot.sh` of `mac-ci`. Change both.
+`./scripts/ci-checks.sh` runs all of them side by side on one machine and prints one result per check.
 
 ## No self-hosted runners
 
@@ -84,7 +85,12 @@ gh api repos/JtheGunner/clipknot/actions/runners --jq '.runners[].name'
 
 ## The compiler in CI
 
-`macos-15` can have an older Swift compiler than your Mac. Code that builds locally may fail in CI.
+CI uses the Swift version in `.swift-version`. `ci.yml` selects the Xcode that contains it, and
+`./scripts/check-compiler.sh` fails when the compiler is another one. To change the version, change
+`.swift-version`, `DEVELOPER_DIR` in `ci.yml` and the VM image together, then check the limits on
+counted work: another compiler can count a little differently.
+
+This version can be older than the one on your Mac. Code that builds locally may fail in CI.
 The other way round, an error that only a newer compiler reports shows up locally and not in CI. Run
 `swift build` and `./scripts/test.sh` on your Mac before you open a pull request.
 
@@ -154,8 +160,8 @@ Use a new directory for every round; the cache is filled after the first success
 
 ### Stalls in the debug test run
 
-`ci.yml` runs the tests twice, in separate jobs: a debug build with parallel tests and a release
-build with `--no-parallel`.
+The tests run twice: in a debug build with parallel tests, and in a release build. When these figures
+were taken, the release build ran them with `--no-parallel`.
 In the parallel run, tests that need milliseconds report minutes. Figures from the hosted `macos-15`
 runner, pushes to `main`:
 
@@ -227,18 +233,9 @@ Two failed runs had causes of their own, which have been addressed since:
   the stall is not the reason. Values that start with a dollar sign are now judged without a search
   (380be5a).
 
-**Consequence for tests.** Only the release run enforces time limits. Compare a measured duration
-with `PerformanceBudget.limit(_:)`, or with `enforcedLimit(_:)` in `ClipKnotCommandLineTests`; in a
-debug build both return a whole day. The debug run still checks that the test ends with the right
-result. For the time a test waits for an event, use `PerformanceBudget.waitSeconds(_:)`.
-
-A fixed limit depends on how fast the runner is, and GitHub-hosted runners vary: a limit with little
-room fails now and then without any change to the code. Where a test only has to show that a rule
-stays linear, measure the input and twice the input on the same machine and compare the two, as
-`PerformanceBudget.expectLinearGrowth` does: linear work takes about twice as long, work over the
-rest of the text at every position four times as long. Where the input is capped, as a snippet is
-at `SnippetFilter.Threshold.maximumBytes`, compare half the cap with all of it
-(`SnippetLanguageMixtureTests.hostileMixturesStayFast`).
+**Consequence for tests.** No test compares a duration with a limit. A test that shows that code is
+fast enough counts work instead, see below. A test that waits for an event waits for that event
+itself, with a time limit only so that a hang ends.
 
 To repeat the measurements, build once and run one variant at a time:
 
@@ -269,6 +266,38 @@ SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=3 /usr/bin/time -l ./scripts/test
 would wait for another one. On this Mac the run then takes about three times as long as in parallel;
 the effect on the hosted runner is not measured. A limit on the number of parallel tests keeps
 part of the speed, but the variable for it is experimental.
+
+### Counted work
+
+A time limit fails now and then on a busy machine, without any change to the code. So the tests count
+what the code does. The count is the same on a fast and on a slow machine, and a rule that works
+through the rest of the text at every position still shows: twice the text then costs four times the
+work.
+
+| Helper | Counts | Enforced in |
+| --- | --- | --- |
+| `WorkMeter.expectWork(atMost:)` | Executed code regions, steps of regular expressions and allocated memory | `./scripts/test-release.sh` |
+| `WorkMeter.expectLinearGrowth(from:to:)` | The same for a text and for twice that text. Each part may grow 2.6 times at most | `./scripts/test-release.sh` |
+| `SQLiteStepCounter` | Steps of SQLite and pages read | Every run |
+
+The code regions come from the counters that the compiler adds for code coverage
+(`-profile-generate -profile-coverage-mapping`). They belong to the whole process. So
+`test-release.sh` gives every suite that uses `WorkMeter` a process of its own, runs its tests one
+after the other, and starts the processes side by side. It finds these suites by itself. In a debug
+run, the same tests check only that the code ends with the right result.
+
+These counters do not see work inside the standard library and Foundation, such as a search through
+a string. Copies show in the allocated memory. For the rest, `expectLinearGrowth` also compares the
+processor time of both sizes. It repeats the comparison until the fastest runs show linear growth,
+and fails only when 25 rounds do not: other work on the machine can only slow a round down.
+
+To add such a test, start with a limit of 0. The failure prints the count; use about three times that
+number. When a change makes a count exceed its limit, find out what the extra work is before you
+change the limit. Run single suites with:
+
+```sh
+./scripts/test-release.sh SnippetMarkdownTests SecretDetectorFormTests
+```
 
 ## Adding a job
 

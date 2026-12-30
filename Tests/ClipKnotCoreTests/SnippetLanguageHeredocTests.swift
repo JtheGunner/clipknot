@@ -69,16 +69,15 @@ import Testing
             "cat <<A\nA\n", "; ", "$(cat ", "> a ",
         ])
     func hostileHeredocsStayFast(unit: String) {
-        let long = String(
-            repeating: unit, count: SnippetFilter.Threshold.maximumBytes / unit.utf8.count)
-        let line = String(
-            repeating: unit.filter { $0 != "\n" },
-            count: SnippetLanguageDetector.maximumLineLength / unit.utf8.count)
-        let wide = String(repeating: line + " <<A\n", count: 60)
-        let started = Date()
+        func texts(_ halves: Int) -> [String] {
+            let (long, wide) = hostileShapes(unit, halves: halves, lineEnd: " <<A")
+            return [long, wide]
+        }
 
-        for text in [long, wide] { _ = SnippetLanguageDetector.detect(text) }
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2), atMost: 3_800_000_000
+        ) { texts in
+            for text in texts { _ = SnippetLanguageDetector.detect(text) }
+        }
     }
 }

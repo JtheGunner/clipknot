@@ -15,6 +15,57 @@ struct LanguageExample: Sendable, CustomTestStringConvertible {
     var testDescription: String { "\(language.rawValue): \(text.prefix(60))" }
 }
 
+/// A text made of repeated parts that can be built at half of its size, so that a test compares
+/// the work for half of it with the work for all of it. Only the repeated parts are halved.
+struct SizedText: Sendable, CustomTestStringConvertible {
+    enum Part: Sendable {
+        case once(String)
+        case many(String, Int)
+    }
+
+    let parts: [Part]
+
+    init(_ parts: Part...) { self.parts = parts }
+
+    init(_ unit: String, _ count: Int) { parts = [.many(unit, count)] }
+
+    /// `halves` is 1 for half of the text and 2 for all of it. `divisor` makes both smaller: a text
+    /// of a megabyte does not show growth any better than one of 128 KB, but takes far longer.
+    func text(halves: Int = 2, dividedBy divisor: Int = 1) -> String {
+        parts.map { part -> String in
+            switch part {
+            case .once(let text): text
+            case .many(let unit, let count):
+                String(repeating: unit, count: count * halves / 2 / divisor)
+            }
+        }.joined()
+    }
+
+    var testDescription: String {
+        parts.map { part -> String in
+            switch part {
+            case .once(let text): text.prefix(40).debugDescription
+            case .many(let unit, let count): "\(unit.prefix(40).debugDescription) x \(count)"
+            }
+        }.joined(separator: " + ")
+    }
+}
+
+/// The two hostile shapes of a unit that most tests of the detector use: `long` repeats it up to
+/// the size limit, `wide` is sixty full lines. `halves` is 1 for half of each and 2 for all of it.
+func hostileShapes(
+    _ unit: String, halves: Int, lineLength: Int = SnippetLanguageDetector.maximumLineLength,
+    lineEnd: String = ""
+) -> (long: String, wide: String) {
+    let long = String(
+        repeating: unit,
+        count: SnippetFilter.Threshold.maximumBytes * halves / 2 / unit.utf8.count)
+    let line = String(
+        repeating: unit.filter { $0 != "\n" }, count: lineLength / unit.utf8.count)
+    let wide = String(repeating: line + lineEnd + "\n", count: 30 * halves)
+    return (long, wide)
+}
+
 /// Texts the detector recognises as one of the languages that `SnippetFilter` does not know.
 /// The capture and backfill tests use them as well.
 enum NewLanguageExamples {
@@ -464,11 +515,11 @@ enum NewLanguageExamples {
 
     @Test func hugeInputReturnsInBoundedTime() {
         let text = String(repeating: "const a = b;\n", count: 200_000)
-        let started = Date()
 
-        #expect(SnippetLanguageDetector.suggestion(for: text) == .plaintext)
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.1))
+        // Refused early: the text is far over the size limit.
+        WorkMeter.expectWork(atMost: 75_000) {
+            #expect(SnippetLanguageDetector.suggestion(for: text) == .plaintext)
+        }
     }
 
     @Test(
@@ -486,15 +537,16 @@ enum NewLanguageExamples {
             "a:", "case ", "if $", "def a()->", "color: ", "a = new ", "resource \"a\" ",
         ])
     func hostileInputsBelowTheSizeLimitStayFast(unit: String) {
-        let count = SnippetFilter.Threshold.maximumBytes / unit.utf8.count
-        let long = String(repeating: unit, count: count)
         // Sixty full lines, the most the rules ever look at.
-        let line = String(repeating: unit.filter { $0 != "\n" }, count: 540 / unit.utf8.count)
-        let wide = String(repeating: line + "\n", count: 60)
-        let started = Date()
+        func texts(_ halves: Int) -> [String] {
+            let (long, wide) = hostileShapes(unit, halves: halves, lineLength: 540)
+            return [long, wide, "x " + wide]
+        }
 
-        for text in [long, wide, "x " + wide] { _ = SnippetLanguageDetector.detect(text) }
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2), atMost: 5_700_000_000
+        ) { texts in
+            for text in texts { _ = SnippetLanguageDetector.detect(text) }
+        }
     }
 }

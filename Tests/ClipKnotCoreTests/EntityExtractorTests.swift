@@ -58,24 +58,20 @@ import Testing
         let text = String(
             repeating: "see https://github.com/a/b and getUserData in /tmp/x/y for ABC-12\n",
             count: 50)
-        let started = Date()
+        // The first call compiles the static regexes, so warm up.
+        _ = EntityExtractor.extract(from: text)
 
-        for _ in 0..<20 { _ = EntityExtractor.extract(from: text) }
-
-        let perItem = Date().timeIntervalSince(started) / 20
-        #expect(
-            !PerformanceBudget.isEnforced || perItem < 0.005,
-            "took \(perItem * 1000) ms per item")
+        WorkMeter.expectWork(atMost: 1_800_000_000) {
+            for _ in 0..<20 { _ = EntityExtractor.extract(from: text) }
+        }
     }
 
     @Test func hugePastesOnlyCostTheAnalysedPrefix() {
         let text = String(repeating: "x", count: 5_000_000) + " CLIPK-9"
-        let started = Date()
 
-        let entities = EntityExtractor.extract(from: text)
-
-        #expect(entities.isEmpty)
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(1))
+        WorkMeter.expectWork(atMost: 300_000) {
+            #expect(EntityExtractor.extract(from: text).isEmpty)
+        }
     }
 }
 
@@ -171,27 +167,29 @@ import Testing
 
     @Test func combiningMarksCannotDefeatTheCap() {
         let text = "a" + String(repeating: "\u{0301}", count: 2_500_000) + " CLIPK-9"
-        let started = Date()
 
-        _ = EntityExtractor.extract(from: text)
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+        WorkMeter.expectWork(atMost: 120_000) {
+            _ = EntityExtractor.extract(from: text)
+        }
     }
 }
 
 @Suite struct ExtractorAdversarialInputTests {
     @Test func longRunsBeforeASchemeStayFast() {
-        let inputs = [
-            String(repeating: "a", count: 60_000),
-            String(repeating: "a.", count: 30_000),
-            String(repeating: "a+", count: 30_000) + "://",
-            String(repeating: "http", count: 15_000),
-        ]
-        let started = Date()
+        func texts(_ halves: Int) -> [String] {
+            [
+                String(repeating: "a", count: 30_000 * halves),
+                String(repeating: "a.", count: 15_000 * halves),
+                String(repeating: "a+", count: 15_000 * halves) + "://",
+                String(repeating: "http", count: 7_500 * halves),
+            ]
+        }
 
-        for input in inputs { _ = EntityExtractor.extract(from: input) }
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(1))
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2), atMost: 25_000_000_000
+        ) { texts in
+            for text in texts { _ = EntityExtractor.extract(from: text) }
+        }
     }
 
     @Test func schemesStillMatchAfterPunctuation() {

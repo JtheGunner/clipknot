@@ -15,6 +15,10 @@ concurrency:
 # This repository is public, so it has no self-hosted runner. Pushes to main and pull requests from
 # its own branches are tested in a VM that the private repository mac-ci starts; everything else runs
 # on GitHub-hosted runners. See docs/ci-runner.md.
+env:
+  # The Xcode with the compiler in .swift-version. "macos-15" changes its default Xcode over time.
+  DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+
 jobs:
   route:
     runs-on: ubuntu-latest
@@ -49,8 +53,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Build
-        run: swift build
+      - name: Check the compiler version
+        run: ./scripts/check-compiler.sh
       - name: Test (debug)
         run: ./scripts/test.sh
 
@@ -60,9 +64,10 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      # Serial, so a heavy import test cannot slow down a test that asserts a latency budget.
-      - name: Test (release, enforces timing budgets)
-        run: ./scripts/test.sh -c release -Xswiftc -enable-testing --no-parallel
+      - name: Check the compiler version
+        run: ./scripts/check-compiler.sh
+      - name: Test (release, enforces the limits on counted work)
+        run: ./scripts/test-release.sh
 
   lint-bundle:
     needs: route

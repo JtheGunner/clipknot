@@ -203,13 +203,16 @@ private let allSamples = scriptSamples + compiledSamples + dataSamples + markupS
     @Test(.serialized, arguments: ["](", "\"a\" ", "/* ", "a: "])
     func aCloserAtTheEndOfOneLongLineStaysLinear(piece: String) {
         let length = SnippetHighlighter.maximumUTF16Length
-        let text = String(repeating: piece, count: length / piece.utf8.count) + ")*/{"
+        func text(_ halves: Int) -> String {
+            String(repeating: piece, count: length * halves / 2 / piece.utf8.count) + ")*/{"
+        }
+        let (half, all) = (text(1), text(2))
         for language in SnippetLanguage.allCases {
-            let start = Date()
-            _ = SnippetHighlighter.scan(text, language: language)
-            #expect(
-                Date().timeIntervalSince(start) < PerformanceBudget.limit(1.0),
-                "\(language.rawValue)")
+            WorkMeter.expectLinearGrowth(
+                from: half, to: all, atMost: 43_000_000, language.rawValue
+            ) {
+                _ = SnippetHighlighter.scan($0, language: language)
+            }
         }
     }
 
@@ -224,13 +227,18 @@ private let allSamples = scriptSamples + compiledSamples + dataSamples + markupS
             "<<", "[a]\n", "= ", "\"a\" ", "😀",
         ])
     func repeatedOpenersStayLinear(piece: String) {
+        let half = String(repeating: piece, count: 32_768 / piece.utf8.count)
         let text = String(repeating: piece, count: 65_536 / piece.utf8.count)
         for language in SnippetLanguage.allCases {
-            let start = Date()
-            let tokens = SnippetHighlighter.scan(text, language: language)
-            #expect(
-                Date().timeIntervalSince(start) < PerformanceBudget.limit(1.0),
-                "\(language.rawValue)")
+            if WorkMeter.isEnforced {
+                WorkMeter.expectLinearGrowth(from: half, to: text) {
+                    _ = SnippetHighlighter.scan($0, language: language)
+                }
+            }
+            var tokens: [SnippetToken] = []
+            WorkMeter.expectWork(atMost: 13_000_000, language.rawValue) {
+                tokens = SnippetHighlighter.scan(text, language: language)
+            }
             var previousEnd = 0
             var isOrdered = true
             for token in tokens {

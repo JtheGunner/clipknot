@@ -217,7 +217,9 @@ import Testing
             return [long, wide, "<p>a</p>\n" + wide]
         }
 
-        PerformanceBudget.expectLinearGrowth(from: texts(1), to: texts(2)) { texts in
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2), atMost: 6_000_000_000
+        ) { texts in
             for text in texts { _ = SnippetLanguageDetector.detect(text) }
         }
     }
@@ -241,7 +243,9 @@ import Testing
             return [long, "<p>" + long, "<p/>\n" + long, nested]
         }
 
-        PerformanceBudget.expectLinearGrowth(from: texts(1), to: texts(2)) { texts in
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2), atMost: 4_000_000_000
+        ) { texts in
             for text in texts { _ = SnippetLanguageDetector.detect(text) }
         }
     }

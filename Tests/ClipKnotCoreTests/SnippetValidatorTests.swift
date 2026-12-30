@@ -315,10 +315,10 @@ import Testing
         ]
         for (language, piece) in pieces {
             let text = String(repeating: piece, count: 1_048_576 / piece.utf8.count)
-            let start = Date()
-            _ = SnippetValidator.check(text, language: language)
-            _ = SnippetValidator.evaluate(text, language: language)
-            #expect(Date().timeIntervalSince(start) < PerformanceBudget.limit(2.0))
+            WorkMeter.expectWork(atMost: 52_000_000, language.rawValue) {
+                _ = SnippetValidator.check(text, language: language)
+                _ = SnippetValidator.evaluate(text, language: language)
+            }
         }
     }
 
@@ -327,33 +327,41 @@ import Testing
     func adversarialLargeInputsTerminate(language: SnippetLanguage) {
         let megabyte = 1_048_576
         let inputs = [
-            "\"" + String(repeating: "a", count: megabyte),
-            "'" + String(repeating: "a", count: megabyte),
-            "`" + String(repeating: "a", count: megabyte),
-            String(repeating: "(", count: megabyte), String(repeating: ")", count: megabyte),
-            String(repeating: "{", count: megabyte), String(repeating: "[", count: megabyte),
-            String(repeating: "$(", count: megabyte / 2),
-            String(repeating: "${", count: megabyte / 2),
-            String(repeating: "$((", count: megabyte / 3), String(repeating: "`", count: megabyte),
-            String(repeating: "|", count: megabyte), String(repeating: "&&", count: megabyte / 2),
-            String(repeating: "\t", count: megabyte), String(repeating: "😀é", count: megabyte / 6),
-            String(repeating: "a: 1\r\n", count: megabyte / 6),
-            String(repeating: "select 2fa 1é 0xFF\r\n", count: megabyte / 22),
-            String(repeating: "\\", count: megabyte), String(repeating: "$", count: megabyte),
-            String(repeating: "<<", count: megabyte / 2),
-            String(repeating: "- ", count: megabyte / 2),
-            String(repeating: "$$", count: megabyte / 2),
-            String(repeating: "/*", count: megabyte / 2),
-            String(repeating: "a:\n ", count: megabyte / 4),
-            String(repeating: "cat <<E\n", count: megabyte / 8),
-            String(repeating: "1", count: megabyte) + "x",
+            SizedText(.once("\""), .many("a", megabyte)),
+            SizedText(.once("'"), .many("a", megabyte)),
+            SizedText(.once("`"), .many("a", megabyte)),
+            SizedText("(", megabyte),
+            SizedText(")", megabyte),
+            SizedText("{", megabyte),
+            SizedText("[", megabyte),
+            SizedText("$(", megabyte / 2),
+            SizedText("${", megabyte / 2),
+            SizedText("$((", megabyte / 3),
+            SizedText("`", megabyte),
+            SizedText("|", megabyte),
+            SizedText("&&", megabyte / 2),
+            SizedText("\t", megabyte),
+            SizedText("😀é", megabyte / 6),
+            SizedText("a: 1\r\n", megabyte / 6),
+            SizedText("select 2fa 1é 0xFF\r\n", megabyte / 22),
+            SizedText("\\", megabyte),
+            SizedText("$", megabyte),
+            SizedText("<<", megabyte / 2),
+            SizedText("- ", megabyte / 2),
+            SizedText("$$", megabyte / 2),
+            SizedText("/*", megabyte / 2),
+            SizedText("a:\n ", megabyte / 4),
+            SizedText("cat <<E\n", megabyte / 8),
+            SizedText(.many("1", megabyte), .once("x")),
         ]
-        for text in inputs {
-            let start = Date()
-            _ = SnippetValidator.evaluate(text, language: language)
-            #expect(
-                Date().timeIntervalSince(start) < PerformanceBudget.limit(3.0),
-                "\(text.prefix(8))")
+        for input in inputs {
+            WorkMeter.expectLinearGrowth(
+                from: input.text(halves: 1, dividedBy: 8), to: input.text(dividedBy: 8),
+                input.testDescription
+            ) { _ = SnippetValidator.evaluate($0, language: language) }
+            WorkMeter.expectWork(atMost: 130_000_000, input.testDescription) {
+                _ = SnippetValidator.evaluate(input.text(), language: language)
+            }
         }
     }
 
@@ -363,23 +371,23 @@ import Testing
     @Test(arguments: SnippetLanguage.allCases)
     func deepNestingWithManyCommentsStaysLinear(language: SnippetLanguage) {
         let inputs = [
-            String(repeating: "(", count: 131_072) + String(repeating: "\n#", count: 65_536),
-            String(repeating: "{ ", count: 65_536) + String(repeating: "\n#", count: 65_536),
-            String(repeating: "$(", count: 65_536) + String(repeating: "\n#", count: 65_536),
-            String(repeating: "`", count: 65_537) + String(repeating: "\n#", count: 65_536),
-            String(repeating: "[", count: 131_072) + String(repeating: "\n#", count: 65_536),
-            String(repeating: "(", count: 131_072) + String(repeating: "\n--", count: 43_690),
-            String(repeating: "(", count: 131_072) + String(repeating: ";", count: 131_072),
-            String(repeating: "a:\n", count: 1) + String(repeating: " ", count: 131_000)
-                + "b:\n" + String(repeating: "#\n", count: 65_536),
+            SizedText(.many("(", 131_072), .many("\n#", 65_536)),
+            SizedText(.many("{ ", 65_536), .many("\n#", 65_536)),
+            SizedText(.many("$(", 65_536), .many("\n#", 65_536)),
+            SizedText(.many("`", 65_537), .many("\n#", 65_536)),
+            SizedText(.many("[", 131_072), .many("\n#", 65_536)),
+            SizedText(.many("(", 131_072), .many("\n--", 43_690)),
+            SizedText(.many("(", 131_072), .many(";", 131_072)),
+            SizedText(.once("a:\n"), .many(" ", 131_000), .once("b:\n"), .many("#\n", 65_536)),
         ]
-        for text in inputs {
+        for input in inputs {
+            let text = input.text()
             #expect(text.utf8.count <= SnippetValidator.maximumUTF8Length)
-            let start = Date()
-            _ = SnippetValidator.check(text, language: language)
-            #expect(
-                Date().timeIntervalSince(start) < PerformanceBudget.limit(0.5),
-                "\(text.prefix(8))")
+            WorkMeter.expectLinearGrowth(
+                from: input.text(halves: 1), to: text, atMost: 17_000_000, input.testDescription
+            ) {
+                _ = SnippetValidator.check($0, language: language)
+            }
         }
     }
 }

@@ -54,9 +54,9 @@ import Testing
 
     @Test func longDigitRunsAreFastToReject() {
         let sample = "+" + String(repeating: "1 ", count: 15) + "x"
-        let start = Date()
-        _ = ContentClassifier.classify(sample)
-        #expect(Date().timeIntervalSince(start) < PerformanceBudget.limit(0.5))
+        WorkMeter.expectWork(atMost: 450_000) {
+            _ = ContentClassifier.classify(sample)
+        }
     }
 
     @Test func newKindsAreStoredAsPlainText() {

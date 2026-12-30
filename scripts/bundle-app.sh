@@ -7,6 +7,7 @@
 #   BUILD_NUMBER       bundle version (default 1)
 #   BUNDLE_ID          bundle identifier (default li.wuermli.clipknot). The sandbox build uses its
 #                      own, so its preferences stay apart from the installed app.
+#   SCRATCH_PATH       build directory (default .build)
 #   APP_PATH           output bundle (default build/ClipKnot.app)
 #   CODESIGN_IDENTITY  signing identity, e.g. "Developer ID Application: Name (TEAMID)".
 #                      Default: the identity "Clipkeep Local Signing" if
@@ -39,7 +40,8 @@ if [[ -z "$processor" && -n "${REQUIRE_APP_INTENTS:-}" ]]; then
   exit 1
 fi
 
-bin_dir="$(swift build -c release --show-bin-path)"
+build_flags=(-c release --scratch-path "${SCRATCH_PATH:-.build}")
+bin_dir="$(swift build "${build_flags[@]}" --show-bin-path)"
 # The processor reads the constant values the compiler gathers. The "swiftbuild" build system
 # (output below out/Products) emits them by itself, the older native one only when asked.
 swift_flags=()
@@ -48,7 +50,7 @@ if [[ -n "$processor" && "$bin_dir" != */out/Products/* ]]; then
     -Xswiftc -Xfrontend -Xswiftc -const-gather-protocols-file
     -Xswiftc -Xfrontend -Xswiftc "$PWD/Resources/appintents-const-protocols.json")
 fi
-swift build -c release ${swift_flags[@]+"${swift_flags[@]}"}
+swift build "${build_flags[@]}" ${swift_flags[@]+"${swift_flags[@]}"}
 app="${APP_PATH:-build/ClipKnot.app}"
 bundle_id="${BUNDLE_ID:-li.wuermli.clipknot}"
 version="${VERSION:-0.1.0}"

@@ -27,6 +27,8 @@ private final class FakeBitwarden: BitwardenClient, @unchecked Sendable {
     private var failure: BitwardenError?
     private var failAfterCreates: Int?
     private var corruptNotes = false
+    private var locked: [String] = []
+    var lockedSessions: [String] { lock.withLock { locked } }
     private(set) var statusValue: BitwardenStatus = .locked
 
     var notes: [BitwardenNote] { lock.withLock { stored } }
@@ -64,7 +66,7 @@ private final class FakeBitwarden: BitwardenClient, @unchecked Sendable {
         return Self.sessionKey
     }
 
-    func lock(session: String) async throws {}
+    func lock(session: String) async throws { lock.withLock { locked.append(session) } }
     func sync(session: String) async throws { try check(session: session) }
     func folderID(named name: String, session: String) async throws -> String {
         try check(session: session)
@@ -308,10 +310,15 @@ private final class FakeBitwarden: BitwardenClient, @unchecked Sendable {
 
     @Test func aSlowStatusCheckDoesNotWipeANewSession() async throws {
         let fixture = try Fixture()
-        let slow = BitwardenSync(client: SlowStatus(), parker: fixture.parker)
+        let (asked, askedSignal) = AsyncStream.makeStream(of: Void.self)
+        let (answer, answerSignal) = AsyncStream.makeStream(of: Void.self)
+        let slow = BitwardenSync(
+            client: SlowStatus(asked: askedSignal, answer: answer), parker: fixture.parker)
         async let status = slow.status()
-        try await Task.sleep(for: .milliseconds(30))
+        // The check has started without a session, and its answer comes after the unlock.
+        for await _ in asked { break }
         _ = try await slow.unlock(masterPassword: FakeBitwarden.goodPassword)
+        answerSignal.yield()
         _ = await status
         #expect(await slow.isUnlocked)
     }
@@ -320,12 +327,18 @@ private final class FakeBitwarden: BitwardenClient, @unchecked Sendable {
         let fixture = try Fixture()
         let quick = BitwardenSync(
             client: fixture.bitwarden, parker: fixture.parker, idleTimeout: .milliseconds(100))
+        let start = ContinuousClock.now
         _ = try await quick.unlock(masterPassword: FakeBitwarden.goodPassword)
-        #expect(await quick.isUnlocked)
-        // Poll instead of sleeping a fixed time: a busy CI runner delays the timer.
-        for _ in 0..<100 where await quick.isUnlocked {
-            try await Task.sleep(for: .milliseconds(50))
+        // Locking a session shows that there was one and that the timer ended it. Reading
+        // `isUnlocked` right after unlocking would race the timer on a stalled machine. The bound
+        // only ends the test if the vault never locks.
+        while fixture.bitwarden.lockedSessions.isEmpty,
+            ContinuousClock.now - start < .seconds(600)
+        {
+            try await Task.sleep(for: .milliseconds(10))
         }
+        #expect(fixture.bitwarden.lockedSessions == [FakeBitwarden.sessionKey])
+        #expect(ContinuousClock.now - start >= .milliseconds(100))
         #expect(await !quick.isUnlocked)
     }
 
@@ -476,9 +489,14 @@ private struct EmptyVault: BitwardenClient {
     }
 }
 
+/// Reports that it was asked for the status, then answers only once the test lets it.
 private struct SlowStatus: BitwardenClient {
+    let asked: AsyncStream<Void>.Continuation
+    let answer: AsyncStream<Void>
+
     func status(session: String?) async throws -> BitwardenStatus {
-        try await Task.sleep(for: .milliseconds(200))
+        asked.yield()
+        for await _ in answer { break }
         return .locked
     }
     func unlock(masterPassword: String) async throws -> String { FakeBitwarden.sessionKey }

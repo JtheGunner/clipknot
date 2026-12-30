@@ -5,7 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-namespace="namespace-profile-macos-sequoia-arm64"
+github="macos-15 /Applications/Xcode_16.4.app"
+namespace="namespace-profile-macos-sequoia-arm64 /Applications/Xcode_16.4.app"
+bitrise="bitrise-runner-macos-sequoia-arm64 /Applications/Xcode-16.4.0.app"
 repository="JtheGunner/clipknot"
 failures=0
 
@@ -29,21 +31,24 @@ expect() {
   failures=$((failures + 1))
 }
 
-# expect_runner <case> <runner> <USE_NAMESPACE> <event> <head repository> <author>
+# expect_runner <case> <runner and Xcode> <USE_BITRISE> <USE_NAMESPACE> <event> <head repository> <author>
 expect_runner() {
   : > "$work/output"
-  USE_NAMESPACE="$3" EVENT_NAME="$4" HEAD_REPOSITORY="$5" AUTHOR="$6" REPOSITORY="$repository" \
-    GITHUB_OUTPUT="$work/output" bash -eo pipefail "$work/route.sh" > /dev/null
-  expect "$1" "runner=$2" "$(cat "$work/output")"
+  USE_BITRISE="$3" USE_NAMESPACE="$4" EVENT_NAME="$5" HEAD_REPOSITORY="$6" AUTHOR="$7" \
+    REPOSITORY="$repository" GITHUB_OUTPUT="$work/output" bash -eo pipefail "$work/route.sh" > /dev/null
+  expect "$1" "runner=${2% *} developer-dir=${2#* }/Contents/Developer" "$(paste -sd ' ' "$work/output")"
 }
 
-expect_runner "own pull request" "$namespace" true pull_request "$repository" JtheGunner
-expect_runner "own pull request, switched off" macos-15 false pull_request "$repository" JtheGunner
-expect_runner "own pull request, variable not set" macos-15 "" pull_request "$repository" JtheGunner
-expect_runner "push to main" macos-15 true push "" ""
-expect_runner "fork" macos-15 true pull_request someone/clipknot someone
-expect_runner "deleted fork" macos-15 true pull_request "" someone
-expect_runner "Dependabot" macos-15 true pull_request "$repository" "dependabot[bot]"
+expect_runner "own pull request, Namespace" "$namespace" "" true pull_request "$repository" JtheGunner
+expect_runner "own pull request, Bitrise" "$bitrise" true "" pull_request "$repository" JtheGunner
+expect_runner "own pull request, both" "$bitrise" true true pull_request "$repository" JtheGunner
+expect_runner "own pull request, Bitrise off" "$namespace" false true pull_request "$repository" JtheGunner
+expect_runner "own pull request, both off" "$github" false false pull_request "$repository" JtheGunner
+expect_runner "own pull request, no variable set" "$github" "" "" pull_request "$repository" JtheGunner
+expect_runner "push to main" "$github" true true push "" ""
+expect_runner "fork" "$github" true true pull_request someone/clipknot someone
+expect_runner "deleted fork" "$github" true true pull_request "" someone
+expect_runner "Dependabot" "$github" true true pull_request "$repository" "dependabot[bot]"
 
 # expect_check <case> <passed|failed> <route> <test-debug> <test-release> <lint-bundle>
 expect_check() {
@@ -68,12 +73,19 @@ expect "build-test waits for every other job" "" "$(ruby -ryaml -e '
   jobs = YAML.load_file(".github/workflows/ci.yml")["jobs"]
   print (jobs.keys - ["build-test"] - jobs["build-test"]["needs"]).join(" ")')"
 # shellcheck disable=SC2016 # The expression belongs to GitHub, not to the shell.
-expect "every macOS job uses the chosen runner" "" "$(ruby -ryaml -e '
+expect "every macOS job uses the chosen runner and its Xcode" "" "$(ruby -ryaml -e '
   jobs = YAML.load_file(".github/workflows/ci.yml")["jobs"]
   wrong = %w[test-debug test-release lint-bundle].reject do |name|
-    jobs[name]["runs-on"] == "${{ needs.route.outputs.runner }}" && Array(jobs[name]["needs"]) == ["route"]
+    jobs[name]["runs-on"] == "${{ needs.route.outputs.runner }}" && Array(jobs[name]["needs"]) == ["route"] &&
+      jobs[name].dig("env", "DEVELOPER_DIR") == "${{ needs.route.outputs.developer-dir }}"
   end
   print wrong.join(" ")')"
+
+# shellcheck disable=SC2016 # The expressions belong to GitHub, not to the shell.
+expect "route passes on what its step chose" \
+  '${{ steps.route.outputs.runner }} ${{ steps.route.outputs.developer-dir }}' "$(ruby -ryaml -e '
+  outputs = YAML.load_file(".github/workflows/ci.yml")["jobs"]["route"]["outputs"]
+  print outputs.values_at("runner", "developer-dir").join(" ")')"
 
 expect "the test jobs prepare the keychain before the tests" "" "$(ruby -ryaml -e '
   jobs = YAML.load_file(".github/workflows/ci.yml")["jobs"]

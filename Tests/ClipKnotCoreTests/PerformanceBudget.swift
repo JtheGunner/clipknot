@@ -45,20 +45,49 @@ enum PerformanceBudget {
             work(double)
             return
         }
-        let rounds = (0..<3).map { _ in
+        let growth = Growth.measured(hangLimit: .seconds(hangLimit)) {
             (single: processorTime { work(single) }, double: processorTime { work(double) })
         }
-        // The fastest round: one slowed by other work on the machine says nothing about the code.
-        let singleTime = rounds.map(\.single).min() ?? .zero
-        let doubleTime = rounds.map(\.double).min() ?? .zero
 
         // A hang still fails, however the times compare.
-        #expect(doubleTime < .seconds(hangLimit), sourceLocation: sourceLocation)
-        // Below this, timer and scheduling noise outweigh the work being measured.
-        guard doubleTime > .milliseconds(20) else { return }
+        #expect(growth.double < .seconds(hangLimit), sourceLocation: sourceLocation)
         #expect(
-            doubleTime / singleTime < 3, "\(singleTime) for the text, \(doubleTime) for twice it",
+            growth.isLinear, "\(growth.single) for the text, \(growth.double) for twice it",
             sourceLocation: sourceLocation)
+    }
+
+    /// The fastest time of each size over all rounds: a round slowed by other work on the machine
+    /// says nothing about the code.
+    struct Growth {
+        private static let minimumRounds = 3
+        private static let maximumRounds = 25
+
+        var single: Duration
+        var double: Duration
+
+        var isLinear: Bool {
+            // Below this, timer and scheduling noise outweigh the work being measured.
+            double <= .milliseconds(20) || double / single < 3
+        }
+
+        /// Other work can slow down all of the first rounds, so a result that is not linear is
+        /// measured again. Linear work gets below the limit in a quiet moment; quadratic work takes
+        /// about four times as long in every round and still fails after the last one. A hang is
+        /// not measured again.
+        static func measured(
+            hangLimit: Duration, round: () -> (single: Duration, double: Duration)
+        ) -> Growth {
+            let first = round()
+            var fastest = Growth(single: first.single, double: first.double)
+            for count in 1..<maximumRounds {
+                let isSettled = fastest.isLinear || fastest.double >= hangLimit
+                if count >= minimumRounds, isSettled { break }
+                let next = round()
+                fastest.single = min(fastest.single, next.single)
+                fastest.double = min(fastest.double, next.double)
+            }
+            return fastest
+        }
     }
 
     private static func processorTime(_ body: () -> Void) -> Duration {

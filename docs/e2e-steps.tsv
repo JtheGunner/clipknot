@@ -115,13 +115,14 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 3-5	2504fb63c0	auto	high	sandbox	once	any	Snippets that differ in values merge	Copy the example commands; compare rows, counts and search; remove and copy again; start with a database of an older version.	
 3-6	42f9370ab7	auto	high	sandbox	lang	any	Adopt snippets	Cancel, then run twice; compare the report with the data; removed snippets and secrets stay out.	
 3-7	8289389a53	auto	high	sandbox	once	any	Password placeholder in a snippet	Type the example with key events; the quotes stay straight and no part of the value is in the list, the detail, the search or the clipboard.	
-3-8	c36d5b8983	auto	high	sandbox	lang	any	Clean up password remnants	Run without and with a prepared remnant; compare question, number and stored text.	
+3-8	d8b60d03fc	auto	high	sandbox	lang	any	Clean up password remnants	Run without and with a prepared remnant; compare question, number and stored text.	
 3-9	86928f03e9	auto	high	sandbox	once	any	Ignore an app	Ignore TextEdit, copy there, remove it, copy again; compare the entries.	
 3-10	c471081a0c	auto	high	sandbox	lang	any	Content rules	Add a valid and an invalid pattern, copy matching texts, remove the rule.	
 3-11	c8500802ba	auto	high	sandbox	once	any	Trim whitespace	Copy the examples in both modes; compare stored text, count and the switch after a restart.	
 3-12	5dcc972507	auto	high	sandbox	once	any	Minimum length	Copy texts just below and at the limit; restart.	
 3-13	8a4c7f533d	auto	high	sandbox	once	any	Maximum length	Copy texts just above and at the limit; restart.	
 3-14	c71119aff3	auto	low	sandbox	lang	any	Short secret still secured	Copy a made-up token below the limit; it is parked and the notification shows.	
+3-15	d1ddf563d1	auto	low	sandbox	all	any	Unclear password remnants	Import a prepared backup, run the cleaning with cancel, keep and clean, also behind the question; compare the result lines, the marked text and the stored texts.	
 4-1	aeee2ddb23	hand	-	testuser	once	any	Notification permission prompt	macOS asks once per app, and a person has to answer.	Says the first secret asks; the app already asks at its first start (SecretNotifier.swift).
 4-2	b23f7c33a1	auto	low	sandbox	lang	any	Secret secured	Copy made-up secrets; read the notification and the placeholder in the history.	
 4-3	2d32b3b459	auto	low	sandbox	lang	any	Not a secret in the notification	Press the action in the notification; the text is stored and shows in the area within 5 seconds; compare the title of the button with the catalog.	

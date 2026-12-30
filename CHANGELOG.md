@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - `./scripts/eval.sh --secrets` counts what the secret detection would find in your stored clipboard history. It reads only and prints numbers, never a text.
+- "Clean up password remnants …" shows the places where it cannot tell a password remnant from ordinary text: text between a placeholder and a typographic closing quote whose opening quote is not on the same line, such as `<VALUE> battery staple”`, `<VALUE> battery horses’` or `<VALUE> before the users’ login`. A sheet marks the text that would be removed, and you keep or clean each place; "Keep" is preselected. "No remnants found." only appears when there is no such place either. Importing a backup leaves such places unchanged and says how many imported snippets have one.
 
 ### Changed
 
@@ -18,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Code typed into a multi-line field ("Add snippet", the snippet editor and its comment, templates, the sample text of the filter editor) stays as typed. Before, macOS replaced `"`, `'` and `--` by typographic quotes and dashes, which broke the code, and a password in such quotes was stored in clear text.
-- A password in typographic quotes (`DB_PASSWORD=“…”`, also `„…“`, `‘…’` and `«…»`) is recognised like one in straight quotes, in the clipboard and in snippets. "Clean up password remnants …" finds such values in stored snippets, also those of which only the first word was replaced (`<VALUE> …”`), and cleans them once you confirm; importing a backup does the same. Quotes and dashes that were already replaced in stored code stay as they are.
+- A password in typographic quotes (`DB_PASSWORD=“…”`, also `„…“`, `‘…’` and `«…»`) is recognised like one in straight quotes, in the clipboard and in snippets. "Clean up password remnants …" finds such values in stored snippets and cleans them once you confirm; importing a backup does the same. Quotes and dashes that were already replaced in stored code stay as they are.
 - Exporting all data asks first when notes, templates or the names or shortcuts of pasteboards hold a detected secret, for the backup, JSON and CSV. Before, these texts went into the file without a word, although the app said that secrets are never exported. They are still exported if you confirm, so a restored backup is complete; secrets from the clipboard history and from snippets stay left out.
 - The backup, JSON and CSV files of an export are readable for your macOS user only. Before, other users of the Mac could read them in a shared folder. An export that fails leaves no half-written file behind.
 - The Markdown export of a day, a topic or a session no longer takes over access rights that a shared folder passes on to new files. Before, other users of the Mac could read the file in such a folder.

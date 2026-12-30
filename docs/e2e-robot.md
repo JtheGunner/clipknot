@@ -6,7 +6,7 @@ The robot itself does not exist yet.
 
 ## Classification of the steps
 
-[`e2e-steps.tsv`](e2e-steps.tsv) has one row for each of the 373 steps.
+[`e2e-steps.tsv`](e2e-steps.tsv) has one row for each of the 374 steps.
 
 | Verdict | Steps | Share |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ The robot itself does not exist yet.
 | By hand | 48 | 12.9 % |
 
 The target is 70 %, which is 262 steps. The steps with high confidence alone do not reach it: at least
-45 of the 108 others have to work too. The classification is a forecast made from the checklist and the
+45 of the 109 others have to work too. The classification is a forecast made from the checklist and the
 code, without a Mac. Only a real run shows whether a step can be checked; change the verdict then.
 
 A step is `auto` only if the robot can check all of it. If a part is left for a person, the step counts

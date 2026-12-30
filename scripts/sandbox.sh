@@ -4,7 +4,7 @@
 #
 #   ./scripts/sandbox.sh start [--fresh]   build the sandbox app and start it
 #   ./scripts/sandbox.sh stop              quit the sandbox app
-#   ./scripts/sandbox.sh area <1-7>        select a sidebar area (1 Zwischenablage ... 7 Einstellungen);
+#   ./scripts/sandbox.sh area <1-6>        select a sidebar area (1 Clipboard ... 6 Settings);
 #                                          needs Accessibility permission for the terminal
 #   ./scripts/sandbox.sh click <title>     press the button with this title in the front window
 #                                          (needs Accessibility permission for the terminal)
@@ -57,8 +57,8 @@ case "${1:-}" in
     stop_app
     ;;
   area)
-    number="${2:?usage: sandbox.sh area <1-7>}"
-    [[ "$number" =~ ^[1-7]$ ]] || { echo "The area is a number from 1 to 7." >&2; exit 2; }
+    number="${2:?usage: sandbox.sh area <1-6>}"
+    [[ "$number" =~ ^[1-6]$ ]] || { echo "The area is a number from 1 to 6." >&2; exit 2; }
     pid="$(pgrep -f "$app/Contents/MacOS/ClipKnot" | head -1)"
     [[ -n "$pid" ]] || { echo "The sandbox app is not running." >&2; exit 1; }
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to set frontmost to true" \
@@ -122,7 +122,7 @@ APPLESCRIPT
     done
     ;;
   *)
-    echo "usage: $0 start [--fresh] | stop | area <1-7> | click <title> | shot <name> | shots <name>" >&2
+    echo "usage: $0 start [--fresh] | stop | area <1-6> | click <title> | shot <name> | shots <name>" >&2
     exit 2
     ;;
 esac

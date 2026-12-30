@@ -9,13 +9,18 @@ import Foundation
 /// queue block or a task keeps that queue standing still until it is closed, while its own run
 /// loop still takes this work.
 ///
+/// The work is `@MainActor`, so the compiler lets it use `OwnCopyWriter`, which no background code
+/// can reach directly.
+///
 /// Needs a running main run loop, as in the app. The main thread must never wait without a limit
 /// for a thread that calls `onMain(_:)`.
 enum PasteboardLane {
     /// Runs the work on the main thread and returns its result, however long the main thread is
     /// busy. Called on the main thread, it runs the work directly.
-    static func onMain<Value: Sendable>(_ work: @escaping @Sendable () -> Value) -> Value {
-        if Thread.isMainThread { return work() }
+    static func onMain<Value: Sendable>(
+        _ work: @escaping @MainActor @Sendable () -> Value
+    ) -> Value {
+        if Thread.isMainThread { return MainActor.assumeIsolated(work) }
         let job = Job(work)
         job.enqueue()
         return job.result()
@@ -24,9 +29,9 @@ enum PasteboardLane {
     /// Like `onMain(_:)`, but nil when the main thread has not begun the work within the limit.
     /// The work is then withdrawn and never runs. Work that has begun is waited for.
     static func onMain<Value: Sendable>(
-        limit: DispatchTimeInterval, _ work: @escaping @Sendable () -> Value
+        limit: DispatchTimeInterval, _ work: @escaping @MainActor @Sendable () -> Value
     ) -> Value? {
-        if Thread.isMainThread { return work() }
+        if Thread.isMainThread { return MainActor.assumeIsolated(work) }
         let job = Job(work)
         job.enqueue()
         return job.result(beginningWithin: limit)
@@ -38,12 +43,12 @@ enum PasteboardLane {
             case finished(Value)
         }
 
-        private let work: @Sendable () -> Value
+        private let work: @MainActor @Sendable () -> Value
         private let lock = NSLock()
         private var state = State.waiting
         private let finished = DispatchSemaphore(value: 0)
 
-        init(_ work: @escaping @Sendable () -> Value) {
+        init(_ work: @escaping @MainActor @Sendable () -> Value) {
             self.work = work
         }
 
@@ -86,7 +91,7 @@ enum PasteboardLane {
                 return true
             }
             guard mayBegin else { return }
-            let value = work()
+            let value = MainActor.assumeIsolated(work)
             lock.withLock { state = .finished(value) }
             finished.signal()
         }

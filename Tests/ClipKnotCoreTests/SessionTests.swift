@@ -960,6 +960,48 @@ import Testing
         try expectStableRebuild(fixture)
     }
 
+    @Test func aDeletedTextCopiedAgainLeavesTheTopicOfTheEntriesAfterItAlone() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let x = try copy(fixture, "x", minute: 0, url: "https://a.example/1")
+        try ItemActions(database: fixture.database).delete(contentID: x.contentID)
+        let b1 = try copy(fixture, "b1", minute: 1, url: "https://b.example/1")
+        try copy(fixture, "b2", minute: 2, url: "https://b.example/2")
+        let topic = try link(fixture, b1, locked: true)
+        #expect(try links(fixture).count == 1)
+
+        // The old x gets its website back, which separates it from b1 and b2.
+        try copy(fixture, "x", minute: 3, url: "https://a.example/1")
+
+        #expect(try links(fixture).map(\.topicID) == [topic, topic])
+        #expect(try links(fixture).map(\.isLocked) == [true, true])
+        try expectStableRebuild(fixture)
+    }
+
+    @Test func aDeletedRemainderOfALockedSessionPassesOnNoTopic() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try copy(fixture, "p", minute: 0)
+        let r1 = try copy(fixture, "r1", minute: 30)
+        let bridge = try copy(fixture, "bridge", minute: 50)
+        let r2 = try copy(fixture, "r2", minute: 70)
+        try copy(fixture, "s", minute: 100)
+        let topic = try link(fixture, r1, locked: true)
+        let actions = ItemActions(database: fixture.database)
+        try actions.delete(contentID: bridge.contentID, now: at(1_000))
+        // Deleted too recently to be purged together with the bridge.
+        try actions.delete(contentID: r2.contentID, now: at(2_000))
+        // An import joins r1 with p and r2 with s; the purge separates r1 from r2.
+        let bulk = ContentStore(database: fixture.database, sessions: nil)
+        _ = try bulk.record(text: "imported one", copiedAt: at(15))
+        _ = try bulk.record(text: "imported two", copiedAt: at(85))
+        try actions.purgeDeleted(olderThanDays: 0, now: at(1_000))
+
+        #expect(try links(fixture).map(\.topicID) == [topic, nil])
+        #expect(try links(fixture).map(\.isLocked) == [true, false])
+        try expectStableRebuild(fixture)
+    }
+
     /// Known limit: once the sessions are joined, nothing stored tells the neighbour's entries
     /// from those of the locked session, so an undo separates them like any locked session that
     /// falls apart.

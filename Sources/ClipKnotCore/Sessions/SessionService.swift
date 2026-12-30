@@ -34,8 +34,9 @@ public struct SessionSummary: Sendable, Equatable {
 /// `rebuild` is idempotent.
 ///
 /// Known limit: which entries a joined session got from which of the two is not stored. When a
-/// deletion joins a session with a locked neighbour and an undo separates them again, both carry
-/// the locked topic, as if a locked session had fallen apart.
+/// deletion joins a session with a locked neighbour and an undo, or the return of another deleted
+/// text, separates them again, both carry the locked topic, as if a locked session had fallen
+/// apart.
 public struct SessionService: Sendable {
     private static let topApps = 3
     private static let topEntities = 5
@@ -370,9 +371,12 @@ public struct SessionService: Sendable {
                     similarity: $0.double(4), isLocked: $0.int(5) != 0))
         }
         var newCuts = Set<Int64>()
-        if newestCopy != nil {
+        // A copy can also cut elsewhere, by bringing back a deleted text. Then stored entries fall
+        // apart; only a switch to its own context is one that the copy confirms.
+        if newestCopy != nil, let context = events.last?.context {
             let before = SessionSegmenter.segment(earlierEvents, configuration: configuration)
-            newCuts = Set(drafts.map(\.firstEventID)).subtracting(before.map(\.firstEventID))
+            newCuts = Set(drafts.filter { $0.events[0].context == context }.map(\.firstEventID))
+                .subtracting(before.map(\.firstEventID))
         }
         let matches = SessionMatcher(stored: existing, memberships: memberships)
             .matches(for: drafts, newCuts: newCuts)

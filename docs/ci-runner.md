@@ -159,10 +159,20 @@ wait
 
 Use a new directory for every round; the cache is filled after the first success.
 
+### The optimized debug run
+
+CI starts the debug run with `./scripts/test-debug.sh`. It is the debug configuration with every test
+and every input, but the compiler optimizes (`-O`), and `-assert-config Debug` keeps the assertions
+and the debug checks of the standard library. Without `-O`, generic code of the standard library makes
+the tests with large texts take most of the time: on an M4 Max the core tests need 1,240 s of
+processor time instead of 310 s, and 259 s instead of 45 s until they end. What this run cannot find
+is a fault that shows only in code without optimization, which is never shipped. A plain
+`./scripts/test.sh` on your Mac still tests that code.
+
 ### Stalls in the debug test run
 
 The tests run twice: in a debug build with parallel tests, and in a release build. When these figures
-were taken, the release build ran them with `--no-parallel`.
+were taken, the debug build was not optimized and the release build used `--no-parallel`.
 In the parallel run, tests that need milliseconds report minutes. Figures from the hosted `macos-15`
 runner, pushes to `main`:
 

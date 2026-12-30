@@ -15,7 +15,7 @@ run_check() {
   case "$1" in
     compiler) ./scripts/check-compiler.sh ;;
     lint) ./scripts/lint.sh ;;
-    debug) ./scripts/test.sh ;;
+    debug) ./scripts/test-debug.sh ;;
     release) SCRATCH_PATH=.build/release-tests ./scripts/test-release.sh ;;
     bundle) SCRATCH_PATH=.build/bundle CODESIGN_IDENTITY=- REQUIRE_APP_INTENTS=1 ./scripts/bundle-app.sh ;;
     *) echo "error: unknown check $1" >&2; return 2 ;;
@@ -35,7 +35,8 @@ for check in "${checks[@]}"; do
     # In a process of its own: "set -e" has no effect in a function whose status is checked.
     (set -euo pipefail; run_check "$check") > "$logs/$check" 2>&1 < /dev/null &
     wait $! || status=$?
-    echo "$check: exit $status after $((SECONDS - started)) s"
+    build="$(grep -oE 'Build complete! .*' "$logs/$check" | head -1 || true)"
+    echo "$check: exit $status after $((SECONDS - started)) s${build:+, $build}"
     exit "$status"
   ) &
   pids+=($!)

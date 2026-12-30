@@ -56,7 +56,7 @@ jobs:
       - name: Check the compiler version
         run: ./scripts/check-compiler.sh
       - name: Test (debug)
-        run: ./scripts/test.sh
+        run: ./scripts/test-debug.sh
 
   test-release:
     needs: route

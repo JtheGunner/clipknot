@@ -172,8 +172,9 @@ is a fault that shows only in code without optimization, which is never shipped.
 `test-debug.sh` and `test-release.sh` split the tests over several processes that run side by side
 (`scripts/test-processes.sh`). The tests of the keyboard focus and of the search in the toolbar mostly
 wait for windows and must run one after the other within a process, so they get processes of their own.
-Every test that no filter names runs in the last process of its target, and a filter that matches no
-test fails the run. So a new or renamed test cannot get lost.
+Every test that no filter names runs in the last process of its target. The run fails if a filter
+matches no test or if a test target of `Package.swift` has no process. So a new or renamed test cannot
+get lost.
 
 ### Stalls in the debug test run
 
@@ -304,7 +305,7 @@ The code regions come from the counters that the compiler adds for code coverage
 (`-profile-generate -profile-coverage-mapping`). They belong to the whole process. So
 `test-release.sh` gives every suite that uses `WorkMeter` a process of its own, runs its tests one
 after the other, and starts the processes side by side. It finds these suites by itself. In a debug
-run, the same tests check only that the code ends with the right result. In an optimized run without
+run, the same tests check only that the code ends with the right result. In a release build without
 the script they fail, because nothing would enforce their limits.
 
 The code that reads the counters and adds up the allocations is written in C

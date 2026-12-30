@@ -50,6 +50,7 @@ if [[ ${#suites[@]} -eq 0 ]]; then
   start ClipKnotCommandLineTests ClipKnotCommandLineTests elsewhere \
     --filter '^ClipKnotCommandLineTests\.'
   start ClipKnotWireTests ClipKnotWireTests elsewhere --filter '^ClipKnotWireTests\.'
+  require_every_target || failed=1
 fi
 printf '%s\n' "${suites[@]}" |
   xargs -P "${JOBS:-$(sysctl -n hw.ncpu)}" -I{} bash -c 'set -euo pipefail; run_counted "$1"' _ {} ||

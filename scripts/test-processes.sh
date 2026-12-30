@@ -61,7 +61,25 @@ export helper platform products logs
 
 # start <name> <target> <CLIPKNOT_COUNT_WORK> <argument ...>: like run, but in the background.
 pids=()
-start() { run "$@" & pids+=($!); }
+started_targets=()
+start() { run "$@" & pids+=($!); started_targets+=("$2"); }
+
+# Fails if Package.swift has a test target whose tests nothing has started. Call it after the last
+# start of a run of all tests.
+require_every_target() {
+  local names name missing=0
+  names="$(tr -d '\n' < Package.swift | grep -oE '\.testTarget\( *name: *"[^"]+"' | cut -d'"' -f2)"
+  if [[ "$(grep -c . <<< "$names")" -ne "$(grep -c '\.testTarget(' Package.swift)" ]]; then
+    echo "error: cannot read the names of all test targets in Package.swift" >&2
+    return 1
+  fi
+  for name in $names; do
+    [[ " ${started_targets[*]} " == *" $name "* ]] && continue
+    echo "error: no process runs the tests of $name, start one in this script" >&2
+    missing=1
+  done
+  return "$missing"
+}
 
 # These tests wait for windows most of the time, and one after the other: they need the focus. Every
 # test that the first three filters do not name runs in the last process.

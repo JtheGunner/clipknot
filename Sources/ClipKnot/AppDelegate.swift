@@ -445,7 +445,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.bitwarden = bitwarden
         statusItemController?.attach(control: control)
-        // One for everything that pastes, so that overlapping pastes restore the original.
+        // Shared by the palette, the paste queue and the quick-paste shortcuts. The abbreviation
+        // expansion has its own: what overlapping pastes must share to restore the original is
+        // kept once per pasteboard, not in the coordinator.
         let pasteCoordinator = PasteCoordinator(writer: OwnCopyWriter(), system: SystemPaste())
         let palette = PaletteController(
             clipboard: search, snippets: SnippetPaletteSearch(store: snippets),

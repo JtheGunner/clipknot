@@ -101,7 +101,7 @@ id	text_hash	verdict	confidence	environment	variants	macos	step	basis	outdated
 1h-4	27e65ee141	hand	-	release	once	any	Browser address with the release build	Needs the real release identity and a fresh Automation prompt.	
 1h-5	979621f16b	hand	-	release	once	any	Paste with the release build	Needs the real release identity and a note whether macOS asked again.	
 1h-6	8e492cb150	hand	-	release	once	any	Bitwarden with the release build	Needs the real release identity and a test vault.	
-1h-7	8b365b61c2	hand	-	release	once	any	Notifications with the release build	Needs the real release identity installed as an update.	Quotes the German button "Kein Secret"; the app shows "Not a secret" in both languages, because the title is not localised (SecretNotifier.swift).
+1h-7	8b365b61c2	hand	-	release	once	any	Notifications with the release build	Needs the real release identity installed as an update.	Quotes the German button "Kein Secret"; in English it is "Not a secret".
 1h-8	555f2944a8	hand	-	release	once	any	Login item with the release build	Needs the real release identity and a re-login.	Quotes the German setting "Beim Anmelden starten"; in English it is "Launch at login".
 1h-9	47e6bed9f7	hand	-	release	once	any	Hotkeys and actions with the release build	Needs the real release identity installed as an update.	
 1h-10	f38bba5144	hand	-	release	once	any	Foreign code and the grants	An open security question that needs the real release identity and a written judgement.	

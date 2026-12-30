@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Importing a backup checks the window title and the address of each clipboard copy for secrets, as copying does. A flagged value is left out and the entry itself is imported; texts marked "Not a secret" stay excepted. Before, both were stored unchecked.
 - The Dock icon and the application menu stay while the filter editor or the shortcuts window is open. Before, they disappeared with the main window, and a covered window was hard to find again.
 - A newer release always has a higher build number (`CFBundleVersion`), computed from the version: 0.7.0 is 700. Before, every release had the build number 1, so macOS and other tools could not tell releases apart by it.
+- The button "Not a secret" in the notification about a secured secret follows the language of the app; in German it reads "Kein Secret". Before, it was always English.
 
 ## [0.6.0] - 2026-12-29
 

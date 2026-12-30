@@ -8,6 +8,10 @@ import Testing
 /// A window that never reaches the screen. A popover opened in it is made transparent before it is
 /// shown.
 private final class PopoverHidingWindow: NSWindow {
+    /// How often a popover was opened. One that points at a view outside the window opens and closes
+    /// several times in a row, and chance decides whether it ends open.
+    private(set) var popoverOpenings = 0
+
     /// SwiftUI opens no popover in a window that is not visible.
     override var isVisible: Bool { true }
     override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {}
@@ -16,6 +20,7 @@ private final class PopoverHidingWindow: NSWindow {
     override func makeKeyAndOrderFront(_ sender: Any?) {}
 
     override func addChildWindow(_ childWin: NSWindow, ordered place: NSWindow.OrderingMode) {
+        popoverOpenings += 1
         childWin.alphaValue = 0
         childWin.ignoresMouseEvents = true
         super.addChildWindow(childWin, ordered: place)
@@ -162,9 +167,10 @@ struct ToolbarSearchWindowTests {
         let hosted = try await HostedMainWindow(width: 1500, showsSidebar: showsSidebar)
         defer { hosted.close() }
         let model = hosted.services.clipboard
+        try await hosted.resize(toWidth: CGFloat(width))
         model.setDayFilter(try #require(model.dayChoices.first).day)
         model.setPasteboardFilter(id: try #require(model.pasteboardChoices.first).id)
-        try await hosted.resize(toWidth: CGFloat(width))
+        try await hosted.settle()
         if width == 760 { #expect(try hosted.hasFindInOverflowMenu) }
         if width == 1500 { #expect(try !hosted.hasFindInOverflowMenu) }
         // Older systems space the toolbar differently.
@@ -175,6 +181,7 @@ struct ToolbarSearchWindowTests {
         try hosted.pressCommandF()
         try await hosted.typeIntoSearch("pie")
 
+        #expect(hosted.window.popoverOpenings == 1)
         #expect(model.query == "pie")
         #expect(model.rows.map(\.row.title) == ["apple pie"])
     }
@@ -205,6 +212,7 @@ struct ToolbarSearchWindowTests {
         try hosted.chooseFindInOverflowMenu()
         try await hosted.typeIntoSearch("pie")
 
+        #expect(hosted.window.popoverOpenings == 1)
         #expect(model.query == "pie")
     }
 

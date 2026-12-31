@@ -18,23 +18,29 @@ struct ProcessorTimeTests {
     @Test func clearResultsStopAfterTheFirstRounds() {
         let linear = measure([(200, 200)])
         #expect(linear.isLinear)
-        #expect(linear.rounds == 5)
+        #expect(linear.rounds == 7)
 
         let square = measure([(200, 400)])
         #expect(!square.isLinear)
-        #expect(square.rounds == 5)
+        #expect(square.rounds == 7)
     }
 
     @Test func roundsSlowedByOtherWorkAreMeasuredAgain() {
         let time = measure([(200, 400), (210, 390), (200, 410), (205, 400), (200, 205)])
         #expect(time.isLinear)
-        #expect(time.rounds > 5)
+        #expect(time.rounds > 7)
     }
 
-    @Test func oneSlowRoundOfTheShortTextDoesNotHideQuadraticWork() {
-        let time = measure([(900, 400), (200, 400)])
-        #expect(!time.isLinear)
-        #expect(time.rounds > 5)
+    @Test(arguments: [900, 4_000, 60_000])
+    func oneSlowRoundOfTheShortTextDoesNotHideQuadraticWork(stall: Int) {
+        #expect(!measure([(stall, 400), (200, 400)]).isLinear)
+        #expect(!measure([(200, 400), (200, 400), (stall, 400), (200, 400)]).isLinear)
+    }
+
+    @Test(arguments: [900, 7_000, 60_000])
+    func oneSlowRoundOfTheLongTextDoesNotInventGrowth(stall: Int) {
+        #expect(measure([(200, stall), (200, 200)]).isLinear)
+        #expect(measure([(200, 200), (200, 200), (200, stall), (200, 200)]).isLinear)
     }
 
     @Test func aRatioAtTheLimitIsNotLinear() {
@@ -59,14 +65,13 @@ struct ProcessorTimeTests {
     }
 
     @Test func oneRunThatStallsIsNotAHang() {
-        #expect(measure(firstDouble: 6_000, [(200, 200)]).rounds == 5)
-        let time = measure([(200, 6_000), (200, 200)])
-        #expect(time.rounds > 5)
-        #expect(time.isLinear)
+        #expect(measure(firstDouble: 6_000, [(200, 200)]).rounds == 7)
+        #expect(measure([(200, 6_000), (200, 200)]).rounds == 7)
     }
 
     @Test func unclearResultsEndAtTheTimeLimit() {
-        #expect(measure([(1_000, 1_000), (1_000, 2_000)]).rounds < 20)
+        // Exactly at the limit, so the mean never gets away from it.
+        #expect(measure([(1_000, 1_500)]).rounds == 15)
     }
 
     @Test func bothSizesTakeTurnsInGoingFirst() {

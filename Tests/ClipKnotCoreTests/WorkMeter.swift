@@ -254,21 +254,20 @@ extension WorkMeter {
 /// when the work is linear, and take turns in going first. Work that grows with the square makes the
 /// double size take twice as long as the two runs; the limit is halfway between.
 ///
-/// The rounds go on until the difference to the limit is clear against the scatter of the rounds.
+/// The rounds go on until the mean difference to the limit is clear against the scatter of the rounds.
 struct ProcessorTime: CustomStringConvertible {
-    private(set) var rounds = 0
     private var singles = Duration.zero
     private var doubles = Duration.zero
     private var fastestDouble: Duration
-    /// Mean and summed squared deviation of how far each round is above the limit, in seconds.
-    private var meanExcess = 0.0
-    private var squaredDeviations = 0.0
+    private var slowestDouble = Duration.zero
+    /// How far each round is above the limit, in seconds, in ascending order.
+    private var excesses: [Double] = []
 
     static let limit = 1.5
-    static let minimumRounds = 5
+    static let minimumRounds = 7
     /// How many standard errors the mean must be away from the limit.
     static let clearance = 5.0
-    /// Processor time of the double size after which the sum decides.
+    /// Processor time of the double size, without its slowest run, after which the mean decides.
     static let timeLimit = Duration.seconds(20)
     /// A double size that takes this long every time is a hang, which is not measured again.
     static let hangLimit = Duration.seconds(5)
@@ -281,32 +280,51 @@ struct ProcessorTime: CustomStringConvertible {
 
     private var isNoise: Bool { fastestDouble <= Self.noise }
 
-    var isLinear: Bool { isNoise || doubles / singles < Self.limit }
+    var rounds: Int { excesses.count }
+
+    /// The rounds without the lowest and the highest, so that a single stall of the machine, however
+    /// long, does not decide.
+    private var middle: ArraySlice<Double> {
+        rounds < 3 ? excesses[...] : excesses.dropFirst().dropLast()
+    }
+
+    private var meanExcess: Double { middle.reduce(0, +) / Double(max(middle.count, 1)) }
+
+    /// The standard error of `meanExcess`. The rounds left out count like their neighbours.
+    private var standardError: Double {
+        guard let lowest = middle.first, let highest = middle.last, rounds > 3 else {
+            return .infinity
+        }
+        let values = middle + [lowest, highest]
+        let count = Double(values.count)
+        let mean = values.reduce(0, +) / count
+        let variance = values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / (count - 1)
+        return (variance / count).squareRoot() / (1 - 2 / count)
+    }
+
+    var isLinear: Bool { isNoise || meanExcess < 0 }
 
     var description: String {
-        "the double size takes \(doubles / singles) times as long as two runs of the single size, "
-            + "\(doubles) in \(rounds) rounds"
+        "\(rounds) rounds took \(singles) for two runs of the single size and \(doubles) for one of "
+            + "the double size. A round is \(meanExcess) s above the limit of \(Self.limit) times"
     }
 
     /// `singleTwice` is the time of two runs of the single size, one right after the other.
     mutating func add(singleTwice: Duration, double: Duration) {
-        rounds += 1
         singles += singleTwice
         doubles += double
         fastestDouble = min(fastestDouble, double)
+        slowestDouble = max(slowestDouble, double)
         let excess = (double - singleTwice * Self.limit) / .seconds(1)
-        let deviation = excess - meanExcess
-        meanExcess += deviation / Double(rounds)
-        squaredDeviations += deviation * (excess - meanExcess)
+        excesses.insert(excess, at: excesses.firstIndex { $0 > excess } ?? excesses.endIndex)
     }
 
     var needsAnotherRound: Bool {
         if isNoise { return false }
         guard rounds > 0 else { return true }
-        if fastestDouble >= Self.hangLimit || doubles >= Self.timeLimit { return false }
+        if fastestDouble >= Self.hangLimit { return false }
+        if doubles - slowestDouble >= Self.timeLimit { return false }
         guard rounds >= Self.minimumRounds else { return true }
-        let count = Double(rounds)
-        let standardError = (squaredDeviations / (count - 1) / count).squareRoot()
         return abs(meanExcess) <= Self.clearance * standardError
     }
 

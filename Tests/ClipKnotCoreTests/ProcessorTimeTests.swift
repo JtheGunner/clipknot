@@ -3,8 +3,10 @@ import Testing
 @Suite("Rounds of the growth check")
 struct ProcessorTimeTests {
     /// Measures the given rounds in order and repeats the last one when they run out.
-    private func measure(_ rounds: [(singleTwice: Int, double: Int)]) -> ProcessorTime {
-        var time = ProcessorTime()
+    private func measure(
+        firstDouble: Int = 400, _ rounds: [(singleTwice: Int, double: Int)]
+    ) -> ProcessorTime {
+        var time = ProcessorTime(firstDouble: .milliseconds(firstDouble))
         while time.needsAnotherRound {
             let round = rounds[min(time.rounds, rounds.count - 1)]
             time.add(
@@ -44,18 +46,32 @@ struct ProcessorTimeTests {
         let time = measure([(2, 20)])
         #expect(time.isLinear)
         #expect(time.rounds == 1)
+
+        let first = measure(firstDouble: 20, [(2, 400)])
+        #expect(first.isLinear)
+        #expect(first.rounds == 0)
     }
 
     @Test func aHangIsNotMeasuredAgain() {
-        #expect(measure([(3_000, 7_000)]).rounds == 3)
-        let time = measure([(15_000, 30_000)])
+        let time = measure(firstDouble: 5_000, [(2_500, 5_000)])
         #expect(!time.isLinear)
         #expect(time.rounds == 1)
     }
 
+    @Test func oneRunThatStallsIsNotAHang() {
+        #expect(measure(firstDouble: 6_000, [(200, 200)]).rounds == 5)
+        let time = measure([(200, 6_000), (200, 200)])
+        #expect(time.rounds > 5)
+        #expect(time.isLinear)
+    }
+
+    @Test func unclearResultsEndAtTheTimeLimit() {
+        #expect(measure([(1_000, 1_000), (1_000, 2_000)]).rounds < 20)
+    }
+
     @Test func bothSizesTakeTurnsInGoingFirst() {
         var order = ""
-        var time = ProcessorTime()
+        var time = ProcessorTime(firstDouble: .seconds(1))
         for _ in 0..<3 { time.addRound(single: { order += "s" }, double: { order += "D" }) }
         #expect(order == "ssDDssssD")
     }
@@ -88,7 +104,7 @@ struct ProcessorTimeTests {
         }
 
         mutating func measure(single: Double, growth: Double) -> ProcessorTime {
-            var time = ProcessorTime()
+            var time = ProcessorTime(firstDouble: self.time(of: growth * single))
             while time.needsAnotherRound {
                 if time.rounds.isMultiple(of: 2) {
                     let singleTwice = self.time(of: 2 * single)
@@ -115,8 +131,8 @@ struct ProcessorTimeTests {
         }
     }
 
-    /// The short text fits between two pauses, the long one does not. The fastest runs then show
-    /// growth of three to five times for linear work, in any number of rounds.
+    /// In some of these cases the short text fits between two pauses and the long one does not. The
+    /// fastest runs of each then show growth of more than three times for linear work.
     @Test(arguments: [45.0, 75, 150], [(60.0, 60.0), (100, 100), (150, 150), (50, 20)])
     func pausesOfTheMachineDoNotChangeTheResult(
         single: Double, machine: (running: Double, pause: Double)

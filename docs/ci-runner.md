@@ -356,7 +356,8 @@ growth that is not there. The comparison therefore sets one run of the double si
 the single size, which take equally long when the work is linear, and the two take turns in going
 first. It fails when the double size takes 1.5 times as long; growth with the square gives 2. It
 measures at least five rounds and goes on until the mean is five standard errors away from that limit,
-or until the double size has used 20 seconds. Work of 20 ms or less is not compared. When a count is
+or until the double size has used 20 seconds. If every run of the double size takes five seconds or
+longer, it counts as a hang and one round is enough. Work of 20 ms or less is not compared. When a count is
 already over its limit, the times are not measured.
 
 To add such a test, start with the limit `WorkCount()`. The failure prints the counts; use about three

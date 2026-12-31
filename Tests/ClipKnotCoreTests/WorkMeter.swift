@@ -163,9 +163,10 @@ extension WorkMeter {
             return
         }
         // `single` goes first: it then also pays for lazy values, which cannot make growth look
-        // larger. These runs are not timed, because lazy values would hide growth there.
+        // larger. The comparison of times leaves these runs out, because lazy values would hide growth.
         let singleCount = count { work(single) }
-        let doubleCount = count { work(double) }
+        var doubleCount = WorkCount()
+        let firstDouble = ProcessorTime.measure { doubleCount = count { work(double) } }
         guard requireCounters(sourceLocation) else { return }
         var countsAreFine = true
         if let limit {
@@ -185,7 +186,7 @@ extension WorkMeter {
                 sourceLocation: sourceLocation)
         }
         guard countsAreFine else { return }
-        var time = ProcessorTime()
+        var time = ProcessorTime(firstDouble: firstDouble)
         while time.needsAnotherRound {
             time.addRound(single: { work(single) }, double: { work(double) })
         }
@@ -258,7 +259,7 @@ struct ProcessorTime: CustomStringConvertible {
     private(set) var rounds = 0
     private var singles = Duration.zero
     private var doubles = Duration.zero
-    private var fastestDouble = Duration.seconds(1_000_000)
+    private var fastestDouble: Duration
     /// Mean and summed squared deviation of how far each round is above the limit, in seconds.
     private var meanExcess = 0.0
     private var squaredDeviations = 0.0
@@ -269,8 +270,14 @@ struct ProcessorTime: CustomStringConvertible {
     static let clearance = 5.0
     /// Processor time of the double size after which the sum decides.
     static let timeLimit = Duration.seconds(20)
+    /// A double size that takes this long every time is a hang, which is not measured again.
+    static let hangLimit = Duration.seconds(5)
     /// Too little time says nothing: timer and scheduling noise outweigh the work.
     static let noise = Duration.milliseconds(20)
+
+    /// `firstDouble` is the time of an earlier run of the double size. It does not count in the
+    /// comparison, but shows whether the work is too short to compare or hangs.
+    init(firstDouble: Duration) { fastestDouble = firstDouble }
 
     private var isNoise: Bool { fastestDouble <= Self.noise }
 
@@ -294,8 +301,9 @@ struct ProcessorTime: CustomStringConvertible {
     }
 
     var needsAnotherRound: Bool {
+        if isNoise { return false }
         guard rounds > 0 else { return true }
-        if isNoise || doubles >= Self.timeLimit { return false }
+        if fastestDouble >= Self.hangLimit || doubles >= Self.timeLimit { return false }
         guard rounds >= Self.minimumRounds else { return true }
         let count = Double(rounds)
         let standardError = (squaredDeviations / (count - 1) / count).squareRoot()
@@ -316,7 +324,7 @@ struct ProcessorTime: CustomStringConvertible {
         }
     }
 
-    private static func measure(_ body: () -> Void) -> Duration {
+    static func measure(_ body: () -> Void) -> Duration {
         let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         body()
         return .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))

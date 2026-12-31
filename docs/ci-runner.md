@@ -358,7 +358,8 @@ first. It fails when the double size takes 1.5 times as long; growth with the sq
 measures at least seven rounds and goes on until the mean is five standard errors away from that
 limit, or until the double size has used 20 seconds. The most extreme round on each side does not
 count, so a single stall of the machine does not decide. If every run of the double size takes five seconds or
-longer, it counts as a hang and one round is enough. Work of 20 ms or less is not compared. When a count is
+longer, it counts as a hang: the first result above the limit fails, and a result below it needs three
+rounds. Work of 20 ms or less is not compared. When a count is
 already over its limit, the times are not measured.
 
 To add such a test, start with the limit `WorkCount()`. The failure prints the counts; use about three

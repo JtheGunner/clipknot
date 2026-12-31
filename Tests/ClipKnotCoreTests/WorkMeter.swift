@@ -269,7 +269,8 @@ struct ProcessorTime: CustomStringConvertible {
     static let clearance = 5.0
     /// Processor time of the double size, without its slowest run, after which the mean decides.
     static let timeLimit = Duration.seconds(20)
-    /// A double size that takes this long every time is a hang, which is not measured again.
+    /// A double size that takes this long every time is a hang. It ends with the first result above
+    /// the limit, and is measured three times before it counts as linear.
     static let hangLimit = Duration.seconds(5)
     /// Too little time says nothing: timer and scheduling noise outweigh the work.
     static let noise = Duration.milliseconds(20)
@@ -283,7 +284,7 @@ struct ProcessorTime: CustomStringConvertible {
     var rounds: Int { excesses.count }
 
     /// The rounds without the lowest and the highest, so that a single stall of the machine, however
-    /// long, does not decide.
+    /// long, does not decide. Only a hang can fail before there are three rounds.
     private var middle: ArraySlice<Double> {
         rounds < 3 ? excesses[...] : excesses.dropFirst().dropLast()
     }
@@ -322,7 +323,7 @@ struct ProcessorTime: CustomStringConvertible {
     var needsAnotherRound: Bool {
         if isNoise { return false }
         guard rounds > 0 else { return true }
-        if fastestDouble >= Self.hangLimit { return false }
+        if fastestDouble >= Self.hangLimit { return isLinear && rounds < 3 }
         if doubles - slowestDouble >= Self.timeLimit { return false }
         guard rounds >= Self.minimumRounds else { return true }
         return abs(meanExcess) <= Self.clearance * standardError

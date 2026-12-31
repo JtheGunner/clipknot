@@ -64,6 +64,14 @@ struct ProcessorTimeTests {
         #expect(time.rounds == 1)
     }
 
+    @Test func aStallDoesNotHideAHang() {
+        let first = measure(firstDouble: 6_000, [(4_100, 6_000), (3_000, 6_000)])
+        #expect(!first.isLinear)
+        let long = measure(firstDouble: 6_000, [(60_000, 6_000), (3_000, 6_000)])
+        #expect(!long.isLinear)
+        #expect(long.rounds == 3)
+    }
+
     @Test func oneRunThatStallsIsNotAHang() {
         #expect(measure(firstDouble: 6_000, [(200, 200)]).rounds == 7)
         #expect(measure([(200, 6_000), (200, 200)]).rounds == 7)

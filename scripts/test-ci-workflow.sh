@@ -45,7 +45,12 @@ expect_runner "own pull request, both" "$bitrise" true true pull_request "$repos
 expect_runner "own pull request, Bitrise off" "$namespace" false true pull_request "$repository" JtheGunner
 expect_runner "own pull request, both off" "$github" false false pull_request "$repository" JtheGunner
 expect_runner "own pull request, no variable set" "$github" "" "" pull_request "$repository" JtheGunner
-expect_runner "push to main" "$github" true true push "" ""
+expect_runner "push to main, Bitrise" "$bitrise" true false push "" ""
+expect_runner "push to main, Namespace" "$namespace" false true push "" ""
+expect_runner "push to main, both" "$bitrise" true true push "" ""
+expect_runner "push to main, both off" "$github" false false push "" ""
+expect_runner "push to main, no variable set" "$github" "" "" push "" ""
+expect_runner "another event" "$github" true true workflow_dispatch "" ""
 expect_runner "fork" "$github" true true pull_request someone/clipknot someone
 expect_runner "deleted fork" "$github" true true pull_request "" someone
 expect_runner "Dependabot" "$github" true true pull_request "$repository" "dependabot[bot]"

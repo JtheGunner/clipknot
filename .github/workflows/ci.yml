@@ -10,8 +10,9 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
-# Pull requests from branches of this repository can use the paid macOS runners of Bitrise or Namespace.
-# Everything else runs on GitHub-hosted runners, which are free. See docs/ci-runner.md.
+# Pushes to main and pull requests from branches of this repository can use the paid macOS runners of
+# Bitrise or Namespace. Everything else runs on GitHub-hosted runners, which are free. See
+# docs/ci-runner.md.
 jobs:
   route:
     runs-on: ubuntu-latest
@@ -34,8 +35,9 @@ jobs:
           # The Xcode with the compiler in .swift-version. The default Xcode of an image changes over
           # time, and Bitrise names the app differently.
           xcode=/Applications/Xcode_16.4.app
-          if [[ "$EVENT_NAME" == "pull_request" && "$HEAD_REPOSITORY" == "$REPOSITORY" \
-            && "$AUTHOR" != "dependabot[bot]" ]]; then
+          # Only main starts this workflow with a push, see "on" above.
+          if [[ "$EVENT_NAME" == "push" || ( "$EVENT_NAME" == "pull_request" \
+            && "$HEAD_REPOSITORY" == "$REPOSITORY" && "$AUTHOR" != "dependabot[bot]" ) ]]; then
             if [[ "$USE_BITRISE" == "true" ]]; then
               runner=bitrise-runner-macos-sequoia-arm64
               xcode=/Applications/Xcode-16.4.0.app

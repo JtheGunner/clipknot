@@ -45,7 +45,12 @@ expect_runner "own pull request, both" "$bitrise" true true pull_request "$repos
 expect_runner "own pull request, Bitrise off" "$namespace" false true pull_request "$repository" JtheGunner
 expect_runner "own pull request, both off" "$github" false false pull_request "$repository" JtheGunner
 expect_runner "own pull request, no variable set" "$github" "" "" pull_request "$repository" JtheGunner
-expect_runner "push to main" "$github" true true push "" ""
+expect_runner "push to main, Bitrise" "$bitrise" true false push "" ""
+expect_runner "push to main, Namespace" "$namespace" false true push "" ""
+expect_runner "push to main, both" "$bitrise" true true push "" ""
+expect_runner "push to main, both off" "$github" false false push "" ""
+expect_runner "push to main, no variable set" "$github" "" "" push "" ""
+expect_runner "another event" "$github" true true workflow_dispatch "" ""
 expect_runner "fork" "$github" true true pull_request someone/clipknot someone
 expect_runner "deleted fork" "$github" true true pull_request "" someone
 expect_runner "Dependabot" "$github" true true pull_request "$repository" "dependabot[bot]"
@@ -81,6 +86,11 @@ expect "every macOS job uses the chosen runner and its Xcode" "" "$(ruby -ryaml 
       jobs[name].dig("env", "DEVELOPER_DIR") == "${{ needs.route.outputs.developer-dir }}"
   end
   print wrong.join(" ")')"
+
+# The signing keys must not reach the machines of another provider.
+expect "the release stays on GitHub-hosted runners" "macos-15" "$(ruby -ryaml -e '
+  jobs = YAML.load_file(".github/workflows/release.yml")["jobs"]
+  print jobs.values.map { |job| job["runs-on"] }.uniq.join(" ")')"
 
 # shellcheck disable=SC2016 # The expressions belong to GitHub, not to the shell.
 expect "route passes on what its step chose" \

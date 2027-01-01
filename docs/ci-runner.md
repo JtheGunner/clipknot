@@ -1,9 +1,10 @@
 # CI runners
 
-ClipKnot's workflows run on GitHub-hosted runners. The macOS checks of pull requests from branches of
-this repository can run on faster, paid machines from [Bitrise](https://bitrise.io/platform/build-hub)
-or [Namespace](https://namespace.so) instead. This page says which job runs where, how outside code is
-kept away from the paid runners, and what to know about the test runs.
+ClipKnot's workflows run on GitHub-hosted runners. The macOS checks of `main` and of pull requests from
+branches of this repository can run on faster, paid machines from
+[Bitrise](https://bitrise.io/platform/build-hub) or [Namespace](https://namespace.so) instead. This page
+says which job runs where, how outside code is kept away from the paid runners, and what to know about
+the test runs.
 
 ## Which job runs where
 
@@ -32,10 +33,12 @@ they have to handle; `lint-bundle` runs it too.
 The macOS jobs use a paid runner when all of these are true. Otherwise they use `macos-15`:
 
 - The repository variable `USE_BITRISE` or `USE_NAMESPACE` is `true`. Bitrise wins when both are.
-- The run belongs to a pull request from a branch of this repository, not from a fork.
-- Dependabot did not open the pull request.
+- The run belongs to a push to `main`, or to a pull request from a branch of this repository, not from a
+  fork.
+- Dependabot did not open the pull request. Once its change is merged, the push to `main` counts.
 
-Pushes to `main` stay on the free runners, because nobody waits for them.
+Pushes to `main` use them too, because GitHub often has no free Mac. It cancels a job that waits about
+15 minutes for one, and the run turns red although the code is fine.
 
 The login keychain of the Namespace machines is locked, so tests that store a key would fail with error
 `-25308`. `./scripts/ci-keychain.sh` therefore gives the test jobs an unlocked keychain of their own, on

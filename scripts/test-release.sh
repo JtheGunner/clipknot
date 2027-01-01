@@ -38,10 +38,29 @@ source scripts/test-processes.sh
 run_counted() { run "$1" ClipKnotCoreTests 1 --no-parallel --filter "\\.$1/"; }
 export -f run_counted
 
+# The suites that take longest. They start first, so that none of them runs alone at the end. A name
+# that no longer exists does no harm.
+slowest='FlavourVettingTests
+SecretDetectorFormTests
+SnippetKnownMistakeTests
+SnippetLanguageDetectorTests
+SnippetLanguageMixtureTests
+SnippetPHPFragmentTests
+SnippetShapeTerminationTests'
+slowest_first() {
+  grep -xF "$slowest" <<< "$1" || true
+  grep -vxF "$slowest" <<< "$1" || true
+}
+
 failed=0
 suites=("$@")
 if [[ ${#suites[@]} -eq 0 ]]; then
-  while read -r suite; do suites+=("$suite"); done < <(counted_suites)
+  names="$(counted_suites)"
+  while read -r suite; do suites+=("$suite"); done < <(slowest_first "$names")
+  [[ ${#suites[@]} -eq "$(wc -l <<< "$names")" ]] || {
+    echo "error: not every suite with counted work is in the list" >&2
+    exit 1
+  }
   counted="$(IFS='|'; echo "${suites[*]}")"
   # "elsewhere" makes WorkMeter fail a test that uses it here, where nothing would be enforced.
   start_ui_tests elsewhere

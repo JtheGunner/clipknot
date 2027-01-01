@@ -18,11 +18,21 @@ struct ProcessorTimeTests {
     @Test func clearResultsStopAfterTheFirstRounds() {
         let linear = measure([(200, 200)])
         #expect(linear.isLinear)
-        #expect(linear.rounds == 11)
+        #expect(linear.rounds == 5)
 
         let square = measure([(200, 400)])
         #expect(!square.isLinear)
         #expect(square.rounds == 11)
+    }
+
+    @Test func onlyFlatRoundsEndSooner() {
+        #expect(measure([(200, 240)]).rounds == 5)
+        #expect(measure([(200, 241)]).rounds == 11)
+        #expect(measure([(240, 200)]).rounds == 5)
+        #expect(measure([(241, 200)]).rounds == 11)
+        #expect(measure([(200, 200), (200, 200), (200, 250), (200, 200)]).rounds == 11)
+        // Flat rounds that come later do not hide growth.
+        #expect(!measure([(200, 200), (200, 200), (200, 200), (200, 200), (200, 400)]).isLinear)
     }
 
     @Test func roundsSlowedByOtherWorkAreMeasuredAgain() {

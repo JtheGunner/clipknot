@@ -211,6 +211,9 @@ Every test that no filter names runs in the last process of its target. The run 
 matches no test, if a test target of `Package.swift` has no process, or if a test uses XCTest, which
 these processes do not run. So a new or renamed test cannot get lost.
 
+`test-release.sh` starts the suites in its list `slowest` first, so that none of them runs alone at the
+end. When another suite becomes one of the slowest, add it there.
+
 ### Stalls in the debug test run
 
 The tests run twice: in a debug build with parallel tests, and in a release build. When these figures
@@ -357,9 +360,11 @@ the single size, which take equally long when the work is linear, and the two ta
 first. A round is above the limit when the double size takes at least 1.5 times as long; growth with
 the square gives 2. The majority of the rounds decides, however far each of them is above or below, so
 a few long stalls of the machine change nothing. The rounds go on until one side leads by eleven, or
-until they would take 20 seconds at the fastest time of the double size. If every run of the double size
-takes five seconds or longer, it counts as a hang, and three rounds on one side decide. Work of 20 ms or
-less is not compared. When a count is already over its limit, the times are not measured.
+until they would take 20 seconds at the fastest time of the double size. Five rounds are enough when
+both sides take about equally long in all of them, at most 1.2 times as long as the other. This can only
+pass a comparison, never fail it. If every run of the double size takes five seconds or longer, it
+counts as a hang, and three rounds on one side decide. Work of 20 ms or less is not compared. When a
+count is already over its limit, the times are not measured.
 
 The result is statistical, and it can be wrong on a machine that stands still for about a third of the
 time or more. This table shows simulated machines that run and pause in turns. Each value is the highest

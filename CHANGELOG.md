@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.1] - 2027-01-01
+
 ### Fixed
 
 - Sticky notes that are open when ClipKnot quits open again at the next launch. Before, quitting or restarting closed them; their text was kept.

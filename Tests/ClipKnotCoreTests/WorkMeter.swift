@@ -274,9 +274,9 @@ struct ProcessorTime: CustomStringConvertible {
     static let clearLead = 11
     /// A round is flat when neither side takes more than this many times as long as the other. That
     /// is about what linear work takes, and a stall of the short side does not look like it.
-    static let flatRatio = 1.2
+    static let flatRatio = 1.15
     /// That many rounds are enough when all of them are flat.
-    static let flatRounds = 5
+    static let flatRounds = 3
     /// Once all rounds would take this long at the fastest time of the double size, the majority
     /// decides without a clear lead.
     static let timeLimit = Duration.seconds(20)

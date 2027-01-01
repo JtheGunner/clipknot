@@ -354,13 +354,12 @@ A virtual machine books the pauses that its host makes as processor time. A shor
 fits between two pauses while a longer one never does, so even the fastest of many runs can show
 growth that is not there. The comparison therefore sets one run of the double size against two runs of
 the single size, which take equally long when the work is linear, and the two take turns in going
-first. It fails when the double size takes 1.5 times as long; growth with the square gives 2. It
-measures at least seven rounds and goes on until the mean is five standard errors away from that
-limit, or until the double size has used 20 seconds. The most extreme round on each side does not
-count, so a single stall of the machine does not decide. If every run of the double size takes five seconds or
-longer, it counts as a hang: the first result above the limit fails, and a result below it needs three
-rounds. Work of 20 ms or less is not compared. When a count is
-already over its limit, the times are not measured.
+first. A round is above the limit when the double size takes at least 1.5 times as long; growth with
+the square gives 2. The majority of the rounds decides, however far each of them is above or below, so
+a few long stalls of the machine change nothing. The rounds go on until one side leads by eleven, or
+until they would take 20 seconds at the fastest time of the double size. If every run of the double size
+takes five seconds or longer, it counts as a hang, and three rounds on one side decide. Work of 20 ms or
+less is not compared. When a count is already over its limit, the times are not measured.
 
 To add such a test, start with the limit `WorkCount()`. The failure prints the counts; use about three
 times each of them. Each kind of work has its own limit, because in a sum the largest would hide the

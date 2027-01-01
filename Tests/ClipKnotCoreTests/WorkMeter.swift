@@ -275,7 +275,7 @@ struct ProcessorTime: CustomStringConvertible {
     /// decides without a clear lead.
     static let timeLimit = Duration.seconds(20)
     /// A double size that takes this long every time is a hang. Three rounds on one side decide, so
-    /// it is measured at most five times.
+    /// there are at most five.
     static let hangLimit = Duration.seconds(5)
     /// Too little time says nothing: timer and scheduling noise outweigh the work.
     static let noise = Duration.milliseconds(20)

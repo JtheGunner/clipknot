@@ -208,4 +208,21 @@ struct ProcessorTimeTests {
         #expect(wrong.linear < seeds / 100)
         #expect(wrong.square < seeds / 100)
     }
+
+    /// The table in `docs/ci-runner.md`: the highest share of wrong results among these lengths of
+    /// work, in tenths of a percent. Change both together.
+    @Test(arguments: [
+        (1_000.0, 200.0, 0, 0), (500, 150, 0, 0), (300, 150, 12, 0), (1_000, 500, 4, 13),
+        (150, 150, 0, 2), (150, 300, 0, 61), (1_000, 1_000, 38, 136), (150, 1_000, 10, 228),
+        (150, 3_000, 98, 364),
+    ])
+    func theDocumentedErrorRatesAreRight(
+        running: Double, pause: Double, linear: Int, square: Int
+    ) {
+        let wrong = [15.0, 30, 45, 60, 75, 100, 150, 200, 300].map {
+            wrongResults(single: $0, running: running, pause: pause, stalls: 0, seeds: 1_000)
+        }
+        #expect(wrong.map(\.linear).max() == linear)
+        #expect(wrong.map(\.square).max() == square)
+    }
 }

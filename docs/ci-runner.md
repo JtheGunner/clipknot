@@ -363,20 +363,20 @@ less is not compared. When a count is already over its limit, the times are not 
 
 The result is statistical, and it can be wrong on a machine that stands still for about a third of the
 time or more. This table shows simulated machines that run and pause in turns. Each value is the highest
-share of wrong results among nine lengths of work from 15 to 300 ms per single size, with 5,000
-comparisons for each length:
+share of wrong results among nine lengths of work from 15 to 300 ms per single size, with 1,000
+comparisons for each length. `theDocumentedErrorRatesAreRight` in `ProcessorTimeTests` checks them:
 
 | Runs for about | Pauses for about | Linear work fails | Quadratic work passes |
 | --- | --- | --- | --- |
 | 1 s | 200 ms | 0 % | 0 % |
 | 500 ms | 150 ms | 0 % | 0 % |
-| 300 ms | 150 ms | 0.9 % | 0 % |
-| 1 s | 500 ms | 0.3 % | 1.2 % |
-| 150 ms | 150 ms | 0 % | 0.3 % |
-| 150 ms | 300 ms | 0 % | 5 % |
-| 1 s | 1 s | 3 % | 13 % |
-| 150 ms | 1 s | 0.5 % | 25 % |
-| 150 ms | 3 s | 9 % | 37 % |
+| 300 ms | 150 ms | 1.2 % | 0 % |
+| 1 s | 500 ms | 0.4 % | 1.3 % |
+| 150 ms | 150 ms | 0 % | 0.2 % |
+| 150 ms | 300 ms | 0 % | 6.1 % |
+| 1 s | 1 s | 3.8 % | 13.6 % |
+| 150 ms | 1 s | 1.0 % | 22.8 % |
+| 150 ms | 3 s | 9.8 % | 36.4 % |
 
 To add such a test, start with the limit `WorkCount()`. The failure prints the counts; use about three
 times each of them. Each kind of work has its own limit, because in a sum the largest would hide the

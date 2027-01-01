@@ -197,8 +197,9 @@ struct ProcessorTimeTests {
         #expect(wrong.square == 0)
     }
 
-    /// The hardest case: quadratic work is short against the pauses, which then hide its growth in
-    /// more than a third of the rounds. The majority is rarely wrong, but not never.
+    /// Here the pauses hide the growth of quadratic work in more than a third of the rounds. The
+    /// majority is rarely wrong, but not never. Longer pauses make it wrong more often, see
+    /// `docs/ci-runner.md`.
     @Test(arguments: [0, 0.05])
     func longPausesRarelyChangeTheResultOfShortWork(stalls: Double) {
         let seeds = 2_000

@@ -257,6 +257,9 @@ extension WorkMeter {
 /// Each round only says whether it is above the limit, and the majority decides, which is the median
 /// round. How far a round is above does not matter, so a few long stalls of the machine change
 /// nothing. The rounds go on until one side leads clearly.
+///
+/// The result is statistical. It can be wrong when pauses take about a third of the time or more,
+/// because they then decide many rounds. `docs/ci-runner.md` lists how often.
 struct ProcessorTime: CustomStringConvertible {
     private var singles = Duration.zero
     private var doubles = Duration.zero

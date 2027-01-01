@@ -361,6 +361,23 @@ until they would take 20 seconds at the fastest time of the double size. If ever
 takes five seconds or longer, it counts as a hang, and three rounds on one side decide. Work of 20 ms or
 less is not compared. When a count is already over its limit, the times are not measured.
 
+The result is statistical, and it can be wrong on a machine that stands still for about a third of the
+time or more. This table shows simulated machines that run and pause in turns. Each value is the highest
+share of wrong results among nine lengths of work from 15 to 300 ms per single size, with 5,000
+comparisons for each length:
+
+| Runs for about | Pauses for about | Linear work fails | Quadratic work passes |
+| --- | --- | --- | --- |
+| 1 s | 200 ms | 0 % | 0 % |
+| 500 ms | 150 ms | 0 % | 0 % |
+| 300 ms | 150 ms | 0.9 % | 0 % |
+| 1 s | 500 ms | 0.3 % | 1.2 % |
+| 150 ms | 150 ms | 0 % | 0.3 % |
+| 150 ms | 300 ms | 0 % | 5 % |
+| 1 s | 1 s | 3 % | 13 % |
+| 150 ms | 1 s | 0.5 % | 25 % |
+| 150 ms | 3 s | 9 % | 37 % |
+
 To add such a test, start with the limit `WorkCount()`. The failure prints the counts; use about three
 times each of them. Each kind of work has its own limit, because in a sum the largest would hide the
 others. When a change makes a count exceed its limit, find out what the extra work is before you

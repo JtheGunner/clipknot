@@ -87,6 +87,11 @@ expect "every macOS job uses the chosen runner and its Xcode" "" "$(ruby -ryaml 
   end
   print wrong.join(" ")')"
 
+# The signing keys must not reach the machines of another provider.
+expect "the release stays on GitHub-hosted runners" "macos-15" "$(ruby -ryaml -e '
+  jobs = YAML.load_file(".github/workflows/release.yml")["jobs"]
+  print jobs.values.map { |job| job["runs-on"] }.uniq.join(" ")')"
+
 # shellcheck disable=SC2016 # The expressions belong to GitHub, not to the shell.
 expect "route passes on what its step chose" \
   '${{ steps.route.outputs.runner }} ${{ steps.route.outputs.developer-dir }}' "$(ruby -ryaml -e '

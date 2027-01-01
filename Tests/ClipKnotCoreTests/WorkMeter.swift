@@ -148,8 +148,7 @@ extension WorkMeter {
     /// disappear in the sum.
     ///
     /// Work inside the standard library and Foundation has no counters. `ProcessorTime` looks for
-    /// it. It repeats the comparison up to 25 times, but stops after three when `double` takes five
-    /// seconds or longer.
+    /// it, once the counts are fine.
     ///
     /// With `limit`, `double` may not take more steps than that either, see `expectWork`. Outside the
     /// counting run `double` runs once.
@@ -164,16 +163,14 @@ extension WorkMeter {
             return
         }
         // `single` goes first: it then also pays for lazy values, which cannot make growth look
-        // larger.
-        var time = ProcessorTime()
-        var singleCount = WorkCount()
+        // larger. The comparison of times leaves these runs out, because lazy values would hide growth.
+        let singleCount = count { work(single) }
         var doubleCount = WorkCount()
-        time.addRound(
-            single: { singleCount = count { work(single) } },
-            double: { doubleCount = count { work(double) } })
+        let firstDouble = ProcessorTime.measure { doubleCount = count { work(double) } }
         guard requireCounters(sourceLocation) else { return }
+        var countsAreFine = true
         if let limit {
-            check(doubleCount, atMost: limit, comment(), sourceLocation)
+            countsAreFine = check(doubleCount, atMost: limit, comment(), sourceLocation)
         }
         for part in parts {
             // Below the floor, which is less than a millisecond of work, single steps such as a
@@ -182,11 +179,14 @@ extension WorkMeter {
             let growth =
                 Double(doubleCount[keyPath: part.count])
                 / Double(max(singleCount[keyPath: part.count], 1))
+            countsAreFine = countsAreFine && growth < 2.6
             #expect(
                 growth < 2.6,
                 "\(part.name) grow \(growth) times: \(singleCount), then \(doubleCount). \(comment())",
                 sourceLocation: sourceLocation)
         }
+        guard countsAreFine else { return }
+        var time = ProcessorTime(firstDouble: firstDouble)
         while time.needsAnotherRound {
             time.addRound(single: { work(single) }, double: { work(double) })
         }
@@ -210,10 +210,11 @@ extension WorkMeter {
         ]
     }
 
+    @discardableResult
     private static func check(
         _ count: WorkCount, atMost limit: WorkCount, _ comment: String,
         _ sourceLocation: SourceLocation
-    ) {
+    ) -> Bool {
         for part in parts {
             let done = count[keyPath: part.count]
             let allowed = limit[keyPath: part.count]
@@ -222,6 +223,7 @@ extension WorkMeter {
                 "\(done) \(part.name), at most \(allowed). All: \(count). \(comment)",
                 sourceLocation: sourceLocation)
         }
+        return parts.allSatisfy { count[keyPath: $0.count] <= limit[keyPath: $0.count] }
     }
 
     /// Whether the counts may be checked. Fails the test if the counting run has no counters,
@@ -244,41 +246,90 @@ extension WorkMeter {
     }
 }
 
-/// Compares the processor time of a text and of one twice its size.
+/// Compares the processor time of a text of double size with that of two runs of the single size.
 ///
-/// Other work on the machine can only make a round slower, never faster. So the fastest round of
-/// each size gets closer to the true time with every round, and linear work ends below the limit
-/// sooner or later. Work that grows with the square stays above it in every round.
+/// A virtual machine that the host pauses books the pauses as processor time. A short measurement
+/// often fits between two pauses while a longer one never does, so times of different length cannot
+/// be compared, however often they are repeated. Both sides of a round therefore take equally long
+/// when the work is linear, and take turns in going first. Work that grows with the square makes the
+/// double size take twice as long as the two runs; the limit is halfway between.
+///
+/// Each round only says whether it is above the limit, and the majority decides, which is the median
+/// round. How far a round is above does not matter, so a few long stalls of the machine change
+/// nothing. The rounds go on until one side leads clearly.
+///
+/// The result is statistical. It can be wrong when pauses take about a third of the time or more,
+/// because they then decide many rounds. `docs/ci-runner.md` lists how often.
 struct ProcessorTime: CustomStringConvertible {
-    private(set) var single = Duration.seconds(1_000_000)
-    private(set) var double = Duration.seconds(1_000_000)
-    private(set) var rounds = 0
+    private var singles = Duration.zero
+    private var doubles = Duration.zero
+    private var fastestDouble: Duration
+    private var above = 0
+    private var below = 0
 
-    static let minimumRounds = 3
-    static let maximumRounds = 25
-    /// A hang is not measured again.
+    static let limit = 1.5
+    /// How many more rounds one side needs than the other. So this is also the lowest number of
+    /// rounds, except for slow work.
+    static let clearLead = 11
+    /// Once all rounds would take this long at the fastest time of the double size, the majority
+    /// decides without a clear lead.
+    static let timeLimit = Duration.seconds(20)
+    /// A double size that takes this long every time is a hang. Three rounds on one side decide, so
+    /// there are at most five.
     static let hangLimit = Duration.seconds(5)
-
     /// Too little time says nothing: timer and scheduling noise outweigh the work.
-    var isLinear: Bool { double <= .milliseconds(20) || double / single < 3 }
-    var description: String { "\(single), then \(double) in \(rounds) rounds" }
+    static let noise = Duration.milliseconds(20)
 
-    mutating func add(single: Duration, double: Duration) {
-        self.single = min(self.single, single)
-        self.double = min(self.double, double)
-        rounds += 1
+    /// `firstDouble` is the time of an earlier run of the double size. It does not count in the
+    /// comparison, but shows whether the work is too short to compare or hangs.
+    init(firstDouble: Duration) { fastestDouble = firstDouble }
+
+    private var isNoise: Bool { fastestDouble <= Self.noise }
+
+    var rounds: Int { above + below }
+
+    var isLinear: Bool { isNoise || below > above }
+
+    var description: String {
+        "\(above) of \(rounds) rounds are above the limit of \(Self.limit) times. Together they took "
+            + "\(singles) for two runs of the single size and \(doubles) for one of the double size"
+    }
+
+    /// `singleTwice` is the time of two runs of the single size, one right after the other.
+    mutating func add(singleTwice: Duration, double: Duration) {
+        singles += singleTwice
+        doubles += double
+        fastestDouble = min(fastestDouble, double)
+        if double < singleTwice * Self.limit {
+            below += 1
+        } else {
+            above += 1
+        }
     }
 
     var needsAnotherRound: Bool {
-        rounds < Self.minimumRounds
-            || !isLinear && double < Self.hangLimit && rounds < Self.maximumRounds
+        if isNoise { return false }
+        if above == below { return true }
+        if fastestDouble >= Self.hangLimit { return max(above, below) < 3 }
+        if fastestDouble * rounds >= Self.timeLimit { return false }
+        return abs(above - below) < Self.clearLead
     }
 
     mutating func addRound(single: () -> Void, double: () -> Void) {
-        add(single: Self.measure(single), double: Self.measure(double))
+        let twice = {
+            single()
+            single()
+        }
+        if rounds.isMultiple(of: 2) {
+            let singleTime = Self.measure(twice)
+            add(singleTwice: singleTime, double: Self.measure(double))
+        } else {
+            let doubleTime = Self.measure(double)
+            add(singleTwice: Self.measure(twice), double: doubleTime)
+        }
     }
 
-    private static func measure(_ body: () -> Void) -> Duration {
+    static func measure(_ body: () -> Void) -> Duration {
         let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         body()
         return .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))

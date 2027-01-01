@@ -256,7 +256,8 @@ extension WorkMeter {
 ///
 /// Each round only says whether it is above the limit, and the majority decides, which is the median
 /// round. How far a round is above does not matter, so a few long stalls of the machine change
-/// nothing. The rounds go on until one side leads clearly.
+/// nothing. The rounds go on until one side leads clearly. They end sooner when both sides take
+/// about equally long in every one of the first rounds. That can only pass a comparison.
 ///
 /// The result is statistical. It can be wrong when pauses take about a third of the time or more,
 /// because they then decide many rounds. `docs/ci-runner.md` lists how often.
@@ -266,11 +267,16 @@ struct ProcessorTime: CustomStringConvertible {
     private var fastestDouble: Duration
     private var above = 0
     private var below = 0
+    private var flat = 0
 
     static let limit = 1.5
-    /// How many more rounds one side needs than the other. So this is also the lowest number of
-    /// rounds, except for slow work.
+    /// How many more rounds one side needs than the other.
     static let clearLead = 11
+    /// A round is flat when neither side takes more than this many times as long as the other. That
+    /// is about what linear work takes, and a stall of the short side does not look like it.
+    static let flatRatio = 1.2
+    /// That many rounds are enough when all of them are flat.
+    static let flatRounds = 5
     /// Once all rounds would take this long at the fastest time of the double size, the majority
     /// decides without a clear lead.
     static let timeLimit = Duration.seconds(20)
@@ -300,6 +306,9 @@ struct ProcessorTime: CustomStringConvertible {
         singles += singleTwice
         doubles += double
         fastestDouble = min(fastestDouble, double)
+        if double <= singleTwice * Self.flatRatio && singleTwice <= double * Self.flatRatio {
+            flat += 1
+        }
         if double < singleTwice * Self.limit {
             below += 1
         } else {
@@ -312,6 +321,7 @@ struct ProcessorTime: CustomStringConvertible {
         if above == below { return true }
         if fastestDouble >= Self.hangLimit { return max(above, below) < 3 }
         if fastestDouble * rounds >= Self.timeLimit { return false }
+        if flat == rounds && rounds >= Self.flatRounds { return false }
         return abs(above - below) < Self.clearLead
     }
 

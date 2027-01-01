@@ -18,7 +18,7 @@ struct ProcessorTimeTests {
     @Test func clearResultsStopAfterTheFirstRounds() {
         let linear = measure([(200, 200)])
         #expect(linear.isLinear)
-        #expect(linear.rounds == 5)
+        #expect(linear.rounds == 3)
 
         let square = measure([(200, 400)])
         #expect(!square.isLinear)
@@ -26,13 +26,13 @@ struct ProcessorTimeTests {
     }
 
     @Test func onlyFlatRoundsEndSooner() {
-        #expect(measure([(200, 240)]).rounds == 5)
-        #expect(measure([(200, 241)]).rounds == 11)
-        #expect(measure([(240, 200)]).rounds == 5)
-        #expect(measure([(241, 200)]).rounds == 11)
+        #expect(measure([(200, 229)]).rounds == 3)
+        #expect(measure([(200, 231)]).rounds == 11)
+        #expect(measure([(229, 200)]).rounds == 3)
+        #expect(measure([(231, 200)]).rounds == 11)
         #expect(measure([(200, 200), (200, 200), (200, 250), (200, 200)]).rounds == 11)
-        // Flat rounds that come later do not hide growth.
-        #expect(!measure([(200, 200), (200, 200), (200, 200), (200, 200), (200, 400)]).isLinear)
+        // Too few flat rounds at the start do not hide growth.
+        #expect(!measure([(200, 200), (200, 200), (200, 400)]).isLinear)
     }
 
     @Test func roundsSlowedByOtherWorkAreMeasuredAgain() {
@@ -223,8 +223,8 @@ struct ProcessorTimeTests {
     /// work, in tenths of a percent. Change both together.
     @Test(arguments: [
         (1_000.0, 200.0, 0, 0), (500, 150, 0, 0), (300, 150, 12, 0), (1_000, 500, 4, 13),
-        (150, 150, 0, 2), (150, 300, 0, 61), (1_000, 1_000, 38, 136), (150, 1_000, 10, 228),
-        (150, 3_000, 98, 364),
+        (150, 150, 0, 4), (150, 300, 0, 62), (1_000, 1_000, 38, 137), (150, 1_000, 10, 228),
+        (150, 3_000, 98, 365),
     ])
     func theDocumentedErrorRatesAreRight(
         running: Double, pause: Double, linear: Int, square: Int

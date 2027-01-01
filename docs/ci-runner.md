@@ -360,8 +360,8 @@ the single size, which take equally long when the work is linear, and the two ta
 first. A round is above the limit when the double size takes at least 1.5 times as long; growth with
 the square gives 2. The majority of the rounds decides, however far each of them is above or below, so
 a few long stalls of the machine change nothing. The rounds go on until one side leads by eleven, or
-until they would take 20 seconds at the fastest time of the double size. Five rounds are enough when
-both sides take about equally long in all of them, at most 1.2 times as long as the other. This can only
+until they would take 20 seconds at the fastest time of the double size. Three rounds are enough when
+both sides take about equally long in all of them, at most 1.15 times as long as the other. This can only
 pass a comparison, never fail it. If every run of the double size takes five seconds or longer, it
 counts as a hang, and three rounds on one side decide. Work of 20 ms or less is not compared. When a
 count is already over its limit, the times are not measured.
@@ -377,11 +377,11 @@ comparisons for each length. `theDocumentedErrorRatesAreRight` in `ProcessorTime
 | 500 ms | 150 ms | 0 % | 0 % |
 | 300 ms | 150 ms | 1.2 % | 0 % |
 | 1 s | 500 ms | 0.4 % | 1.3 % |
-| 150 ms | 150 ms | 0 % | 0.2 % |
-| 150 ms | 300 ms | 0 % | 6.1 % |
-| 1 s | 1 s | 3.8 % | 13.6 % |
+| 150 ms | 150 ms | 0 % | 0.4 % |
+| 150 ms | 300 ms | 0 % | 6.2 % |
+| 1 s | 1 s | 3.8 % | 13.7 % |
 | 150 ms | 1 s | 1.0 % | 22.8 % |
-| 150 ms | 3 s | 9.8 % | 36.4 % |
+| 150 ms | 3 s | 9.8 % | 36.5 % |
 
 To add such a test, start with the limit `WorkCount()`. The failure prints the counts; use about three
 times each of them. Each kind of work has its own limit, because in a sum the largest would hide the

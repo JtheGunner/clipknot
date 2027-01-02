@@ -53,7 +53,7 @@ struct SettingsSafePasteSection: View {
                 font: AreaFont.note)
         case .nothingReplaced, .needsInputMonitoring:
             Text(
-                "Switched on in System Settings, but not allowed here? Remove ClipKnot there and add it again."
+                "After you allow it, quit ClipKnot and open it again. Still not allowed here? Remove ClipKnot in System Settings and add it again."
             )
             .font(AreaFont.note).foregroundStyle(.secondary)
         }

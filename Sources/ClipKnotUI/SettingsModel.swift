@@ -155,6 +155,8 @@ public final class SettingsModel {
         exceptions = (try? services.secrets?.exceptions()) ?? []
         isSafePasteEnabled = services.safePaste.control.isEnabled
         isSafePasteKeyTapRunning = services.safePaste.isKeyTapRunning()
+        // Read with the tap: a row must not combine its state with an older grant.
+        readKeyboardGrants()
         safePasteShortcuts = ShortcutAction.ofSafePaste.reduce(into: [:]) {
             $0[$1] = services.safePaste.shortcut($1)
         }
@@ -171,9 +173,14 @@ public final class SettingsModel {
         let status = services.systemContext.permissionStatus
         accessibilityGranted = status.accessibilityGranted
         automationTitle = Self.automationTitle(status.automation)
+        readKeyboardGrants()
+        readNotificationPermission()
+    }
+
+    /// The two permissions for reading keys. Asking is cheap, unlike for the others.
+    private func readKeyboardGrants() {
         inputMonitoringGranted = services.expansionAccess.isInputMonitoringGranted()
         expansionAccessibilityGranted = services.expansionAccess.isAccessibilityGranted()
-        readNotificationPermission()
     }
 
     private func readNotificationPermission(

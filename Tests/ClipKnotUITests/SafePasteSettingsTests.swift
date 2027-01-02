@@ -65,6 +65,21 @@ import Testing
         #expect(system.model().safePasteReadiness == readiness)
     }
 
+    /// Settings can be visible next to System Settings, where a grant changes at any time.
+    @Test func aGrantThatChangesWhileSettingsShowIsReadAtTheNextPoll() {
+        let system = System()
+        system.isAccessibilityGranted = true
+        system.isInputMonitoringGranted = true
+        let model = system.model()
+        system.isAccessibilityGranted = false
+        model.refresh()
+        #expect(model.safePasteReadiness == .nothingReplaced)
+        system.isAccessibilityGranted = true
+        system.isInputMonitoringGranted = false
+        model.refresh()
+        #expect(model.safePasteReadiness == .needsInputMonitoring)
+    }
+
     @Test func inputMonitoringIsListedOnlyWhereItCanMatter() {
         let system = System()
         system.isAccessibilityGranted = true

@@ -349,6 +349,10 @@ public final class SafePasteClipboard {
     private func noteCopy(source: SafePasteTargetRule, isFromPasswordManager: Bool) {
         let count = board.changeCount
         guard count != knownCount else {
+            // The echo may have been filled in after it was first looked at, still empty.
+            if form == .original, clip?.wasReplaced == false, isEchoOfClearedPassword() {
+                return clearClip()
+            }
             recogniseEcho()
             return
         }

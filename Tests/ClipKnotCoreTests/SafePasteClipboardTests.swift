@@ -570,6 +570,22 @@ private final class Scene {
         #expect(scene.test.contents.items.isEmpty)
     }
 
+    /// An app empties the pasteboard first and fills it then, both under one change count.
+    @Test func aClearedPasswordThatIsStillBeingWrittenBackIsClearedToo() {
+        let scene = Scene()
+        scene.test.copy(
+            .rich([("public.utf8-plain-text", "rosebud"), ("org.nspasteboard.ConcealedType", "")]))
+        scene.paste(into: .aiChat)
+        scene.paste(into: .other)
+        scene.clock.advance(SafePasteClipboard.concealedLifetime)
+        scene.goTo(.other)
+        scene.test.board.empty()
+        scene.goTo(.other)
+        scene.test.board.fill("rosebud")
+        scene.goTo(.other)
+        #expect(scene.test.contents.items.isEmpty)
+    }
+
     @Test func aPasswordCopiedWhileAChatIsInFrontIsNoAnswer() {
         let scene = Scene()
         scene.goTo(.aiChat)

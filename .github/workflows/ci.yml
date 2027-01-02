@@ -4,23 +4,48 @@ on:
   pull_request:
   push:
     branches: [main]
+  # A full run of main, for example before a release. See docs/releasing.md.
+  workflow_dispatch:
 
-# A new push to a pull request cancels the run of the previous one. Every commit on main is tested.
+# A new push to a pull request cancels the run of the previous one. A new commit on main does not.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
-# Pushes to main and pull requests from branches of this repository can use the paid macOS runners of
-# Bitrise or Namespace. Everything else runs on GitHub-hosted runners, which are free. See
-# docs/ci-runner.md.
+# Pushes to main, runs started by hand and pull requests from branches of this repository can use the
+# paid macOS runners of Bitrise or Namespace. Everything else runs on GitHub-hosted runners, which are
+# free. See docs/ci-runner.md.
 jobs:
   route:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
     outputs:
+      # "false" leaves out the macOS jobs.
+      macos: ${{ steps.scope.outputs.macos }}
       runner: ${{ steps.route.outputs.runner }}
       developer-dir: ${{ steps.route.outputs.developer-dir }}
     steps:
-      - id: route
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit with its parents, to see what it changes.
+          fetch-depth: 2
+      - name: Decide whether the macOS jobs are needed
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: ./scripts/ci-scope.sh
+      - name: Choose the runner
+        id: route
         env:
           # Set one of these variables to "true" to use that provider, and to anything else to switch
           # it off. Bitrise wins when both are on.
@@ -35,8 +60,10 @@ jobs:
           # The Xcode with the compiler in .swift-version. The default Xcode of an image changes over
           # time, and Bitrise names the app differently.
           xcode=/Applications/Xcode_16.4.app
-          # Only main starts this workflow with a push, see "on" above.
-          if [[ "$EVENT_NAME" == "push" || ( "$EVENT_NAME" == "pull_request" \
+          # Only main starts this workflow with a push, see "on" above. Starting it by hand needs
+          # write access.
+          if [[ "$EVENT_NAME" == "push" || "$EVENT_NAME" == "workflow_dispatch" \
+            || ( "$EVENT_NAME" == "pull_request" \
             && "$HEAD_REPOSITORY" == "$REPOSITORY" && "$AUTHOR" != "dependabot[bot]" ) ]]; then
             if [[ "$USE_BITRISE" == "true" ]]; then
               runner=bitrise-runner-macos-sequoia-arm64
@@ -53,6 +80,7 @@ jobs:
 
   test-debug:
     needs: route
+    if: needs.route.outputs.macos == 'true'
     runs-on: ${{ needs.route.outputs.runner }}
     # The paid runners are billed by the minute, so a hanging job must not run for hours.
     timeout-minutes: 30
@@ -71,6 +99,7 @@ jobs:
 
   test-release:
     needs: route
+    if: needs.route.outputs.macos == 'true'
     runs-on: ${{ needs.route.outputs.runner }}
     # The paid runners are billed by the minute, so a hanging job must not run for hours.
     timeout-minutes: 30
@@ -89,6 +118,7 @@ jobs:
 
   lint-bundle:
     needs: route
+    if: needs.route.outputs.macos == 'true'
     runs-on: ${{ needs.route.outputs.runner }}
     # The paid runners are billed by the minute, so a hanging job must not run for hours.
     timeout-minutes: 30
@@ -120,11 +150,14 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Check that every job passed
+      - name: Check that every job passed or was left out on purpose
         env:
           NEEDS: ${{ toJSON(needs) }}
         # Only "success" counts. A job that never got a runner reports "abandoned", a result that
-        # the documentation of GitHub does not list.
+        # the documentation of GitHub does not list. When route left out the macOS jobs, all of them
+        # have to be skipped.
         run: |
-          jq -c 'map_values(.result)' <<< "$NEEDS"
-          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
+          jq -c 'map_values(.result) + {macos: .route.outputs.macos}' <<< "$NEEDS"
+          jq -e 'if .route.outputs.macos == "false"
+            then .route.result == "success" and (del(.route) | length > 0 and all(.[]; .result == "skipped"))
+            else length > 0 and all(.[]; .result == "success") end' <<< "$NEEDS"

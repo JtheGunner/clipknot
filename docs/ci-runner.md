@@ -21,20 +21,47 @@ runners are free for public repositories.
 The three macOS jobs of `ci.yml` start at the same time, so a run takes as long as the slowest one
 when enough runners are free. GitHub runs at most
 [five macOS jobs at once](https://docs.github.com/en/actions/reference/limits) for the whole account.
-A new push to a pull request cancels its previous run. Every commit on `main` is tested.
+A new push to a pull request cancels its previous run.
 
-The ruleset of `main` requires the check `build-test`, which is the name of the last job in
-`ci.yml`. It fails unless `route` and all three macOS jobs passed. Renaming the job needs the ruleset
-changed too. `./scripts/test-ci-workflow.sh` runs the code of `route` and `build-test` with every case
-they have to handle; `lint-bundle` runs it too.
+The ruleset of `main` requires the check `build-test`, which is the name of the last job in `ci.yml`. It
+fails unless `route` and all three macOS jobs passed, or `route` left all three out (see
+[below](#runs-without-the-macos-jobs)). Renaming the job needs the ruleset changed too.
+`./scripts/test-ci-workflow.sh` runs the code of `route` and `build-test` with every case they have to
+handle; `lint-bundle` runs it too.
+
+### Runs without the macOS jobs
+
+[`scripts/ci-scope.sh`](../scripts/ci-scope.sh) tells `route` whether a run needs the macOS jobs. It
+leaves them out in two cases, and the summary of the run names the reason:
+
+- **Documentation only:** the pull request to `main` or the push to `main` changes nothing but Markdown files in
+  the main directory, `docs/`, `LICENSE`, `.gitignore` and `.github/FUNDING.yml`. No macOS job may read
+  one of these files. If that changes, take the file out of the list in the script.
+- **Already tested:** the push to `main` is a merged pull request that always had `main` as its target.
+  Its last commit belongs to no other pull request, contained the previous state of `main` and has the
+  same content as the new one, and all three macOS jobs passed on it.
+
+In every other case they run, also when GitHub does not answer a question. A pull request to another
+branch always runs them: its green check would stay valid after a change of the target to `main`. So a green run on `main`
+does not always mean that the jobs ran on this commit. Start a full run by hand when you need one, for
+example [before a release](releasing.md#publishing-a-version):
+
+```sh
+gh workflow run ci.yml --ref main
+```
+
+This works on `main` only. On another branch the run fails, because its result would also count for the
+pull request of that branch, whose merge with `main` it did not test.
+
+Running a finished run again repeats its decision and does not give a full run.
 
 ## macOS jobs on paid runners
 
 The macOS jobs use a paid runner when all of these are true. Otherwise they use `macos-15`:
 
 - The repository variable `USE_BITRISE` or `USE_NAMESPACE` is `true`. Bitrise wins when both are.
-- The run belongs to a push to `main`, or to a pull request from a branch of this repository, not from a
-  fork.
+- The run belongs to a push to `main`, was started by hand, or belongs to a pull request from a branch of
+  this repository, not from a fork.
 - Dependabot did not open the pull request. Once its change is merged, the push to `main` counts.
 
 Pushes to `main` use them too, because GitHub often has no free Mac. It cancels a job that waits about
@@ -405,14 +432,15 @@ works by being linked: give it as a dependency to a test target that shows views
 ## Adding a job
 
 1. Use `ubuntu-latest`. If the job needs macOS, give it `needs: route`,
-   `runs-on: ${{ needs.route.outputs.runner }}`, a `timeout-minutes` and the `env` entry
+   `if: needs.route.outputs.macos == 'true'`, `runs-on: ${{ needs.route.outputs.runner }}`, a
+   `timeout-minutes` and the `env` entry
    `DEVELOPER_DIR: ${{ needs.route.outputs.developer-dir }}`, like the other macOS jobs. Without that
    entry, the job uses the default Xcode of the image. Never use another self-hosted label.
 2. Give the job only the permissions it needs.
 3. Pin every action to a full commit SHA with the version as a comment, and use the same version as
    the other workflows: `uses: actions/checkout@<sha> # vX.Y.Z`. A tag can be moved to other code.
 4. In `ci.yml`, add the job to the `needs` list of `build-test`. Otherwise its failure does not block
-   a merge.
+   a merge. Add a macOS job to the list of checks in `./scripts/ci-scope.sh` too.
 5. Add the commands of such a job to `./scripts/ci-checks.sh` as well. It runs all checks side by side
    on one machine.
 6. Add the job to `./scripts/test-ci-workflow.sh` and to the table at the top of this page.

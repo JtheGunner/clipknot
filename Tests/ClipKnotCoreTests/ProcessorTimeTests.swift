@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @Suite("Rounds of the growth check")
@@ -22,7 +23,7 @@ struct ProcessorTimeTests {
 
         let square = measure([(200, 400)])
         #expect(!square.isLinear)
-        #expect(square.rounds == 11)
+        #expect(square.rounds == 22)
     }
 
     @Test func onlyFlatRoundsEndSooner() {
@@ -207,6 +208,36 @@ struct ProcessorTimeTests {
         #expect(wrong.square == 0)
     }
 
+    /// A busy host pauses the machine for anything from nothing to many times the work. Linear work is
+    /// then above the limit in about two of five rounds, and with the lead that is enough to pass it
+    /// would often enough count as growth.
+    @Test func pausesOfEveryLengthRarelyInventGrowth() {
+        let seeds = 10_000
+        var wrong = 0
+        var wrongWithTheSmallerLead = 0
+        for seed in 0..<seeds {
+            var random = SeededGenerator(state: UInt64(seed))
+            func side() -> Duration {
+                let pauses = log(Double.random(in: 0..<1, using: &random).nextUp)
+                return .microseconds(Int64((21 + 200 * pauses * pauses) * 1_000))
+            }
+            var time = ProcessorTime(firstDouble: side())
+            var lead = 0
+            var largestLead = 0
+            while time.needsAnotherRound {
+                let singleTwice = side()
+                let double = side()
+                time.add(singleTwice: singleTwice, double: double)
+                lead += double < singleTwice * ProcessorTime.limit ? -1 : 1
+                largestLead = max(largestLead, lead)
+            }
+            if !time.isLinear { wrong += 1 }
+            if largestLead >= ProcessorTime.clearLead { wrongWithTheSmallerLead += 1 }
+        }
+        #expect(wrong <= seeds / 1_000)
+        #expect(wrongWithTheSmallerLead >= seeds / 200)
+    }
+
     /// Here the pauses hide the growth of quadratic work in more than a third of the rounds. The
     /// majority is rarely wrong, but not never. Longer pauses make it wrong more often, see
     /// `docs/ci-runner.md`.
@@ -222,7 +253,7 @@ struct ProcessorTimeTests {
     /// The table in `docs/ci-runner.md`: the highest share of wrong results among these lengths of
     /// work, in tenths of a percent. Change both together.
     @Test(arguments: [
-        (1_000.0, 200.0, 0, 0), (500, 150, 0, 0), (300, 150, 12, 0), (1_000, 500, 4, 13),
+        (1_000.0, 200.0, 0, 0), (500, 150, 0, 0), (300, 150, 11, 0), (1_000, 500, 4, 13),
         (150, 150, 0, 4), (150, 300, 0, 62), (1_000, 1_000, 38, 137), (150, 1_000, 10, 228),
         (150, 3_000, 98, 365),
     ])

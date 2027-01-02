@@ -254,10 +254,11 @@ extension WorkMeter {
 /// when the work is linear, and take turns in going first. Work that grows with the square makes the
 /// double size take twice as long as the two runs; the limit is halfway between.
 ///
-/// Each round only says whether it is above the limit, and the majority decides, which is the median
-/// round. How far a round is above does not matter, so a few long stalls of the machine change
-/// nothing. The rounds go on until one side leads clearly. They end sooner when both sides take
-/// about equally long in every one of the first rounds. That can only pass a comparison.
+/// Each round only says whether it is above the limit, and the majority decides, which is the
+/// median round. How far a round is above does not matter, so a few long stalls of the machine
+/// change nothing. The rounds go on until one side leads clearly, and growth needs the larger lead.
+/// They end sooner when both sides take about equally long in every one of the first rounds. That
+/// can only pass a comparison.
 ///
 /// The result is statistical. It can be wrong when pauses take about a third of the time or more,
 /// because they then decide many rounds. `docs/ci-runner.md` lists how often.
@@ -270,8 +271,12 @@ struct ProcessorTime: CustomStringConvertible {
     private var flat = 0
 
     static let limit = 1.5
-    /// How many more rounds one side needs than the other.
+    /// How many more rounds below the limit than above it pass a comparison.
     static let clearLead = 11
+    /// How many more rounds above the limit than below it fail a comparison. On a busy host, pauses of
+    /// every length can push more than two of five rounds of linear work above the limit. A lead of
+    /// eleven then comes about by chance now and then, one of 22 hardly ever.
+    static let growthLead = 22
     /// A round is flat when neither side takes more than this many times as long as the other. That
     /// is about what linear work takes, and a stall of the short side does not look like it.
     static let flatRatio = 1.15
@@ -322,7 +327,7 @@ struct ProcessorTime: CustomStringConvertible {
         if fastestDouble >= Self.hangLimit { return max(above, below) < 3 }
         if fastestDouble * rounds >= Self.timeLimit { return false }
         if flat == rounds && rounds >= Self.flatRounds { return false }
-        return abs(above - below) < Self.clearLead
+        return below - above < Self.clearLead && above - below < Self.growthLead
     }
 
     mutating func addRound(single: () -> Void, double: () -> Void) {

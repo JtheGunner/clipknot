@@ -229,19 +229,15 @@ import Testing
         let start = ContinuousClock.now
         let silent = try TestSocketClient(connectingTo: fixture.socketURL)
         defer { silent.close() }
-        // Queued behind the silent client with its request sent at once, so that this thread has
-        // nothing left to do while the server's timeout for it runs.
-        let next = try TestSocketClient(connectingTo: fixture.socketURL)
-        defer { next.close() }
-        try next.send(try ScriptFraming.encode(ScriptRequest.filters))
-        // The server hangs up without a reply once the timeout has passed.
+        // The next client waits behind the silent one until the server's timeout for that one has
+        // passed.
+        #expect(try fixture.replyToNextClient() == .filters([]))
+        // The server hung up on the silent client without a reply.
         let outcome = silent.readUntilClosed()
         #expect(outcome.data.isEmpty)
         #expect(outcome.sawClose)
         // Not before its time, so it is the timeout that ended the wait.
         #expect(ContinuousClock.now - start >= .milliseconds(250))
-
-        #expect(next.readReply() == .filters([]))
     }
 
     @Test func oversizedRequestIsRejectedWithoutReply() throws {

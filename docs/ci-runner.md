@@ -25,7 +25,7 @@ when enough runners are free. GitHub runs at most
 A new push to a pull request cancels its previous run.
 
 The ruleset of `main` requires the check `build-test`, which is the name of the last job in `ci.yml`. It
-fails unless `route` and all three macOS jobs passed, or `route` left all three out (see
+fails unless `route`, all three macOS jobs and `test-portable` passed, or `route` left all four out (see
 [below](#runs-without-the-macos-jobs)). Renaming the job needs the ruleset changed too.
 `./scripts/test-ci-workflow.sh` runs the code of `route` and `build-test` with every case they have to
 handle; `lint-bundle` runs it too.

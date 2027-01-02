@@ -2881,18 +2881,82 @@
         }
       }
     },
-    "Checking right before each paste (Accessibility)" : {
+    "Seeing where you paste (Accessibility)" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prüfen direkt vor jedem Einfügen (Bedienungshilfen)"
+            "value" : "Sehen, wo du einfügst (Bedienungshilfen)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Checking right before each paste (Accessibility)"
+            "value" : "Seeing where you paste (Accessibility)"
+          }
+        }
+      }
+    },
+    "Holding ⌘V back (Input Monitoring)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘V zurückhalten (Eingabeüberwachung)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holding ⌘V back (Input Monitoring)"
+          }
+        }
+      }
+    },
+    "Quit ClipKnot and open it again. Only then does macOS apply this." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beende ClipKnot und öffne es erneut. Erst dann wendet macOS das an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit ClipKnot and open it again. Only then does macOS apply this."
+          }
+        }
+      }
+    },
+    "Switched on in System Settings, but not allowed here? Remove ClipKnot there and add it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den Systemeinstellungen eingeschaltet, aber hier nicht erlaubt? Entferne ClipKnot dort und füge es neu hinzu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched on in System Settings, but not allowed here? Remove ClipKnot there and add it again."
+          }
+        }
+      }
+    },
+    "⌘V is not held back at the moment: secrets are replaced when you switch to another app, but a very fast paste can still get the original." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘V wird im Moment nicht zurückgehalten: Secrets werden beim Wechsel in eine andere App ersetzt, aber ein sehr schnelles Einfügen kann noch das Original bekommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘V is not held back at the moment: secrets are replaced when you switch to another app, but a very fast paste can still get the original."
           }
         }
       }

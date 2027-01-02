@@ -347,7 +347,8 @@ configuration.
 Switch and permission:
 
 - [ ] After an update "Safe paste" under Settings > Clipboard is off, the menu bar menu and the shortcuts window are unchanged, and pasting is as before.
-- [ ] Switching it on asks for Accessibility if it is missing. After allowing it, the row says "Allowed" within a few seconds, without a restart. Taking the permission away in System Settings while ClipKnot runs does not block the keyboard, and the row offers "Allow …" again.
+- [ ] Switching it on asks for Accessibility if it is missing. Taking the permission away in System Settings while ClipKnot runs does not block the keyboard, and the row offers "Allow …" again.
+- [ ] On macOS 27.3, with Accessibility allowed and Input Monitoring not: the Accessibility row says "Allowed", a second row offers "Allow …" for Input Monitoring, and the text says that ⌘V is not held back. After allowing it and starting ClipKnot again, both rows say "Allowed" and the text says that ⌘V is held back. On an older macOS the second row does not appear once Accessibility is allowed.
 - [ ] The shortcuts window lists "Paste the original (safe paste)" and "Paste with placeholders (safe paste)" only while safe paste is on. Both can be changed there, the new combination works at once and after a restart, and Settings and the notices name it. While safe paste is off, ⌃⌥O and ⌃⌥L can be given to another action and work there; once it is on, its own actions have moved to ⌃⌥⇧O and ⌃⌥⇧L.
 - [ ] With safe paste on, copy a very large image and a long formatted document, with a chat in front as well: ClipKnot does not crash, and its windows stall for a moment at most. Leave it on for a day of ordinary work: no crash.
 - [ ] Typing fast, holding a key down, and shortcuts of other apps feel the same with the switch on and off. Activity Monitor shows no steady load.

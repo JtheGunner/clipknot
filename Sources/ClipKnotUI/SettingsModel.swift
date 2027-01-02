@@ -414,9 +414,24 @@ public final class SettingsModel {
     /// Switches safe paste on or off. Only switching it on asks for the permission.
     public func setSafePaste(_ value: Bool) {
         perform { try services.safePaste.control.setEnabled(value) }
-        guard value, isSafePasteEnabled, isSafePasteKeyTapSupported, !isSafePasteKeyTapRunning
-        else { return }
-        askForSafePasteAccessibility()
+        guard value, isSafePasteEnabled, isSafePasteKeyTapSupported else { return }
+        switch safePasteReadiness {
+        case .nothingReplaced: askForSafePasteAccessibility()
+        case .needsInputMonitoring: askForInputMonitoring()
+        case .held, .needsRestart: break
+        }
+    }
+
+    public var safePasteReadiness: SafePasteReadiness {
+        SafePasteReadiness(
+            isKeyTapRunning: isSafePasteKeyTapRunning,
+            isAccessibilityGranted: expansionAccessibilityGranted,
+            isInputMonitoringGranted: inputMonitoringGranted)
+    }
+
+    /// Older systems hold the key back without Input Monitoring; there a missing grant is no news.
+    public var showsSafePasteInputMonitoring: Bool {
+        inputMonitoringGranted || !isSafePasteKeyTapRunning
     }
 
     public func askForSafePasteAccessibility() {

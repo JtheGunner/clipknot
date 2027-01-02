@@ -99,6 +99,12 @@ it; a chat among them counts. That works in every browser and in private windows
 Accessibility names no address is the browser asked with AppleScript. The address is used to tell the
 target and then forgotten: it is neither stored nor logged.
 
+**Permissions.** Safe paste needs Accessibility to see where you paste. To hold ⌘V back until the
+clipboard is ready, macOS 27.3 also asks for Input Monitoring; without it, secrets are replaced when
+you switch to another app, but a very fast paste can still get the original. Quit ClipKnot and open
+it again after you allow them. Settings → Clipboard shows what is still missing. On macOS 27.3 the
+first permission can be listed under "System & App Protection Override".
+
 Without the permission for Accessibility nothing is replaced: every place gets the original, and a
 notice says so once. Not knowing where the keyboard is would put placeholders everywhere.
 

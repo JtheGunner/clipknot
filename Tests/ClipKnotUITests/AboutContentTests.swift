@@ -54,6 +54,21 @@ import Testing
         #expect(LicenseDocument.clipKnot.text(in: sandbox.resources)?.contains("MIT") == true)
     }
 
+    /// SwiftPM checks its dependencies out read-only. A copy that kept this mode could not be
+    /// replaced by a second run, and `xattr -dr` on the downloaded app would fail on it.
+    @Test func theShippedLicensesAreWritableForTheirOwner() throws {
+        let sandbox = try LicenseScriptSandbox(sqlCipherLicense: "SQLCipher text", isReadOnly: true)
+        defer { sandbox.remove() }
+
+        #expect(try sandbox.run() == 0)
+        #expect(try sandbox.run() == 0)
+        for document in LicenseDocument.allCases {
+            let file = sandbox.resources.appendingPathComponent("Licenses/\(document.fileName)")
+            let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+            #expect(attributes[.posixPermissions] as? Int == 0o644, "\(document.fileName)")
+        }
+    }
+
     @Test(arguments: [nil, ""])
     func theLicenseScriptFailsWithoutALicense(sqlCipherLicense: String?) throws {
         let sandbox = try LicenseScriptSandbox(sqlCipherLicense: sqlCipherLicense)
@@ -76,12 +91,16 @@ private struct LicenseScriptSandbox {
     var resources: URL { root.appendingPathComponent("Resources") }
 
     /// `sqlCipherLicense` is the license file of the checkout; nil leaves it out.
-    init(sqlCipherLicense: String?) throws {
+    init(sqlCipherLicense: String?, isReadOnly: Bool = false) throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let checkout = root.appendingPathComponent("checkouts/SQLCipher.swift")
         try FileManager.default.createDirectory(at: checkout, withIntermediateDirectories: true)
-        try sqlCipherLicense?.write(
-            to: checkout.appendingPathComponent("LICENSE.md"), atomically: true, encoding: .utf8)
+        let license = checkout.appendingPathComponent("LICENSE.md")
+        try sqlCipherLicense?.write(to: license, atomically: true, encoding: .utf8)
+        if isReadOnly {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o444], ofItemAtPath: license.path)
+        }
     }
 
     func run() throws -> Int32 {

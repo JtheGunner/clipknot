@@ -18,7 +18,8 @@ copy_license() {
     echo "The license text $1 is missing or empty." >&2
     exit 1
   fi
-  cp "$1" "$resources/Licenses/$2"
+  # Not cp: SwiftPM checks its dependencies out read-only, and the copy would keep that mode.
+  install -m 644 "$1" "$resources/Licenses/$2"
 }
 
 copy_license "$repository/LICENSE" ClipKnot.txt

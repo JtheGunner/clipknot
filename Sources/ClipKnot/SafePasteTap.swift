@@ -26,7 +26,7 @@ final class SafePasteTap: @unchecked Sendable {
 
     init(
         prepare: @escaping @Sendable (@escaping @Sendable (SafePasteVerdict) -> Void) -> Void,
-        onTimeout: @escaping @Sendable () -> Void = {}
+        onSilentDrop: @escaping @Sendable () -> Void = {}
     ) {
         gate = SafePasteKeyGate(
             prepare: prepare,
@@ -36,7 +36,7 @@ final class SafePasteTap: @unchecked Sendable {
                     event.post(tap: .cgSessionEventTap)
                 }
             },
-            onTimeout: onTimeout)
+            onSilentDrop: onSilentDrop)
     }
 
     var isRunning: Bool { lock.withLock { port != nil } }

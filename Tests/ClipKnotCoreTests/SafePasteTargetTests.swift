@@ -93,6 +93,17 @@ final class FakeFront: @unchecked Sendable {
         #expect(reader.current(forPaste: true).isAIChat)
     }
 
+    /// Such a page has a terminal or a chat that cannot be told from a file.
+    @Test(arguments: ["https://vscode.dev/", "https://colab.research.google.com/drive/1"])
+    func anOnlineCodeEditorIsProtected(url: String) {
+        front.show("com.google.Chrome", processID: 7)
+        front.set {
+            $0.title = "notes"
+            $0.url = url
+        }
+        #expect(reader().current(forPaste: true).protectsClips)
+    }
+
     @Test func aTabThatCannotBeReadGetsTheOriginal() {
         front.show("com.google.Chrome", processID: 7)
         #expect(!reader().current(forPaste: true).protectsClips)

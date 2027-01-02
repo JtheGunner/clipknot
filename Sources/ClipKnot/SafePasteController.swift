@@ -55,7 +55,7 @@ final class SafePasteController {
         self.runner = runner
         tap = SafePasteTap(
             prepare: { runner.preparePaste($0) },
-            onTimeout: { Task { @MainActor in relay.controller?.show(.notPasted) } })
+            onSilentDrop: { Task { @MainActor in relay.controller?.show(.notPasted) } })
         safePasteSwitch = SafePasteSwitch(
             control: control, runner: runner, tap: tap,
             center: NSWorkspace.shared.notificationCenter,

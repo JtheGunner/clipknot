@@ -30,6 +30,10 @@ public enum SafePasteVerdict: Sendable, Equatable {
 /// The key passes when the answer comes within `limit`. Otherwise it is swallowed, and so is
 /// everything typed after it; all of it is posted again, in order, once the answer is there. A key
 /// never passes because of a timeout: after `patience` it is dropped.
+///
+/// A second paste key typed while one waits is dropped too, with all that follows it. The
+/// pasteboard is prepared for what is in front at the first one, and where the keys in between lead
+/// is not known before the app has had them.
 public final class SafePasteKeyGate<Event: Sendable>: @unchecked Sendable {
     private final class Ticket: @unchecked Sendable {
         let done = DispatchSemaphore(value: 0)
@@ -44,20 +48,23 @@ public final class SafePasteKeyGate<Event: Sendable>: @unchecked Sendable {
     private let prepare: @Sendable (@escaping @Sendable (SafePasteVerdict) -> Void) -> Void
     private let post: @Sendable ([Event]) -> Void
     private let onDropped: @Sendable () -> Void
-    /// Called when a paste was dropped because no answer came: nobody else knows about it.
-    private let onTimeout: @Sendable () -> Void
+    /// Called when a paste was dropped that nobody else knows about: no answer came for it, or it
+    /// was typed while another paste waited.
+    private let onSilentDrop: @Sendable () -> Void
     private let runLater: @Sendable (TimeInterval, @escaping @Sendable () -> Void) -> Void
 
     private let lock = NSLock()
     private var waiting: Ticket?
     private var held: [Event] = []
+    /// A second paste key was dropped from the queue; nothing is held behind it.
+    private var isCut = false
 
     public init(
         limit: TimeInterval = 0.15, patience: TimeInterval = 4,
         prepare: @escaping @Sendable (@escaping @Sendable (SafePasteVerdict) -> Void) -> Void,
         post: @escaping @Sendable ([Event]) -> Void,
         onDropped: @escaping @Sendable () -> Void = {},
-        onTimeout: @escaping @Sendable () -> Void = {},
+        onSilentDrop: @escaping @Sendable () -> Void = {},
         runLater: @escaping @Sendable (TimeInterval, @escaping @Sendable () -> Void) -> Void = {
             DispatchQueue.global(qos: .userInteractive).asyncAfter(
                 deadline: .now() + $0, execute: $1)
@@ -68,7 +75,7 @@ public final class SafePasteKeyGate<Event: Sendable>: @unchecked Sendable {
         self.prepare = prepare
         self.post = post
         self.onDropped = onDropped
-        self.onTimeout = onTimeout
+        self.onSilentDrop = onSilentDrop
         self.runLater = runLater
     }
 
@@ -76,7 +83,8 @@ public final class SafePasteKeyGate<Event: Sendable>: @unchecked Sendable {
     public func handle(_ event: Event, isPaste: Bool) -> Bool {
         let isQueued = lock.withLock { () -> Bool in
             guard waiting != nil else { return false }
-            held.append(event)
+            isCut = isCut || isPaste
+            if !isCut { held.append(event) }
             return true
         }
         if isQueued { return false }
@@ -97,7 +105,10 @@ public final class SafePasteKeyGate<Event: Sendable>: @unchecked Sendable {
             return verdict == .ready
         }
         runLater(patience) { [weak self] in
-            if self?.finish(ticket, .refused) == true { self?.onTimeout() }
+            guard let self else { return }
+            let wasCut = lock.withLock { isCut }
+            // Once is enough: a queue that was cut reports itself.
+            if finish(ticket, .refused), !wasCut { onSilentDrop() }
         }
         return false
     }
@@ -120,8 +131,11 @@ public final class SafePasteKeyGate<Event: Sendable>: @unchecked Sendable {
         post(verdict == .ready ? held : Array(held.dropFirst()))
         held = []
         waiting = nil
+        let wasCut = isCut
+        isCut = false
         lock.unlock()
         if verdict == .refused { onDropped() }
+        if wasCut { onSilentDrop() }
         return true
     }
 }

@@ -15041,18 +15041,18 @@
         }
       }
     },
-    "A web page gets placeholders only when ClipKnot recognises it as an AI chat; every other page gets the original." : {
+    "A web page gets placeholders only when ClipKnot recognises it as an AI chat or an online code editor; every other page gets the original." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Webseite bekommt nur dann Platzhalter, wenn ClipKnot sie als KI-Chat erkennt; jede andere Seite bekommt das Original."
+            "value" : "Eine Webseite bekommt nur dann Platzhalter, wenn ClipKnot sie als KI-Chat oder als Code-Editor im Browser erkennt; jede andere Seite bekommt das Original."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A web page gets placeholders only when ClipKnot recognises it as an AI chat; every other page gets the original."
+            "value" : "A web page gets placeholders only when ClipKnot recognises it as an AI chat or an online code editor; every other page gets the original."
           }
         }
       }

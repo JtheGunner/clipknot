@@ -30,7 +30,7 @@ struct SettingsSafePasteSection: View {
                 shortcut("Shortcut that pastes the original", for: .pasteOriginal)
                 shortcut("Shortcut that pastes placeholders", for: .pastePlaceholders)
                 Text(
-                    "A web page gets placeholders only when ClipKnot recognises it as an AI chat; every other page gets the original."
+                    "A web page gets placeholders only when ClipKnot recognises it as an AI chat or an online code editor; every other page gets the original."
                 )
                 .font(AreaFont.note).foregroundStyle(.secondary)
             }

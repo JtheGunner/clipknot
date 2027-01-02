@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Safe paste, optional and off by default: when text goes into an AI chat or a terminal, every recognised secret becomes a numbered placeholder, and the real values come back when the answer is copied. The text window of a code editor, the address bar of a browser and every web page that is no AI chat get the original. Two shortcuts, which you can change, paste the original or the placeholders wherever you are. It needs Accessibility; without it nothing is replaced. Everything stays on your Mac. See [docs/safe-paste.md](docs/safe-paste.md).
+- Safe paste, optional and off by default: when text goes into an AI chat or a terminal, every recognised secret becomes a numbered placeholder, and the real values come back when the answer is copied. The text window of a code editor, the address bar of a browser and every web page that is neither an AI chat nor an online code editor get the original. Two shortcuts, which you can change, paste the original or the placeholders wherever you are. It needs Accessibility; without it nothing is replaced. Everything stays on your Mac. See [docs/safe-paste.md](docs/safe-paste.md).
 - Settings → About shows the version and build of the app, copies them with the macOS version and processor for a problem report, links to the project on GitHub (releases, documentation, new issue, sponsoring) and shows the license texts of ClipKnot, SQLCipher and SQLite. The app bundle now carries these texts.
 
 ### Changed

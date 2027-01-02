@@ -72,8 +72,12 @@ A password that safe paste has replaced once is cleared from the clipboard after
 safe paste is switched off or ClipKnot quits: its password manager can no longer do that.
 
 The last column is what makes the round trip useful: a configuration an assistant rewrote arrives in
-the editor with its real values. A web page is `ai-chat` only
-when something says so: its address, or the name with which an AI tool signs its title. Every other
+the editor with its real values.
+
+An online code editor such as vscode.dev, github.dev, CodePen, Replit or Google Colab gets
+placeholders everywhere on the page for what you copy yourself: such pages often have a terminal
+or an AI chat, and ClipKnot cannot tell these from a file. A copied answer gets its real values
+there, as in an installed editor (see the limit above). A web page is `ai-chat` only when something says so: its address, or the name with which an AI tool signs its title. Every other
 page gets the original, and so does one whose address cannot be read, unless its title is signed by a
 known AI (`… - Claude`). A mail, a form or a ticket with placeholders in it would be wrong, and that
 is what people paste into most. The price: an AI chat at an address nobody listed gets the original,
@@ -101,6 +105,10 @@ notice says so once. Not knowing where the keyboard is would put placeholders ev
 Two shortcuts overrule the target for one paste: one pastes the original (⌃⌥O), one pastes with
 placeholders (⌃⌥L). Both can be changed under Settings > General > Shortcuts and are held only while
 safe paste is on.
+
+Where a copied answer keeps its placeholders, ⌃⌥O pastes the answer as it is, with the
+placeholders. In an editor with a fixed AI panel, such as Zed, its values can therefore not be
+pasted into a file.
 
 ## Clipboard model
 

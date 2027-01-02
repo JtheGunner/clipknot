@@ -11,7 +11,7 @@ import Testing
         private var timeouts: [@Sendable () -> Void] = []
         private var postedEvents: [[String]] = []
         private var drops = 0
-        private var timedOut = 0
+        private var silent = 0
         private(set) var gate: SafePasteKeyGate<String>!
 
         /// - Parameter immediate: the answer that comes at once.
@@ -24,14 +24,14 @@ import Testing
                 },
                 post: { [unowned self] events in lock.withLock { postedEvents.append(events) } },
                 onDropped: { [unowned self] in lock.withLock { drops += 1 } },
-                onTimeout: { [unowned self] in lock.withLock { timedOut += 1 } },
+                onSilentDrop: { [unowned self] in lock.withLock { silent += 1 } },
                 runLater: { [unowned self] _, body in lock.withLock { timeouts.append(body) } })
         }
 
         var prepared: Int { lock.withLock { answers.count } }
         var posted: [[String]] { lock.withLock { postedEvents } }
         var dropped: Int { lock.withLock { drops } }
-        var timeoutsReported: Int { lock.withLock { timedOut } }
+        var silentDrops: Int { lock.withLock { silent } }
         func answer(_ verdict: SafePasteVerdict) { lock.withLock { answers.last }?(verdict) }
         func runOutOfPatience() { lock.withLock { timeouts.last }?() }
     }
@@ -79,9 +79,32 @@ import Testing
         #expect(rig.posted == [["a"]])
         #expect(rig.dropped == 1)
         // Who refused has said why; a timeout has nobody else to tell.
-        #expect(rig.timeoutsReported == (byTimeout ? 1 : 0))
+        #expect(rig.silentDrops == (byTimeout ? 1 : 0))
         rig.answer(.ready)
         #expect(rig.posted == [["a"]])
+    }
+
+    /// The pasteboard was prepared for one paste, into what was in front then. A second paste
+    /// key typed meanwhile is never posted, and nothing typed after it.
+    @Test(arguments: [
+        (SafePasteVerdict.ready, ["paste", "a"]), (.refused, ["a"]),
+    ])
+    func aSecondPasteTypedMeanwhileIsDropped(verdict: SafePasteVerdict, posted: [String]) {
+        let rig = Rig()
+        #expect(!rig.gate.handle("paste", isPaste: true))
+        #expect(!rig.gate.handle("a", isPaste: false))
+        #expect(!rig.gate.handle("second paste", isPaste: true))
+        #expect(!rig.gate.handle("return", isPaste: false))
+        rig.answer(verdict)
+        #expect(rig.posted == [posted])
+        #expect(rig.prepared == 1)
+        #expect(rig.silentDrops == 1)
+        // The next one is looked at like any other.
+        #expect(!rig.gate.handle("third paste", isPaste: true))
+        #expect(rig.prepared == 2)
+        rig.answer(.ready)
+        #expect(rig.posted == [posted, ["third paste"]])
+        #expect(rig.silentDrops == 1)
     }
 
     @Test func theKeysThatPaste() {

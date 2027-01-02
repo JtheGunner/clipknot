@@ -76,7 +76,7 @@ tested_by_pull_request() {
   # shellcheck disable=SC2016 # The variables belong to jq, not to the shell.
   passed="$(ask "commits/$head/check-runs?per_page=100" '
     [.check_runs[] | select(.app.slug == "github-actions")] as $runs
-    | (.check_runs | length < 100) and all("test-debug", "test-release", "lint-bundle"; . as $name
+    | (.check_runs | length < 100) and all("test-debug", "test-release", "lint-bundle", "test-portable"; . as $name
       | [$runs[] | select(.name == $name)] | length > 0 and all(.[]; .conclusion == "success"))')" ||
     return 1
   [[ "$passed" == true ]]

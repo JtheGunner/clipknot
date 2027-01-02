@@ -40,7 +40,7 @@ leaves them out in two cases, and the summary of the run names the reason:
   one of these files. If that changes, take the file out of the list in the script.
 - **Already tested:** the push to `main` is a merged pull request that always had `main` as its target.
   Its last commit belongs to no other pull request, contained the previous state of `main` and has the
-  same content as the new one, and all three macOS jobs passed on it.
+  same content as the new one, and all macOS jobs and `test-portable` passed on it.
 
 In every other case they run, also when GitHub does not answer a question. A pull request to another
 branch always runs them: its green check would stay valid after a change of the target to `main`. So a green run on `main`
@@ -443,7 +443,7 @@ works by being linked: give it as a dependency to a test target that shows views
 3. Pin every action to a full commit SHA with the version as a comment, and use the same version as
    the other workflows: `uses: actions/checkout@<sha> # vX.Y.Z`. A tag can be moved to other code.
 4. In `ci.yml`, add the job to the `needs` list of `build-test`. Otherwise its failure does not block
-   a merge. Add a macOS job to the list of checks in `./scripts/ci-scope.sh` too.
+   a merge. Add a job that `route` can leave out to the list of checks in `./scripts/ci-scope.sh` too.
 5. Add the commands of such a job to `./scripts/ci-checks.sh` as well. It runs all checks side by side
    on one machine.
 6. Add the job to `./scripts/test-ci-workflow.sh` and to the table at the top of this page.

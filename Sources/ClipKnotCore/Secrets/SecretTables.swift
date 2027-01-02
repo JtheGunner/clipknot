@@ -39,6 +39,13 @@ struct SecretTable {
         }
         guard header.count > 1 else { return nil }
         var columns: [Column] = []
+        // `"url","username","password"`
+        for (index, cell) in header.enumerated() {
+            let isQuoted =
+                cell.count > 2 && bytes[cell.lowerBound] == UInt8(ascii: "\"")
+                && bytes[cell.upperBound - 1] == UInt8(ascii: "\"")
+            if isQuoted { header[index] = cell.lowerBound + 1..<cell.upperBound - 1 }
+        }
         for (index, cell) in header.enumerated() {
             guard cell.count <= 48 else { return nil }
             if let cue = Self.cue(of: cell, in: bytes) {
@@ -50,7 +57,7 @@ struct SecretTable {
         readRows(from: line.upperBound + 1, separator: separator, header: header, columns)
     }
 
-    private static func cue(of cell: Range<Int>, in bytes: Bytes) -> SecretPasswordShape.Cue? {
+    static func cue(of cell: Range<Int>, in bytes: Bytes) -> SecretPasswordShape.Cue? {
         if bytes[cell].elementsEqual("Zugang".utf8) { return .login }
         if ["PIN", "PUK", "Pin", "Puk"].contains(where: { bytes[cell].elementsEqual($0.utf8) }) {
             return .code
@@ -86,7 +93,12 @@ struct SecretTable {
                     separator != nil
                     ? cells[column.index]
                     : places.firstIndex { $0.overlaps(column.place) }.map { cells[$0] }
-                if let cell, let value = value(in: cell, cue: column.cue) { values.append(value) }
+                if let cell,
+                    let value = Self.value(
+                        in: cell, named: header[column.index], cue: column.cue, bytes: bytes)
+                {
+                    values.append(value)
+                }
             }
             end = row.upperBound
             if next >= bytes.count { return }
@@ -94,20 +106,37 @@ struct SecretTable {
     }
 
     /// The first word of a cell, without the quotes or marks around it.
-    private func value(in cell: Range<Int>, cue: SecretPasswordShape.Cue) -> Range<Int>? {
+    static func value(
+        in cell: Range<Int>, named name: Range<Int>, cue: SecretPasswordShape.Cue, bytes: Bytes
+    ) -> Range<Int>? {
         var start = cell.lowerBound
         while start < cell.upperBound, "\"'`*".utf8.contains(bytes[start]) { start += 1 }
         var end = start
         while end < cell.upperBound, bytes[end] > 0x20, !"\"'`".utf8.contains(bytes[end]) {
             end += 1
         }
-        while end > start, bytes[end - 1] == UInt8(ascii: "*"), start > cell.lowerBound { end -= 1 }
+        // `**value**`, but the star of `"value*"` belongs to the password.
+        while end > start, start > cell.lowerBound, bytes[start - 1] == UInt8(ascii: "*"),
+            bytes[end - 1] == UInt8(ascii: "*")
+        {
+            end -= 1
+        }
         let word = bytes[start..<end]
         let isAlone = bytes[end..<cell.upperBound].allSatisfy { "\"'`* ".utf8.contains($0) }
         // A column `Zugang` holds nothing but what gives access.
         return SecretPasswordShape.fits(word, cue == .login ? .password : cue)
             || cue == .password && isAlone && SecretPasswordShape.isLabelled(word)
+            || cue == .key && isAlone && NameWords(bytes[name]).strength() == .strong
+                && (isHexKey(word) || SecretPasswordShape.isUnmistakable(word))
             ? start..<end : nil
+    }
+
+    /// 20 hexadecimal digits or more: a key where a name says so, else a digest or an ID.
+    static func isHexKey(_ word: Slice<Bytes>) -> Bool {
+        let randomness = SecretRandomness(word)
+        return word.count >= 20 && word.count <= 128 && randomness.isHex && randomness.symbols == 0
+            && randomness.digits > 3 && randomness.letters > 3 && randomness.bits >= 50
+            && !SecretCodeShape.isSequence(word)
     }
 
     // MARK: - Lines and cells

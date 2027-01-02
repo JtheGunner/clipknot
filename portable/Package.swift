@@ -20,6 +20,7 @@ let package = Package(
                 "Secrets",
                 "Snippets/AssignedValueScanner.swift",
                 "Snippets/SnippetAnonymizer.swift",
+                "Snippets/SwallowedQuoteRemainder.swift",
                 "Storage/ContentHashing.swift",
             ]),
         .executableTarget(

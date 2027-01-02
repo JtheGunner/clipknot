@@ -97,14 +97,13 @@ final class QuickPasteController {
             notice.show(String(localized: "The image is no longer available."))
             return nil
         }
-        do {
-            let flavours = try loadFlavours(hit.contentID)
-            return flavours.isEmpty ? .text(hit.text) : .richText(hit.text, flavours)
-        } catch {
-            Self.logger.error(
-                "Reading the formatting failed: \(String(describing: error), privacy: .public)")
-            return .text(hit.text)
-        }
+        return .withFormatting(
+            hit.text, loadFlavours: { try loadFlavours(hit.contentID) },
+            onError: { error in
+                Self.logger.error(
+                    "Reading the formatting failed: \(String(describing: error), privacy: .public)"
+                )
+            })
     }
 
     private func paste(_ content: PasteContent) {
@@ -114,7 +113,7 @@ final class QuickPasteController {
         Task { [coordinator, notice] in
             let outcome = await coordinator.paste(
                 content, into: target, restorePrevious: restorePrevious)
-            if let message = PaletteController.notice(for: outcome) { notice.show(message) }
+            if let message = outcome.notice { notice.show(message) }
         }
     }
 }

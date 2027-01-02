@@ -29,7 +29,7 @@ struct SecretAddressKeys {
             hostEnd = endOfSlot(at: hostEnd) ?? hostEnd + 1
         }
         if let at {
-            return user(host..<at).map {
+            return user(host..<at, hostEnd: hostEnd).map {
                 Key(range: $0, kind: .highEntropyToken)
             }
         }
@@ -224,7 +224,7 @@ struct SecretAddressKeys {
                 + "recover recovery verify verify-email verify_email verification confirm "
                 + "confirmation activate activation magic magic-link magiclink unsubscribe push "
                 + "one-time-login passwordless feed feeds ical rss calendar bot ping access guest "
-                + "private token tokens"))
+                + "private token tokens sub subscribe subscription"))
 
     private static func list(_ words: String) -> [[UInt8]] {
         words.split(separator: " ").map { Array($0.utf8) }
@@ -285,7 +285,9 @@ struct SecretAddressKeys {
                 {
                     last += 1
                 }
-                return last - segment >= 32 ? .version(segment) : nil
+                if last - segment >= 32 { return .version(segment) }
+                // `/v1/client/subscribe/<key>`
+                guard last < bytes.count, bytes[last] == UInt8(ascii: "/") else { return nil }
             }
         }
         return nil
@@ -383,7 +385,7 @@ struct SecretAddressKeys {
     }
 
     /// A token in the place of the user: `https://<token>@host`, `https://<token>:x-oauth-basic@`.
-    private func user(_ range: Range<Int>) -> Range<Int>? {
+    private func user(_ range: Range<Int>, hostEnd: Int) -> Range<Int>? {
         let colon = bytes[range].firstIndex(of: UInt8(ascii: ":"))
         let name = range.lowerBound..<(colon ?? range.upperBound)
         if let colon {
@@ -399,8 +401,15 @@ struct SecretAddressKeys {
         }
         let randomness = SecretRandomness(bytes[name])
         guard randomness.bits >= 60, randomness.bitsPerCharacter >= 2.7, randomness.digits > 1,
-            !(randomness.isHex && name.count == 32)
+            !(randomness.isHex && name.count == 32 && colon == nil && isProject(from: hostEnd))
         else { return nil }
         return name
+    }
+
+    /// Whether the path is only a number, as the one of a project in a Sentry address.
+    private func isProject(from start: Int) -> Bool {
+        guard start < bytes.count, bytes[start] == UInt8(ascii: "/") else { return false }
+        let path = bytes[(start + 1)...].prefix { !Self.ends($0) }
+        return !path.isEmpty && path.allSatisfy(ASCIISet.decimal.contains)
     }
 }

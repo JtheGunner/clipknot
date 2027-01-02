@@ -36,7 +36,7 @@ final class PasteQueueController {
         case .busy: nil
         case .queueEmpty: String(localized: "The queue is empty.")
         case .handled(let outcome, let remaining):
-            PaletteController.notice(for: outcome)
+            outcome.notice
                 ?? (remaining == 0
                     ? String(localized: "Pasted – the queue is empty.")
                     : String(localized: "Pasted – \(remaining) left in the queue."))

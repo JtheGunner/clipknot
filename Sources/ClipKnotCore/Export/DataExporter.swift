@@ -46,10 +46,28 @@ public struct ExportResult: Sendable, Equatable {
     public let exceedsImportLimit: Bool
 }
 
-/// Reads everything the user stored and writes it as a backup, JSON or CSV. Secrets never leave the
-/// app: parked secrets, entries of the secret kind and any copied text or source the detector
-/// flags are left out and only counted. Notes and templates are written by the user and exported
-/// as they are. Deleted entries are not exported.
+/// What an export will write, read and checked but not written yet.
+public struct PreparedExport: Sendable {
+    let variant: ExportVariant
+    let document: ExportDocument
+    /// Notes, templates and pasteboards the detector flags. They are part of the export, so the
+    /// user is asked before it is written.
+    public let notesWithSecrets: Int
+    public let templatesWithSecrets: Int
+    /// Pasteboards with a secret in their name or in the shortcut of an entry.
+    public let pasteboardsWithSecrets: Int
+
+    public var containsSecrets: Bool {
+        notesWithSecrets + templatesWithSecrets + pasteboardsWithSecrets > 0
+    }
+}
+
+/// Reads everything the user stored and writes it as a backup, JSON or CSV. Of the clipboard and
+/// the snippets no secret leaves the app: parked secrets, entries of the secret kind and any copied
+/// text or source the detector flags are left out and only counted. Notes, templates
+/// and the names and shortcuts of pasteboards are written by the user and exported as they are,
+/// secrets included, so that a restored backup is complete; `prepare` counts those with a secret
+/// for a warning. Deleted entries are not exported.
 public struct DataExporter: Sendable {
     private let database: Database
     private let detector: SecretDetector
@@ -86,31 +104,54 @@ public struct DataExporter: Sendable {
         ).withheld(withheld)
     }
 
-    /// Writes the export into `directory` and returns where it went. The names carry the date.
+    /// Prepares and writes the export without asking about secrets the user wrote.
     public func export(
         _ variant: ExportVariant, to directory: URL, now: Date = Date()
     ) throws -> ExportResult {
+        try write(prepare(variant, now: now), to: directory, now: now)
+    }
+
+    /// Reads the data and counts what the user wrote that holds a secret. Writes nothing.
+    public func prepare(_ variant: ExportVariant, now: Date = Date()) throws -> PreparedExport {
         let document = try document(includesBinary: variant == .backup, now: now)
+        return PreparedExport(
+            variant: variant, document: document,
+            notesWithSecrets: document.notes.count(where: holdsSecret),
+            templatesWithSecrets: document.templates.count {
+                writtenTextIsFlagged($0.name) || writtenTextIsFlagged($0.body)
+            },
+            pasteboardsWithSecrets: document.pasteboards.count {
+                // The CSV has a line per entry, so an empty pasteboard is not in it.
+                (variant != .csv || !$0.entries.isEmpty) && holdsSecret($0)
+            })
+    }
+
+    /// Writes the export into `directory` and returns where it went. The names carry the date. Only
+    /// the user can read the files.
+    public func write(
+        _ prepared: PreparedExport, to directory: URL, now: Date = Date()
+    ) throws -> ExportResult {
+        let document = prepared.document
         let stamp = Self.fileStamp(now)
         let count =
             document.clipboard.count + document.snippets.count + document.notes.count
             + document.pasteboards.count + document.templates.count
         let target: URL
         var exceedsImportLimit = false
-        switch variant {
+        switch prepared.variant {
         case .backup:
             target = directory.appendingPathComponent("clipknot-backup-\(stamp).clipknot-backup")
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .secondsSince1970
             let data = try encoder.encode(document)
-            try data.write(to: target, options: .atomic)
+            try PrivateFiles.write(data, to: target)
             exceedsImportLimit = data.count > maximumBackupBytes
         case .json:
             target = directory.appendingPathComponent("clipknot-export-\(stamp).json")
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try encoder.encode(document).write(to: target, options: .atomic)
+            try PrivateFiles.write(encoder.encode(document), to: target)
         case .csv:
             target = directory.appendingPathComponent("clipknot-csv-\(stamp)")
             try CSVWriter.write(document, to: target)
@@ -128,6 +169,35 @@ public struct DataExporter: Sendable {
     }
 
     // MARK: - Reading
+
+    /// Whether what the export writes of a note holds a secret: its text and, in the backup, the
+    /// targets of its links. Formatted text that cannot be read counts, as nobody can check it.
+    private func holdsSecret(_ note: ExportDocument.Note) -> Bool {
+        if writtenTextIsFlagged(note.text) { return true }
+        guard let rtf = note.rtf, !rtf.isEmpty else { return false }
+        guard let formatted = NSAttributedString(rtf: rtf, documentAttributes: nil) else {
+            return true
+        }
+        var found = false
+        formatted.enumerateAttribute(
+            .link, in: NSRange(location: 0, length: formatted.length)
+        ) { target, _, stop in
+            found = flagged((target as? URL)?.absoluteString ?? target as? String)
+            stop.pointee = ObjCBool(found)
+        }
+        return found
+    }
+
+    private func holdsSecret(_ pasteboard: ExportDocument.Pasteboard) -> Bool {
+        writtenTextIsFlagged(pasteboard.name)
+            || pasteboard.entries.contains { $0.shortcut.map(writtenTextIsFlagged) ?? false }
+    }
+
+    /// `flagged` for a text the user wrote. It can have surrounding whitespace that the exception
+    /// for the same text lacks.
+    private func writtenTextIsFlagged(_ text: String) -> Bool {
+        flagged(text) && !isException(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
 
     private func flagged(_ texts: String?...) -> Bool {
         texts.contains { text in

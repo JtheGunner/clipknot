@@ -63,7 +63,7 @@ struct SecretRuleStarts {
     // MARK: - The pass
 
     /// - Parameter words: What `holdsWord` tells of, by first byte and in lower case. The words
-    ///   consist of letters, digits, `.` and `-`.
+    ///   consist of letters, digits, `.` and `-`; only the first character may be `—` instead.
     init(_ bytes: Bytes, words: WordTable) {
         self.bytes = bytes
         let count = bytes.count
@@ -89,7 +89,7 @@ struct SecretRuleStarts {
                     }
                     continue
                 }
-                if kind & Self.isOther != 0 { examine(at: index) }
+                if kind & Self.isOther != 0 { examine(at: index, words) }
                 index += 1
             }
         }
@@ -169,7 +169,7 @@ struct SecretRuleStarts {
         }
     }
 
-    private mutating func examine(at index: Int) {
+    private mutating func examine(at index: Int, _ words: WordTable) {
         func next(_ offset: Int) -> UInt8 {
             index + offset < bytes.count ? bytes[index + offset] : 0
         }
@@ -182,8 +182,13 @@ struct SecretRuleStarts {
         case 0xC2: if next(1) == 0x85 { isUncertain = true }
         // `ſ` for `s`.
         case 0xC5: if next(1) == 0xBF { isUncertain = true }
-        // The sign of the unit Kelvin for `k`.
-        case 0xE2: if next(1) == 0x84, next(2) == 0xAA { isUncertain = true }
+        case 0xE2:
+            // The sign of the unit Kelvin for `k`.
+            if next(1) == 0x84, next(2) == 0xAA { isUncertain = true }
+            // `—` in front of an option.
+            if !holdsWord, next(1) == 0x80, next(2) == 0x94 {
+                holdsWord = words.holdsWord(at: index, of: bytes)
+            }
         // `ß` and `ẞ` for `ss`, which only `passw` holds.
         case 0xC3: if next(1) == 0x9F, isBehindPA(index) { isUncertain = true }
         case 0xE1:

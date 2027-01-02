@@ -19,8 +19,8 @@ public enum SnippetOrigin: String, Sendable {
 }
 
 /// A snippet with all the variants that share its shape. `text` and `appName` are those of the
-/// representative variant, the most recently copied one; `copyCount` is the sum over the
-/// variants and `lastCopiedAt` the latest of them.
+/// representative variant, the most recently copied one (the oldest of those copied at the same
+/// time); `copyCount` is the sum over the variants and `lastCopiedAt` the latest of them.
 public struct Snippet: Sendable, Equatable {
     public let id: Int64
     public let text: String
@@ -278,14 +278,16 @@ public struct SnippetStore: Sendable {
         }
     }
 
-    /// The variants of one snippet, most recently copied first.
+    /// The variants of one snippet, most recently copied first and the older one first when both
+    /// were copied at the same time. The first one is the representative, see
+    /// `refreshAggregates`.
     public func variants(of snippetID: Int64) throws -> [SnippetVariant] {
         try database.read { connection in
             try connection.query(
                 """
                 SELECT id, snippet_id, text, created_at, last_copied_at, copy_count
                 FROM snippet_variants WHERE snippet_id = ?
-                ORDER BY last_copied_at DESC, id DESC
+                ORDER BY last_copied_at DESC, id ASC
                 """, [.int(snippetID)]
             ) { row in
                 SnippetVariant(
@@ -461,14 +463,17 @@ public struct SnippetStore: Sendable {
 
     /// Recomputes what a snippet keeps of its variants: the representative (most recently
     /// copied) variant with its text and app, the summed count, the latest copy time and the
-    /// search text over every variant and the comment. Call it after any variant or comment
-    /// change, inside the same transaction. Migration 13 reuses it on databases that have not
-    /// migrated yet, so a change to what it computes also changes that migration.
+    /// search text over every variant and the comment. Among variants copied at the same time the
+    /// older one represents the snippet: adopting from the clipboard history adds the original of
+    /// an edited text with the same copy time, and the edited text has to stay. `variants(of:)`
+    /// uses the same order. Call it after any variant or comment change, inside the same
+    /// transaction. Migration 13 reuses it on databases that have not migrated yet, so a change
+    /// to what it computes also changes that migration.
     static func refreshAggregates(_ connection: Connection, snippetID: Int64) throws {
         let variants = try connection.query(
             """
             SELECT id, text, app_name, last_copied_at, copy_count FROM snippet_variants
-            WHERE snippet_id = ? ORDER BY last_copied_at DESC, id DESC
+            WHERE snippet_id = ? ORDER BY last_copied_at DESC, id ASC
             """, [.int(snippetID)]
         ) { row in
             (

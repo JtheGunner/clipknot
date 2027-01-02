@@ -159,12 +159,8 @@ public final class SnippetsModel {
         return SnippetValidator.check(displayedText, language: snippet.language)
     }
 
-    /// The info line for the selected snippet, led by the syntax check of the displayed variant.
-    public var infoLine: String {
-        ([syntaxCheck.statusText].compactMap { $0 } + detailParts).joined(separator: " · ")
-    }
-
-    /// The info line without the syntax check, which the view shows apart with colour and icon.
+    /// The details of the selected snippet in one line, without the syntax check, which the view
+    /// shows apart with colour and icon.
     public var detailLine: String { detailParts.joined(separator: " · ") }
 
     private var detailParts: [String] {

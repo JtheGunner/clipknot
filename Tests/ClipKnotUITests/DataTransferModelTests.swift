@@ -56,6 +56,27 @@ import Testing
         )
     }
 
+    @Test func anImportWithUnclearPlacesWarnsAndPointsToTheCleaning() throws {
+        let model = try finishedExport(exceedsImportLimit: false)
+        var report = BackupImportReport()
+        report.snippets = 3
+        report.snippetsWithUnclearRemainders = 2
+
+        model.finishImport(.success(report))
+
+        #expect(model.noteTone == .warning)
+        #expect(!model.noteIsError)
+        #expect(
+            model.note
+                == "Imported: 3 Snippets. Snippets with possible password remnants: 2. They were "
+                + "imported unchanged; check them under Settings > Snippets with “Clean up "
+                + "password remnants …”.")
+        report.snippetsWithUnclearRemainders = 0
+        model.finishImport(.success(report))
+        #expect(model.noteTone == .info)
+        #expect(model.note == "Imported: 3 Snippets.")
+    }
+
     @Test func anImportOfKnownDataSaysSo() {
         #expect(
             DataTransferModel.summary(of: BackupImportReport()).hasPrefix("Nothing imported"))

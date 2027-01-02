@@ -129,7 +129,7 @@ import Testing
         rig.start()
         rig.test.copy("before")
         let script = SystemScriptClipboard(
-            writer: OwnCopyWriter(pasteboard: rig.test.pasteboard), patience: 0.3)
+            writer: OwnCopyWriter(pasteboard: rig.test.pasteboard), limit: .milliseconds(300))
         let results = Results<Bool>()
         let requests = DispatchQueue(label: "requests")
         requests.async { results.add(script.write("from a script")) }
@@ -147,56 +147,24 @@ import Testing
 
     private static func block(for seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 
-    @Test func whileSafePasteIsOffTheHistoryReadsOnItsOwnThread() async {
-        let lane = PasteboardLane()
-        let onMain = await withCheckedContinuation { continuation in
-            DispatchQueue(label: "history").async {
-                let before = lane.access { Thread.isMainThread }
-                lane.claim()
-                let during = lane.access { Self.isServedByMainQueue }
-                lane.release()
-                let after = lane.access { Thread.isMainThread }
-                continuation.resume(returning: [before, during, after])
-            }
-        }
-        #expect(onMain == [false, true, false])
-    }
-
-    private static var isServedByMainQueue: Bool {
-        dispatchPrecondition(condition: .onQueue(.main))
-        return true
-    }
-
-    /// Switching on waits for a look at the pasteboard that began on another thread before.
-    @Test func safePasteBeginsWhenOtherThreadsAreDone() async {
-        let lane = PasteboardLane()
-        let steps = Results<String>()
-        await withCheckedContinuation { continuation in
-            let isReading = DispatchSemaphore(value: 0)
-            DispatchQueue(label: "history").async {
-                lane.access {
-                    isReading.signal()
-                    Thread.sleep(forTimeInterval: 0.2)
-                    steps.add("read")
-                }
-            }
-            DispatchQueue(label: "safe paste").async {
-                isReading.wait()
-                lane.claim()
-                steps.add("claimed")
-                lane.release()
-                continuation.resume()
-            }
-        }
-        #expect(steps.all == ["read", "claimed"])
-    }
-
-    /// A lane that is gone must leave nothing on the main queue: a key made later can get the same
-    /// address, and its owner would take the main thread for a queue of its own.
+    /// The main thread waits for a queue whose work needs the pasteboard: it has to do that work
+    /// itself, its run loop does not turn meanwhile.
     @MainActor
-    @Test func aLaneThatIsGoneLeavesNoMarkOnTheMainQueue() {
-        for _ in 0..<200 { _ = PasteboardLane() }
-        let keys = (0..<2000).map { _ in DispatchSpecificKey<Void>() }
-        #expect(keys.allSatisfy { DispatchQueue.main.getSpecific(key: $0) == nil })
+    @Test func aWaitingMainThreadServesThePasteboard() {
+        let results = Results<Bool>()
+        let isInTime = PasteboardLane.wait(for: DispatchQueue(label: "work"), timeout: 20) {
+            for _ in 0..<50 { results.add(PasteboardLane.onMain { Thread.isMainThread }) }
+        }
+        #expect(isInTime)
+        #expect(results.all == Array(repeating: true, count: 50))
+    }
+
+    @MainActor
+    @Test func aWaitEndsAtItsLimit() {
+        let release = DispatchSemaphore(value: 0)
+        let queue = DispatchQueue(label: "stuck")
+        let isInTime = PasteboardLane.wait(for: queue, timeout: 0.1) { release.wait() }
+        release.signal()
+        #expect(!isInTime)
     }
 }

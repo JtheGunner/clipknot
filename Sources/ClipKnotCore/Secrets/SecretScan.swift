@@ -73,6 +73,8 @@ struct SecretScan {
             case word(Word)
             /// The same for what stands next to a password.
             case argument(SecretArguments.Form)
+            /// The same with other words in between.
+            case directive(SecretDirectives.Form)
         }
 
         let action: Action
@@ -92,6 +94,9 @@ struct SecretScan {
         case position
         /// The same with a command, whose arguments may go on over several lines.
         case command
+        /// The name of an option, which counts like a command with a `—` in front. The dash is not
+        /// a part of the word, as words have to start in ASCII.
+        case emDashOption
         case privateKey
         case jwt
         /// A word people use for a credential, of which only sentences and tables make use.
@@ -158,9 +163,18 @@ struct SecretScan {
             ("jwt=", .linkOpener), ("license=", .linkOpener), ("ticket=", .linkOpener),
             ("://", .position), ("dentified", .position), ("curl", .command),
             ("mysql", .command), ("mariadb", .command), ("sshpass", .command),
-            ("--password", .command), ("-----begin", .privateKey), ("eyj", .jwt),
+            ("--password", .command), ("password", .emDashOption),
+            ("-----begin", .privateKey), ("putty-user-key-file-", .privateKey),
+            ("---- begin ssh2 ", .privateKey), ("eyj", .jwt),
             ("pw", .spoken(.password)), ("contraseña", .spoken(.password)),
             ("mot de passe", .spoken(.password)),
+            ("network key", .spoken(.password)), ("wifi key", .spoken(.password)),
+            ("wi-fi key", .spoken(.password)), ("wlan key", .spoken(.password)),
+            ("network security key", .spoken(.password)),
+            ("wlan-schlüssel", .spoken(.password)), ("wlanschlüssel", .spoken(.password)),
+            ("netzwerkschlüssel", .spoken(.password)),
+            ("sicherheitsschlüssel", .spoken(.password)),
+            ("gemeinsamer schlüssel", .spoken(.password)),
             ("pre-shared key", .spoken(.password)), ("preshared key", .spoken(.password)),
             ("parola d'ordine", .spoken(.password)),
             ("schlüssel", .spoken(.key)), ("login", .spoken(.login)),
@@ -173,6 +187,9 @@ struct SecretScan {
         for (word, kind) in words { add(.word(kind), Array(word.utf8), ignoringCase: true) }
         for (word, form) in SecretArguments.anchors {
             add(.argument(form), Array(word.utf8), ignoringCase: true)
+        }
+        for (word, form) in SecretDirectives.anchors {
+            add(.directive(form), Array(word.utf8), ignoringCase: true)
         }
         for (key, list) in lists {
             triggers.table[key] = UInt16(triggers.lists.count)
@@ -230,7 +247,10 @@ struct SecretScan {
                     if index - runStart >= 16 { examine(run: runStart..<index) }
                     runStart = -1
                 }
-                if kind == 2 { endLine(at: index) }
+                if kind == 2 {
+                    readLine(until: index)
+                    endLine(at: index)
+                }
                 if kind == 3 { readForeignLabel(at: index) }
             }
             if index + 1 < count, (byte | bytes[index + 1]) < 0x80 {
@@ -240,6 +260,7 @@ struct SecretScan {
             index += 1
         }
         if runStart >= 0, count - runStart >= 16 { examine(run: runStart..<count) }
+        readLine(until: count)
         closeRegion(at: count)
     }
 
@@ -275,6 +296,11 @@ struct SecretScan {
         case .argument(let form):
             let arguments = SecretArguments(bytes: bytes)
             if let range = arguments.password(form, from: index, end: end) { appendValue(range) }
+        case .directive(let form):
+            // A command may take several, in any order.
+            for range in SecretDirectives(bytes: bytes).passwords(form, from: index, end: end) {
+                appendPassword(range)
+            }
         case .word(let kind):
             switch kind {
             case .credential: credentialName(at: index, end: end)
@@ -285,6 +311,9 @@ struct SecretScan {
                 credentialName(at: index, end: end)
             case .position: addRegion(around: index, before: 3, after: 3)
             case .command: addRegion(around: index, before: 1, after: 1, reach: 4_096)
+            case .emDashOption:
+                guard SecretPosition(bytes: bytes).isBehindEmDash(index) else { return }
+                addRegion(around: index - 3, before: 1, after: 1, reach: 4_096)
             case .privateKey: addRegion(around: index, before: 0, after: 0, reach: 17_000)
             case .jwt: matchJWT(at: index)
             case .spoken(let cue): spokenName(at: index, end: end, cue: cue)
@@ -559,12 +588,16 @@ struct SecretScan {
             appendValue(secret)
             return
         }
+        // The full stop of a sentence is no part of the name.
+        var spokenEnd = nameEnd
+        while spokenEnd > wordEnd, bytes[spokenEnd - 1] == UInt8(ascii: ".") { spokenEnd -= 1 }
         // A longer name may hold two of the words; the last one speaks for it.
         if bytes[nameStart] != UInt8(ascii: "-"),
-            let cue = SecretProse.cue(named: nameStart..<nameEnd, in: bytes)
+            !SecretPosition(bytes: bytes).isOptionBeforeOption(nameStart..<nameEnd),
+            let cue = SecretProse.cue(named: nameStart..<spokenEnd, in: bytes)
         {
             readTable()
-            readSentence(around: nameStart..<nameEnd, cue: cue)
+            readSentence(around: nameStart..<spokenEnd, cue: cue)
         }
         let isParameter = nameStart > 0 && "?&;".utf8.contains(bytes[nameStart - 1])
         if isParameter, name.isPageToken { return }
@@ -596,7 +629,9 @@ struct SecretScan {
             || strength == .strong
                 && SecretPosition(bytes: bytes).isPassword(value, name: nameStart..<nameEnd)
             || strength == .strong && name.namesPassword
-                && (value.isAssigned || name.count == 1 && bytes[nameStart] == UInt8(ascii: "-"))
+                && (value.isAssigned
+                    || name.count == 1
+                        && SecretPosition(bytes: bytes).isOption(nameStart..<nameEnd))
                 && SecretPasswordShape.isUnspellable(bytes[value.range], inCode: true)
             || name.speaksOfPair && value.isAssigned
                 && SecretPosition(bytes: bytes).isEncodedPair(value.range)
@@ -624,7 +659,7 @@ struct SecretScan {
             appendValue(answer)
             return true
         }
-        if bytes[range.lowerBound] == UInt8(ascii: "-"),
+        if SecretPosition(bytes: bytes).isOption(range),
             let item = places.item(behindOption: range.upperBound),
             SecretArguments(bytes: bytes).isPassword(bytes[item])
         {
@@ -727,6 +762,8 @@ struct SecretScan {
         let prose = SecretProse(bytes: bytes)
         // A public key may be told in the same words.
         if cue == .key, prose.isPublic(before: name.lowerBound) { return }
+        // `SSID Garden, key …`: what opens a network is chosen by a person.
+        let cue = cue == .key && prose.speaksOfNetwork(before: name.lowerBound) ? .password : cue
         let value = prose.value(
             behind: name.upperBound, cue: cue,
             allowsShort: !isDocument && prose.isPasswordLabel(name))
@@ -739,7 +776,30 @@ struct SecretScan {
         {
             passwords.insert(value.lowerBound)
             append(spoken: value)
+        } else if cue == .key, let value = prose.key(before: name) {
+            append(spoken: value)
         }
+    }
+
+    /// Reads the value the form of a line gives away. The line ends at `end`.
+    private mutating func readLine(until end: Int) {
+        guard let start = lineStarts.last,
+            let value = SecretLines(bytes: bytes, isDocument: isDocument).value(
+                from: start, to: end)
+        else { return }
+        // A line of an encoded file stands alone as well.
+        if value.count >= 16, SecretContext(bytes: bytes).isData(value) { return }
+        appendPassword(value)
+    }
+
+    /// A value whose place says that it is a password, whatever was found further on already.
+    private mutating func appendPassword(_ value: Range<Int>) {
+        passwords.insert(value.lowerBound)
+        values.append(
+            Finding(
+                range: value, kind: value.count >= 30 ? .highEntropyToken : .keyValueSecret,
+                confidence: .medium))
+        valuesUpTo = max(valuesUpTo, value.upperBound)
     }
 
     /// Reads the table whose header the current line may be.

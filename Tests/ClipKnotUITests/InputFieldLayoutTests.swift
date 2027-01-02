@@ -4,32 +4,23 @@ import Testing
 
 @testable import ClipKnotUI
 
-/// SwiftUI focus moves only in a key window, which a test process never has.
-private final class KeyWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var canBecomeKey: Bool { true }
-}
-
 /// An input field in a window off every screen, laid out as the app lays it out.
 @MainActor private struct HostedInput {
     static let windowWidth: CGFloat = 500
 
-    let window: NSWindow
+    let window: OffScreenKeyWindow
     let host: NSHostingView<AnyView>
 
     init(_ root: some View) async throws {
-        window = KeyWindow(
-            contentRect: NSRect(x: 0, y: 0, width: Self.windowWidth, height: 200),
-            styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        window = OffScreenKeyWindow(contentSize: NSSize(width: Self.windowWidth, height: 200))
         host = NSHostingView(rootView: AnyView(root))
         host.sizingOptions = []
         window.contentView = host
-        // Shown far off every screen: SwiftUI focus only moves in an ordered window.
-        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-        window.orderFrontRegardless()
+        window.showOffScreen()
         try await settle()
     }
+
+    func close() { window.close() }
 
     func settle() async throws {
         try await TurnWait.settle(window, for: .milliseconds(150))
@@ -92,76 +83,85 @@ private struct FocusableInput: View {
     }
 }
 
-@MainActor
-@Suite("Input field layout", .serialized)
-struct InputFieldLayoutTests {
-    /// A grouped form insets its rows; a field that fills the row starts well before this.
-    private let leadingLimit: CGFloat = 60
+extension KeyboardFocusTests {
+    @MainActor
+    @Suite("Input field layout", .serialized)
+    struct InputFieldLayoutTests {
+        /// A grouped form insets its rows; a field that fills the row starts well before this.
+        private let leadingLimit: CGFloat = 60
 
-    @Test(arguments: [false, true])
-    func aGroupedFormKeepsThePromptInTheFieldAndTheFieldAtTheLeadingEdge(isSecure: Bool)
-        async throws
-    {
-        let input = try await HostedInput(
-            Form {
-                InputField(text: .constant(""), prompt: "Hinweis", isSecure: isSecure)
-            }
-            .formStyle(.grouped))
+        @Test(arguments: [false, true])
+        func aGroupedFormKeepsThePromptInTheFieldAndTheFieldAtTheLeadingEdge(isSecure: Bool)
+            async throws
+        {
+            let input = try await HostedInput(
+                Form {
+                    InputField(text: .constant(""), prompt: "Hinweis", isSecure: isSecure)
+                }
+                .formStyle(.grouped))
+            defer { input.close() }
 
-        #expect(try input.field().placeholderString == "Hinweis")
-        #expect(try input.fieldFrame().minX < leadingLimit)
-        #expect(try input.fieldFrame().width > HostedInput.windowWidth * 0.8)
-    }
+            #expect(try input.field().placeholderString == "Hinweis")
+            #expect(try input.fieldFrame().minX < leadingLimit)
+            #expect(try input.fieldFrame().width > HostedInput.windowWidth * 0.8)
+        }
 
-    /// A grouped form sets the text of its fields at the trailing edge unless told otherwise.
-    @Test(arguments: [false, true])
-    func typingInAGroupedFormStartsAtTheLeadingEdge(isSecure: Bool) async throws {
-        let input = try await HostedInput(
-            Form {
-                InputField(text: .constant("abc"), prompt: "Hinweis", isSecure: isSecure)
-            }
-            .formStyle(.grouped))
-        let field = try input.field()
-        input.window.makeFirstResponder(field)
-        try await input.settle()
-        let editor = try #require(field.currentEditor() as? NSTextView)
+        /// A grouped form sets the text of its fields at the trailing edge unless told otherwise.
+        @Test(arguments: [false, true])
+        func typingInAGroupedFormStartsAtTheLeadingEdge(isSecure: Bool) async throws {
+            let input = try await HostedInput(
+                Form {
+                    InputField(text: .constant("abc"), prompt: "Hinweis", isSecure: isSecure)
+                }
+                .formStyle(.grouped))
+            defer { input.close() }
+            let field = try input.field()
+            input.window.makeFirstResponder(field)
+            try await input.settle()
+            let editor = try #require(field.currentEditor() as? NSTextView)
 
-        let start = editor.firstRect(
-            forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil)
-        let startInWindow = input.window.convertFromScreen(start).minX
+            let start = editor.firstRect(
+                forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil)
+            let startInWindow = input.window.convertFromScreen(start).minX
 
-        #expect(try startInWindow - input.fieldFrame().minX < InputMetrics.horizontalInset)
-    }
+            #expect(try startInWindow - input.fieldFrame().minX < InputMetrics.horizontalInset)
+        }
 
-    @Test func aColumnFormDoesNotRepeatTheNameInFrontOfTheText() async throws {
-        let input = try await HostedInput(
-            Form {
-                LabeledContent("Name") { InputField(text: .constant(""), prompt: "Name") }
-            }
-            .formStyle(.columns))
+        @Test func aColumnFormDoesNotRepeatTheNameInFrontOfTheText() async throws {
+            let input = try await HostedInput(
+                Form {
+                    LabeledContent("Name") { InputField(text: .constant(""), prompt: "Name") }
+                }
+                .formStyle(.columns))
+            defer { input.close() }
 
-        #expect(try input.field().placeholderString == "Name")
-    }
+            #expect(try input.field().placeholderString == "Name")
+        }
 
-    /// A label above the field names it better than the example shown inside it.
-    @Test func aSeparatelyNamedFieldStillShowsThePrompt() async throws {
-        let input = try await HostedInput(
-            InputField(text: .constant(""), prompt: "z. B. abc", accessibilityTitle: "Regel"))
+        /// A label above the field names it better than the example shown inside it.
+        @Test func aSeparatelyNamedFieldStillShowsThePrompt() async throws {
+            let input = try await HostedInput(
+                InputField(text: .constant(""), prompt: "z. B. abc", accessibilityTitle: "Regel"))
+            defer { input.close() }
 
-        #expect(try input.field().placeholderString == "z. B. abc")
-    }
+            #expect(try input.field().placeholderString == "z. B. abc")
+        }
 
-    /// The margin of the capsule, around the text field itself, belongs to the field too.
-    @Test(arguments: FocusableInput.Binding.allCases)
-    private func aClickNextToTheTextFocusesTheField(binding: FocusableInput.Binding) async throws {
-        let input = try await HostedInput(FocusableInput(binding: binding))
-        let frame = try input.fieldFrame()
-        input.window.makeFirstResponder(nil)
-        #expect(!input.isEditing)
+        /// The margin of the capsule, around the text field itself, belongs to the field too.
+        @Test(arguments: FocusableInput.Binding.allCases)
+        private func aClickNextToTheTextFocusesTheField(binding: FocusableInput.Binding)
+            async throws
+        {
+            let input = try await HostedInput(FocusableInput(binding: binding))
+            defer { input.close() }
+            let frame = try input.fieldFrame()
+            input.window.makeFirstResponder(nil)
+            #expect(!input.isEditing)
 
-        try await input.click(
-            at: NSPoint(x: frame.maxX + InputMetrics.horizontalInset / 2, y: frame.midY))
+            try await input.click(
+                at: NSPoint(x: frame.maxX + InputMetrics.horizontalInset / 2, y: frame.midY))
 
-        #expect(input.isEditing)
+            #expect(input.isEditing)
+        }
     }
 }

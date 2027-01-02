@@ -12,19 +12,41 @@ merges it, so `brew upgrade` offers the new version without a manual step.
 
 1. Move the `[Unreleased]` entries in `CHANGELOG.md` under `## [x.y.z] - YYYY-MM-DD`, merge that
    change to `main`.
-2. Check that the CI run of the merge commit on `main` passed. The Release workflow does not check
-   it. A newer commit can have cancelled the run (see [`ci-runner.md`](ci-runner.md)); then use the
-   newer commit once its run has passed.
+2. Start a full CI run with `gh workflow run ci.yml --ref main`, and check that it ran on the merge
+   commit and passed. The run that the merge itself starts is not enough, because it
+   [leaves out the macOS jobs](ci-runner.md#runs-without-the-macos-jobs) when only the changelog
+   changed. The Release workflow does not check it.
 3. Tag that commit and push the tag:
    `git tag -a vx.y.z -m vx.y.z <commit> && git push origin vx.y.z`.
 4. Watch the workflow run. It stops early if the tag is not on `main`, the changelog has no entry
    for the version, the metadata of the Shortcuts actions cannot be generated (see
-   [`app-intents-spike.md`](app-intents-spike.md)), or the app is not signed with the expected
-   certificate. It does not run the tests again, so do not skip step 2.
+   [`app-intents-spike.md`](app-intents-spike.md)), the [build number](#build-number) cannot be
+   computed or is missing in the app, or the app is not signed with the expected certificate. It does not run the tests again, so do not skip step 2.
 5. Check that the workflow merged the cask pull request in `JtheGunner/homebrew-tap`. If the merge
    step failed (for example because the tap got a required review), merge the pull request by hand.
 6. Check the release: install it with `brew install --cask JtheGunner/tap/clipknot` and open the
    app with right click → "Open".
+
+## Build number
+
+macOS and other tools compare the versions of an app by its build number (`CFBundleVersion`), among
+other things. [`scripts/release.sh`](../scripts/release.sh) computes it from the version, so a higher
+version always has a higher number and the same tag always gives the same one:
+
+```text
+major * 10000 + minor * 100 + patch
+```
+
+| Version | Build number |
+| --- | --- |
+| `0.7.0` | 700 |
+| `0.7.1` | 701 |
+| `1.0.0` | 10000 |
+
+Minor and patch can be 99 at most, because a higher value would break the order. The script stops
+before the tests and the build if one of them is above 99 or the version is not `X.Y.Z`. After the
+build it reads the number from the app and stops before it writes the archive if the number is
+missing or differs. A `BUILD_NUMBER` set in the environment is not used.
 
 ## Secrets
 
@@ -60,7 +82,8 @@ restricted to this repository.
 If the workflow cannot run, use the Mac that holds the certificate:
 
 1. `VERSION=x.y.z ./scripts/release.sh` runs the tests and writes `build/ClipKnot-x.y.z.zip` and
-   `build/ClipKnot-x.y.z.zip.sha256`.
+   `build/ClipKnot-x.y.z.zip.sha256`. It sets and checks the [build number](#build-number) as in the
+   workflow; there is nothing to set by hand.
 2. `gh release create vx.y.z build/ClipKnot-x.y.z.zip build/ClipKnot-x.y.z.zip.sha256 --title vx.y.z --notes-file <notes>`.
 3. In the tap, set `version` and `sha256` in `Casks/clipknot.rb`, run
    `brew audit --cask --online clipknot` and open a pull request.

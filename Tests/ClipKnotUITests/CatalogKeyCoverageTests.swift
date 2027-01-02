@@ -76,4 +76,33 @@ struct CatalogKeyCoverageTests {
         #expect(scanned > 100, "The scan did not find the sources.")
         #expect(missing.isEmpty, "Not in the catalog: \(missing)")
     }
+
+    /// The titles of all notification buttons in a source text: the catalog key, or nil for a
+    /// title that is not localised. The system shows a plain title as it is, in every language.
+    static func notificationActionKeys(in source: String) -> [String?] {
+        let titleStart = #/UNNotificationAction\(\s*identifier:[^,]+,\s*title:\s*/#
+        return source.matches(of: titleStart).map { match in
+            source[match.range.upperBound...]
+                .prefixMatch(of: #/String\(\s*localized:\s*"([^"\\]+)"\s*\)/#)
+                .map { String($0.1) }
+        }
+    }
+
+    @Test func aPlainNotificationActionTitleIsNotLocalised() {
+        let source = """
+            UNNotificationAction(identifier: Self.id, title: "Plain", options: [])
+            UNNotificationAction(
+                identifier: Self.id, title: String(localized: "Localised"), options: [])
+            """
+        #expect(Self.notificationActionKeys(in: source) == [nil, "Localised"])
+    }
+
+    @Test func theNotSecretNotificationActionIsLocalised() throws {
+        let url = LocalizationCatalog.repositoryRoot
+            .appendingPathComponent("Sources/ClipKnot/SecretNotifier.swift")
+        let keys = Self.notificationActionKeys(in: try String(contentsOf: url, encoding: .utf8))
+        #expect(keys == ["Not a secret"])
+        let strings = try LocalizationCatalog.load("Localizable")
+        #expect(strings["Not a secret"] == ["en": "Not a secret", "de": "Kein Secret"])
+    }
 }

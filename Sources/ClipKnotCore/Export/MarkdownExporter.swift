@@ -89,36 +89,17 @@ public struct MarkdownExporter: Sendable {
             withheldSecrets: withheld)
     }
 
-    /// Saves into `directory` without replacing a file that is already there.
+    /// Saves into `directory`, readable for the user only, without replacing a file that is already
+    /// there.
     @discardableResult
     public static func write(_ document: MarkdownDocument, to directory: URL) throws -> URL {
         guard document.fileName.hasSuffix(".md") else {
             throw CocoaError(.fileWriteInvalidFileName)
         }
         let base = String(document.fileName.dropLast(3))
-        var number = 1
-        while true {
-            let name = number == 1 ? document.fileName : "\(base)-\(number).md"
-            let target = directory.appendingPathComponent(name)
-            // Created exclusively and private from the first moment, even in a shared folder.
-            let descriptor = open(target.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
-            if descriptor < 0 {
-                if errno == EEXIST {
-                    number += 1
-                    continue
-                }
-                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-            }
-            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-            do {
-                try handle.write(contentsOf: Data(document.text.utf8))
-                try handle.close()
-            } catch {
-                try? FileManager.default.removeItem(at: target)
-                throw error
-            }
-            return target
-        }
+        let names = (1...).lazy.map { $0 == 1 ? document.fileName : "\(base)-\($0).md" }
+        return try PrivateFiles.write(
+            Data(document.text.utf8), to: directory, underFirstFreeOf: names)
     }
 
     // MARK: - Scope

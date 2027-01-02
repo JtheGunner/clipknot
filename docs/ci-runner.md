@@ -1,82 +1,149 @@
 # CI runners
 
-ClipKnot's workflows run on GitHub-hosted runners. Pushes to `main` and pull requests from branches of
-this repository can be tested in a virtual machine on the maintainer's Mac instead. This page says
-which job runs where, why there are no self-hosted runners here, and what to know about the test runs.
+ClipKnot's workflows run on GitHub-hosted runners. The macOS checks of `main` and of pull requests from
+branches of this repository can run on faster, paid machines from
+[Bitrise](https://bitrise.io/platform/build-hub) or [Namespace](https://namespace.so) instead. This page
+says which job runs where, how outside code is kept away from the paid runners, and what to know about
+the test runs.
 
 ## Which job runs where
 
 | Workflow | Runs for | Runner | Why |
 | --- | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml): `test-debug`, `test-release`, `lint-bundle` | Pushes to `main` and pull requests that the local VM does not test | `macos-15` | Build, test and bundle the Swift package, so they need macOS. |
-| [`ci.yml`](../.github/workflows/ci.yml): `build-test` | Pull requests and pushes to `main` | `ubuntu-latest` | Only checks that the jobs that had to run passed. |
-| [`ci.yml`](../.github/workflows/ci.yml): `route`, `local-vm` | Pull requests and pushes to `main`; `local-vm` only when the local VM tests them | `ubuntu-latest` | Choose the route, start the run in the local VM and wait for it. |
+| [`ci.yml`](../.github/workflows/ci.yml): `test-debug`, `test-release`, `lint-bundle` | Pull requests and pushes to `main` | `macos-15`, `bitrise-runner-macos-sequoia-arm64` or `namespace-profile-macos-sequoia-arm64` (see [below](#macos-jobs-on-paid-runners)) | Build, test and bundle the Swift package, so they need macOS. |
+| [`ci.yml`](../.github/workflows/ci.yml): `test-portable` | Pull requests and pushes to `main`, whenever the macOS jobs run | `ubuntu-latest` | Tests [`portable/`](../portable), the part of safe paste that needs no macOS framework. |
+| [`ci.yml`](../.github/workflows/ci.yml): `route`, `build-test` | Pull requests and pushes to `main` | `ubuntu-latest` | Choose the macOS runner, and check that all jobs passed. |
 | [`docs-drift.yml`](../.github/workflows/docs-drift.yml) | Pull requests | `ubuntu-latest` | Needs only Go and git. |
-| [`release.yml`](../.github/workflows/release.yml) | Releases | `macos-15` | Signs `ClipKnot.app` with the release identity and publishes it. |
+| [`release.yml`](../.github/workflows/release.yml) | Releases | `macos-15` | Signs `ClipKnot.app` with the release identity and publishes it. The signing secrets stay on GitHub-hosted runners. |
 
-Every job starts on a clean machine that is deleted afterwards. Standard GitHub-hosted runners are
-free for public repositories.
+Every GitHub-hosted job starts on a clean machine that is deleted afterwards. Standard GitHub-hosted
+runners are free for public repositories.
 
-The three macOS jobs of `ci.yml` run at the same time, so a run takes as long as the slowest one.
-GitHub runs at most
-[five macOS jobs at once](https://docs.github.com/en/actions/reference/limits) for the whole
-account, so further jobs wait when several pull requests are active. A new push to a pull request
-cancels its previous run. A new commit on `main` does the same only when the local VM is used, so then
-the newest commit is tested and an older run can end as cancelled. Start only the newest run of `main`
-again: an older one would cancel it and then fail, because the VM accepts only the tip of a branch.
+The three macOS jobs of `ci.yml` start at the same time, so a run takes as long as the slowest one
+when enough runners are free. GitHub runs at most
+[five macOS jobs at once](https://docs.github.com/en/actions/reference/limits) for the whole account.
+A new push to a pull request cancels its previous run.
 
-The ruleset of `main` requires the check `build-test`, which is the name of the last job in
-`ci.yml`. It fails unless `local-vm` passed, or all three macOS jobs did when the local VM was not
-used. Renaming the job needs the ruleset changed too.
+The ruleset of `main` requires the check `build-test`, which is the name of the last job in `ci.yml`. It
+fails unless `route` and all three macOS jobs passed, or `route` left all three out (see
+[below](#runs-without-the-macos-jobs)). Renaming the job needs the ruleset changed too.
+`./scripts/test-ci-workflow.sh` runs the code of `route` and `build-test` with every case they have to
+handle; `lint-bundle` runs it too.
 
-## Test runs in the local VM
+### Runs without the macOS jobs
 
-Hosted macOS runners are slow and sometimes start late. `scripts/run-mac-ci.sh` therefore starts the
-same checks in the private repository `mac-ci`, whose runner creates a fresh VM with macOS 15 and
-Xcode 16.4 for every run and deletes it afterwards. It tests the tip of the branch merged with
-`main`, also when the pull request has another base. Branch names may contain only letters, digits
-and `._/-`.
+[`scripts/ci-scope.sh`](../scripts/ci-scope.sh) tells `route` whether a run needs the macOS jobs. It
+leaves them out in two cases, and the summary of the run names the reason:
 
-This happens only when all of these are true. Otherwise the three hosted jobs run:
+- **Documentation only:** the pull request to `main` or the push to `main` changes nothing but Markdown files in
+  the main directory, `docs/`, `LICENSE`, `.gitignore` and `.github/FUNDING.yml`. No macOS job may read
+  one of these files. If that changes, take the file out of the list in the script.
+- **Already tested:** the push to `main` is a merged pull request that always had `main` as its target.
+  Its last commit belongs to no other pull request, contained the previous state of `main` and has the
+  same content as the new one, and all three macOS jobs passed on it.
 
-- The repository variable `USE_LOCAL_VM` is `true`.
-- The run belongs to a push to `main`, or to a pull request from a branch of this repository, not
-  from a fork.
-- Dependabot did not open the pull request.
-
-The secret `MAC_CI_TOKEN` is a fine-grained token that may only read and write the Actions of
-`mac-ci`. When the Mac is off, the job waits until it times out. Switch to the hosted runners, then
-cancel the run and start all of its jobs again:
+In every other case they run, also when GitHub does not answer a question. A pull request to another
+branch always runs them: its green check would stay valid after a change of the target to `main`. So a green run on `main`
+does not always mean that the jobs ran on this commit. Start a full run by hand when you need one, for
+example [before a release](releasing.md#publishing-a-version):
 
 ```sh
-gh variable set USE_LOCAL_VM --body false
+gh workflow run ci.yml --ref main
+```
+
+This works on `main` only. On another branch the run fails, because its result would also count for the
+pull request of that branch, whose merge with `main` it did not test.
+
+Running a finished run again repeats its decision and does not give a full run.
+
+## macOS jobs on paid runners
+
+The macOS jobs use a paid runner when all of these are true. Otherwise they use `macos-15`:
+
+- The repository variable `USE_BITRISE` or `USE_NAMESPACE` is `true`. Bitrise wins when both are.
+- The run belongs to a push to `main`, was started by hand, or belongs to a pull request from a branch of
+  this repository, not from a fork.
+- Dependabot did not open the pull request. Once its change is merged, the push to `main` counts.
+
+Pushes to `main` use them too, because GitHub often has no free Mac. It cancels a job that waits about
+15 minutes for one, and the run turns red although the code is fine.
+
+The login keychain of the Namespace machines is locked, so tests that store a key would fail with error
+`-25308`. `./scripts/ci-keychain.sh` therefore gives the test jobs an unlocked keychain of their own, on
+every runner. It refuses to run outside GitHub Actions, because it replaces the default keychain.
+
+Every macOS job prints its processor, cores and memory in the step "Show the machine", so that runs on
+different machines can be compared.
+
+Paid runners are billed by the minute. Each macOS job therefore stops after 30 minutes. The plans also
+limit how much runs at once, so a job can wait for another one to end.
+
+When a provider does not start the jobs, switch it off, then cancel the run and start all of its jobs
+again. With both variables off, the jobs use the free runners:
+
+```sh
+gh variable set USE_BITRISE --body false
+gh variable set USE_NAMESPACE --body false
 gh run cancel <run-id>
 gh run watch <run-id>   # GitHub starts a run again only after it has ended
 gh run rerun <run-id>
 ```
 
-Do not add `--failed` here: it keeps the result of the `route` job, so the run waits for the Mac again.
-The request in `mac-ci` stays queued and runs when the Mac is back, unless you cancel it there too.
+Do not add `--failed` here: it keeps the result of the `route` job, so the run waits for the same
+provider again.
 
-The checks are listed twice: in `ci.yml` and in `projects/clipknot.sh` of `mac-ci`. Change both.
+### Bitrise
 
-## No self-hosted runners
+The jobs use the machine pool `macos-sequoia-arm64` of Bitrise Build Hub. It needs these settings:
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Repository | `clipknot` | In a personal GitHub account, a pool serves a single repository. |
+| Image | `osx-sequoia-16` | The only image with Xcode 16.4. Bitrise no longer updates it and [removes it on 15 September 2027](https://bitrise.io/stacks/stack_reports/osx-xcode-16.4.x). |
+| Machine type | M6 Large (6 vCPU, 14 GB) | The [price](https://bitrise.io/pricing) depends on the size. |
+| Maximum capacity | 3 | One machine for each macOS job of a run. |
+| Use Bitrise for GitHub Actions caching | Off | `ci.yml` uses no cache. |
+
+The name of the pool is part of its label and cannot be changed later. Xcode has another path in this
+image than on the other runners, so `route` also chooses `DEVELOPER_DIR`.
+
+### Namespace
+
+The jobs use the profile `macos-sequoia-arm64`. It needs these settings in the dashboard:
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| macOS version | Sequoia (15) | The same major version as `macos-15`. |
+| Packaged Xcodes | An image with Xcode 16.4 | `ci.yml` selects this version by its path, see [The compiler in CI](#the-compiler-in-ci). |
+| Resources | 6 vCPU, 14 GB | The [price](https://namespace.so/pricing) depends on the size. |
+| Cache Volumes | Off | All runs of a profile [share the cache](https://namespace.so/docs/reference/github-actions/runner-configuration), so one branch could change what another one builds with. |
+| Access level | Restricted | The jobs need no other service of Namespace. |
+
+To compare two sizes or processors, change only that setting of the profile and start all jobs of the
+same run again.
+
+## Code from outside and self-hosted runners
 
 This repository is public, so anyone can open a pull request from a fork. A pull request runs the
-workflow files it contains, and a fork can change them. A condition in `runs-on` therefore does not
-keep code from outside away from a self-hosted runner: the pull request can remove the condition or
-add a workflow that asks for the runner by its label.
+workflow files it contains, and a fork can change them. For GitHub, the machines of Bitrise and Namespace
+are self-hosted runners of this repository. The condition in `route` therefore only chooses the runner
+for unchanged workflows. It does not keep outside code away: a fork can write the label of a paid
+runner into `runs-on`.
 
-What protects a machine is that it is not registered:
+This protects the runners:
 
-- Do not register a self-hosted runner for this repository. Without one, a job that asks for a
-  self-hosted label waits in the queue and never starts.
-- Workflow runs of all external contributors need an approval (Settings > Actions > General). This
-  is a second barrier. Read every change below `.github/` before you approve a run.
+- Workflow runs of all external contributors need an approval (Settings > Actions > General). This is
+  the only barrier in front of the paid runners. Read every change below `.github/` before you
+  approve a run, and do not approve one that changes `runs-on`.
 - The default `GITHUB_TOKEN` is read-only, and fork pull requests get no secrets.
+- The runners have no shared cache, and the Namespace profile has no access to other services there.
 
-List the registered runners with the command below. It needs admin rights on the repository, and the
-list should be empty:
+An approved run with a changed label could use paid minutes and run its code on a machine of the
+provider. It could not reach a machine of the maintainer, because none is registered. Keep it that
+way: do not register your own computer as a runner for this repository.
+
+List the registered runners with the command below. It needs admin rights on the repository. Every
+entry should be a runner of Bitrise or Namespace:
 
 ```sh
 gh api repos/JtheGunner/clipknot/actions/runners --jq '.runners[].name'
@@ -84,7 +151,13 @@ gh api repos/JtheGunner/clipknot/actions/runners --jq '.runners[].name'
 
 ## The compiler in CI
 
-`macos-15` can have an older Swift compiler than your Mac. Code that builds locally may fail in CI.
+CI uses the Swift version in `.swift-version`. `ci.yml` selects the Xcode that contains it, and
+`./scripts/check-compiler.sh` fails when the compiler is another one. To change the version, change
+`.swift-version`, the Xcode paths in `ci.yml` and `release.yml`, and the images of the Bitrise pool and
+the Namespace profile together, then check the limits on counted work: another compiler can count a
+little differently.
+
+This version can be older than the one on your Mac. Code that builds locally may fail in CI.
 The other way round, an error that only a newer compiler reports shows up locally and not in CI. Run
 `swift build` and `./scripts/test.sh` on your Mac before you open a pull request.
 
@@ -152,10 +225,30 @@ wait
 
 Use a new directory for every round; the cache is filled after the first success.
 
+### The optimized debug run
+
+CI starts the debug run with `./scripts/test-debug.sh`. It is the debug configuration with every test
+and every input, but the compiler optimizes (`-O`), and `-assert-config Debug` keeps the assertions
+and the debug checks of the standard library. Without `-O`, generic code of the standard library makes
+the tests with large texts take most of the time: on an M4 Max the core tests need 1,240 s of
+processor time instead of 310 s, and 259 s instead of 45 s until they end. What this run cannot find
+is a fault that shows only in code without optimization, which is never shipped. A plain
+`./scripts/test.sh` on your Mac still tests that code.
+
+`test-debug.sh` and `test-release.sh` split the tests over several processes that run side by side
+(`scripts/test-processes.sh`). The tests of the keyboard focus and of the search in the toolbar mostly
+wait for windows and must run one after the other within a process, so they get processes of their own.
+Every test that no filter names runs in the last process of its target. The run fails if a filter
+matches no test, if a test target of `Package.swift` has no process, or if a test uses XCTest, which
+these processes do not run. So a new or renamed test cannot get lost.
+
+`test-release.sh` starts the suites in its list `slowest` first, so that none of them runs alone at the
+end. When another suite becomes one of the slowest, add it there.
+
 ### Stalls in the debug test run
 
-`ci.yml` runs the tests twice, in separate jobs: a debug build with parallel tests and a release
-build with `--no-parallel`.
+The tests run twice: in a debug build with parallel tests, and in a release build. When these figures
+were taken, the debug build was not optimized and the release build used `--no-parallel`.
 In the parallel run, tests that need milliseconds report minutes. Figures from the hosted `macos-15`
 runner, pushes to `main`:
 
@@ -220,25 +313,18 @@ Two failed runs had causes of their own, which have been addressed since:
 
 - [49998467846](https://github.com/JtheGunner/clipknot/actions/runs/49998467846), debug step: the
   test process ended with signal 13 (`SIGPIPE`), and `stalledReaderIsDroppedWhileTheReplyIsSent`
-  failed. The script server now skips a client that left before its turn, and the test waits longer
-  in debug builds (676f59c).
+  failed. The script server now skips a client that left before its turn (676f59c).
 - [49994830158](https://github.com/JtheGunner/clipknot/actions/runs/49994830158), release step:
   `SecretDetectorFormTests.staysFastOnLargeInput` exceeded its limit. The release run is serial, so
   the stall is not the reason. Values that start with a dollar sign are now judged without a search
   (380be5a).
 
-**Consequence for tests.** Only the release run enforces time limits. Compare a measured duration
-with `PerformanceBudget.limit(_:)`, or with `enforcedLimit(_:)` in `ClipKnotCommandLineTests`; in a
-debug build both return a whole day. The debug run still checks that the test ends with the right
-result. For the time a test waits for an event, use `PerformanceBudget.waitSeconds(_:)`.
-
-A fixed limit depends on how fast the runner is, and GitHub-hosted runners vary: a limit with little
-room fails now and then without any change to the code. Where a test only has to show that a rule
-stays linear, measure the input and twice the input on the same machine and compare the two, as
-`PerformanceBudget.expectLinearGrowth` does: linear work takes about twice as long, work over the
-rest of the text at every position four times as long. Where the input is capped, as a snippet is
-at `SnippetFilter.Threshold.maximumBytes`, compare half the cap with all of it
-(`SnippetLanguageMixtureTests.hostileMixturesStayFast`).
+**Consequence for tests.** No test compares an elapsed time with an upper limit to show that code is
+fast enough. Such a test counts work instead, see below. A test that waits for an event waits for that
+event itself, with a time limit only so that a hang ends. Times are still compared in two cases: a lower
+limit shows that a timeout did not fire early, which a busy machine cannot turn red, and
+`expectLinearGrowth` compares the processor time of two sizes until the result is clear, see
+"Counted work".
 
 To repeat the measurements, build once and run one variant at a time:
 
@@ -270,20 +356,97 @@ would wait for another one. On this Mac the run then takes about three times as 
 the effect on the hosted runner is not measured. A limit on the number of parallel tests keeps
 part of the speed, but the variable for it is experimental.
 
+### Counted work
+
+A time limit fails now and then on a busy machine, without any change to the code. So the tests count
+what the code does. The count is the same on a fast and on a slow machine, and a rule that works
+through the rest of the text at every position still shows: twice the text then costs four times the
+work.
+
+| Helper | Counts | Enforced in |
+| --- | --- | --- |
+| `WorkMeter.expectWork(atMost:)` | Executed code regions, steps of regular expressions and allocated memory | `./scripts/test-release.sh` |
+| `WorkMeter.expectLinearGrowth(from:to:)` | The same for a text and for twice that text. Each part may grow 2.6 times at most | `./scripts/test-release.sh` |
+| `SQLiteStepCounter` | Steps of SQLite and pages read | Every run |
+
+The code regions come from the counters that the compiler adds for code coverage
+(`-profile-generate -profile-coverage-mapping`). They belong to the whole process. So
+`test-release.sh` gives every suite that uses `WorkMeter` a process of its own, runs its tests one
+after the other, and starts the processes side by side. It finds these suites by itself. In a debug
+run, the same tests check only that the code ends with the right result. In a release build without
+the script they fail, because nothing would enforce their limits.
+
+The code that reads the counters and adds up the allocations is written in C
+(`Tests/ClipKnotWorkCounter`), because C code has no such counters. Otherwise the meter would count
+itself, and so would every allocation of a system thread.
+
+These counters do not see work inside the standard library and Foundation, such as a search through
+a string. Copies show in the allocated memory. For the rest, `expectLinearGrowth` also compares the
+processor time of both sizes.
+
+A virtual machine books the pauses that its host makes as processor time. A short measurement often
+fits between two pauses while a longer one never does, so even the fastest of many runs can show
+growth that is not there. The comparison therefore sets one run of the double size against two runs of
+the single size, which take equally long when the work is linear, and the two take turns in going
+first. A round is above the limit when the double size takes at least 1.5 times as long; growth with
+the square gives 2. The majority of the rounds decides, however far each of them is above or below, so
+a few long stalls of the machine change nothing. The rounds go on until one side leads by eleven, or
+until they would take 20 seconds at the fastest time of the double size. Three rounds are enough when
+both sides take about equally long in all of them, at most 1.15 times as long as the other. This can only
+pass a comparison, never fail it. If every run of the double size takes five seconds or longer, it
+counts as a hang, and three rounds on one side decide. Work of 20 ms or less is not compared. When a
+count is already over its limit, the times are not measured.
+
+The result is statistical, and it can be wrong on a machine that stands still for about a third of the
+time or more. This table shows simulated machines that run and pause in turns. Each value is the highest
+share of wrong results among nine lengths of work from 15 to 300 ms per single size, with 1,000
+comparisons for each length. `theDocumentedErrorRatesAreRight` in `ProcessorTimeTests` checks them:
+
+| Runs for about | Pauses for about | Linear work fails | Quadratic work passes |
+| --- | --- | --- | --- |
+| 1 s | 200 ms | 0 % | 0 % |
+| 500 ms | 150 ms | 0 % | 0 % |
+| 300 ms | 150 ms | 1.2 % | 0 % |
+| 1 s | 500 ms | 0.4 % | 1.3 % |
+| 150 ms | 150 ms | 0 % | 0.4 % |
+| 150 ms | 300 ms | 0 % | 6.2 % |
+| 1 s | 1 s | 3.8 % | 13.7 % |
+| 150 ms | 1 s | 1.0 % | 22.8 % |
+| 150 ms | 3 s | 9.8 % | 36.5 % |
+
+To add such a test, start with the limit `WorkCount()`. The failure prints the counts; use about three
+times each of them. Each kind of work has its own limit, because in a sum the largest would hide the
+others. When a change makes a count exceed its limit, find out what the extra work is before you
+change the limit. Run single suites with:
+
+```sh
+./scripts/test-release.sh SnippetMarkdownTests SecretDetectorFormTests
+```
+
+## The end of a test process
+
+Swift Testing ends the process on a thread of its own, and SQLCipher then cleans up. If the main
+thread releases a SwiftUI view with an open database after that, the process crashes although all
+tests passed. `Tests/ClipKnotTestExit` therefore stops the main thread before SQLCipher cleans up. It
+works by being linked: give it as a dependency to a test target that shows views.
+
 ## Adding a job
 
-1. Use `ubuntu-latest`, or `macos-15` if the job needs macOS. Never use a self-hosted label.
+1. Use `ubuntu-latest`. If the job needs macOS, give it `needs: route`,
+   `if: needs.route.outputs.macos == 'true'`, `runs-on: ${{ needs.route.outputs.runner }}`, a
+   `timeout-minutes` and the `env` entry
+   `DEVELOPER_DIR: ${{ needs.route.outputs.developer-dir }}`, like the other macOS jobs. Without that
+   entry, the job uses the default Xcode of the image. Never use another self-hosted label.
 2. Give the job only the permissions it needs.
-3. In `ci.yml`, add the job to the `needs` list of `build-test`. Otherwise its failure does not block
-   a merge.
-4. If the VM runs the same checks, give the job `needs: route` and
-   `if: needs.route.outputs.local-vm == 'false'`, like the other macOS jobs. `build-test` ignores the
-   result of such a job when the local VM is used. A job that must also run then needs its own rule in
-   the check of `build-test`.
-5. Add the commands of such a job to `projects/clipknot.sh` in `mac-ci` as well.
-6. Add the job to the table at the top of this page.
+3. Pin every action to a full commit SHA with the version as a comment, and use the same version as
+   the other workflows: `uses: actions/checkout@<sha> # vX.Y.Z`. A tag can be moved to other code.
+4. In `ci.yml`, add the job to the `needs` list of `build-test`. Otherwise its failure does not block
+   a merge. Add a macOS job to the list of checks in `./scripts/ci-scope.sh` too.
+5. Add the commands of such a job to `./scripts/ci-checks.sh` as well. It runs all checks side by side
+   on one machine.
+6. Add the job to `./scripts/test-ci-workflow.sh` and to the table at the top of this page.
 
 ## When a job does not start
 
-GitHub can run out of free macOS runners. The job then waits, or it ends before its first step. Run
+For a job that waits for a paid runner, see [above](#macos-jobs-on-paid-runners). GitHub can run out of free macOS runners. The job then waits, or it ends before its first step. Run
 it again with `gh run rerun <run-id> --failed`.

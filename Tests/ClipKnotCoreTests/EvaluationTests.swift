@@ -21,12 +21,73 @@ import Testing
         let gold = try load(GoldSet.self, "synthetic-gold.json")
         let baseline = try load(EvalBaseline.self, "baseline.json")
         let metrics = try EvalRunner.run(corpus: corpus, gold: gold)
-        // Speed is only judged in release builds, like the other timing budgets.
+        // A duration says more about the machine than about the search, so the latency is
+        // checked in SQLite steps below.
         var checked = metrics
-        if !PerformanceBudget.isEnforced { checked.p95LatencyMs = 0 }
+        checked.p95LatencyMs = 0
         let regressions = baseline.regressions(of: checked)
         #expect(regressions.isEmpty, "\(regressions)")
         #expect(metrics.queryCount == gold.queries.count)
+        try expectBoundedQueries(corpus: corpus, gold: gold)
+    }
+
+    /// Stores the corpus as `EvalRunner` does and counts the steps of every gold query, then
+    /// again beside as many entries that match none of them. The results are the same, so a
+    /// query that takes more steps looks at rows it does not need.
+    private func expectBoundedQueries(corpus: EvalCorpus, gold: GoldSet) throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let database = try temp.open()
+        let store = ContentStore(database: database)
+        let origin = Date(timeIntervalSince1970: 1_700_000_000)
+        for entry in corpus.entries.sorted(by: { $0.minute < $1.minute }) {
+            try store.record(
+                text: entry.text, copiedAt: origin.addingTimeInterval(entry.minute * 60),
+                context: CopyContext(appName: entry.app))
+        }
+        let search = SearchService(database: database)
+        func queryWork() throws -> [SQLiteWork] {
+            try gold.queries.map { item in
+                try SQLiteStepCounter.work(on: database) {
+                    _ = try search.search(
+                        item.query, filter: SearchFilter(limit: EvalRunner.searchDepth))
+                }
+            }
+        }
+        let single = try queryWork()
+        try addUnrelatedEntries(corpus.entries.count, to: database)
+        let double = try queryWork()
+
+        for (index, item) in gold.queries.enumerated() {
+            SQLiteGrowth.bounded.expect(from: single[index], to: double[index], item.query)
+        }
+        let sorted = double.map(\.steps).sorted()
+        let p95 = sorted[Int((Double(sorted.count) * 0.95).rounded(.up)) - 1]
+        // About one and a half times today's p95: catches more work per query.
+        let maximumP95Steps = 16_000
+        #expect(p95 <= maximumP95Steps, "p95 of the gold queries: \(p95) steps")
+    }
+
+    /// Greek letters share no trigram with any gold query.
+    private func addUnrelatedEntries(_ count: Int, to database: Database) throws {
+        let series = "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < ?1)"
+        try database.write { connection in
+            try connection.execute(
+                """
+                \(series)
+                INSERT INTO contents
+                    (hash, normalized_hash, text, search_text, first_seen_at, last_copied_at)
+                SELECT 'u' || n, 'u' || n, t, t, 0, 0 FROM (
+                    SELECT n, 'ξψω ' || char(945 + n / 576 % 24, 945 + n / 24 % 24, 945 + n % 24)
+                        AS t
+                    FROM r)
+                """, [.int(Int64(count))])
+            try connection.execute(
+                """
+                INSERT INTO copy_events (content_id, copied_at)
+                SELECT id, 0 FROM contents WHERE hash LIKE 'u%'
+                """)
+        }
     }
 
     @Test func theCommittedDataHoldsNoSecretsOrPersonalData() throws {

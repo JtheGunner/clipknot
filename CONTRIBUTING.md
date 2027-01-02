@@ -39,15 +39,18 @@ Every area (Snippets, Clipboard, Notes, Templates, Pasteboards, filter editor) b
 bar with `AreaToolbar` in `Sources/ClipKnotUI/AreaToolbar.swift`: actions first, then filters, then
 the search field. The help button is passed as `help:` and sits after the actions, as the last
 button of the action group, so the primary action ("Add") is always the first button. Do not add
-toolbar items outside `AreaToolbar`. Pickers take `.areaToolbarPicker()` for a common width.
+toolbar items outside `AreaToolbar`. An area with a search also takes `.toolbarSearchPopover(_:)`,
+which shows the field while the search button is in the overflow menu. Pickers take
+`.areaToolbarPicker()` for a common width.
 
 The gap between the groups is a system spacer on macOS 26 when built with Swift 6.2 or newer. On
 macOS 14 and 15, and in builds with an older toolchain (the release runner), it is replaced by
 padding of the same size. The look is close to, but not identical with, macOS 26.
 
-The toolbar cannot be covered by unit tests. Check it by hand after changing it, in a wide window
-(about 1200 pt) and a narrow one (about 700 pt), with the toolbar set to "Icon Only" and to "Icon
-and Text" (right-click the toolbar, "Customize Toolbar..."):
+`ToolbarSearchWindowTests` covers the search in narrow windows; the look of the toolbar has no
+automated test. Check it by hand after changing it, in a wide window (about 1200 pt) and a narrow
+one (about 700 pt), with the toolbar set to "Icon Only" and to "Icon and Text" (right-click the
+toolbar, "Customize Toolbar..."):
 
 | Area | Wide window | Narrow window |
 | --- | --- | --- |
@@ -60,13 +63,18 @@ its title under or next to the symbol, like the buttons in a Finder window.
 
 ## CI runners
 
-All jobs run on GitHub-hosted runners. Pushes to `main` and pull requests from branches of this
-repository can start their macOS checks in a virtual machine of the maintainer instead. Do not add a
-job with a self-hosted label. See [`docs/ci-runner.md`](docs/ci-runner.md) for the runners and the
-reason.
+Most jobs run on GitHub-hosted runners. The macOS checks of `main` and of pull requests from
+branches of this repository can run on machines rented from Bitrise or Namespace instead; pull
+requests from forks always use GitHub-hosted runners. Do not add a job with another self-hosted
+label. See [`docs/ci-runner.md`](docs/ci-runner.md) for the runners and the reason.
 
 ## Code and language conventions
 
 - Code, comments, identifiers, commit messages and documentation are written in English.
 - Only user-facing text in the app (menus, dialogs, notifications) may be German or English.
 - ClipKnot makes no network connections; changes must not add any.
+
+`ClipKnotCore` may import AppKit for system access and data types: the pasteboard, `NSWorkspace`,
+key events, `NSAttributedString`. Windows, views, menus and dialogs belong in `ClipKnotUI` or
+`ClipKnot`. The `ClipKnot` app target has no tests, so put decision logic in a library target,
+where it can be tested.

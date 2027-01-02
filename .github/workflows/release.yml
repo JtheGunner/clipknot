@@ -12,6 +12,8 @@ jobs:
   release:
     runs-on: macos-15
     env:
+      # The Xcode that CI tests with, see .swift-version.
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       # Name of the signing certificate, not the product name.
       SIGNING_IDENTITY: Clipkeep Local Signing
       # Leaf certificate hash of the signing identity. Releases signed with another certificate
@@ -19,9 +21,12 @@ jobs:
       EXPECTED_CERTIFICATE_HASH: 55189c009a4fa306b568687166a3c5fb15771493
       TAP_REPOSITORY: JtheGunner/homebrew-tap
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      - name: Check the compiler version
+        run: ./scripts/check-compiler.sh
 
       - name: Check the tag
         run: |
@@ -68,9 +73,8 @@ jobs:
           security find-identity -v -p codesigning | grep -F "\"$SIGNING_IDENTITY\""
           echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
 
-      # Whoever sets the tag checks first that CI passed for the commit (see docs/releasing.md). The
-      # timing budgets are not reliable when the whole suite runs in parallel on a small runner, so the
-      # build does not run the tests again.
+      # Whoever sets the tag checks first that CI passed for the commit (see docs/releasing.md). So
+      # the build does not run the tests again.
       - name: Build the archive
         env:
           CODESIGN_IDENTITY: ${{ env.SIGNING_IDENTITY }}

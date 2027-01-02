@@ -61,13 +61,14 @@ public struct ScriptCommandHandler: Sendable {
     }
 
     /// Stores text through the capture pipeline, so every rule of the clipboard watcher applies.
-    /// The pasteboard is not touched, and a refusal names its reason only, never the text.
+    /// Neither the pasteboard nor the paste queue is touched, and a refusal names its reason only,
+    /// never the text.
     private func addEntry(_ text: String) -> ScriptReply {
         guard !text.isEmpty else { return .failure(.invalidArgument) }
         guard text.utf8.count <= ScriptLimits.maximumTextBytes else { return .failure(.tooLarge) }
         let snapshot = PasteboardSnapshot(changeCount: 0, text: text)
         do {
-            switch try pipeline.process(snapshot, source: CopyContext()) {
+            switch try pipeline.process(snapshot, source: CopyContext(), origin: .script) {
             case .recorded(let recorded):
                 return .added(id: recorded.contentID, isDuplicate: !recorded.isNewContent)
             case .skipped(let reason):

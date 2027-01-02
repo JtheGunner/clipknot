@@ -3,6 +3,9 @@ import Foundation
 
 /// Reads an `NSPasteboard` (the general one by default). Reads are bracketed by `changeCount`, so
 /// a copy that lands in the middle is never combined with the types of the previous one.
+///
+/// Usable from any thread: every access runs on the main thread, see PasteboardLane. A snapshot
+/// is read there in one go, so the main thread waits while the source app delivers a large copy.
 public struct SystemPasteboard: PasteboardReading, @unchecked Sendable {
     private let pasteboard: NSPasteboard
 
@@ -10,11 +13,9 @@ public struct SystemPasteboard: PasteboardReading, @unchecked Sendable {
         self.pasteboard = pasteboard
     }
 
-    public var changeCount: Int { PasteboardLane.shared.access { pasteboard.changeCount } }
+    public var changeCount: Int { PasteboardLane.onMain { pasteboard.changeCount } }
 
-    public func snapshot() -> PasteboardSnapshot? {
-        PasteboardLane.shared.access { readSnapshot() }
-    }
+    public func snapshot() -> PasteboardSnapshot? { PasteboardLane.onMain { readSnapshot() } }
 
     private func readSnapshot() -> PasteboardSnapshot? {
         let before = pasteboard.changeCount

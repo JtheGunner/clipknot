@@ -9,14 +9,14 @@ public struct SystemSafePasteBoard: SafePasteBoard, @unchecked Sendable {
         self.pasteboard = pasteboard
     }
 
-    public var changeCount: Int { PasteboardLane.shared.onMain { pasteboard.changeCount } }
+    public var changeCount: Int { PasteboardLane.onMain { pasteboard.changeCount } }
 
     public func read(at changeCount: Int) -> SafePasteReading {
-        PasteboardLane.shared.onMain { readNow(at: changeCount) }
+        PasteboardLane.onMain { readNow(at: changeCount) }
     }
 
     public func write(_ clip: SafePasteClip) -> Int {
-        PasteboardLane.shared.onMain { writeNow(clip) }
+        PasteboardLane.onMain { writeNow(clip) }
     }
 
     private func readNow(at changeCount: Int) -> SafePasteReading {

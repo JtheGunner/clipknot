@@ -3,20 +3,6 @@ import ClipKnotCore
 import ClipKnotUI
 import os
 
-/// What the palette searches.
-enum PaletteMode {
-    case clipboard
-    /// Suggested, pinned and starred clipboard history entries.
-    case suggestions
-    case snippets
-    case templates
-    /// The paste queue, in paste order.
-    case queue
-
-    /// Whether the rows are clipboard history entries, whose ids can be looked up as such.
-    var showsClipboardEntries: Bool { self == .clipboard || self == .suggestions }
-}
-
 /// The rounded bar behind the palette's search field. Its fill is resolved in `updateLayer`, so it
 /// follows a switch between light and dark without any extra bookkeeping.
 private final class PaletteFieldBar: NSView {
@@ -83,10 +69,6 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     private var appearanceObserver: NSObjectProtocol?
     private var rows: [PaletteRow] = []
     private(set) var mode: PaletteMode = .clipboard
-    /// The modes in Tab order, which is also the order of the switcher segments.
-    private static let modeOrder: [PaletteMode] = [
-        .clipboard, .suggestions, .snippets, .templates, .queue,
-    ]
     /// What the switcher currently shows.
     private var switcherState: PaletteSwitcher<PaletteMode> = PaletteSwitcher(
         order: [], active: .clipboard, isAvailable: { _ in true })
@@ -157,7 +139,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         background.layer?.cornerRadius = Metrics.Radius.panel
         background.layer?.masksToBounds = true
 
-        field.placeholderString = Self.placeholder(for: mode)
+        field.placeholderString = mode.placeholder
         field.font = Typography.paletteInput
         field.focusRingType = .none
         field.isBordered = false
@@ -312,39 +294,19 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         table.sizeLastColumnToFit()
     }
 
-    private static func placeholder(for mode: PaletteMode) -> String {
-        switch mode {
-        case .clipboard: String(localized: "Search the clipboard … (@Pasteboard filters)")
-        case .suggestions: String(localized: "Suggestions (typing searches the clipboard)")
-        case .snippets: String(localized: "Search snippets …")
-        case .templates: String(localized: "Search templates …")
-        case .queue: String(localized: "Queue (⌥↑ ⌥↓ reorder, ⌘⌫ remove)")
-        }
-    }
-
-    private static func title(for mode: PaletteMode) -> String {
-        switch mode {
-        case .clipboard: String(localized: "Clipboard")
-        case .suggestions: String(localized: "Suggestions")
-        case .snippets: "Snippets"
-        case .templates: "Templates"
-        case .queue: String(localized: "Queue")
-        }
-    }
-
     private func setMode(_ mode: PaletteMode) {
         self.mode = mode
-        field.placeholderString = Self.placeholder(for: mode)
+        field.placeholderString = mode.placeholder
         refreshSwitcher()
     }
 
     /// Shows one segment per available mode and highlights the active one.
     func refreshSwitcher() {
         switcherState = PaletteSwitcher(
-            order: Self.modeOrder, active: mode, isAvailable: isModeAvailable)
+            order: PaletteMode.allCases, active: mode, isAvailable: isModeAvailable)
         switcher.segmentCount = switcherState.segments.count
         for (index, available) in switcherState.segments.enumerated() {
-            switcher.setLabel(Self.title(for: available), forSegment: index)
+            switcher.setLabel(available.title, forSegment: index)
         }
         switcher.selectedSegment = switcherState.selectedIndex
     }
@@ -361,12 +323,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     /// Cycles clipboard history, suggestions, snippets, templates and queue. The query stays, so the
     /// same words search the next source (the queue ignores it).
     private func switchMode() {
-        let order = Self.modeOrder
-        let start = order.firstIndex(of: mode) ?? 0
-        let next = (1...order.count)
-            .map { order[(start + $0) % order.count] }
-            .first(where: isModeAvailable)
-        switchMode(to: next ?? .clipboard)
+        switchMode(to: mode.next(isAvailable: isModeAvailable))
     }
 
     /// Switches to `target` keeping the query, like Tab.
@@ -489,23 +446,20 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         }
     }
 
-    /// The text of a clipboard history row with the formatting it was copied with. Rows of the
-    /// snippet, template and queue modes carry ids that must never be looked up as entries, and a
-    /// filter changes the text, so formatting would no longer match it.
+    /// The text of a row, with its stored formatting where the mode and the filter allow it.
     private func pastedContent(
         of row: PaletteRow, text: String, filter: ((String) throws -> String)?
     )
         -> PasteContent
     {
-        guard mode.showsClipboardEntries, filter == nil else { return .text(text) }
-        do {
-            let flavours = try loadFlavours(row.contentID)
-            return flavours.isEmpty ? .text(text) : .richText(text, flavours)
-        } catch {
-            Self.logger.error(
-                "Reading the formatting failed: \(String(describing: error), privacy: .public)")
-            return .text(text)
-        }
+        guard mode.keepsFormatting(isFiltered: filter != nil) else { return .text(text) }
+        return .withFormatting(
+            text, loadFlavours: { try loadFlavours(row.contentID) },
+            onError: { error in
+                Self.logger.error(
+                    "Reading the formatting failed: \(String(describing: error), privacy: .public)"
+                )
+            })
     }
 
     /// Keeps the filter for the shortcut that pastes with the filter used last.
@@ -538,7 +492,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         Task { [pasteCoordinator, notice, suggestions] in
             let outcome = await pasteCoordinator.paste(
                 content, into: target, restorePrevious: restorePrevious)
-            if let message = Self.notice(for: outcome) { notice.show(message) }
+            if let message = outcome.notice { notice.show(message) }
             if outcome != .copyFailed, let loggedID {
                 do {
                     try suggestions?.recordPaste(
@@ -555,12 +509,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     /// The entry itself is not changed.
     private func chooseFilter() {
         guard rows.indices.contains(table.selectedRow) else { return }
-        guard mode != .templates else {
-            notice.show(String(localized: "Filters do not apply to templates."))
-            return
-        }
-        guard !rows[table.selectedRow].isImage else {
-            notice.show(String(localized: "Filters do not apply to images."))
+        if let refusal = mode.filterRefusal(for: rows[table.selectedRow]) {
+            notice.show(refusal)
             return
         }
         let menu = NSMenu(title: String(localized: "Paste with filter …"))
@@ -642,22 +592,6 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         return PasteTarget(processID: app.processIdentifier, bundleID: app.bundleIdentifier)
     }
 
-    /// The hint shown when an entry was not pasted; nil after a successful paste.
-    static func notice(for outcome: PasteOutcome) -> String? {
-        switch outcome {
-        case .pasted: nil
-        case .copiedOnly(.accessibilityMissing):
-            String(localized: "Copied only – allow Accessibility in Settings to paste.")
-        case .copiedOnly(.noTargetApp):
-            String(localized: "Copied only – no other app in the foreground.")
-        case .copiedOnly(.focusNotReturned):
-            String(localized: "Copied only – the previous app could not be activated.")
-        // Safe paste says why itself.
-        case .copiedOnly(.notPrepared): nil
-        case .copyFailed: String(localized: "Copying failed.")
-        }
-    }
-
     /// Command+Delete in snippet mode; in clipboard history mode it stays a text edit of the query.
     private func handleKeyEquivalent(_ event: NSEvent) -> Bool {
         // `isARepeat` is only valid for key events.
@@ -697,12 +631,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     private func addSelectedToQueue() {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
-        guard mode != .templates else {
-            notice.show(String(localized: "Templates cannot be added to the queue."))
-            return
-        }
-        guard !rows[index].isImage else {
-            notice.show(String(localized: "Images cannot be added to the queue."))
+        if let refusal = mode.queueRefusal(for: rows[index]) {
+            notice.show(refusal)
             return
         }
         if queue.append(rows[index].text) {

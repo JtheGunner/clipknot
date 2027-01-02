@@ -42,7 +42,15 @@ public struct SnippetAnonymizer: Sendable {
     }
 
     private func redacted(_ text: String) -> String {
-        let matches = detector.detect(in: text).map {
+        var text = text
+        text.makeContiguousUTF8()
+        return Self.applying(Self.reading(text, by: redactions), to: text)
+    }
+
+    /// Finds the redactions of a text that has contiguous bytes. Typographic quotes are characters
+    /// like any other here; `reading` takes care of them.
+    private func redactions(in text: String) -> [Redaction] {
+        let matches = detector.detectLiterally(in: text).map {
             Redaction(
                 range: Self.redactedRange(of: $0, in: text),
                 placeholder: Self.placeholder(for: $0.kind), isKeyValue: $0.kind == .keyValueSecret)
@@ -52,27 +60,110 @@ public struct SnippetAnonymizer: Sendable {
         ).scan()
         // A value the user allowed stays whole, also where the key/value rule only saw its start.
         let kept = Self.removing(matches, inside: scan.allowedValues)
-        return Self.applying(kept + scan.values.map(Redaction.init), to: text)
+        return kept + scan.values.map(Redaction.init)
     }
 
     /// Cleans what an earlier version left behind: a placeholder followed by the rest of the
-    /// value it stood for (`<VALUE>;rest`). Nothing else is redacted.
+    /// value it stood for (`<VALUE>;rest`), and what it did not read: values in typographic quotes
+    /// and those behind an option whose `--` macOS replaced (`—password`). Nothing else is redacted.
+    /// What may be ordinary text stays; see `unclearRemainders`.
     ///
     /// - Parameter ignoringPlaceholderCase: for topics, which are stored in lower case.
     public func removingRemainders(
         from text: String, ignoringPlaceholderCase: Bool = false
     ) -> String {
         Self.settled(text) { current in
-            let scan = AssignedValueScanner(
-                text: current, detector: detector, remaindersOnly: true,
-                ignoringPlaceholderCase: ignoringPlaceholderCase
-            ).scan()
-            return Self.applying(scan.values.map(Redaction.init), to: current)
+            var current = current
+            current.makeContiguousUTF8()
+            let found = remainderRedactions(
+                in: current, ignoringPlaceholderCase: ignoringPlaceholderCase)
+            return Self.applying(found, to: current)
         }
     }
 
+    /// The places behind a placeholder that may be the rest of a value or ordinary text, in order
+    /// and without overlap: what stands in front of a typographic closing quote whose opening quote
+    /// is not on the same line. What `removingRemainders` replaces is not among them.
+    ///
+    /// - Parameter text: a text with contiguous UTF-8; the ranges are positions in it.
+    func unclearRemainders(
+        in text: String, ignoringPlaceholderCase: Bool = false
+    ) -> [Range<String.Index>] {
+        let places = SwallowedQuoteRemainder(ignoringPlaceholderCase: ignoringPlaceholderCase)
+            .places(in: text)
+        guard !places.isEmpty else { return [] }
+        let clear = remainderRedactions(in: text, ignoringPlaceholderCase: ignoringPlaceholderCase)
+            .map(\.range).sorted { $0.lowerBound < $1.lowerBound }
+        var index = 0
+        /// How far the clear ranges that start in front of the end of a place go.
+        var reached = text.startIndex
+        return places.filter { place in
+            while index < clear.count, clear[index].lowerBound < place.upperBound {
+                reached = max(reached, clear[index].upperBound)
+                index += 1
+            }
+            return reached <= place.lowerBound
+        }
+    }
+
+    /// What `removingRemainders` replaces in one pass over a text that has contiguous bytes.
+    private func remainderRedactions(
+        in text: String, ignoringPlaceholderCase: Bool
+    ) -> [Redaction] {
+        let remainders = Self.reading(text) { text in
+            AssignedValueScanner(
+                text: text, detector: detector, remaindersOnly: true,
+                ignoringPlaceholderCase: ignoringPlaceholderCase
+            ).scan().values.map(Redaction.init)
+        }
+        let dashed = Self.reading(text, by: redactionsBehindEmDash)
+        guard let straightened = StraightenedText(text) else { return remainders + dashed }
+        let quoted = Self.reading(text, by: redactions).filter {
+            straightened.touchesQuoted($0.range)
+        }
+        return remainders + dashed + quoted
+    }
+
+    /// The redactions directly behind an option with `—`. A value that holds a known key has several,
+    /// one right behind the other.
+    private func redactionsBehindEmDash(in text: String) -> [Redaction] {
+        let starts = SecretDetector.valueStartsBehindEmDash(in: text)
+        guard !starts.isEmpty else { return [] }
+        var index = 0
+        var reached: String.Index?
+        return redactions(in: text).sorted { $0.range.lowerBound < $1.range.lowerBound }.filter {
+            let start = $0.range.lowerBound
+            while index < starts.count, starts[index].upperBound < start { index += 1 }
+            let isBehindOption = index < starts.count && starts[index].contains(start)
+            let goesOn = reached.map { start <= $0 } ?? false
+            guard isBehindOption || goesOn else { return false }
+            reached = max(reached ?? start, $0.range.upperBound)
+            return true
+        }
+    }
+
+    /// What `find` finds in a text, with pairs of typographic quotes read like straight ones,
+    /// level by level. Where that may hide something, the text is read as it stands too.
+    private static func reading(
+        _ text: String, levels: Int = StraightenedText.maximumLevels,
+        by find: (String) -> [Redaction]
+    ) -> [Redaction] {
+        guard levels > 0, let straightened = StraightenedText(text) else { return find(text) }
+        let read = reading(straightened.text, levels: levels - 1, by: find).map { redaction in
+            var mapped = redaction
+            mapped.range = straightened.originalRange(of: redaction.range)
+            mapped.closing = redaction.closing.map {
+                let index = straightened.originalIndex(of: $0.index)
+                return AssignedValueScanner.ClosingQuote(
+                    index: index, quote: text.unicodeScalars[index])
+            }
+            return mapped
+        }
+        return straightened.isAmbiguous ? read + uncovered(find(text), by: read, in: text) : read
+    }
+
     private struct Redaction {
-        let range: Range<String.Index>
+        var range: Range<String.Index>
         /// The specific placeholder of a detector match; nil for an assigned value.
         let placeholder: String?
         var isKeyValue = false
@@ -107,13 +198,40 @@ public struct SnippetAnonymizer: Sendable {
         }
     }
 
+    /// The redactions that hold more than those in `others` do, besides typographic quotes at
+    /// their ends.
+    private static func uncovered(
+        _ redactions: [Redaction], by others: [Redaction], in text: String
+    ) -> [Redaction] {
+        var covered: [Range<String.Index>] = []
+        for range in others.map(\.range).sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if let last = covered.last, range.lowerBound <= last.upperBound {
+                covered[covered.count - 1] =
+                    last.lowerBound..<max(last.upperBound, range.upperBound)
+            } else {
+                covered.append(range)
+            }
+        }
+        var index = 0
+        return redactions.sorted { $0.range.lowerBound < $1.range.lowerBound }.filter {
+            let value = StraightenedText.trimmingQuotes($0.range, in: text)
+            while index < covered.count, covered[index].upperBound <= $0.range.lowerBound {
+                index += 1
+            }
+            if StraightenedText.isPlaceholderInQuotes(text[$0.range]) { return false }
+            return !covered[index...].prefix { $0.lowerBound <= value.lowerBound }
+                .contains { $0.upperBound >= value.upperBound }
+        }
+    }
+
     /// Overlapping redactions become one. It gets a detector match's own placeholder when that
     /// match covers all of it, otherwise the generic one.
     private static func applying(_ redactions: [Redaction], to text: String) -> String {
         guard !redactions.isEmpty else { return text }
         let ordered = redactions.sorted { $0.range.lowerBound < $1.range.lowerBound }
         let scalars = text.unicodeScalars
-        var result = String.UnicodeScalarView()
+        // A string: appending to a view of its scalars copies all of it every time.
+        var result = ""
         var cursor = text.startIndex
         var index = 0
         while index < ordered.count {
@@ -128,18 +246,18 @@ public struct SnippetAnonymizer: Sendable {
             let overlapping = ordered[first..<index]
             let covering = overlapping.first { $0.placeholder != nil && $0.range == union }
             let replacement = covering?.placeholder ?? placeholder(for: .keyValueSecret)
-            result.append(contentsOf: scalars[cursor..<union.lowerBound])
-            result.append(contentsOf: replacement.unicodeScalars)
+            result += Substring(scalars[cursor..<union.lowerBound])
+            result += replacement
             // A closing quote the redaction takes is written again for its opening quote.
             if let closing = overlapping.lazy.compactMap(\.closing).first,
                 closing.index < upperBound
             {
-                result.append(closing.quote)
+                result.unicodeScalars.append(closing.quote)
             }
             cursor = upperBound
         }
-        result.append(contentsOf: scalars[cursor...])
-        return String(result)
+        result += Substring(scalars[cursor...])
+        return result
     }
 
     /// The whole match, except that a plausible `NAME=` before a high-entropy value is kept.
@@ -159,6 +277,8 @@ public struct SnippetAnonymizer: Sendable {
         else { return match.range }
         return value.startIndex..<match.range.upperBound
     }
+
+    static let placeholders = Set(SecretKind.allCases.map(placeholder))
 
     static func placeholder(for kind: SecretKind) -> String {
         switch kind {

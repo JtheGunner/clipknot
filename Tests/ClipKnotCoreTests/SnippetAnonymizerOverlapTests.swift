@@ -226,20 +226,20 @@ private enum Matrix {
     }
 
     @Test(arguments: [
-        String(repeating: "password=\(Fake.head),", count: 6_000),
-        String(repeating: "password=\"\(Fake.head)\"", count: 6_000),
-        String(repeating: "password=\"x\"", count: 15_000),
-        "token=\(Fake.head)," + String(repeating: "password=\"", count: 15_000),
-        "token=\(Fake.head)," + String(repeating: "password=", count: 20_000),
-        "password=\"\(Fake.head) " + String(repeating: "token='a ", count: 15_000) + "\"",
+        SizedText("password=\(Fake.head),", 6_000),
+        SizedText("password=\"\(Fake.head)\"", 6_000),
+        SizedText("password=\"x\"", 15_000),
+        SizedText(.once("token=\(Fake.head),"), .many("password=\"", 15_000)),
+        SizedText(.once("token=\(Fake.head),"), .many("password=", 20_000)),
+        SizedText(.once("password=\"\(Fake.head) "), .many("token='a ", 15_000), .once("\"")),
     ])
-    func staysFastWithManyOverlappingKeys(text: String) {
-        let elapsed = ContinuousClock().measure { _ = anonymizer.anonymize(text) }
-
-        // Each input takes about 0.13 s at most on an Apple silicon Mac, but 1.12 s was seen on a
-        // CI runner, so the limit leaves more room than elsewhere. It still catches a quadratic
-        // scan, which takes many times longer than this on inputs of this size.
-        #expect(elapsed < .seconds(PerformanceBudget.limit(3)))
+    func staysFastWithManyOverlappingKeys(input: SizedText) {
+        WorkMeter.expectLinearGrowth(
+            from: input.text(halves: 1), to: input.text(),
+            atMost: WorkCount(
+                regions: 1_800_000_000, regexCharacters: 3_700_000, regexBacktracking: 250,
+                allocatedBytes: 440_000_000)
+        ) { _ = anonymizer.anonymize($0) }
     }
 
     private func check(_ input: String, into failures: inout [String]) {

@@ -50,6 +50,7 @@ struct SecretArguments {
         ("(\"http", .address), ("('http", .address),
         ("--user\n", .listedUser), ("--user\"", .listedUser), ("--user'", .listedUser),
         ("\"-u\"", .listedUser), ("'-u'", .listedUser), ("| sudo -s", .echoBefore),
+        ("| openconnect", .echoBefore), ("| cryptsetup", .echoBefore),
         ("| passwd", .echoBefore), ("| chpasswd", .echoBefore),
         ("| docker login", .echoBefore), ("| podman login", .echoBefore),
     ]
@@ -99,7 +100,7 @@ struct SecretArguments {
     // MARK: - Words of a line
 
     /// The word at `index`, or what the quotes there hold.
-    private func word(at index: Int) -> Range<Int>? {
+    func word(at index: Int) -> Range<Int>? {
         var start = index
         while start < bytes.count, bytes[start] == 0x20, start - index < 16 { start += 1 }
         guard start < bytes.count else { return nil }
@@ -124,7 +125,7 @@ struct SecretArguments {
         return nil
     }
 
-    private func option(_ letter: UInt8, from start: Int) -> Range<Int>? {
+    func option(_ letter: UInt8, from start: Int) -> Range<Int>? {
         var index = start
         let limit = min(bytes.count, start + 256)
         while index + 3 < limit, bytes[index] != 0x0A || bytes[index - 1] == UInt8(ascii: "\\"),

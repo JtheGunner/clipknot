@@ -136,6 +136,7 @@ public struct ContentStore: Sendable {
 
             let contentID: Int64
             let isNew = existing.isEmpty
+            var isRevived = false
             if let id = existing.first {
                 contentID = id
                 // Copying a deleted text again brings it back, with its pin, star and feedback.
@@ -148,6 +149,7 @@ public struct ContentStore: Sendable {
                         "UPDATE contents SET deleted_at = NULL WHERE id = ?", [.int(id)])
                     try ItemActions.log(
                         .recopy, contentID: id, snapshot: before, now: copiedAt, in: connection)
+                    isRevived = true
                 }
             } else {
                 // The content vanished between the lookup and the write (a deletion); analyse now.
@@ -198,7 +200,8 @@ public struct ContentStore: Sendable {
                 try connection.execute("SAVEPOINT sessions")
                 do {
                     try SessionService.assign(
-                        eventID: eventID, in: connection, configuration: sessions)
+                        eventID: eventID, revivedContentID: isRevived ? contentID : nil,
+                        in: connection, configuration: sessions)
                     try connection.execute("RELEASE sessions")
                 } catch {
                     try connection.execute("ROLLBACK TO sessions")

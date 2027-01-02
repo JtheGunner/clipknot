@@ -1633,6 +1633,22 @@
         }
       }
     },
+    "Action" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktion"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Action"
+          }
+        }
+      }
+    },
     "Add" : {
       "localizations" : {
         "de" : {
@@ -1953,18 +1969,18 @@
         }
       }
     },
-    "Affected snippets: %lld. Behind a placeholder such as <VALUE> there is still a remnant of the replaced value. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone." : {
+    "Affected snippets: %lld. They still hold a remnant of a replaced value behind a placeholder such as <VALUE>, a password in typographic quotes such as “…”, or a password behind an option whose “--” macOS replaced, such as “—password”. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Betroffene Snippets: %lld. Hinter einem Platzhalter wie <VALUE> steht dort noch ein Rest des ersetzten Werts. Er wird aus Texten, Kommentaren und Themen entfernt; Snippets werden nicht gelöscht. Das lässt sich nicht rückgängig machen."
+            "value" : "Betroffene Snippets: %lld. Sie enthalten noch einen Rest eines ersetzten Werts hinter einem Platzhalter wie <VALUE>, ein Passwort in typografischen Anführungszeichen wie „…“ oder ein Passwort hinter einer Option, deren „--“ macOS ersetzt hat, wie „—password“. All das wird aus Texten, Kommentaren und Themen entfernt; Snippets werden nicht gelöscht. Das lässt sich nicht rückgängig machen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Affected snippets: %lld. Behind a placeholder such as <VALUE> there is still a remnant of the replaced value. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone."
+            "value" : "Affected snippets: %lld. They still hold a remnant of a replaced value behind a placeholder such as <VALUE>, a password in typographic quotes such as “…”, or a password behind an option whose “--” macOS replaced, such as “—password”. It is removed from texts, comments and topics; snippets are not deleted. This cannot be undone."
           }
         }
       }
@@ -3169,6 +3185,22 @@
         }
       }
     },
+    "ClipKnot cannot tell whether the marked text is the rest of a password or ordinary text. Decide for each place. Removed text cannot be restored; places you keep are shown again next time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot kann nicht erkennen, ob der markierte Text ein Passwortrest oder normaler Text ist. Entscheide für jede Stelle. Entfernter Text lässt sich nicht wiederherstellen; behaltene Stellen erscheinen beim nächsten Mal wieder."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot cannot tell whether the marked text is the rest of a password or ordinary text. Decide for each place. Removed text cannot be restored; places you keep are shown again next time."
+          }
+        }
+      }
+    },
     "ClipKnot did not save the text." : {
       "localizations" : {
         "de" : {
@@ -3197,6 +3229,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ClipKnot holds ⌘V back until the clipboard is safe. A paste with the mouse, or while macOS hides the keyboard for a password, is not held back; there the clipboard follows within a moment."
+          }
+        }
+      }
+    },
+    "ClipKnot found possible secrets in notes (%lld), templates (%lld) and pasteboards (%lld). Anyone who can open the export can read them. To leave them out, cancel and remove them first. For a pasteboard, check its name and the shortcuts of its entries." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot hat mögliche Secrets in Notizen (%lld), Templates (%lld) und Pasteboards (%lld) gefunden. Wer den Export öffnen kann, kann sie lesen. Um sie wegzulassen, brich ab und entferne sie zuerst. Bei einem Pasteboard stehen sie im Namen oder in den Kürzeln seiner Einträge."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot found possible secrets in notes (%lld), templates (%lld) and pasteboards (%lld). Anyone who can open the export can read them. To leave them out, cancel and remove them first. For a pasteboard, check its name and the shortcuts of its entries."
           }
         }
       }
@@ -4889,6 +4937,38 @@
         }
       }
     },
+    "Export anyway" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem exportieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export anyway"
+          }
+        }
+      }
+    },
+    "Export cancelled. Nothing was exported." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export abgebrochen. Nichts wurde exportiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export cancelled. Nothing was exported."
+          }
+        }
+      }
+    },
     "Export failed: %@" : {
       "localizations" : {
         "de" : {
@@ -4901,6 +4981,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Export failed: %@"
+          }
+        }
+      }
+    },
+    "Export secrets as plain text?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secrets im Klartext exportieren?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export secrets as plain text?"
           }
         }
       }
@@ -4969,18 +5065,18 @@
         }
       }
     },
-    "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets are never exported." : {
+    "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets from the clipboard and snippets are left out. If notes, templates or pasteboards contain secrets, ClipKnot asks first." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exportiert Zwischenablage, Snippets, Notizen, Pasteboards und Templates, auch wenn ein Modul ausgeschaltet ist. Secrets werden nie exportiert."
+            "value" : "Exportiert Zwischenablage, Snippets, Notizen, Pasteboards und Templates, auch wenn ein Modul ausgeschaltet ist. Secrets aus Zwischenablage und Snippets werden weggelassen. Enthalten Notizen, Templates oder Pasteboards Secrets, fragt ClipKnot vorher nach."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets are never exported."
+            "value" : "Exports clipboard, snippets, notes, pasteboards and templates, even when a module is switched off. Secrets from the clipboard and snippets are left out. If notes, templates or pasteboards contain secrets, ClipKnot asks first."
           }
         }
       }
@@ -5849,6 +5945,70 @@
         }
       }
     },
+    "In the comment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Kommentar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the comment"
+          }
+        }
+      }
+    },
+    "In the text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Text"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the text"
+          }
+        }
+      }
+    },
+    "In the text of one of %lld variants" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Text einer von %lld Varianten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the text of one of %lld variants"
+          }
+        }
+      }
+    },
+    "In the topic" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Thema"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the topic"
+          }
+        }
+      }
+    },
     "Inconsistent indentation" : {
       "localizations" : {
         "de" : {
@@ -6069,6 +6229,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "JSON has no ' quotation marks"
+          }
+        }
+      }
+    },
+    "Keep" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep"
           }
         }
       }
@@ -10153,6 +10329,22 @@
         }
       }
     },
+    "Selected for cleanup: %lld of %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Bereinigen ausgewählt: %lld von %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected for cleanup: %lld of %lld"
+          }
+        }
+      }
+    },
     "Separator lines (---, ===)" : {
       "localizations" : {
         "de" : {
@@ -10565,6 +10757,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Snippets are collected code and configuration texts. Shell, SQL, YAML and common programming languages are captured automatically; by hand you can also choose other languages or plain text. Secrets in them are replaced by placeholders; Shell, SQL and YAML texts that differ only in values such as paths or numbers form one snippet with several variants. ⌃⌥S opens the palette on the snippets. With the plus you add a snippet by hand; its language is suggested from the text, or plain text when ClipKnot is not sure. You change language and topic in the detail or by right-clicking a row; without a topic of its own, the one read from the text applies."
+          }
+        }
+      }
+    },
+    "Snippets with possible password remnants: %lld. They were imported unchanged; check them under Settings > Snippets with “Clean up password remnants …”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snippets mit möglichen Passwortresten: %lld. Sie wurden unverändert importiert; prüfe sie unter Einstellungen > Snippets mit „Reste von Passwörtern bereinigen …“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snippets with possible password remnants: %lld. They were imported unchanged; check them under Settings > Snippets with “Clean up password remnants …”."
           }
         }
       }
@@ -11473,6 +11681,22 @@
         }
       }
     },
+    "The check for unclear places failed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Prüfung auf unklare Stellen ist fehlgeschlagen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The check for unclear places failed."
+          }
+        }
+      }
+    },
     "The cleanup failed. Nothing was changed." : {
       "localizations" : {
         "de" : {
@@ -11725,6 +11949,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The exception could not be saved."
+          }
+        }
+      }
+    },
+    "The export is waiting for your confirmation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Export wartet auf deine Bestätigung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The export is waiting for your confirmation."
           }
         }
       }
@@ -12993,6 +13233,22 @@
         }
       }
     },
+    "The unclear places could not be cleaned and are unchanged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die unklaren Stellen konnten nicht bereinigt werden und sind unverändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The unclear places could not be cleaned and are unchanged."
+          }
+        }
+      }
+    },
     "The variant that is shown and copied with “Copy”" : {
       "localizations" : {
         "de" : {
@@ -13425,6 +13681,54 @@
         }
       }
     },
+    "Unclear password remnants" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unklare Passwortreste"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unclear password remnants"
+          }
+        }
+      }
+    },
+    "Unclear place" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unklare Stelle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unclear place"
+          }
+        }
+      }
+    },
+    "Unclear places: %lld cleaned, %lld open." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unklare Stellen: %lld bereinigt, %lld offen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unclear places: %lld cleaned, %lld open."
+          }
+        }
+      }
+    },
     "Undo" : {
       "localizations" : {
         "de" : {
@@ -13789,6 +14093,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Without both permissions nothing happens when you type. After you allow Input Monitoring, ClipKnot may have to be restarted. "
+          }
+        }
+      }
+    },
+    "Would be removed: %@. Before it: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Würde entfernt: %@. Davor: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Would be removed: %@. Before it: %@"
           }
         }
       }

@@ -33,6 +33,8 @@ enum AreaColumnWidth: CaseIterable {
     case stackedDate
     /// A single icon button at the end of a row; fixed like `actions`.
     case rowAction
+    /// A segmented choice between two words in every row; fixed like `actions`.
+    case choice
 
     var bounds: (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
         switch self {
@@ -47,6 +49,7 @@ enum AreaColumnWidth: CaseIterable {
         case .compactName: (84, 84, 160)
         case .stackedDate: (90, 90, 100)
         case .rowAction: (36, 36, 36)
+        case .choice: (180, 180, 180)
         }
     }
 }
@@ -167,24 +170,6 @@ struct AreaShortcutCell: View {
             .padding(.vertical, 2)
             .background(AreaColor.chip.color, in: Capsule())
             .areaTooltip(shortcut)
-    }
-}
-
-/// A status in a table column: the tone's icon and a text, so it reads without the colour.
-struct AreaStatusCell: View {
-    let tone: AreaTone
-    let text: String
-
-    var body: some View { ToneLabel(tone: tone, text: text) }
-}
-
-/// A symbol in a table column, such as the type of an entry.
-struct AreaSymbolCell: View {
-    let systemImage: String
-    var tone: AreaTone?
-
-    var body: some View {
-        Image(systemName: systemImage).foregroundStyle(tone?.color ?? Color.secondary)
     }
 }
 

@@ -493,11 +493,10 @@ import Testing
         }
     }
 
-    @Test func aLargeFileImportsInReasonableTime() throws {
+    /// Imports a file of `count` entries into an empty database and returns what SQLite did.
+    private func importWork(entries count: Int) throws -> SQLiteWork {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
-        // Debug builds are several times slower, so they only check a smaller file.
-        let count = PerformanceBudget.isEnforced ? 3_000 : 500
         // Deterministic pseudo-random words, so entries differ like real notes do.
         var seed: UInt64 = 42
         func word() -> String {
@@ -509,15 +508,34 @@ import Testing
             .joined(separator: "\n\n")
         let importer = TextImporter(database: fixture.database, secretSink: nil)
         let progress = Counter()
-        let started = Date()
-        let report = try importer.run(
-            text: text, source: "big.txt", endingAt: end, progress: { _, _ in _ = progress.next() })
-        let seconds = Date().timeIntervalSince(started)
-        #expect(report.imported == count)
+        var imported = 0
+        let work = try SQLiteStepCounter.work(on: fixture.database) {
+            imported = try importer.run(
+                text: text, source: "big.txt", endingAt: end,
+                progress: { _, _ in _ = progress.next() }
+            ).imported
+        }
+        #expect(imported == count)
         #expect(progress.next() > count / 200)
-        #expect(
-            !PerformanceBudget.isEnforced || seconds < 30,
-            "importing \(count) entries took \(Int(seconds)) s")
+        return work
+    }
+
+    @Test func aLargeFileImportsInReasonableTime() throws {
+        // Debug builds are several times slower, so they only check a smaller file.
+        #if DEBUG
+            let count = 500
+        #else
+            let count = 3_000
+        #endif
+        let single = try importWork(entries: count / 2)
+        let double = try importWork(entries: count)
+
+        // Not exactly twice: the duplicate search reads band buckets that fill up with the
+        // file, up to `DuplicateConfiguration.candidateBudget`.
+        SQLiteGrowth.nearlyLinear.expect(from: single, to: double, "import")
+        // About one and a half times today's work: growth alone does not show more work per entry.
+        let maximumStepsPerEntry = 2_300
+        #expect(double.steps <= count * maximumStepsPerEntry, "\(count) entries: \(double)")
     }
 
     @Test func commonTextEncodingsAreRead() throws {

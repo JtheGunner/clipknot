@@ -1,5 +1,6 @@
 import AppKit
 import ClipKnotCore
+import ClipKnotUI
 
 /// The settings window for the global shortcuts. A click on a combination waits for the next key
 /// press; a conflict or a combination another app holds is reported and nothing changes. The
@@ -9,6 +10,7 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate, ShortcutRecor
     private static let escapeKeyCode = 53
 
     private let registry: HotKeyRegistry
+    private let dockPresence: DockPresence
     private let window: NSWindow
     private var buttons: [ShortcutAction: NSButton] = [:]
     private var grid: NSGridView?
@@ -17,8 +19,9 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate, ShortcutRecor
     private var recordingAction: ShortcutAction?
     private var keyMonitor: Any?
 
-    init(registry: HotKeyRegistry) {
+    init(registry: HotKeyRegistry, dockPresence: DockPresence) {
         self.registry = registry
+        self.dockPresence = dockPresence
         window = NSWindow(
             contentRect: NSRect(origin: .zero, size: Metrics.Window.settings),
             styleMask: [.titled, .closable], backing: .buffered, defer: true)
@@ -36,12 +39,14 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate, ShortcutRecor
         if let stack { window.setContentSize(stack.fittingSize) }
         refresh()
         if !window.isVisible { window.center() }
+        dockPresence.windowOpened(.shortcuts)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
 
     func windowWillClose(_ notification: Notification) {
         stopRecording()
+        dockPresence.windowClosed(.shortcuts)
     }
 
     func windowDidResignKey(_ notification: Notification) {

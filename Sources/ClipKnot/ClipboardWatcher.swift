@@ -1,8 +1,10 @@
 import ClipKnotCore
-import Dispatch
+import Foundation
 
-/// Polls the pasteboard four times a second on a private queue, so the main thread stays free. While
-/// safe paste is on, the pasteboard itself is read on the main thread, see `PasteboardLane`.
+/// Polls the pasteboard four times a second. The timer, the capture pipeline and the database work
+/// run on a private queue, so the main thread stays free for the interface. Only the pasteboard
+/// itself is read on the main thread (by SystemPasteboard): AppKit may crash when two threads use
+/// one pasteboard at the same time.
 final class ClipboardWatcher: @unchecked Sendable {
     private static let interval: DispatchTimeInterval = .milliseconds(250)
 
@@ -18,7 +20,8 @@ final class ClipboardWatcher: @unchecked Sendable {
     /// the next poll would have come too late for.
     func readAhead() {
         guard let snapshot = SystemPasteboard().snapshot() else { return }
-        queue.async { [poller] in poller.record(ahead: snapshot) }
+        let readAt = Date()
+        queue.async { [poller] in poller.record(ahead: snapshot, readAt: readAt) }
     }
 
     func start() {

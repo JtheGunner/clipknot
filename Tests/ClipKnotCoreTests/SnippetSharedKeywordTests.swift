@@ -132,16 +132,18 @@ import Testing
             "# [a](https://a)\n", "\"\"\"\n[a](b", "=begin\n",
         ])
     func hostileKeywordsStayFast(unit: String) {
-        let long = String(
-            repeating: unit, count: SnippetFilter.Threshold.maximumBytes / unit.utf8.count)
-        let line = String(
-            repeating: unit.filter { $0 != "\n" },
-            count: SnippetLanguageDetector.maximumLineLength / unit.utf8.count)
-        let wide = String(repeating: line + "\n", count: 60)
-        let started = Date()
+        func texts(_ halves: Int) -> [String] {
+            let (long, wide) = hostileShapes(unit, halves: halves)
+            return [long, wide]
+        }
 
-        for text in [long, wide] { _ = SnippetLanguageDetector.detect(text) }
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2),
+            atMost: WorkCount(
+                regions: 13_000_000, regexCharacters: 6_700_000, regexBacktracking: 210_000,
+                allocatedBytes: 330_000_000)
+        ) { texts in
+            for text in texts { _ = SnippetLanguageDetector.detect(text) }
+        }
     }
 }

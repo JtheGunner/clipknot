@@ -25,6 +25,11 @@ public final class Database: @unchecked Sendable {
 
     private static let queueKey = DispatchSpecificKey<Void>()
     private static let logger = Logger(subsystem: AppInfo.bundleIdentifier, category: "database")
+    /// The result of initialising SQLCipher, once per process. `sqlite3_open_v2` would do it too,
+    /// but SQLite reports itself ready before SQLCipher's own part has run: another thread that
+    /// opens a database in that moment gets "PRAGMA key requires a key" for a valid key. A
+    /// `static let` makes every other thread wait until both parts are done.
+    private static let initializationResult = sqlite3_initialize()
     private let queue = DispatchQueue(label: "li.wuermli.clipknot.database")
     private let connection: Connection
     // Both are only touched on `queue`.
@@ -40,6 +45,9 @@ public final class Database: @unchecked Sendable {
     /// `readOnly`, the file must exist and nothing is created, switched to WAL or written.
     public init(path: String, key: Data, readOnly: Bool = false) throws {
         precondition(key.count == 32, "The database key must be 32 bytes")
+        guard Self.initializationResult == SQLITE_OK else {
+            throw DatabaseError.open(String(cString: sqlite3_errstr(Self.initializationResult)))
+        }
         var opened: OpaquePointer?
         let flags = readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
         guard sqlite3_open_v2(path, &opened, flags, nil) == SQLITE_OK, let handle = opened else {

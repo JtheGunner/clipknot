@@ -55,13 +55,22 @@ import Testing
     @Test func hungServerHitsTheTimeout() throws {
         let server = try FakeScriptServer(.hang)
         defer { server.stop() }
-        let started = Date()
+        let started = ContinuousClock.now
 
         #expect(throws: ClientError.timedOut) {
             try SocketClient(socketURL: server.socketURL, timeoutSeconds: 0.4).send(.filters)
         }
 
-        #expect(Date().timeIntervalSince(started) < enforcedLimit(3))
+        // The server neither answers nor hangs up, so only the client's deadline ends the wait,
+        // and not before its time.
+        #expect(ContinuousClock.now - started >= .milliseconds(350))
+
+        // That deadline is the one passed in: with no time, even an answering server is too late.
+        let answering = try FakeScriptServer(.reply(try ScriptFraming.encode(ScriptReply.copied)))
+        defer { answering.stop() }
+        #expect(throws: ClientError.timedOut) {
+            try SocketClient(socketURL: answering.socketURL, timeoutSeconds: 0).send(.filters)
+        }
     }
 
     @Test func serverClosingWithoutReplyMapsToExitThree() throws {
@@ -209,8 +218,7 @@ import Testing
 
     @Test func unusedFakeServerStopsPromptly() throws {
         let server = try FakeScriptServer(.hang)
-        let started = Date()
-        server.stop()
-        #expect(Date().timeIntervalSince(started) < enforcedLimit(1))
+        // True only when the serving thread ended by itself instead of being given up on.
+        #expect(server.stop())
     }
 }

@@ -130,17 +130,23 @@ import Testing
             "A::A(((a)))", "void A::b((()))\n",
         ])
     func hostileScopesStayFast(unit: String) {
-        let count = (SnippetFilter.Threshold.maximumBytes - 10) / unit.utf8.count
-        let long = String(repeating: unit, count: count)
-        let line = String(
-            repeating: unit, count: SnippetLanguageDetector.maximumLineLength / unit.utf8.count)
-        let lines = Array(repeating: line, count: 120).joined(separator: "\n")
-        let started = Date()
-
-        for text in [long, "void " + long, lines] {
-            _ = SnippetLanguageDetector.detect(text)
+        func texts(_ halves: Int) -> [String] {
+            let count = (SnippetFilter.Threshold.maximumBytes - 10) * halves / 2 / unit.utf8.count
+            let long = String(repeating: unit, count: count)
+            let line = String(
+                repeating: unit,
+                count: SnippetLanguageDetector.maximumLineLength / unit.utf8.count)
+            let lines = Array(repeating: line, count: 60 * halves).joined(separator: "\n")
+            return [long, "void " + long, lines]
         }
 
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2),
+            atMost: WorkCount(
+                regions: 3_900_000, regexCharacters: 3_900_000, regexBacktracking: 6_300,
+                allocatedBytes: 130_000_000)
+        ) { texts in
+            for text in texts { _ = SnippetLanguageDetector.detect(text) }
+        }
     }
 }

@@ -8,13 +8,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- `./scripts/eval.sh --secrets` counts what the secret detection would find in your stored clipboard history. It reads only and prints numbers, never a text.
 - Safe paste, optional and off by default: when text goes into an AI chat or a terminal, every recognised secret becomes a numbered placeholder, and the real values come back when the answer is copied. The text window of a code editor, the address bar of a browser and every web page that is no AI chat get the original. Two shortcuts, which you can change, paste the original or the placeholders wherever you are. It needs Accessibility; without it nothing is replaced. Everything stays on your Mac. See [docs/safe-paste.md](docs/safe-paste.md).
+
+## [0.7.1] - 2027-01-01
+
+### Fixed
+
+- Sticky notes that are open when ClipKnot quits open again at the next launch. Before, quitting or restarting closed them; their text was kept.
+- A sticky note on a second display opens there again. Before, it opened on the main display.
+
+## [0.7.0] - 2026-12-30
+
+### Added
+
+- `./scripts/eval.sh --secrets` counts what the secret detection would find in your stored clipboard history. It reads only and prints numbers, never a text.
+- "Clean up password remnants …" shows the places where it cannot tell a password remnant from ordinary text: text between a placeholder and a typographic closing quote whose opening quote is not on the same line, such as `<VALUE> battery staple”`, `<VALUE> battery horses’` or `<VALUE> before the users’ login`. A sheet marks the text that would be removed, and you keep or clean each place; "Keep" is preselected. "No remnants found." only appears when there is no such place either. Importing a backup leaves such places unchanged and says how many imported snippets have one.
+- Private keys in the format of PuTTY (`.ppk`) and in the SSH2 format with four dashes (`---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----`) are recognised as a whole, encrypted or not, also inside another text and when the end is missing. Public SSH2 keys and certificates stay normal entries.
 
 ### Changed
 
 - Copied code in common programming languages is saved as a snippet automatically, no longer only Shell, SQL and YAML: C, C#, C++, Go, Java, JavaScript, Kotlin, PHP, PowerShell, Python, Ruby, Rust, Swift and TypeScript. It needs at least two lines and signs that belong to one language only; prose, URLs, logs and unclear code are left out. Secrets are replaced by placeholders first; code in which a literal value still stands near the name of a credential, such as `'password' => '…'` or a getter that returns a password, is left out, and "Save as snippet" asks for its language. Deleted snippets do not come back, and only the same text counts as another copy. "Adopt snippets from the clipboard …" collects the same languages, and "Save as snippet" no longer asks for them. CSS, SCSS, Dockerfile, HCL, JSON, Markdown, HTML, XML, INI and TOML are still added by hand only. The setting "Capture snippets automatically" covers all languages.
 - The secret detection was rebuilt. It knows the published key formats of several hundred services, finds keys of unknown services by how they are built, and reads passwords in sentences, chats and tables (`the new password is …`, a `Password` column in Markdown or CSV), behind `=>`, in connection addresses and in more command lines. Short values count behind a clear label (`Password: Test123`, `PIN: 4821`), words such as `Password: wrong` do not. Far fewer harmless texts are parked: checksums in lock files, public keys and addresses, encoded files, identifiers and placeholders in code are left alone, and so are weak or made-up passwords in source files and manuals. Scanning long texts takes a fraction of the time. The detection still uses fixed rules only, with no network and no AI model. Stored entries are not scanned again, and texts marked "Not a secret" stay excepted. See [Secret detection: known limits](docs/secret-detection.md).
+- The secret detection finds more passwords and keys: alone on a line below a heading, a command or an account, in front of their name (`… is the API key`), in the cells of HTML tables and quoted CSV, in links of VPN subscriptions, in further mail, VPN, Wi-Fi and network settings and command lines, and random values behind a name that says nothing about them (`SERVICE_X=…`). It leaves more redacted values (`REDACTED_1a2b3c`, `****5678`, `process.env.DB_PASSWORD`) and names of cloud and cluster resources alone. What it still misses on purpose is listed in [`docs/secret-detection.md`](docs/secret-detection.md).
+
+### Fixed
+
+- Code typed into a multi-line field ("Add snippet", the snippet editor and its comment, templates, the sample text of the filter editor) stays as typed. Before, macOS replaced `"`, `'` and `--` by typographic quotes and dashes, which broke the code, and a password in such quotes was stored in clear text.
+- A password in typographic quotes (`DB_PASSWORD=“…”`, also `„…“`, `‘…’` and `«…»`) is recognised like one in straight quotes, in the clipboard and in snippets. "Clean up password remnants …" finds such values in stored snippets and cleans them once you confirm; importing a backup does the same. Quotes and dashes that were already replaced in stored code stay as they are.
+- A password behind an option whose `--` macOS replaced by a dash (`tool —password …`, `mysql —password=…`, `curl —user name:…`, `curl —proxy-user name:…`) is recognised like one behind `--password`, in the clipboard and in snippets. "Clean up password remnants …" and importing a backup clean such values in snippets; the dash stays as it is.
+- Exporting all data asks first when notes, templates or the names or shortcuts of pasteboards hold a detected secret, for the backup, JSON and CSV. Before, these texts went into the file without a word, although the app said that secrets are never exported. They are still exported if you confirm, so a restored backup is complete; secrets from the clipboard history and from snippets stay left out.
+- The backup, JSON and CSV files of an export are readable for your macOS user only. Before, other users of the Mac could read them in a shared folder. An export that fails leaves no half-written file behind.
+- The Markdown export of a day, a topic or a session no longer takes over access rights that a shared folder passes on to new files. Before, other users of the Mac could read the file in such a folder.
+- "Not a secret" keeps the pin, the star, the "more/less like this" rating and the pasteboards of an entry, with shortcut and position. Before, all of them were lost. If the text is already a normal entry, the two are merged; in a pasteboard that holds both with a shortcut each, the normal entry keeps its own.
+- Importing a backup checks the window title and the address of each clipboard copy for secrets, as copying does. A flagged value is left out and the entry itself is imported; texts marked "Not a secret" stay excepted. Before, both were stored unchecked.
+- The Dock icon and the application menu stay while the filter editor or the shortcuts window is open. Before, they disappeared with the main window, and a covered window was hard to find again.
+- A newer release always has a higher build number (`CFBundleVersion`), computed from the version: 0.7.0 is 700. Before, every release had the build number 1, so macOS and other tools could not tell releases apart by it.
+- The button "Not a secret" in the notification about a secured secret follows the language of the app; in German it reads "Kein Secret". Before, it was always English.
+- Text added with `clipknot add` or the "Add entry" action of the Shortcuts app no longer lands in the paste queue while the sequence mode is on. Before, a script could change what is pasted next.
+- "Adopt snippets from the clipboard …" keeps showing the edited text of a snippet. Before, the original text came back from the clipboard history and took its place in the list and the palette. It is now added as a further variant with a count of 0 and is shown only when you copy it again.
+- ⌘F and "Find" open the search field also when the search button has moved into the » menu of the toolbar in a narrow window. Before, the field closed again at once, mostly in "Clipboard" with its many filters.
+- ClipKnot reads and writes the clipboard on its main thread only. Before, the history read it in the background and a fetched secret was copied there, and macOS could end the app when another part of ClipKnot used the clipboard at the same moment. While an app delivers a very large copy slowly, the windows of ClipKnot can pause briefly. The `clipknot copy` command and the "Copy entry" action for the Shortcuts app fail when ClipKnot stays busy for two seconds, and then nothing is copied later.
+- A session keeps its topic when its first entry is removed for good, by emptying deleted entries or by the retention period. Before, a topic set by hand was lost and the session was sorted automatically again. If removing entries splits a session with a topic set by hand, every part keeps it; if two sessions are joined, the topic set by hand wins as long as its session still has entries. A new session that starts while you copy, for example on another website, still begins without a topic. Topics lost earlier do not come back.
 
 ## [0.6.0] - 2026-12-29
 

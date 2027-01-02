@@ -4,8 +4,11 @@ import Foundation
 /// spreadsheets read umlauts right. A cell that starts with a character a spreadsheet would run
 /// as a formula gets a leading apostrophe.
 enum CSVWriter {
-    static func write(_ document: ExportDocument, to folder: URL) throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    static func write(_ document: ExportDocument, to target: URL) throws {
+        try PrivateFiles.writeFolder(to: target) { try fill($0, with: document) }
+    }
+
+    private static func fill(_ folder: URL, with document: ExportDocument) throws {
         try file(
             "clipboard.csv", folder,
             header: ["copied_at", "kind", "text", "app", "window", "url"],
@@ -60,7 +63,7 @@ enum CSVWriter {
         for row in rows { text += line(row) }
         var data = Data([0xEF, 0xBB, 0xBF])
         data.append(Data(text.utf8))
-        try data.write(to: folder.appendingPathComponent(name), options: .atomic)
+        try PrivateFiles.create(data, at: folder.appendingPathComponent(name))
     }
 
     private static func line(_ cells: [String]) -> String {

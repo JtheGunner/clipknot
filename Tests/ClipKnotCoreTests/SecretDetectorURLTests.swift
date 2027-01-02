@@ -270,8 +270,6 @@ private let surroundings: [@Sendable (String) -> String] = [
         #expect(detector.containsSecret(in: "\"page_token\": \"\(Random.chars(14))\""))
     }
 
-    /// Compares each text with one four times its size: linear work takes about four times as
-    /// long, quadratic work sixteen times.
     @Test(arguments: [
         "https://example.com/\(Random.id)?id=\(Random.id) ",
         "https://example.com/?",
@@ -286,16 +284,62 @@ private let surroundings: [@Sendable (String) -> String] = [
         "/a:b:\(Random.id)",
     ])
     func scanStaysLinear(_ unit: String) {
-        func seconds(_ count: Int) -> Double {
-            let text = "https://example.com/?a=1" + String(repeating: unit, count: count)
-            let clock = ContinuousClock()
-            return (0..<3).map { _ in
-                let duration = clock.measure { _ = detector.detect(in: text) }
-                return Double(duration.components.seconds)
-                    + Double(duration.components.attoseconds) / 1e18
-            }.min()!
+        let text = SizedText(
+            .once("https://example.com/?a=1"), .many(unit, 160_000 / unit.count))
+        WorkMeter.expectLinearGrowth(
+            from: text.text(halves: 1), to: text.text(),
+            atMost: WorkCount(
+                regions: 55_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 37_000_000)
+        ) { _ = detector.detect(in: $0) }
+    }
+
+    /// The link of a VPN subscription and a token in the place of the user.
+    /// `found` is what the detection reports: the whole link where its path opens something, and
+    /// only the token where it stands in the place of the user.
+    private static let keyAddresses: [(template: String, value: String, found: [String])] = [
+        (
+            "https://vpn.example.ch/sub/%", "hR8tK2vQ9m" + "Xz4LpW7bNcF3sD6g",
+            ["https://vpn.example.ch/sub/%"]
+        ),
+        (
+            "https://vpn.example.ch/api/v1/client/subscribe/%",
+            "9acf34ff1e738bcd" + "6d5daf102a8cfcb8",
+            ["https://vpn.example.ch/api/v1/client/subscribe/%"]
+        ),
+        (
+            "https://%:x-oauth-basic@git.example.ch/a/b.git",
+            "9acf34ff1e738bcd" + "6d5daf102a8cfcb8", ["%", "x-oauth-basic"]
+        ),
+        (
+            "https://vpn.example.ch/subscription/%", "hR8tK2vQ9m" + "Xz4LpW7bNcF3sD6g",
+            ["https://vpn.example.ch/subscription/%"]
+        ),
+        ("https://%@git.example.ch/a/b.git", "9acf34ff1e738bcd" + "6d5daf102a8cfcb8", ["%"]),
+    ]
+
+    @Test(arguments: keyAddresses)
+    func findsTheKeyOfAnAddress(template: String, value: String, found: [String]) {
+        let url = template.replacingOccurrences(of: "%", with: value)
+        let expected = found.map { $0.replacingOccurrences(of: "%", with: value) }
+        for text in [url, url + "\n", "Siehe " + url, "Siehe " + url + "\n"] {
+            #expect(detector.detect(in: text).map { String(text[$0.range]) } == expected, "\(text)")
         }
-        let count = 40_000 / unit.count
-        #expect(seconds(count * 4) < max(seconds(count), 0.005) * 10)
+    }
+
+    @Test(arguments: [
+        "https://9acf34ff1e738bcd6d5daf102a8cfcb8@o12.ingest.example.ch/34",
+        "https://example.ch/sub/getting-started-2024", "https://example.ch/subscribe/newsletter",
+        "https://vpn.example.ch/sub/<token>", "https://[REDACTED]@git.example.ch/a/b.git",
+        "https://vpn.example.ch/sub/REDACTED_1a2b3c",
+        "https://vpn.example.ch/subscription/<token>",
+        "https://example.ch/subscription/premium-2024",
+        "https://vpn.example.ch/api/v1/client/subscribe/[REDACTED]",
+        "https://<token>:x-oauth-basic@git.example.ch/a/b.git",
+    ])
+    func whatLooksLikeSuchAnAddressHoldsNoKey(url: String) {
+        for text in [url, url + "\n"] {
+            #expect(detector.detect(in: text).map { String(text[$0.range]) } == [], "\(text)")
+        }
     }
 }

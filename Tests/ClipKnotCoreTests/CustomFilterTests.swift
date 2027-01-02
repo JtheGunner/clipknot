@@ -16,9 +16,14 @@ import Testing
     @Test func expandingStepsAbortWithOutputTooLarge() {
         let blowUp = FilterStep.replace(find: "a", with: String(repeating: "a", count: 1_000))
         let custom = filter("Bombe", steps: Array(repeating: blowUp, count: 20))
-        let started = Date()
-        #expect(throws: CustomFilterError.outputTooLarge) { try custom.apply(to: "aaaa") }
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(2))
+        // Stops at the first step over the limit, not after all twenty.
+        WorkMeter.expectWork(
+            atMost: WorkCount(
+                regions: 1_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 640_000)
+        ) {
+            #expect(throws: CustomFilterError.outputTooLarge) { try custom.apply(to: "aaaa") }
+        }
     }
 
     @Test func aSingleHugeReplaceIsRefusedBeforeItIsBuilt() {
@@ -43,9 +48,13 @@ import Testing
     @Test func aHugeInputIsRefusedAtOnce() {
         let custom = filter("X", steps: [.builtIn(.lowercase)])
         let huge = String(repeating: "A", count: CustomFilter.maximumInputBytes + 1)
-        let started = Date()
-        #expect(throws: CustomFilterError.inputTooLarge) { try custom.apply(to: huge) }
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(1))
+        WorkMeter.expectWork(
+            atMost: WorkCount(
+                regions: 1_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 100_000)
+        ) {
+            #expect(throws: CustomFilterError.inputTooLarge) { try custom.apply(to: huge) }
+        }
     }
 
     @Test func anInputAtTheLimitStillRuns() throws {

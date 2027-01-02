@@ -173,7 +173,8 @@ struct SecretContext {
     /// Whether the name in front of the run on its line says that anyone may know the value, and
     /// none there speaks of a credential.
     private func isNamedAsPublic(_ start: Int) -> Bool {
-        NameWords(bytes[phrase(before: start)]).holds(any: Self.publicWords)
+        let phrase = NameWords(bytes[phrase(before: start)])
+        return (phrase.holds(any: Self.publicWords) || phrase.namesEvent)
             && !namesInFront(of: start).speakOfCredential
     }
 

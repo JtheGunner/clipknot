@@ -71,6 +71,8 @@ private let largeInputs: [LargeInput] = [
     LargeInput("\"a://b:", count: 25_000),
     LargeInput("'a://b:'$c ", count: 15_000),
     LargeInput("--password ", count: 15_000),
+    LargeInput("—password ", count: 15_000),
+    LargeInput("curl —user ", count: 15_000),
     LargeInput("identified by '", count: 12_000),
     LargeInput("identified with a by '", count: 8_000),
     LargeInput("create user a identified by ", count: 6_000),
@@ -1058,6 +1060,75 @@ private let positiveForms: [Form] = [
         #expect(values(text) == [Fake.short, Fake.mixed])
     }
 
+    private static let filler = String(
+        repeating: "some ordinary words in a line.\n", count: 100)
+
+    /// macOS put `—` in place of a typed `--`. The same counts behind it, in short and long texts.
+    @Test(
+        arguments: [
+            positiveForms.map(\.text), commandNegatives, commandLineNegatives,
+            passwordOptionNegatives,
+            [
+                "tool --password qwrtzpsdf x", "[\"tool\", \"--password\", \"Ab12cdef\"]",
+                "tool --password 'Gr33n!Tree' \\", "tool --password --port=5432 --host=db1",
+            ],
+        ].flatMap { $0 }.filter { text in
+            ["--password", "--user", "--proxy-user"].contains(where: text.contains)
+        })
+    func anEmDashIsReadLikeTwoHyphens(text: String) {
+        let replaced = text.replacing("--", with: "—")
+        #expect(values(replaced) == values(text))
+        #expect(values(Self.filler + replaced) == values(Self.filler + text))
+        #expect(
+            values(Self.filler + replaced + "\n" + Self.filler)
+                == values(Self.filler + text + "\n" + Self.filler))
+    }
+
+    /// Among them values so short that only the option in front gives them away.
+    @Test(arguments: [
+        Form("mysql —password=", "Ab1" + "!xy"),
+        Form("mysql -u root —password='", "Ab1" + "!xy", "' app"),
+        Form("curl —user admin:", Fake.short, " url"),
+        Form("curl —user=\"admin:", Fake.short, "\" url"),
+        Form("curl —proxy-user admin:", Fake.short, " url"),
+        Form("tool —password ", Fake.mixed, " x"),
+        Form("tool —password \"", Fake.phrase, "\" x"),
+        Form("(—password '", Fake.phrase, "')"),
+    ])
+    fileprivate func findsTheValueBehindAnEmDash(form: Form) {
+        #expect(values(form.text) == [form.value])
+        #expect(values(Self.filler + form.text) == [form.value])
+    }
+
+    /// The dash of a sentence, one within a word, and the shorter en dash.
+    @Test(arguments: [
+        "tool — password \"\(Fake.phrase)\"", "word—password \"\(Fake.phrase)\"",
+        "Menü—password \"\(Fake.phrase)\"", "x_—password \"\(Fake.phrase)\"",
+        "-—password \"\(Fake.phrase)\"", "7—password \"\(Fake.phrase)\"",
+        "tool –password \"\(Fake.phrase)\"", "mysql –password=\(Fake.short)",
+        "curl — user admin:\(Fake.short) url", "curl –user admin:\(Fake.short) url",
+        "tool —password —username admin", "tool —password —winter7river x",
+        "tool —password \\\n  —winter7river",
+    ])
+    func anotherDashIsNoOption(text: String) {
+        #expect(values(text) == [])
+    }
+
+    /// Only behind `—password` is a `—` in front of a small letter the next option.
+    @Test(arguments: [
+        ("", "—winter7river", " x"), ("\"", "—winter7river", "\" x"),
+        ("\"", "—winter7 river stone", "\" x"), ("'", "—winter7 river stone", "' x"),
+        ("\\\n  ", "—winter7river", ""),
+    ])
+    func aValueWithAnEmDashInFrontCountsBehindTwoHyphens(
+        before: String, value: String, after: String
+    ) {
+        let text = "tool --password " + before + value + after
+
+        #expect(values(text) == [value])
+        #expect(values(Self.filler + text) == [value])
+    }
+
     @Test func aProxyPlaceholderDoesNotHideTheUserPassword() {
         #expect(values("curl -U proxy:<password> -u admin:\(Fake.short) url") == [Fake.short])
     }
@@ -1228,7 +1299,12 @@ private let positiveForms: [Form] = [
     /// machine is.
     @Test(arguments: largeInputs)
     fileprivate func timeGrowsLinearlyWithTheInput(input: LargeInput) {
-        PerformanceBudget.expectLinearGrowth(from: input.text(times: 1), to: input.text(times: 2)) {
+        WorkMeter.expectLinearGrowth(
+            from: input.text(times: 1), to: input.text(times: 2),
+            atMost: WorkCount(
+                regions: 1_700_000_000, regexCharacters: 13_000_000, regexBacktracking: 250_000,
+                allocatedBytes: 1_600_000_000)
+        ) {
             _ = detector.detect(in: $0)
         }
     }
@@ -1240,7 +1316,12 @@ private let positiveForms: [Form] = [
             String(repeating: margin, count: count * 18)
                 + String(repeating: String(repeating: "a", count: 17) + " ", count: count)
         }
-        PerformanceBudget.expectLinearGrowth(from: text(12_000), to: text(24_000)) {
+        WorkMeter.expectLinearGrowth(
+            from: text(12_000), to: text(24_000),
+            atMost: WorkCount(
+                regions: 26_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 100_000)
+        ) {
             _ = detector.detect(in: $0)
         }
     }
@@ -1281,5 +1362,448 @@ private let positiveForms: [Form] = [
     @Test(arguments: [urlNegatives, commandNegatives].flatMap { $0 })
     func anonymisingLeavesURLsAndCommandsWithoutAPasswordAlone(text: String) {
         #expect(SnippetAnonymizer().anonymize(text) == text)
+    }
+}
+
+/// A word at which `SecretDirectives` starts to read, with a text for it that holds a password in
+/// the place of `%`, and texts that only look like it.
+private struct StartWord: CustomTestStringConvertible, Sendable {
+    let word: String
+    let template: String
+    let value: String
+    let harmless: [String]
+
+    init(_ word: String, _ template: String, _ value: String, harmless: [String]) {
+        self.word = word
+        self.template = template
+        self.value = value
+        self.harmless = harmless
+    }
+
+    var testDescription: String { template }
+
+    /// Values that nothing but their place gives away.
+    static let plain = "Copper-Lantern" + "4821"
+    static let joined = "Copper_Lantern" + "4821"
+    static let short = "vT7qLm2X" + "bR9wKd"
+    static let hex = "9acf34ff1e738bcd" + "6d5daf102a8cfcb8"
+    static let pair = Data(("\0anna\0Tiger" + "!42").utf8).base64EncodedString()
+
+    static let all: [StartWord] = network + commands + files + snmp
+
+    private static let network: [StartWord] = [
+        StartWord(
+            "crypto isakmp key ", "crypto isakmp key % address 192.0.2.7", plain,
+            harmless: [
+                "crypto isakmp key <removed> address 192.0.2.7",
+                "crypto isakmp key ****** address 192.0.2.7",
+                "crypto isakmp key $PSK address 192.0.2.7",
+            ]),
+        StartWord(
+            "pre-shared-key", "pre-shared-key local %", plain,
+            harmless: ["pre-shared-key local [REDACTED]", "authentication pre-shared-key"]),
+        StartWord(
+            "wpa-psk ascii ", "wpa-psk ascii 0 %", plain,
+            harmless: ["wpa-psk ascii 0 REDACTED_1a2b3c"]),
+        StartWord(
+            "-l2tppsk ", "Add-VpnConnection -Name Office -L2tpPsk % -Force", plain,
+            harmless: [
+                "Add-VpnConnection -Name Office -L2tpPsk <removed> -Force",
+                "Add-VpnConnection -Name Office -L2tpPsk $psk -Force",
+            ]),
+        StartWord(
+            "option key ", "option key '%'", plain,
+            harmless: ["option key '********'", "option key '1'"]),
+        StartWord(
+            "message-digest-key ", "ip ospf message-digest-key 1 md5 %", plain,
+            harmless: [
+                "ip ospf message-digest-key 1 md5 <removed>",
+                "ip ospf message-digest-key 1 md5 ********",
+            ]),
+        StartWord(
+            "tacacs-server ", "tacacs-server host 192.0.2.7 key %", plain,
+            harmless: [
+                "tacacs-server host 192.0.2.7 key <removed>",
+                "tacacs-server host 192.0.2.7 timeout 5",
+            ]),
+        StartWord(
+            "radius-server ", "radius-server host 192.0.2.7 key 7 %", plain,
+            harmless: [
+                "radius-server host 192.0.2.7 key 7 <removed>",
+                "radius-server host 192.0.2.7 timeout 5",
+            ]),
+        StartWord(
+            "pre-shared-key address ", "pre-shared-key address 192.0.2.7 key %", plain,
+            harmless: ["pre-shared-key address 192.0.2.7 key <removed>"]),
+        StartWord(
+            "uci set wireless.", "uci set wireless.radio0.key='%'", plain,
+            harmless: [
+                "uci set wireless.radio0.key='$KEY'", "uci set wireless.radio0.key='********'",
+                "uci set wireless.radio0.ssid='Garden-Office2024'",
+            ]),
+        StartWord(
+            ": psk ", "anna : PSK \"%\"", plain,
+            harmless: ["anna : PSK \"<your-psk>\""]),
+        StartWord(
+            ": eap ", "anna : EAP \"%\"", plain,
+            harmless: ["anna : EAP \"<password>\"", "anna : EAP \"********\""]),
+        StartWord(
+            ": xauth ", "anna : XAUTH \"%\"", plain,
+            harmless: ["anna : XAUTH \"[REDACTED]\""]),
+        StartWord(
+            ": ntlm ", "anna : NTLM \"%\"", plain,
+            harmless: ["anna : NTLM \"********\""]),
+        StartWord(
+            "rocommunity ", "rocommunity % 192.0.2.0/24", plain,
+            harmless: [
+                "rocommunity public", "rocommunity <removed> 192.0.2.0/24", "rocommunity directive",
+            ]),
+        StartWord(
+            "rwcommunity ", "rwcommunity % 192.0.2.0/24", plain,
+            harmless: ["rwcommunity private", "rwcommunity ******** 192.0.2.0/24"]),
+        StartWord(
+            "snmp-server user ", "snmp-server user anna admins v3 auth sha % priv aes 128 x", plain,
+            harmless: [
+                "snmp-server user anna admins v3 auth sha <removed> priv aes 128 <removed>",
+                "snmp-server user anna admins v3 auth sha ******** priv aes 128 ********",
+                "snmp-server user anna Admins-Office2024 v3",
+            ]),
+        StartWord(
+            "createuser ", "createUser anna SHA \"%\" AES x", plain,
+            harmless: [
+                "createUser anna SHA <removed> AES <removed>",
+                "createUser anna SHA \"********\" AES", "createuser --pwprompt anna",
+            ]),
+        StartWord(
+            "key content", "    Key Content            : %", plain,
+            harmless: [
+                "    Key Content            : ********", "    Key Content            : <removed>",
+                "    Key Content            : Absent", "The key content is missing",
+            ]),
+        StartWord(
+            "schlüsselinhalt", "    Schlüsselinhalt            : %", plain,
+            harmless: [
+                "    Schlüsselinhalt            : ********",
+                "    Schlüsselinhalt            : [REDACTED]", "Der Schlüsselinhalt fehlt",
+            ]),
+        StartWord(
+            "wifi:", "WIFI:T:WPA;S:Garden;P:%;;", plain,
+            harmless: [
+                "WIFI:T:WPA;S:Garden;P:<password>;;", "WIFI:T:WPA;S:Garden;P:********;;",
+                "WIFI:T:nopass;S:Garden-Office2024;;",
+            ]),
+        StartWord(
+            "trojan://", "trojan://%@vpn.example.ch:443", short,
+            harmless: ["trojan://<password>@vpn.example.ch:443", "trojan://vpn.example.ch:443"]),
+        StartWord(
+            "hysteria2://", "hysteria2://%@vpn.example.ch:443", short,
+            harmless: ["hysteria2://[REDACTED]@vpn.example.ch:443"]),
+        StartWord(
+            "hy2://", "hy2://%@vpn.example.ch:443", short,
+            harmless: ["hy2://<password>@vpn.example.ch:443"]),
+    ]
+
+    private static let commands: [StartWord] = [
+        StartWord(
+            "rabbitmqctl add_user ", "rabbitmqctl add_user anna %", plain,
+            harmless: [
+                "rabbitmqctl add_user anna $PASSWORD", "rabbitmqctl add_user anna <password>",
+            ]),
+        StartWord(
+            "rabbitmqctl change_password ", "rabbitmqctl change_password anna %", plain,
+            harmless: ["rabbitmqctl change_password anna '<new-password>'"]),
+        StartWord(
+            "net user ", "net user anna % /add", plain,
+            harmless: [
+                "net user anna /delete", "net user anna * /add", "net user anna <password> /add",
+            ]),
+        StartWord(
+            "wpa_passphrase ", "wpa_passphrase Garden %", plain,
+            harmless: ["wpa_passphrase Garden $PSK", "wpa_passphrase Garden <passphrase>"]),
+        StartWord(
+            "rasdial ", "rasdial Office anna %", plain,
+            harmless: [
+                "rasdial Office anna *", "rasdial Office anna <password>",
+                "rasdial Office /disconnect",
+            ]),
+        StartWord(
+            "-setairportnetwork ", "networksetup -setairportnetwork en0 Garden %", plain,
+            harmless: [
+                "networksetup -setairportnetwork en0 Garden $PASSWORD",
+                "networksetup -setairportnetwork en0 Garden <password>",
+            ]),
+        StartWord(
+            "htpasswd -nb ", "htpasswd -nb anna %", joined,
+            harmless: ["htpasswd -nb anna <password>", "htpasswd -nb anna $PASSWORD"]),
+        StartWord(
+            "htpasswd -b ", "htpasswd -b users.txt anna %", joined,
+            harmless: ["htpasswd -b users.txt anna <password>"]),
+        StartWord(
+            "htpasswd -bc ", "htpasswd -bc users.txt anna %", joined,
+            harmless: ["htpasswd -bc users.txt anna ********"]),
+        StartWord(
+            "htpasswd -cb ", "htpasswd -cb users.txt anna %", joined,
+            harmless: ["htpasswd -cb users.txt anna $PASSWORD"]),
+        StartWord(
+            "mosquitto_passwd -b ", "mosquitto_passwd -b users.txt anna %", joined,
+            harmless: [
+                "mosquitto_passwd -b users.txt anna <password>",
+                "mosquitto_passwd -b users.txt anna $PASSWORD",
+            ]),
+        StartWord(
+            "--passphrase ", "gpg --batch --passphrase % -d a.gpg", joined,
+            harmless: [
+                "gpg --batch --passphrase <passphrase> -d a.gpg",
+                "gpg --passphrase-file pass-2024.txt -d a.gpg",
+            ]),
+        StartWord(
+            "-storepass ", "keytool -list -keystore a.jks -storepass %", plain,
+            harmless: ["keytool -list -keystore a.jks -storepass <password>"]),
+        StartWord(
+            "-keypass ", "keytool -genkey -alias a -keypass %", plain,
+            harmless: ["keytool -genkey -alias a -keypass $KEY_PASSWORD"]),
+        StartWord(
+            "zip ", "zip -r -P % files.zip files", plain,
+            harmless: [
+                "zip -r files-2024.zip files", "unzip -P $ZIP_PASSWORD a.zip",
+                "zip -r -P <password> files.zip files",
+            ]),
+        StartWord(
+            "7z ", "7z x -p% files.7z", plain,
+            harmless: ["7z x -p files2.7z", "7z x -p<password> files.7z"]),
+        StartWord(
+            "openssl enc ", "openssl enc -aes-256-cbc -k % -in a -out b", plain,
+            harmless: [
+                "openssl enc -d -aes-256-cbc -in a.enc -out a.txt",
+                "openssl enc -aes-256-cbc -k $PASSWORD -in a -out b",
+            ]),
+        StartWord(
+            "openssl enc ", "openssl enc -aes-128-cbc -K % -iv 0 -in a -out b", hex,
+            harmless: [
+                "openssl enc -aes-128-cbc -K $KEY -iv 0 -in a -out b",
+                "openssl enc -aes-128-cbc -K <key> -iv 0 -in a -out b",
+            ]),
+        StartWord(
+            "mosquitto_pub ", "mosquitto_pub -h mqtt.example.ch -u anna -P % -t a -m b", plain,
+            harmless: [
+                "mosquitto_pub -h mqtt.example.ch -u anna -P $PASSWORD -t a -m b",
+                "mosquitto_pub -h mqtt.example.ch -p 8883 -t office/Sensor-2024 -m b",
+            ]),
+        StartWord(
+            "mosquitto_sub ", "mosquitto_sub -h mqtt.example.ch -u anna -P % -t a", plain,
+            harmless: ["mosquitto_sub -h mqtt.example.ch -u anna -P <password> -t a"]),
+    ]
+
+    private static let files: [StartWord] = [
+        StartWord(
+            "{plain}", "anna:{PLAIN}%:1000:1000::/home/anna", plain,
+            harmless: [
+                "anna:{PLAIN}<password>:1000:1000::/home/anna",
+                "anna:{PLAIN}********:1000:1000::/home/anna",
+                "The scheme is {PLAIN} or {SHA512-CRYPT}",
+            ]),
+        StartWord(
+            "{cleartext}", "anna:{CLEARTEXT}%:1000:1000::/home/anna", plain,
+            harmless: [
+                "anna:{CLEARTEXT}[REDACTED]:1000:1000::/home/anna",
+                "anna:{CLEARTEXT}REDACTED_1a2b3c:1000:1000::/home/anna",
+            ]),
+        StartWord(
+            "auth plain ", "AUTH PLAIN %", pair,
+            harmless: [
+                "AUTH PLAIN LOGIN CRAM-MD5", "AUTH PLAIN <removed>", "AUTH PLAIN ****************",
+            ]),
+        StartWord(
+            "user=", "user=anna:%", plain,
+            harmless: ["user=anna:admin", "user=anna:<password>", "user=anna:********"]),
+        StartWord(
+            "user = ", "user = anna:%", plain,
+            harmless: ["user = anna:$PASSWORD", "user = anna:[REDACTED]"]),
+        StartWord(
+            "auth=", "auth=anna:%", plain,
+            harmless: ["auth=anna:<password>", "auth=basic:enabled"]),
+        StartWord(
+            "credentials=", "credentials=anna:%", "Lantern_Copper" + "821",
+            harmless: ["credentials=anna:<password>"]),
+        StartWord(
+            "creds=", "creds=anna:%", plain,
+            harmless: ["creds=anna:********"]),
+        StartWord(
+            "login=", "login=anna:%", plain,
+            harmless: ["login=anna:<password>", "login=anna:$PASSWORD"]),
+        StartWord(
+            "</td>", "<tr><td>Passwort</td><td>%</td></tr>", plain,
+            harmless: [
+                "<tr><td>Passwort</td><td>[REDACTED]</td></tr>",
+                "<tr><td>Passwort</td><td>required</td></tr>",
+            ]),
+        StartWord(
+            "</th>", "<tr><th>Host</th><th>Password</th></tr><tr><td>nas</td><td>%</td></tr>",
+            plain,
+            harmless: [
+                "<tr><th>Host</th><th>Password</th></tr><tr><td>nas</td><td>********</td></tr>",
+                "<tr><th>Host</th><th>Password</th></tr><tr><td>nas</td><td>unknown</td></tr>",
+            ]),
+        StartWord(
+            "</dt>", "<dl><dt>Password</dt><dd>%</dd></dl>", plain,
+            harmless: [
+                "<dl><dt>Password</dt><dd>&lt;removed&gt;</dd></dl>",
+                "<dl><dt>Password</dt><dd>a string</dd></dl>",
+            ]),
+    ]
+
+    /// Each command takes the community and the two passwords of version 3.
+    private static let snmp: [StartWord] = [
+        "snmpwalk ", "snmpget ", "snmpset ", "snmpbulkwalk ", "snmpbulkget ", "snmpgetnext ",
+    ].flatMap { command in
+        ["-c", "-A", "-X"].map { option in
+            StartWord(
+                command, "\(command)-v3 -u anna \(option) % 192.0.2.7", plain,
+                harmless: [
+                    "\(command)-v3 -u anna \(option) $SECRET 192.0.2.7",
+                    "\(command)-v3 -u anna \(option) <removed> 192.0.2.7",
+                    "\(command)-v2c -C p1 192.0.2.7 Office-2024",
+                ])
+        }
+    }
+}
+
+/// Passwords whose place a command, a configuration or the form of a line fixes.
+@Suite struct SecretDetectorDirectiveTests {
+    private let detector = SecretDetector()
+
+    private func values(_ text: String) -> [String] {
+        detector.detect(in: text).map { String(text[$0.range]) }
+    }
+
+    private static let words = "Copper!Lantern" + "4821"
+    private static let random = "vT7qL!m2" + "XbR9w#Kd"
+    private static let key = "hR8tK2vQ9m" + "Xz4LpW7bNc"
+    private static let plain = "Copper-Lantern" + "4821"
+
+    private func expectFound(_ template: String, _ value: String) {
+        let text = template.replacingOccurrences(of: "%", with: value)
+        for text in [text, text + "\n"] { #expect(values(text) == [value], "\(text)") }
+    }
+
+    @Test(arguments: StartWord.all)
+    fileprivate func findsThePasswordBehindAStartWord(example: StartWord) {
+        #expect(example.template.lowercased().contains(example.word))
+        expectFound(example.template, example.value)
+    }
+
+    @Test(arguments: StartWord.all)
+    fileprivate func aStartWordAloneMakesNoSecret(example: StartWord) {
+        #expect(!example.harmless.isEmpty)
+        for text in example.harmless.flatMap({ [$0, $0 + "\n"] }) {
+            #expect(values(text) == [], "\(text)")
+        }
+    }
+
+    /// A start word without an example could hold a typo or count the words of the line wrongly.
+    @Test func everyStartWordHasExamples() {
+        let words = SecretDirectives.anchors.map(\.0)
+
+        #expect(Set(words) == Set(StartWord.all.map(\.word)))
+        #expect(words.count == StartWord.all.count)
+    }
+
+    @Test func findsBothPasswordsOfAnSNMPUser() {
+        let line =
+            "snmp-server user anna admins v3 auth sha \(Self.plain) priv aes 128 \(Self.random)"
+
+        #expect(values(line) == [Self.plain, Self.random])
+    }
+
+    /// Forms without a start word of their own in `SecretDirectives`.
+    private static let lines: [(template: String, value: String)] = [
+        ("SERVICE_X=%", key), ("anna l2tpd \"%\" *", random),
+        ("\"anna@isp.example\" * \"%\"", random), ("[smtp.example.ch]:587 anna:%", random),
+        ("smtp.example.ch anna:%", random), ("a1 LOGIN anna %", random),
+        ("anna@example.ch:%", random), ("anna@example.ch / %", random),
+        ("anna@example.ch | %", random), ("Wi-Fi: Garden / %", random),
+        ("WLAN: Garden / %", random), ("SSID: Garden | %", random), ("Creds: admin %", random),
+        ("Credentials: admin %", random), ("Login: admin %", random), ("Logins: admin %", random),
+        ("Zugang: admin %", random), ("Zugangsdaten: admin %", random),
+        ("Logindaten: admin %", random), ("PSK     = %", "Copper.Lantern" + "4821"),
+        ("echo % | openconnect vpn.example.ch", random),
+        ("echo % | cryptsetup open /dev/sdb1 data", random),
+    ]
+
+    @Test(arguments: lines)
+    func findsThePasswordTheFormOfALineGives(template: String, value: String) {
+        expectFound(template, value)
+    }
+
+    @Test(arguments: [
+        "remotepass", "localpass", "smtppass", "imappass", "mailpass", "vpnpass", "ftppass",
+        "wifipass", "sharedsecret",
+    ])
+    func readsAJoinedNameOfAPassword(name: String) {
+        for name in [name, name.uppercased()] {
+            for template in ["\(name) = %", "export \(name)=%"] {
+                expectFound(template, Self.words)
+                for value in ["<password>", "********", "$SECRET", "REDACTED_1a2b3c", ""] {
+                    let text = template.replacingOccurrences(of: "%", with: value)
+                    #expect(values(text) == [], "\(text)")
+                }
+            }
+        }
+    }
+
+    /// 32 random bytes in Base64 may start with `/` and are no path.
+    @Test func findsAnEncodedKeyThatStartsLikeAPath() {
+        let value = "/Dv4zYoFt/8Lw2Rk" + "Xb7NcQ9m/z5HsJ1gVa3" + "PeUy6KdU="
+
+        #expect(value.count == 44)
+        expectFound("The WireGuard key is %", value)
+        expectFound("$ wg genkey\n%", value)
+    }
+
+    private static let harmless: [String] = [
+        // A placeholder, a mask or a name in the place of the password.
+        "anna l2tpd \"********\" *", "anna l2tpd \"<secret>\" *",
+        "\"anna@isp.example\" * \"<password>\"", "[smtp.example.ch]:587 anna:<password>",
+        "smtp.example.ch anna:********", "a1 LOGIN anna ****", "a1 LOGIN anna <password>",
+        "anna@example.ch:<password>", "anna@example.ch / +41 44 000 00 00",
+        "anna@example.ch / Accounting2024", "anna@example.ch | [REDACTED]",
+        "Wi-Fi: Garden / Office", "Wi-Fi: Garden / ********", "SSID: Garden | <password>",
+        "Creds: admin [REDACTED]", "Zugangsdaten: admin <passwort>", "Login: admin ********",
+        "PSK     = ********", "PSK     = <removed>", "PSK     = $PSK",
+        "mysql -u anna -p'process.env.DB_PASSWORD' shop",
+        "mysql -u anna -p'import.meta.env.DB_PASSWORD' shop",
+        "git@github.com:team/project-2024", "echo $PW | openconnect vpn.example.ch",
+        "echo <password> | openconnect vpn.example.ch", "echo $PW | cryptsetup open /dev/sdb1 data",
+        "echo <passphrase> | cryptsetup open /dev/sdb1 data",
+        // Names, addresses and paths.
+        "SERVICE_X=mail-writer-2024", "SERVICE_X=REDACTED_1a2b3c", "SERVICE_X=<value>",
+        "/usr/local/share/doc/packages/Mailer2024/a=", "The WireGuard key is /etc/wireguard/key=",
+        "The WireGuard key is <key>",
+    ]
+
+    @Test(arguments: harmless)
+    func whatLooksAlikeHoldsNoSecret(text: String) {
+        for text in [text, text + "\n"] { #expect(values(text) == [], "\(text)") }
+    }
+
+    private static let repeated: [String] = [
+        "crypto isakmp key ", "radius-server host key ", "uci set wireless.a", "WIFI:S:a;",
+        "zip -P ",
+        "7z -p", "snmpwalk -A ", "snmp-server user auth sha ", "trojan://a", "user=a:",
+        "<th>Password</th>", "<tr><th>Token</th></tr>", "<td>Password</td>", "auth plain ",
+        "key content : ", "[a.example.ch]:25 a:b\n",
+    ]
+
+    @Test(arguments: repeated)
+    func scanStaysLinear(unit: String) {
+        func text(_ halves: Int) -> String {
+            String(repeating: unit, count: halves * 80_000 / unit.utf8.count)
+        }
+        WorkMeter.expectLinearGrowth(
+            from: text(1), to: text(2),
+            atMost: WorkCount(
+                regions: 200_000_000, regexCharacters: 1_000, regexBacktracking: 100,
+                allocatedBytes: 48_000_000)
+        ) { _ = detector.detect(in: $0) }
     }
 }

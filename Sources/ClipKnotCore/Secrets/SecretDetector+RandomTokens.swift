@@ -29,7 +29,8 @@ extension SecretDetector {
 
     /// `token` consists of ASCII characters.
     private func isHighEntropySecret(_ token: Token, before: Token) -> Bool {
-        guard token.first != UInt8(ascii: "/"), !before.suffix(7).elementsEqual("base64,".utf8),
+        guard token.first != UInt8(ascii: "/") || SecretValueReader.isEncodedKey(token),
+            !before.suffix(7).elementsEqual("base64,".utf8),
             !Self.isIntegrity(token), !Self.isHashOrIdentifier(token), !Self.isSlug(token),
             token.contains(where: ASCIISet.decimal.contains),
             token.contains(where: ASCIISet.letters.contains)

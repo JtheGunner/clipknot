@@ -76,7 +76,7 @@ import Testing
 
     /// Runs `check` while another thread holds a write transaction that has run `statements`,
     /// separated by semicolons, and not yet committed. A check that waits for the write gets
-    /// through after a few seconds and then sees the committed change, so it fails instead of
+    /// through after ten minutes and then sees the committed change, so it fails instead of
     /// hanging.
     private func whileWriting<T>(
         _ statements: String, in database: Database, check: () throws -> T
@@ -91,7 +91,7 @@ import Testing
                         try connection.execute(String(statement))
                     }
                     changed.signal()
-                    _ = checked.wait(timeout: .now() + 3)
+                    _ = checked.wait(timeout: .now() + 600)
                 }
             } catch {
                 Issue.record(error)

@@ -60,7 +60,6 @@ public final class SafePasteRunner: @unchecked Sendable {
     private var isSaving = false
     private var isLookingAgain = false
     private var isVaultVolatile = false
-    private var hasClaim = false
 
     /// - Parameter watches: false leaves the timer out, for tests.
     public init(
@@ -79,10 +78,6 @@ public final class SafePasteRunner: @unchecked Sendable {
         self.watches = watches
     }
 
-    deinit {
-        if hasClaim { PasteboardLane.shared.release() }
-    }
-
     // MARK: - Switch
 
     public var isActive: Bool { lock.withLock { active } }
@@ -90,8 +85,6 @@ public final class SafePasteRunner: @unchecked Sendable {
     public func start() {
         lock.withLock { active = true }
         queue.async { [self] in
-            if !hasClaim { PasteboardLane.shared.claim() }
-            hasClaim = true
             do {
                 if let vault = try store.load() {
                     clipboard.use(vault)
@@ -125,14 +118,12 @@ public final class SafePasteRunner: @unchecked Sendable {
                 return active
             })
         else { return }
-        PasteboardLane.shared.run(on: queue, timeout: Self.stopTimeout) { [self] in
+        PasteboardLane.wait(for: queue, timeout: Self.stopTimeout) { [self] in
             timer?.cancel()
             timer = nil
             clipboard.returnOriginal()
             if forgets { clipboard.forgetAll() }
             save(always: forgets)
-            if hasClaim { PasteboardLane.shared.release() }
-            hasClaim = false
         }
     }
 
@@ -149,7 +140,7 @@ public final class SafePasteRunner: @unchecked Sendable {
 
     /// Returns once everything asked for so far is done, for tests. False when that takes too long.
     @discardableResult
-    func waitUntilIdle() -> Bool { PasteboardLane.shared.run(on: queue, timeout: 20) {} }
+    func waitUntilIdle() -> Bool { PasteboardLane.wait(for: queue, timeout: 20) }
 
     // MARK: - Following
 

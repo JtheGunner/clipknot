@@ -39,25 +39,26 @@ struct AreaTableLayoutTests {
         init(
             width: CGFloat,
             customization: TableColumnCustomization<LayoutRow> = TableColumnCustomization()
-        ) throws {
+        ) async throws {
             window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: width, height: 300),
                 styleMask: [.titled, .resizable], backing: .buffered, defer: true)
             window.isReleasedWhenClosed = false
             let content = NSHostingView(rootView: LayoutTable(customization: customization))
             window.contentView = content
-            Self.layOut(window, width: width)
+            try await Self.layOut(window, width: width)
             table = try #require(Self.table(in: content))
         }
 
-        func resize(to width: CGFloat) { Self.layOut(window, width: width) }
+        func resize(to width: CGFloat) async throws {
+            try await Self.layOut(window, width: width)
+        }
 
         var widths: [CGFloat] { table.tableColumns.map(\.width) }
 
-        private static func layOut(_ window: NSWindow, width: CGFloat) {
+        private static func layOut(_ window: NSWindow, width: CGFloat) async throws {
             window.setContentSize(NSSize(width: width, height: 300))
-            window.layoutIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            try await TurnWait.settle(window, for: .milliseconds(200))
         }
 
         private static func table(in view: NSView) -> NSTableView? {
@@ -68,11 +69,11 @@ struct AreaTableLayoutTests {
 
     private let others = [AreaColumnWidth.name, .absoluteDate].map(\.bounds.min)
 
-    @Test func shrinkingTheTableNarrowsOnlyTheContentColumn() throws {
-        let hosted = try HostedTable(width: 900)
-        hosted.resize(to: 700)
+    @Test func shrinkingTheTableNarrowsOnlyTheContentColumn() async throws {
+        let hosted = try await HostedTable(width: 900)
+        try await hosted.resize(to: 700)
         let wide = hosted.widths
-        hosted.resize(to: 600)
+        try await hosted.resize(to: 600)
         let narrow = hosted.widths
         #expect(Array(wide.dropFirst()) == others)
         #expect(Array(narrow.dropFirst()) == others)
@@ -82,7 +83,7 @@ struct AreaTableLayoutTests {
     /// A layout stored while the presets still had smaller minimums needs no new storage key: its
     /// widths are applied, and one below a new minimum is raised to it. The window is narrow
     /// enough that a table without this layout shares the width differently.
-    @Test func aStoredNarrowLayoutGetsTheNewMinimums() throws {
+    @Test func aStoredNarrowLayoutGetsTheNewMinimums() async throws {
         let stored = """
             {"perColumnState":[
             {"base":{"explicit":{"_0":"name"}}},{"currentWidth":150,"visibility":{"automatic":{}}},
@@ -92,7 +93,7 @@ struct AreaTableLayoutTests {
             """
         let customization = try JSONDecoder().decode(
             TableColumnCustomization<LayoutRow>.self, from: Data(stored.utf8))
-        let hosted = try HostedTable(width: 500, customization: customization)
+        let hosted = try await HostedTable(width: 500, customization: customization)
         #expect(hosted.widths == [300, 150, AreaColumnWidth.absoluteDate.bounds.min])
     }
 }

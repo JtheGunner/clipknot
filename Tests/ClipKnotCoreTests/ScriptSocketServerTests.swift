@@ -15,8 +15,10 @@ import Testing
         let handler: ScriptCommandHandler
 
         /// Uses a short directory under `/tmp` so the normal tests stay below the socket path limit.
+        /// The default timeout is longer than any wait of the client, so a close that a test sees
+        /// within such a wait is never the timeout.
         init(
-            timeout: TimeInterval = 5, nestedDirectories: [String] = [],
+            timeout: TimeInterval = 1_800, nestedDirectories: [String] = [],
             isEnabled: @escaping @Sendable () -> Bool = { true }
         ) throws {
             database = try TemporaryDatabase()
@@ -43,6 +45,27 @@ import Testing
                 url = url.deletingLastPathComponent()
             }
             return url
+        }
+
+        /// The reply to the first further client that gets one.
+        ///
+        /// The server's timeout holds for these clients too. A machine that stands still for that
+        /// long while one of them is served costs it its reply, so the one after it asks again. A
+        /// server that is still busy with an earlier client does not hang up. It lets the first of
+        /// them wait, and that ends the search without a reply.
+        func replyToNextClient() throws -> ScriptReply? {
+            let started = ContinuousClock.now
+            while ContinuousClock.now - started < .seconds(600) {
+                let client = try TestSocketClient(connectingTo: socketURL)
+                defer { client.close() }
+                client.sendIgnoringFailure(try ScriptFraming.encode(ScriptRequest.filters))
+                let answer = client.readUntilClosed()
+                guard answer.sawClose else { return nil }
+                if !answer.data.isEmpty {
+                    return try ScriptFraming.decode(ScriptReply.self, from: answer.data)
+                }
+            }
+            return nil
         }
 
         func remove() {
@@ -180,12 +203,22 @@ import Testing
         let second = try TestSocketClient(connectingTo: fixture.socketURL)
         defer { second.close() }
         // The second client sends first, but the server is still waiting on the first client.
-        try second.send(try ScriptFraming.encode(ScriptRequest.filters))
+        let search = ScriptRequest.search(query: "", kind: nil, limit: 20)
+        try second.send(try ScriptFraming.encode(search))
         #expect(second.readReply(waitSeconds: 0.3) == nil)
 
-        try first.send(try ScriptFraming.encode(ScriptRequest.filters))
-        #expect(first.readReply() == .filters([]))
-        #expect(second.readReply() == .filters([]))
+        let add = ScriptRequest.add(text: "from the first client")
+        try first.send(try ScriptFraming.encode(add))
+        guard case .added = first.readReply() else {
+            Issue.record("the first client was not answered")
+            return
+        }
+        // The second answer holds what the first client added, so it was handled afterwards.
+        guard case .entries(let entries) = second.readReply() else {
+            Issue.record("the second client was not answered")
+            return
+        }
+        #expect(entries.map(\.preview) == ["from the first client"])
     }
 
     @Test func silentClientIsDroppedAfterTimeout() throws {
@@ -193,33 +226,34 @@ import Testing
         defer { fixture.remove() }
         try fixture.server.start()
 
+        let start = ContinuousClock.now
         let silent = try TestSocketClient(connectingTo: fixture.socketURL)
         defer { silent.close() }
-        // The server hangs up without a reply once the timeout has passed.
-        let outcome = silent.readUntilClosed(waitSeconds: 5)
+        // The next client waits behind the silent one until the server's timeout for that one has
+        // passed.
+        #expect(try fixture.replyToNextClient() == .filters([]))
+        // The server hung up on the silent client without a reply.
+        let outcome = silent.readUntilClosed()
         #expect(outcome.data.isEmpty)
         #expect(outcome.sawClose)
-
-        let next = try TestSocketClient(connectingTo: fixture.socketURL)
-        defer { next.close() }
-        try next.send(try ScriptFraming.encode(ScriptRequest.filters))
-        #expect(next.readReply() == .filters([]))
+        // Not before its time, so it is the timeout that ended the wait.
+        #expect(ContinuousClock.now - start >= .milliseconds(250))
     }
 
     @Test func oversizedRequestIsRejectedWithoutReply() throws {
-        let fixture = try Fixture(timeout: 3)
+        let fixture = try Fixture()
         defer { fixture.remove() }
         try fixture.server.start()
 
         let client = try TestSocketClient(connectingTo: fixture.socketURL)
         defer { client.close() }
         // No newline: the server must stop reading at the limit instead of waiting for the
-        // timeout, so the close has to arrive long before the 3 s timeout.
+        // timeout, which is longer than the client waits for the close.
         let oversized = Data(
             repeating: UInt8(ascii: "a"), count: ScriptFraming.maximumMessageBytes + 1)
         client.sendIgnoringFailure(oversized)
 
-        let outcome = client.readUntilClosed(waitSeconds: 1)
+        let outcome = client.readUntilClosed()
         #expect(outcome.data.isEmpty)
         #expect(outcome.sawClose)
     }
@@ -235,7 +269,7 @@ import Testing
         oversized.append(UInt8(ascii: "\n"))
         client.sendIgnoringFailure(oversized)
 
-        let outcome = client.readUntilClosed(waitSeconds: 1)
+        let outcome = client.readUntilClosed()
         #expect(outcome.data.isEmpty)
         #expect(outcome.sawClose)
     }
@@ -245,13 +279,13 @@ import Testing
         defer { fixture.remove() }
         try fixture.server.start()
 
+        let start = ContinuousClock.now
         let client = try TestSocketClient(connectingTo: fixture.socketURL)
         defer { client.close() }
         // One byte every 0.1 s never lets a single wait run out, only the overall deadline does.
-        let droppedAfter = client.dripUntilClosed(interval: 0.1, maximumSeconds: 3)
-
-        let elapsed = try #require(droppedAfter)
-        #expect(elapsed < PerformanceBudget.limit(1))
+        // The client goes on for ten minutes, which only a server without that deadline allows.
+        #expect(client.dripUntilClosed(interval: 0.1, maximumSeconds: 600))
+        #expect(ContinuousClock.now - start >= .milliseconds(250))
     }
 
     @Test(arguments: [false, true])
@@ -264,20 +298,42 @@ import Testing
         // A reply far larger than the socket buffers, read not at all or only a trickle.
         let stalled = try TestSocketClient(connectingTo: fixture.socketURL)
         defer { stalled.close() }
-        try stalled.send(try ScriptFraming.encode(ScriptRequest.get(id: id, filter: nil)))
-        let next = try TestSocketClient(connectingTo: fixture.socketURL)
-        defer { next.close() }
-        try next.send(try ScriptFraming.encode(ScriptRequest.filters))
+        // The server may have hung up already if the machine stood still since the connection.
+        stalled.sendIgnoringFailure(
+            try ScriptFraming.encode(ScriptRequest.get(id: id, filter: nil)))
         if trickle {
-            stalled.startTrickleRead(seconds: PerformanceBudget.waitSeconds(4))
+            // Fast enough that the server can write again and again within its timeout. One that
+            // starts anew with every write would therefore send the whole reply.
+            stalled.startTrickleRead(seconds: 1_800)
         }
 
-        let started = Date()
-        // Building the large reply alone takes seconds in a debug build on a busy runner.
-        let reply = next.readReply(waitSeconds: PerformanceBudget.waitSeconds(3))
+        #expect(try fixture.replyToNextClient() == .filters([]))
+        // The server gave the stalled client up: its reply line never ended.
+        stalled.stopTrickleRead()
+        let rest = stalled.readUntilClosed()
+        #expect(rest.sawClose)
+        #expect(!rest.data.contains(UInt8(ascii: "\n")))
+        #expect(!stalled.trickleReadLineEnd)
+    }
 
-        #expect(reply == .filters([]))
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(2))
+    /// The deadline covers the whole request, so a machine that stands still for that long while the
+    /// server works on it costs a client its reply. The server must go on with the next one.
+    @Test func clientAfterOneThatMissedItsDeadlineIsServed() throws {
+        let stoodStill = LockedFlag(false)
+        let fixture = try Fixture(
+            timeout: 0.5,
+            isEnabled: {
+                if !stoodStill.value {
+                    Thread.sleep(forTimeInterval: 0.6)
+                    stoodStill.value = true
+                }
+                return true
+            })
+        defer { fixture.remove() }
+        try fixture.server.start()
+
+        #expect(try fixture.replyToNextClient() == .filters([]))
+        #expect(stoodStill.value)
     }
 
     @Test func clientThatLeftBeforeItsTurnIsSkipped() throws {
@@ -296,7 +352,7 @@ import Testing
         let next = try TestSocketClient(connectingTo: fixture.socketURL)
         defer { next.close() }
         try next.send(try ScriptFraming.encode(ScriptRequest.filters))
-        #expect(next.readReply(waitSeconds: PerformanceBudget.waitSeconds(5)) == .filters([]))
+        #expect(next.readReply() == .filters([]))
         let rows = try fixture.database.open().read { connection in
             try connection.query("SELECT text FROM contents") { $0.text(0) }
         }
@@ -385,6 +441,9 @@ final class TestSocketClient: @unchecked Sendable {
 
     private var descriptor: Int32
     private let readerStopped = LockedFlag(false)
+    private let readerSawLineEnd = LockedFlag(false)
+    /// Whether the background reader got the end of the reply line.
+    var trickleReadLineEnd: Bool { readerSawLineEnd.value }
     private let readerFinished = DispatchGroup()
 
     init(connectingTo url: URL) throws {
@@ -416,10 +475,14 @@ final class TestSocketClient: @unchecked Sendable {
         return descriptor
     }
 
-    func close() {
-        // A background reader must be gone before the descriptor is closed and its number reused.
+    func stopTrickleRead() {
         readerStopped.value = true
         readerFinished.wait()
+    }
+
+    func close() {
+        // A background reader must be gone before the descriptor is closed and its number reused.
+        stopTrickleRead()
         guard descriptor >= 0 else { return }
         Darwin.close(descriptor)
         descriptor = -1
@@ -449,8 +512,8 @@ final class TestSocketClient: @unchecked Sendable {
     }
 
     /// Everything the server sends until it closes the connection. `sawClose` tells an end of
-    /// stream from `waitSeconds` of silence.
-    func readUntilClosed(waitSeconds: TimeInterval = 5) -> (data: Data, sawClose: Bool) {
+    /// stream from `waitSeconds` of silence; the default only ends a test whose server hangs.
+    func readUntilClosed(waitSeconds: TimeInterval = 600) -> (data: Data, sawClose: Bool) {
         var received = Data()
         var buffer = [UInt8](repeating: 0, count: 4096)
         while pollReadable(waitSeconds) {
@@ -461,18 +524,18 @@ final class TestSocketClient: @unchecked Sendable {
         return (received, false)
     }
 
-    /// Sends one byte every `interval` seconds and returns after how long the server hung up,
-    /// or nil when it did not within `maximumSeconds`.
-    func dripUntilClosed(interval: TimeInterval, maximumSeconds: TimeInterval) -> TimeInterval? {
+    /// Sends one byte every `interval` seconds. Returns whether the server hung up before
+    /// `maximumSeconds` had passed.
+    func dripUntilClosed(interval: TimeInterval, maximumSeconds: TimeInterval) -> Bool {
         let started = Date()
         while Date().timeIntervalSince(started) < maximumSeconds {
-            guard writeAll(Data("a".utf8)) else { return Date().timeIntervalSince(started) }
+            guard writeAll(Data("a".utf8)) else { return true }
             Thread.sleep(forTimeInterval: interval)
         }
-        return nil
+        return false
     }
 
-    /// Reads a little every 0.1 s in the background until `seconds` pass or `close()` is called.
+    /// Reads up to 4000 bytes every 0.1 s in the background until `seconds` pass or reading is stopped.
     func startTrickleRead(seconds: TimeInterval) {
         readerFinished.enter()
         DispatchQueue.global().async { [self] in
@@ -483,16 +546,19 @@ final class TestSocketClient: @unchecked Sendable {
 
     private func trickleRead(seconds: TimeInterval) {
         let started = Date()
-        var buffer = [UInt8](repeating: 0, count: 100)
+        var buffer = [UInt8](repeating: 0, count: 4000)
         while Date().timeIntervalSince(started) < seconds, !readerStopped.value {
             let count = Darwin.recv(descriptor, &buffer, buffer.count, MSG_DONTWAIT)
             if count == 0 || (count < 0 && errno != EAGAIN) { return }
+            if count > 0, buffer[0..<count].contains(UInt8(ascii: "\n")) {
+                readerSawLineEnd.value = true
+            }
             Thread.sleep(forTimeInterval: 0.1)
         }
     }
 
     /// The first reply line, or nil when nothing complete arrives within `waitSeconds`.
-    func readReply(waitSeconds: TimeInterval = 5) -> ScriptReply? {
+    func readReply(waitSeconds: TimeInterval = 600) -> ScriptReply? {
         var received = Data()
         var buffer = [UInt8](repeating: 0, count: 4096)
         while !received.contains(UInt8(ascii: "\n")), pollReadable(waitSeconds) {

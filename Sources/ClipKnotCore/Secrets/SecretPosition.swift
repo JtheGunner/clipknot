@@ -19,7 +19,7 @@ struct SecretPosition {
             return isOwnValue(slice, isStrict: false)
         }
         // `--master-user-password 'Gr33n!…' \\`
-        if bytes[name.lowerBound] == UInt8(ascii: "-"), !value.isAssigned { return isMixed(slice) }
+        if isOption(name), !value.isAssigned { return isMixed(slice) }
         // `machine host login user password …` in a .netrc.
         if !value.isAssigned, value.range.lowerBound == name.upperBound + 1 {
             let before = max(0, name.lowerBound - 200)..<name.lowerBound
@@ -33,6 +33,45 @@ struct SecretPosition {
             || isArgument(name) && isOwnValue(slice, isStrict: false)
     }
 
+    /// Whether `name` is an option: `--db-password`, or `—password` with the dash macOS put in place
+    /// of a typed `--`. No other name counts behind that dash.
+    func isOption(_ name: Range<Int>) -> Bool {
+        if bytes[name.lowerBound] == UInt8(ascii: "-") { return true }
+        return bytes[name].elementsEqual("password".utf8) && isBehindEmDash(name.lowerBound)
+    }
+
+    /// `—password —port=5432`: an option, and what follows is no value but the next one.
+    func isOptionBeforeOption(_ name: Range<Int>) -> Bool {
+        var index = name.upperBound
+        while index < bytes.count, index - name.upperBound < 16, bytes[index] == 0x20 { index += 1 }
+        guard index > name.upperBound, index < bytes.count else { return false }
+        let rest = bytes[index...]
+        let dash = rest.starts(with: "-".utf8) ? 1 : rest.starts(with: "—".utf8) ? 3 : 0
+        guard dash > 0, index + dash < bytes.count, bytes[index + dash] > 0x20 else { return false }
+        return isOption(name)
+    }
+
+    /// Whether a `—` that belongs to no word stands right in front of `index`.
+    func isBehindEmDash(_ index: Int) -> Bool {
+        guard index >= 3, bytes[index - 3] == 0xE2, bytes[index - 2] == 0x80,
+            bytes[index - 1] == 0x94
+        else { return false }
+        var start = index - 3
+        while start > 0, index - start < 7 {
+            start -= 1
+            if bytes[start] & 0xC0 != 0x80 { break }
+        }
+        let before = String(decoding: bytes[start..<(index - 3)], as: UTF8.self)
+        guard let scalar = before.unicodeScalars.last else { return true }
+        switch scalar.properties.generalCategory {
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+            .nonspacingMark, .spacingMark, .enclosingMark,
+            .decimalNumber, .letterNumber, .otherNumber:
+            return false
+        default: return scalar != "_" && scalar != "-"
+        }
+    }
+
     /// `sudo_pass=winter2024!`, `pass: hunter2x`: a line that only sets the password. What reads
     /// like the name of a variable counts only with several digits or a mark in it.
     private func isSettingLine(_ name: Range<Int>, _ value: SecretValueReader.Value) -> Bool {
@@ -41,7 +80,7 @@ struct SecretPosition {
             name.lowerBound == lineStart(name.lowerBound, reach: 128)
                 || bytes[lineStart(name.lowerBound, reach: 128)..<name.lowerBound]
                     .allSatisfy({ $0 == 0x20 || $0 == 0x09 || $0 == UInt8(ascii: "-") }),
-            ":=".utf8.contains(bytes[name.upperBound]),
+            isAssignment(behind: name.upperBound),
             !slice.contains(where: { $0 <= 0x20 || "(){}[]<>/|\\\"'`".utf8.contains($0) }),
             !"$%@.&#*:=".utf8.contains(slice[slice.startIndex]),
             !SecretValueReader.holdsPlaceholder(slice)
@@ -59,6 +98,13 @@ struct SecretPosition {
             || slice.contains(where: { "!@#$%^&*+;,?~".utf8.contains($0) })
             || bytes[name.upperBound] == UInt8(ascii: "=")
                 && bytes[name].allSatisfy(ASCIISet.word.contains)
+    }
+
+    /// Whether `:` or `=` follows, perhaps behind blanks.
+    private func isAssignment(behind end: Int) -> Bool {
+        var index = end
+        while index < bytes.count, bytes[index] == 0x20, index - end < 16 { index += 1 }
+        return index < bytes.count && ":=".utf8.contains(bytes[index])
     }
 
     /// `Secr3t@123`: letters, digits and a character no name holds.

@@ -13,7 +13,7 @@ final class TestBoard: Sendable {
     init() {
         // Everything a test does to a pasteboard happens on the main thread, as in the app.
         pasteboard =
-            PasteboardLane.shared.onMain {
+            PasteboardLane.onMain {
                 Box(
                     pasteboard: NSPasteboard(
                         name: NSPasteboard.Name("li.wuermli.clipknot.test.\(UUID().uuidString)")))

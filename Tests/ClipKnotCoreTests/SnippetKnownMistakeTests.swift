@@ -82,13 +82,16 @@ import Testing
 
     // MARK: - Heredocs
 
-    @Test(arguments: [
+    // Typed on its own: inside `@Test` the compiler of Xcode 27.3 gives up on the expression.
+    private static let heredocs: [String] = [
         "cat > app.yaml <<EOF\n" + nestedYAML + "\nEOF",
         "set -e\ncat > app.yaml <<EOF\n" + nestedYAML + "\nEOF",
         "mycli <<EOF\n" + nestedYAML + "\nEOF",
         "mycli <<eof\nimport os\neof",
         "mycli load <<'my-end'\nimport os\nmy-end",
-    ])
+    ]
+
+    @Test(arguments: heredocs)
     func theBodyOfAHeredocIsNoEvidence(text: String) {
         #expect(SnippetLanguageDetector.suggestion(for: text) == .plaintext)
     }
@@ -168,16 +171,18 @@ import Testing
             "const a = b as ", "const a = b as C<", "const [a", "<p align=", "print -a\"",
         ])
     func hostileTextsStayFast(unit: String) {
-        let long = String(
-            repeating: unit, count: SnippetFilter.Threshold.maximumBytes / unit.utf8.count)
-        let line = String(
-            repeating: unit.filter { $0 != "\n" },
-            count: SnippetLanguageDetector.maximumLineLength / unit.utf8.count)
-        let wide = String(repeating: line + "\n", count: 60)
-        let started = Date()
+        func texts(_ halves: Int) -> [String] {
+            let (long, wide) = hostileShapes(unit, halves: halves)
+            return [long, wide, "# a\n" + wide]
+        }
 
-        for text in [long, wide, "# a\n" + wide] { _ = SnippetLanguageDetector.detect(text) }
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2),
+            atMost: WorkCount(
+                regions: 42_000_000, regexCharacters: 12_000_000, regexBacktracking: 550_000,
+                allocatedBytes: 630_000_000)
+        ) { texts in
+            for text in texts { _ = SnippetLanguageDetector.detect(text) }
+        }
     }
 }

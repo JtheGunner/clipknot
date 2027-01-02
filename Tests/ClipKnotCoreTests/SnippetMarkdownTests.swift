@@ -109,16 +109,18 @@ import Testing
             "<<A ", "](./a) ", "**a", "[a](https://a", "| --- |",
         ])
     func hostileDocumentsStayFast(unit: String) {
-        let long = String(
-            repeating: unit, count: SnippetFilter.Threshold.maximumBytes / unit.utf8.count)
-        let line = String(
-            repeating: unit.filter { $0 != "\n" },
-            count: SnippetLanguageDetector.maximumLineLength / unit.utf8.count)
-        let wide = String(repeating: line + "\n", count: 60)
-        let started = Date()
+        func texts(_ halves: Int) -> [String] {
+            let (long, wide) = hostileShapes(unit, halves: halves)
+            return [long, wide, "<p>a</p>\n" + wide]
+        }
 
-        for text in [long, wide, "<p>a</p>\n" + wide] { _ = SnippetLanguageDetector.detect(text) }
-
-        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(0.5))
+        WorkMeter.expectLinearGrowth(
+            from: texts(1), to: texts(2),
+            atMost: WorkCount(
+                regions: 25_000_000, regexCharacters: 13_000_000, regexBacktracking: 470_000,
+                allocatedBytes: 510_000_000)
+        ) { texts in
+            for text in texts { _ = SnippetLanguageDetector.detect(text) }
+        }
     }
 }

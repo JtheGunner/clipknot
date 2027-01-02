@@ -47,6 +47,7 @@ struct NameWords {
             + "cred creds skey serverkey secretaccesskey projectkey writekey licencekey apptoken "
             + "psk wpapsk sudopass sshpass bindpw rootpw senha contrasena clave motdepasse otp totp "
             + "mdp wachtwoord haslo parola lozinka "
+            + "remotepass localpass smtppass imappass mailpass vpnpass ftppass wifipass sharedsecret "
             + "passkey pepper privkey seckey presharedkey apipassword rootpassword adminpassword")
     /// These only count next to one of the words that follow.
     private static let weakWords = set("key auth keys signature dsn sig authentication")
@@ -77,6 +78,16 @@ struct NameWords {
             + "publishable site")
 
     func holds(any others: SecretWordSet) -> Bool { words.contains(where: others.contains) }
+
+    private static let networks = set("wifi wlan ssid")
+    private static let wi = SecretWord("wi".utf8)
+    private static let fi = SecretWord("fi".utf8)
+
+    /// Whether a wireless network is named. `WiFi` and `Wi-Fi` are two words here.
+    var namesNetwork: Bool {
+        holds(any: Self.networks)
+            || zip(words, words.dropFirst()).contains { $0 == Self.wi && $1 == Self.fi }
+    }
 
     /// Whether any word is one of a credential, or `key` next to a word that makes it one.
     var speakOfCredential: Bool {
@@ -113,7 +124,8 @@ struct NameWords {
     private static let passwordWords = set(
         "password passwd passwort pwd pswd psw passw passwrd pword pass pw kennwort senha clave "
             + "contrasena mdp motdepasse passphrase dbpassword userpassword rootpassword "
-            + "adminpassword psk wpapsk sudopass sshpass bindpw rootpw")
+            + "adminpassword psk wpapsk sudopass sshpass bindpw rootpw remotepass localpass smtppass "
+            + "imappass mailpass vpnpass ftppass wifipass")
 
     private static let password = SecretWord("password".utf8)
 
@@ -147,6 +159,14 @@ struct NameWords {
 
     var isApplicationID: Bool { words == [Self.applicationID] }
     private static let applicationID = SecretWord("appid".utf8)
+
+    private static let events = set("request trace span version correlation amz")
+    private static let id = SecretWord("id".utf8)
+
+    /// `X-Request-Id`, `TraceId`, `x-amz-version-id`: the ID of something that happened once.
+    var namesEvent: Bool {
+        words.last == Self.id && words.dropLast().last.map(Self.events.contains) ?? false
+    }
 
     /// Whether any word says that the value is a digest or belongs to one.
     var namesHash: Bool { words.contains(where: Self.otherWords.contains) }

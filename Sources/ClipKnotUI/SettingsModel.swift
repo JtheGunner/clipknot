@@ -99,6 +99,10 @@ public final class SettingsModel {
     public private(set) var remainderCleanup = RemainderCleanupState.idle
     /// How many snippets hold a remainder, while the cleaning waits for the user's confirmation.
     public private(set) var remainderPrompt: Int?
+    /// The places that may be a remainder or ordinary text, while the user decides about them.
+    public private(set) var remainderReview: RemainderReview?
+    /// False once the area was left: what runs then ends without asking anything.
+    private var asksAboutRemainders = true
 
     /// The running check or cleaning; tests wait for it.
     var remainderTask: Task<Void, Never>?
@@ -579,20 +583,40 @@ public final class SettingsModel {
         services.snippets != nil && remainderCleanup != .running
     }
 
-    /// Counts the affected snippets off the main thread. Nothing is changed; when there are
-    /// some, `remainderPrompt` asks for confirmation.
+    /// What a check found. Unclear places are only looked for when there is no clear remainder;
+    /// otherwise that is done after the cleaning.
+    private enum RemainderFinding: Sendable {
+        case clear(Int)
+        case unclear([UnclearRemainder])
+    }
+
+    private struct RemainderCleaning: Sendable {
+        let report: SnippetRemainderReport
+        let unclear: Result<[UnclearRemainder], Error>
+    }
+
+    /// Looks for remainders off the main thread. Nothing is changed: for clear ones
+    /// `remainderPrompt` asks for confirmation, for unclear ones `remainderReview` for a decision.
     public func startRemainderCheck() {
         guard let snippets = services.snippets, remainderCleanup != .running else { return }
         remainderCleanup = .running
         remainderPrompt = nil
+        remainderReview = nil
+        asksAboutRemainders = true
         remainderTask = Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) {
-                Result { try snippets.countSnippetsWithRemainders(using: SnippetAnonymizer()) }
+                Result { () throws -> RemainderFinding in
+                    let anonymizer = SnippetAnonymizer()
+                    let affected = try snippets.countSnippetsWithRemainders(using: anonymizer)
+                    guard affected == 0 else { return .clear(affected) }
+                    return .unclear(try snippets.unclearRemainders(using: anonymizer))
+                }
             }.value
             self?.finishRemainderCheck(result)
         }
     }
 
+    /// Cleans the clear remainders and then asks about the unclear places, if there are any.
     public func confirmRemainderCleanup() {
         guard let snippets = services.snippets, remainderPrompt != nil,
             remainderCleanup != .running
@@ -601,7 +625,13 @@ public final class SettingsModel {
         remainderCleanup = .running
         remainderTask = Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) {
-                Result { try snippets.removeRemainders(using: SnippetAnonymizer()) }
+                Result { () throws -> RemainderCleaning in
+                    let anonymizer = SnippetAnonymizer()
+                    let report = try snippets.removeRemainders(using: anonymizer)
+                    return RemainderCleaning(
+                        report: report,
+                        unclear: Result { try snippets.unclearRemainders(using: anonymizer) })
+                }
             }.value
             self?.finishRemainderCleanup(result)
         }
@@ -609,6 +639,34 @@ public final class SettingsModel {
 
     public func cancelRemainderCleanup() {
         remainderPrompt = nil
+    }
+
+    /// Cleans the places the user chose and reports the others as open.
+    public func applyRemainderReview() {
+        guard let snippets = services.snippets, let review = remainderReview else { return }
+        let (places, chosen, earlier) = (review.places, review.cleanedIDs, review.earlierResult)
+        remainderReview = nil
+        remainderCleanup = .running
+        remainderTask = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { try snippets.resolveUnclearRemainders(places, cleaning: chosen) }
+            }.value
+            self?.finishRemainderReview(result, after: earlier)
+        }
+    }
+
+    /// Changes nothing; every place stays open.
+    public func cancelRemainderReview() {
+        guard let review = remainderReview else { return }
+        remainderReview = nil
+        leaveOpen(review.places, after: review.earlierResult)
+    }
+
+    /// Ends the flow when the area is left. A cleaning that runs is finished.
+    public func leaveRemainderCleanup() {
+        asksAboutRemainders = false
+        cancelRemainderCleanup()
+        cancelRemainderReview()
     }
 
     static func describe(_ report: SnippetRemainderReport) -> String {
@@ -621,13 +679,26 @@ public final class SettingsModel {
             )
     }
 
-    private func finishRemainderCheck(_ result: Result<Int, Error>) {
+    static func describe(_ report: UnclearRemainderReport) -> String {
+        let result = String(
+            localized: "Unclear places: \(report.cleaned) cleaned, \(report.open) open.")
+        guard report.needingReview > 0 else { return result }
+        return result
+            + String(
+                localized:
+                    " To check manually: \(report.needingReview) (cleaned, the text would exist twice)."
+            )
+    }
+
+    private func finishRemainderCheck(_ result: Result<RemainderFinding, Error>) {
         switch result {
-        case .success(0):
-            remainderCleanup = .finished(String(localized: "No remnants found."))
-        case .success(let affected):
+        case .success(.clear(let affected)):
             remainderCleanup = .idle
-            remainderPrompt = affected
+            if asksAboutRemainders { remainderPrompt = affected }
+        case .success(.unclear(let places)) where places.isEmpty:
+            remainderCleanup = .finished(String(localized: "No remnants found."))
+        case .success(.unclear(let places)):
+            review(places, after: nil)
         case .failure(let error):
             Self.logger.error(
                 "Checking snippets for remainders failed: \(String(describing: error), privacy: .public)"
@@ -636,10 +707,20 @@ public final class SettingsModel {
         }
     }
 
-    private func finishRemainderCleanup(_ result: Result<SnippetRemainderReport, Error>) {
+    private func finishRemainderCleanup(_ result: Result<RemainderCleaning, Error>) {
         switch result {
-        case .success(let report):
-            remainderCleanup = .finished(Self.describe(report))
+        case .success(let cleaning):
+            let cleaned = Self.describe(cleaning.report)
+            switch cleaning.unclear {
+            case .success(let places) where places.isEmpty: remainderCleanup = .finished(cleaned)
+            case .success(let places): review(places, after: cleaned)
+            case .failure(let error):
+                Self.logger.error(
+                    "Checking for unclear remainders failed: \(String(describing: error), privacy: .public)"
+                )
+                remainderCleanup = .finished(
+                    cleaned + " " + String(localized: "The check for unclear places failed."))
+            }
         case .failure(let error):
             Self.logger.error(
                 "Cleaning snippet remainders failed: \(String(describing: error), privacy: .public)"
@@ -647,6 +728,39 @@ public final class SettingsModel {
             remainderCleanup = .finished(
                 String(localized: "The cleanup failed. Nothing was changed."))
         }
+    }
+
+    private func review(_ places: [UnclearRemainder], after earlier: String?) {
+        guard asksAboutRemainders else { return leaveOpen(places, after: earlier) }
+        remainderCleanup = .idle
+        remainderReview = RemainderReview(places: places, earlierResult: earlier)
+    }
+
+    private func leaveOpen(_ places: [UnclearRemainder], after earlier: String?) {
+        let report = UnclearRemainderReport(cleaned: 0, open: places.count, needingReview: 0)
+        remainderCleanup = .finished(Self.joined(earlier, Self.describe(report)))
+    }
+
+    private func finishRemainderReview(
+        _ result: Result<UnclearRemainderReport, Error>, after earlier: String?
+    ) {
+        switch result {
+        case .success(let report):
+            remainderCleanup = .finished(Self.joined(earlier, Self.describe(report)))
+        case .failure(let error):
+            Self.logger.error(
+                "Cleaning unclear remainders failed: \(String(describing: error), privacy: .public)"
+            )
+            remainderCleanup = .finished(
+                Self.joined(
+                    earlier,
+                    String(localized: "The unclear places could not be cleaned and are unchanged."))
+            )
+        }
+    }
+
+    private static func joined(_ earlier: String?, _ result: String) -> String {
+        [earlier, result].compactMap { $0 }.joined(separator: " ")
     }
 
     // MARK: - System permissions

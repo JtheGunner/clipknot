@@ -421,3 +421,161 @@ private let harmlessNeighbours = [
         }
     }
 }
+
+/// Files of private keys that do not use the frame of PEM. The Base64 is made up here and opens
+/// nothing.
+private enum KeyFile {
+    static func lines(_ count: Int, last: String = "Qx7Kp/MmZw==") -> [String] {
+        (0..<count).map { line in
+            String(Key.chars(64 + line).suffix(64))
+        } + [last]
+    }
+
+    static func putty(
+        version: Int = 3, isEncrypted: Bool = false, last: String = "Qx7Kp/MmZw==",
+        mac: String? = "Private-MAC: "
+    ) -> String {
+        let secret = lines(4, last: last)
+        var file = ["PuTTY-User-" + "Key-File-\(version): ssh-ed25519"]
+        file.append("Encryption: " + (isEncrypted ? "aes256-cbc" : "none"))
+        file += ["Comment: anna@laptop", "Public-Lines: 3"] + lines(2)
+        if isEncrypted, version == 3 {
+            file += [
+                "Key-Derivation: Argon2id", "Argon2-Memory: 8192", "Argon2-Passes: 13",
+                "Argon2-Parallelism: 1", "Argon2-Salt: " + String(repeating: "5e", count: 16),
+            ]
+        }
+        file += ["Private-" + "Lines: \(secret.count)"] + secret
+        if let mac { file.append(mac + String(repeating: "7c", count: 32)) }
+        return file.joined(separator: "\n")
+    }
+
+    static func ssh2(_ name: String, header: [String] = []) -> String {
+        file(name, header + lines(4))
+    }
+
+    /// The Base64 of a public key starts with its type.
+    static func publicSSH2(_ name: String, header: [String] = []) -> String {
+        let start = "AAAAB3NzaC1yc2EAAAADAQAB"
+        let first = start + String(Key.chars(64).suffix(64 - start.count))
+        return file(name, header + [first] + lines(3))
+    }
+
+    private static func file(_ name: String, _ content: [String]) -> String {
+        (["---- BEGIN SSH2 " + name + " ----"] + content + ["---- END SSH2 " + name + " ----"])
+            .joined(separator: "\n")
+    }
+
+    static let comment = [#"Comment: "2048-bit RSA, anna@laptop""#]
+    static let all = [
+        putty(), putty(isEncrypted: true), putty(version: 2), putty(version: 2, isEncrypted: true),
+        putty(version: 1, mac: "Private-Hash: "),
+        ssh2("ENCRYPTED " + "PRIVATE KEY"), ssh2("ENCRYPTED " + "PRIVATE KEY", header: comment),
+        ssh2("PRIVATE" + " KEY", header: comment),
+    ]
+}
+
+@Suite struct SecretDetectorKeyFileTests {
+    private let detector = SecretDetector()
+
+    private func found(_ text: String) -> [String] {
+        detector.detect(in: text).filter { $0.kind == .privateKey }.map { String(text[$0.range]) }
+    }
+
+    @Test(arguments: KeyFile.all, ["\n", "\r\n"])
+    func findsTheWholeKeyFile(file: String, lineBreak: String) {
+        let file = file.replacingOccurrences(of: "\n", with: lineBreak)
+        let surroundings = [
+            file, file + lineBreak, "The key for the build server:" + lineBreak + file,
+            "Hi Tom" + lineBreak + lineBreak + file + lineBreak + lineBreak + "Thanks" + lineBreak,
+            String(repeating: "All servers were moved last week." + lineBreak, count: 90) + file
+                + lineBreak + "That is all.",
+        ]
+        for text in surroundings {
+            #expect(found(text) == [file], "\(text)")
+            #expect(detector.detect(in: text).count == 1, "\(text)")
+        }
+    }
+
+    /// In a string of a program, indented in YAML or quoted in a mail.
+    @Test(arguments: KeyFile.all, ["\\n", "\\r\\n", "\n    ", "\n> "])
+    func findsAKeyFileWrittenIntoAnotherText(file: String, lineBreak: String) {
+        let file = file.replacingOccurrences(of: "\n", with: lineBreak)
+
+        #expect(found("key: \"" + file + "\"") == [file])
+    }
+
+    @Test(arguments: ["\n", "\r\n"])
+    func aKeyFileWithoutItsEndCountsUpToItsLastPrivateLine(lineBreak: String) {
+        let putty = KeyFile.putty(mac: nil).replacingOccurrences(of: "\n", with: lineBreak)
+        let ssh2 = KeyFile.ssh2("ENCRYPTED " + "PRIVATE KEY", header: KeyFile.comment)
+            .split(separator: "\n").dropLast().joined(separator: lineBreak)
+        for file in [putty, ssh2] {
+            for end in ["", lineBreak, lineBreak + "Thanks" + lineBreak + "Tom"] {
+                #expect(found(file + end) == [file])
+            }
+        }
+    }
+
+    /// The Base64 may fill its last line with any number of groups of four, without a `=`.
+    @Test(arguments: ["Qx7K", "Qx7Kp/Mm", "Qx7Kp/MmZw3T", "Qx7Kp/MmZw3TvB9d"], ["\n", "\r\n"])
+    func findsAKeyFileWithAShortLastLine(last: String, lineBreak: String) {
+        for mac in ["Private-MAC: ", "Private-" + "Hash: "] {
+            for isEncrypted in [false, true] {
+                let file = KeyFile.putty(isEncrypted: isEncrypted, last: last, mac: mac)
+                    .replacingOccurrences(of: "\n", with: lineBreak)
+                for text in [file, file + lineBreak, "Key:" + lineBreak + file + lineBreak + "Tom"]
+                {
+                    #expect(found(text) == [file], "\(text)")
+                }
+            }
+        }
+    }
+
+    @Test func twoKeyFilesAreTwoSecrets() {
+        let files = [KeyFile.putty(), KeyFile.ssh2("PRIVATE" + " KEY"), KeyFile.putty(version: 2)]
+
+        #expect(found(files.joined(separator: "\n\n")) == files)
+    }
+
+    private static let harmless: [String] = [
+        KeyFile.publicSSH2("PUBLIC KEY"), KeyFile.publicSSH2("PUBLIC KEY", header: KeyFile.comment),
+        KeyFile.publicSSH2("CERTIFICATE"), KeyFile.publicSSH2("PUBLIC KEY") + "\n",
+        // The public half of a key of PuTTY, blacked out and described.
+        String(KeyFile.putty().components(separatedBy: "\nPrivate-").first ?? ""),
+        "PuTTY-User-Key-File-3: ssh-rsa\nEncryption: none\nPrivate-Lines: 14\n[REDACTED]\n",
+        "PuTTY-User-Key-File-3: ssh-rsa\nPrivate-Lines: 1\n****************\n",
+        "A file starts with PuTTY-User-Key-File-3: and has a line Private-Lines: 14 further down.",
+        "The header reads BEGIN SSH2 ENCRYPTED PRIVATE KEY, between four dashes.",
+    ]
+
+    @Test(arguments: harmless)
+    func publicKeysAndDescriptionsHoldNoSecret(text: String) {
+        #expect(detector.detect(in: text).map { String(text[$0.range]) } == [], "\(text)")
+    }
+
+    /// Headers without an end, private lines without an end and headers in a row.
+    private static let repeated: [String] = [
+        "PuTTY-User-Key-File-3: ssh-rsa\n", "PuTTY-User-Key-File-3: ssh-rsa\nPrivate-Lines: 4\n",
+        "PuTTY-User-Key-File-3: x Private-Lines: P", "Private-Lines: 4\n",
+        "---- BEGIN SSH2 " + "PRIVATE KEY ----\n", "---- BEGIN SSH2 " + "PRIVATE KEY ----\nA: b\n",
+        "---- BEGIN SSH2 " + "PRIVATE KEY ---- - ", KeyFile.putty() + "\n",
+        KeyFile.ssh2("PRIVATE" + " KEY") + "\n", "\n" + String(Key.chars(64)),
+        "\n" + String(Key.chars(64)) + "\nQx7K", "\nQx7K", "\nPrivate-",
+        KeyFile.putty(last: "Qx7K", mac: nil) + "\n",
+    ]
+
+    @Test(arguments: repeated)
+    func scanStaysLinear(unit: String) {
+        func text(_ halves: Int) -> String {
+            "PuTTY-User-Key-File-3: ssh-rsa\nPrivate-Lines: 9\n"
+                + String(repeating: unit, count: halves * 80_000 / unit.utf8.count)
+        }
+        WorkMeter.expectLinearGrowth(
+            from: text(1), to: text(2),
+            atMost: WorkCount(
+                regions: 80_000_000, regexCharacters: 1_500_000, regexBacktracking: 25_000,
+                allocatedBytes: 66_000_000)
+        ) { _ = detector.detect(in: $0) }
+    }
+}

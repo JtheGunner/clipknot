@@ -21,6 +21,9 @@ public struct BackupImportReport: Sendable, Equatable {
     /// Abbreviations of imported elements that are invalid, look like a secret, collide, or
     /// would have replaced the one the element already has.
     public var abbreviationsNotImported = 0
+    /// Snippets created by the import with a place that may be the rest of a value or ordinary
+    /// text. They are imported unchanged; "Clean up password remnants …" asks about them.
+    public var snippetsWithUnclearRemainders = 0
 
     public init() {}
 
@@ -35,7 +38,8 @@ public struct BackupImportReport: Sendable, Equatable {
 /// entry and shows the entry again if it was deleted, and a manual variant in the file makes the
 /// stored snippet a manual one. An abbreviation is only given to a snippet or template this import
 /// created; one that collides is dropped and counted in the report. A text the detector flags is
-/// skipped, whatever the file says, so an edited file cannot bring a secret in as plain text.
+/// skipped, whatever the file says, so an edited file cannot bring a secret in as plain text. A
+/// clipboard copy whose window title or address is flagged is imported without that value.
 /// Clipboard entries are identified by the hash computed from their content, not by the one in the
 /// file, which older backups made from the exact bytes. Snippet variants the import creates take
 /// their copy count and last copy from the file.
@@ -59,6 +63,11 @@ public struct BackupImporter: Sendable {
 
     private func isSecret(_ text: String) -> Bool {
         detector.containsSecret(in: text) && !isException(text)
+    }
+
+    /// Nil for a window title or an address that holds a secret, as when it is captured.
+    private func withoutSecret(_ source: String?) -> String? {
+        source.flatMap { isSecret($0) ? nil : $0 }
     }
 
     /// Reads and decodes a backup file.
@@ -190,7 +199,7 @@ public struct BackupImporter: Sendable {
             for copy in entry.copies where !(try isStored(hash: hash, at: copy.copiedAt)) {
                 let context = CopyContext(
                     appBundleID: copy.appBundleID, appName: copy.appName,
-                    windowTitle: copy.windowTitle, url: copy.url)
+                    windowTitle: withoutSecret(copy.windowTitle), url: withoutSecret(copy.url))
                 switch content {
                 case .image(let image):
                     try store.recordImage(image, copiedAt: copy.copiedAt, context: context)
@@ -256,8 +265,9 @@ public struct BackupImporter: Sendable {
         let store = SnippetStore(database: database)
         let creator = SnippetCreator(store: store, residualDetector: detector)
         // A backup made by an earlier version can carry the rest of a value behind its
-        // placeholder.
+        // placeholder. What may be ordinary text is kept and counted.
         let anonymizer = SnippetAnonymizer(detector: detector)
+        var allCreatedIDs: Set<Int64> = []
         var created: [String: VariantStatistics] = [:]
         for snippet in snippets {
             guard let language = SnippetLanguage(rawValue: snippet.language) else {
@@ -301,7 +311,12 @@ public struct BackupImporter: Sendable {
                 try restoreAbbreviation(snippet.abbreviation, for: .snippet(id), into: &report)
             }
             if createdIDs.isEmpty { report.skipped += 1 } else { report.snippets += 1 }
+            allCreatedIDs.formUnion(createdIDs)
         }
+        guard !allCreatedIDs.isEmpty else { return }
+        // Last, as a later snippet in the file can add a variant to one created before.
+        let unclear = try store.unclearRemainders(using: anonymizer, in: allCreatedIDs)
+        report.snippetsWithUnclearRemainders = Set(unclear.map(\.snippetID)).count
     }
 
     // MARK: - Notes

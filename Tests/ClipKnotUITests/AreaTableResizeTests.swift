@@ -233,17 +233,28 @@ private struct HostedRoot: View {
                 modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
                 eventNumber: 0, clickCount: 1, pressure: 1))
         let menu = try #require(header.menu(for: rightClick))
+        let hidden = columnLayout.hidden
         menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title == title }))
-        try await settle()
+        try await TurnWait.require("\(title) to be shown or hidden", layingOut: window) {
+            columnLayout.hidden != hidden
+        }
+        try await settle(untilFittedSinceTakenOver: false)
     }
 
     func show(rowCount: Int) async throws {
         host.rootView.table.rowCount = rowCount
+        try await TurnWait.require("\(rowCount) rows", layingOut: window) {
+            table.numberOfRows == rowCount
+        }
         try await settle()
     }
 
     func setSidebarWidth(_ width: CGFloat) async throws {
+        let covered = coveredWidth
         host.rootView.sidebarWidth = width
+        try await TurnWait.require("the sidebar to change its width", layingOut: window) {
+            coveredWidth != covered
+        }
         try await settle()
     }
 

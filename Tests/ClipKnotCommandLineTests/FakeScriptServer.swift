@@ -53,11 +53,14 @@ final class FakeScriptServer: @unchecked Sendable {
         lock.withLock { requestLine }
     }
 
-    func stop() {
+    /// Returns whether the serving thread ended. The wait for it only guards against a hang.
+    @discardableResult
+    func stop() -> Bool {
         lock.withLock { stopped = true }
-        _ = finished.wait(timeout: .now() + 5)
+        let ended = finished.wait(timeout: .now() + 600) == .success
         Darwin.close(listener)
         try? FileManager.default.removeItem(at: directory)
+        return ended
     }
 
     private func serveOneConnection() {

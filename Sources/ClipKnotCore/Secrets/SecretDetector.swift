@@ -73,6 +73,12 @@ public struct SecretDetector: Sendable {
                 #"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]{0,16384}?-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----)?"#,
             requiredLiterals: [["-----begin"]]),
         Rule(
+            kind: .privateKey, confidence: .high, pattern: SecretKeyFiles.putty,
+            requiredLiterals: [["putty-user-key-file-"], ["private-lines:"]]),
+        Rule(
+            kind: .privateKey, confidence: .high, pattern: SecretKeyFiles.ssh2,
+            requiredLiterals: [["---- begin ssh2 "]]),
+        Rule(
             kind: .openAIKey, confidence: .high,
             pattern: boundary
                 + #"sk-(?!ant-)(?=[A-Za-z0-9_\-]*\d)(?:proj-|svcacct-)?[A-Za-z0-9_\-]{20,512}"#,
@@ -185,7 +191,54 @@ public struct SecretDetector: Sendable {
         }
     }
 
-    private func detect(inContiguous text: String, includingEntropyTokens: Bool) -> [SecretMatch] {
+    private func detect(
+        inContiguous text: String, includingEntropyTokens: Bool,
+        levels: Int = StraightenedText.maximumLevels
+    ) -> [SecretMatch] {
+        guard levels > 0, let straightened = StraightenedText(text) else {
+            return detect(inStraight: text, includingEntropyTokens: includingEntropyTokens)
+        }
+        let read: [SecretMatch] = detect(
+            inContiguous: straightened.text, includingEntropyTokens: includingEntropyTokens,
+            levels: levels - 1
+        ).compactMap {
+            let range = straightened.originalRange(of: $0.range)
+            guard !isAllowed(text[range]), !isAllowedWithQuotes(range, in: text) else { return nil }
+            return SecretMatch(kind: $0.kind, confidence: $0.confidence, range: range)
+        }
+        guard straightened.isAmbiguous else { return read }
+        // Both are ordered by position; of two that overlap, the one read with the quotes stays.
+        var index = 0
+        let literal = detect(inStraight: text, includingEntropyTokens: includingEntropyTokens)
+            .filter { match in
+                while index < read.count, read[index].range.upperBound <= match.range.lowerBound {
+                    index += 1
+                }
+                let overlaps =
+                    index < read.count && read[index].range.lowerBound < match.range.upperBound
+                return !overlaps && !StraightenedText.isPlaceholderInQuotes(text[match.range])
+            }
+        return (read + literal).sorted { $0.range.lowerBound < $1.range.lowerBound }
+    }
+
+    /// What is found when typographic quotes are characters like any other. `text` has contiguous
+    /// bytes.
+    func detectLiterally(in text: String) -> [SecretMatch] {
+        detect(inStraight: text, includingEntropyTokens: true)
+    }
+
+    /// Whether the user marked the value together with the typographic quotes around it, which
+    /// earlier versions took for a part of it.
+    private func isAllowedWithQuotes(_ range: Range<String.Index>, in text: String) -> Bool {
+        guard !allowedHashes.isEmpty, range.lowerBound > text.startIndex,
+            range.upperBound < text.endIndex
+        else { return false }
+        let scalars = text.unicodeScalars
+        let start = scalars.index(before: range.lowerBound)
+        return isAllowed(text[start..<scalars.index(after: range.upperBound)])
+    }
+
+    private func detect(inStraight text: String, includingEntropyTokens: Bool) -> [SecretMatch] {
         text.utf8.withContiguousStorageIfAvailable {
             detect(in: text, bytes: $0, includingEntropyTokens: includingEntropyTokens)
         } ?? []
@@ -312,7 +365,14 @@ public struct SecretDetector: Sendable {
             guard match.kind == .keyValueSecret || match.kind == .highEntropyToken else {
                 return surroundings.isDocumentedKey(range, in: kind)
             }
+            // The stars of a mask may have been read as the ones around a bold word.
+            var masked = range.lowerBound
+            while masked > 0, range.lowerBound - masked < 64, $0[masked - 1] == UInt8(ascii: "*") {
+                masked -= 1
+            }
+            if SecretStandIn.standsForSecret($0[masked..<range.upperBound]) { return true }
             if match.kind == .highEntropyToken {
+                if SecretStandIn.namesThing($0[range]) { return true }
                 // `#/components/schemas/…` is a place in the same document.
                 if $0[range].starts(with: "#/".utf8) || surroundings.isPublicPage(range) {
                     return true
@@ -528,7 +588,21 @@ public struct SecretDetector: Sendable {
     private static func passesPasswordOption(_ value: Substring) -> Bool {
         let argument = passwordArgument(value)
         return argument.count >= minimumValueLength && !argument.hasPrefix("-")
-            && !isConcatenation(value) && looksLikeSecretValue(argument)
+            && !isNextEmDashOption(argument) && !isConcatenation(value)
+            && looksLikeSecretValue(argument)
+    }
+
+    /// `—password —username me`: the next option, whose `--` macOS replaced as well. Behind the
+    /// real `--password` such a word counts as a value.
+    private static func isNextEmDashOption(_ argument: Substring) -> Bool {
+        guard argument.first == "—", argument.dropFirst().first?.isLowercase == true else {
+            return false
+        }
+        let front = argument.base.unicodeScalars[..<argument.startIndex]
+        let between = " \t\r\n\\\"'$([".unicodeScalars
+        guard let end = front.lastIndex(where: { !between.contains($0) }) else { return false }
+        let option = "—password".unicodeScalars
+        return front[...end].suffix(option.count).elementsEqual(option)
     }
 
     /// The range in `text`, also when it ends within a character: a joiner or an accent behind a

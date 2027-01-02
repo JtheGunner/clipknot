@@ -24,16 +24,17 @@ public enum PasteboardAccess: Equatable, Sendable {
     }
 }
 
-/// Source of the current pasteboard access setting. Replaceable in tests.
+/// Source of the current pasteboard access setting. Replaceable in tests. Asked on the main actor,
+/// like every use of a pasteboard.
 public protocol PasteboardAccessProvider: Sendable {
-    func current() -> PasteboardAccess
+    @MainActor func current() -> PasteboardAccess
 }
 
 /// Reads `NSPasteboard.accessBehavior`, which exists from macOS 15.4.
 public struct SystemPasteboardAccessProvider: PasteboardAccessProvider {
     public init() {}
 
-    public func current() -> PasteboardAccess {
+    @MainActor public func current() -> PasteboardAccess {
         guard #available(macOS 15.4, *) else { return .unknown }
         switch NSPasteboard.general.accessBehavior {
         case .alwaysAllow: return .allowed

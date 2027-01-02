@@ -120,7 +120,7 @@ import Testing
         #expect(CaptureConfiguration.skipReason(forTypes: types) == .ownCopy)
     }
 
-    @Test func theMarkerIsListedAsSoonAsThePasteboardChanges() throws {
+    @MainActor @Test func theMarkerIsListedAsSoonAsThePasteboardChanges() throws {
         let board = NSPasteboard(name: NSPasteboard.Name("clipknot-test-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
         let before = board.changeCount
@@ -143,7 +143,7 @@ import Testing
 
     // MARK: - Own copies
 
-    @Test func theOwnCopyIsNotCapturedAgain() throws {
+    @MainActor @Test func theOwnCopyIsNotCapturedAgain() throws {
         let board = NSPasteboard(name: NSPasteboard.Name("clipknot-test-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
         let temp = try TemporaryDatabase()
@@ -161,7 +161,7 @@ import Testing
         #expect(stored == 0)
     }
 
-    @Test func theOwnCopyReplacesWhatWasOnThePasteboard() throws {
+    @MainActor @Test func theOwnCopyReplacesWhatWasOnThePasteboard() throws {
         let board = NSPasteboard(name: NSPasteboard.Name("clipknot-test-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
         board.clearContents()

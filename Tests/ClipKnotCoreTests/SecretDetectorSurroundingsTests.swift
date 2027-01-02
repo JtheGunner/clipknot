@@ -66,12 +66,15 @@ private let copiedAlone = [
         #expect(detector.detect(in: text).isEmpty)
     }
 
-    @Test(arguments: [
+    // Typed on its own: inside `@Test` the compiler of Xcode 27.3 gives up on the expression.
+    private static let loneTokens: [String] = [
         random(40), random(43) + "=", "0x" + random(64, from: hex),
         "sdk-" + random(8, seed: 5, from: hex) + "-" + random(4, seed: 6, from: hex)
             + "-4" + random(3, seed: 7, from: hex) + "-a" + random(3, seed: 8, from: hex)
             + "-" + random(12, seed: 9, from: hex),
-    ])
+    ]
+
+    @Test(arguments: loneTokens)
     func aTokenCopiedAloneStaysAFinding(_ text: String) {
         #expect(detector.containsSecret(in: text))
     }

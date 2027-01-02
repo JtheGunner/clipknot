@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Settings → About shows the version and build of the app, copies them with the macOS version and processor for a problem report, links to the project on GitHub (releases, documentation, new issue, sponsoring) and shows the license texts of ClipKnot, SQLCipher and SQLite. The app bundle now carries these texts.
+
+### Changed
+
+- "About ClipKnot" in the app menu opens Settings → About instead of the standard panel.
+
 ## [0.7.1] - 2027-01-01
 
 ### Fixed

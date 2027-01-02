@@ -70,5 +70,5 @@ public enum AppArea: String, CaseIterable, Identifiable, Sendable {
 
 /// The colours of the sidebar icon tiles, named after the Apple system palette.
 public enum AreaTileColor: CaseIterable, Sendable {
-    case blue, purple, orange, green, pink, gray
+    case blue, purple, orange, green, pink, gray, teal
 }

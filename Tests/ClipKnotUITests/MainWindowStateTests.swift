@@ -102,6 +102,12 @@ import Testing
         #expect(MainWindowState(defaults: defaults).selectedSettingsPane == .notes)
     }
 
+    @Test func theAboutPaneIsRestored() {
+        let defaults = Self.makeDefaults()
+        MainWindowState(defaults: defaults).selectedSettingsPane = .about
+        #expect(MainWindowState(defaults: defaults).selectedSettingsPane == .about)
+    }
+
     @Test func anUnknownStoredSettingsPaneFallsBackToGeneral() {
         let defaults = Self.makeDefaults()
         defaults.set("future", forKey: MainWindowState.selectedSettingsPaneKey)

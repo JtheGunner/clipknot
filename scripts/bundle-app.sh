@@ -97,6 +97,12 @@ mkdir -p "$resources"
 cp assets/logo/clipknot.icns "$resources/ClipKnot.icns"
 cp assets/logo/png/clipknot-menubar.png assets/logo/png/clipknot-menubar@2x.png "$resources/"
 
+# The license texts the app shows under Settings → About. The license of SQLCipher requires its
+# notice in every binary distribution; it comes from the checkout of the version that is linked.
+mkdir -p "$resources/Licenses"
+cp LICENSE "$resources/Licenses/ClipKnot.txt"
+cp "${SCRATCH_PATH:-.build}/checkouts/SQLCipher.swift/LICENSE.md" "$resources/Licenses/SQLCipher.txt"
+
 # The texts of the app, one table per language (en.lproj, de.lproj). They go in before the
 # metadata of the Shortcuts actions below, which reads the titles from them.
 for table in Localizable InfoPlist; do
@@ -193,9 +199,11 @@ for signed in "$app" "$helper"; do
   fi
 done
 
-# A bundle without its icons would still run, so check for them here instead of finding out in the
-# menu bar. The signature seals them: this runs after signing and fails if a file is missing.
-for resource in ClipKnot.icns clipknot-menubar.png clipknot-menubar@2x.png; do
+# A bundle without its icons or license texts would still run, so check for them here instead of
+# finding out in the app. The signature seals them: this runs after signing and fails if a file is
+# missing or empty.
+for resource in ClipKnot.icns clipknot-menubar.png clipknot-menubar@2x.png \
+  Licenses/ClipKnot.txt Licenses/SQLCipher.txt; do
   if [[ ! -s "$resources/$resource" ]]; then
     echo "The bundle is missing Contents/Resources/$resource." >&2
     exit 1

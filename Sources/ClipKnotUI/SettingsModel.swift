@@ -155,6 +155,8 @@ public final class SettingsModel {
         exceptions = (try? services.secrets?.exceptions()) ?? []
         isSafePasteEnabled = services.safePaste.control.isEnabled
         isSafePasteKeyTapRunning = services.safePaste.isKeyTapRunning()
+        // Read with the tap: a row must not combine its state with an older grant.
+        readKeyboardGrants()
         safePasteShortcuts = ShortcutAction.ofSafePaste.reduce(into: [:]) {
             $0[$1] = services.safePaste.shortcut($1)
         }
@@ -171,9 +173,14 @@ public final class SettingsModel {
         let status = services.systemContext.permissionStatus
         accessibilityGranted = status.accessibilityGranted
         automationTitle = Self.automationTitle(status.automation)
+        readKeyboardGrants()
+        readNotificationPermission()
+    }
+
+    /// The two permissions for reading keys. Asking is cheap, unlike for the others.
+    private func readKeyboardGrants() {
         inputMonitoringGranted = services.expansionAccess.isInputMonitoringGranted()
         expansionAccessibilityGranted = services.expansionAccess.isAccessibilityGranted()
-        readNotificationPermission()
     }
 
     private func readNotificationPermission(
@@ -414,9 +421,24 @@ public final class SettingsModel {
     /// Switches safe paste on or off. Only switching it on asks for the permission.
     public func setSafePaste(_ value: Bool) {
         perform { try services.safePaste.control.setEnabled(value) }
-        guard value, isSafePasteEnabled, isSafePasteKeyTapSupported, !isSafePasteKeyTapRunning
-        else { return }
-        askForSafePasteAccessibility()
+        guard value, isSafePasteEnabled, isSafePasteKeyTapSupported else { return }
+        switch safePasteReadiness {
+        case .nothingReplaced: askForSafePasteAccessibility()
+        case .needsInputMonitoring: askForInputMonitoring()
+        case .held, .needsRestart: break
+        }
+    }
+
+    public var safePasteReadiness: SafePasteReadiness {
+        SafePasteReadiness(
+            isKeyTapRunning: isSafePasteKeyTapRunning,
+            isAccessibilityGranted: expansionAccessibilityGranted,
+            isInputMonitoringGranted: inputMonitoringGranted)
+    }
+
+    /// Older systems hold the key back without Input Monitoring; there a missing grant is no news.
+    public var showsSafePasteInputMonitoring: Bool {
+        inputMonitoringGranted || !isSafePasteKeyTapRunning
     }
 
     public func askForSafePasteAccessibility() {

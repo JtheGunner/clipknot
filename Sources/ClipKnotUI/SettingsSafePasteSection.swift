@@ -18,13 +18,7 @@ struct SettingsSafePasteSection: View {
             }
             if model.isSafePasteEnabled {
                 if model.isSafePasteKeyTapSupported {
-                    LabeledContent("Checking right before each paste (Accessibility)") {
-                        if model.isSafePasteKeyTapRunning {
-                            Text("Allowed")
-                        } else {
-                            Button("Allow …") { model.askForSafePasteAccessibility() }
-                        }
-                    }
+                    permissions
                 }
                 Text(coverage).font(AreaFont.note).foregroundStyle(.secondary)
                 shortcut("Shortcut that pastes the original", for: .pasteOriginal)
@@ -33,6 +27,46 @@ struct SettingsSafePasteSection: View {
                     "A web page gets placeholders only when ClipKnot recognises it as an AI chat or an online code editor; every other page gets the original."
                 )
                 .font(AreaFont.note).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Each permission on its own row, and what is still in the way.
+    @ViewBuilder private var permissions: some View {
+        permission(
+            "Seeing where you paste (Accessibility)",
+            isGranted: model.safePasteReadiness != .nothingReplaced
+        ) { model.askForSafePasteAccessibility() }
+        if model.showsSafePasteInputMonitoring {
+            permission(
+                "Holding ⌘V back (Input Monitoring)", isGranted: model.inputMonitoringGranted
+            ) { model.askForInputMonitoring() }
+        }
+        switch model.safePasteReadiness {
+        case .held:
+            EmptyView()
+        case .needsRestart:
+            ToneLabel(
+                tone: .failure,
+                text: String(
+                    localized: "Quit ClipKnot and open it again. Only then does macOS apply this."),
+                font: AreaFont.note)
+        case .nothingReplaced, .needsInputMonitoring:
+            Text(
+                "After you allow it, quit ClipKnot and open it again. Still not allowed here? Remove ClipKnot in System Settings and add it again."
+            )
+            .font(AreaFont.note).foregroundStyle(.secondary)
+        }
+    }
+
+    private func permission(
+        _ title: LocalizedStringKey, isGranted: Bool, allow: @escaping () -> Void
+    ) -> some View {
+        LabeledContent(title) {
+            if isGranted {
+                Text("Allowed")
+            } else {
+                Button("Allow …", action: allow)
             }
         }
     }
@@ -46,14 +80,22 @@ struct SettingsSafePasteSection: View {
     }
 
     private var coverage: String {
-        model.isSafePasteKeyTapRunning
-            ? String(
+        switch model.safePasteReadiness {
+        case .held:
+            String(
                 localized:
                     "ClipKnot holds ⌘V back until the clipboard is safe. A paste with the mouse, or while macOS hides the keyboard for a password, is not held back; there the clipboard follows within a moment."
             )
-            : String(
+        case .nothingReplaced:
+            String(
                 localized:
                     "Without Accessibility nothing is replaced: ClipKnot cannot see where you paste, so every place gets the original. The shortcut for placeholders works all the same."
             )
+        case .needsInputMonitoring, .needsRestart:
+            String(
+                localized:
+                    "⌘V is not held back at the moment: secrets are replaced when you switch to another app, but a very fast paste can still get the original."
+            )
+        }
     }
 }

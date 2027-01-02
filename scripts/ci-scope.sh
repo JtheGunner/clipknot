@@ -33,7 +33,7 @@ documentation_only() {
   [[ -s "$work/files" ]] || return 1
   while IFS= read -r -d '' file; do
     case "$file" in
-      docs/* | LICENSE | .gitignore | .github/FUNDING.yml) ;;
+      docs/* | .gitignore | .github/FUNDING.yml) ;;
       */*) return 1 ;;
       *.md) ;;
       *) return 1 ;;

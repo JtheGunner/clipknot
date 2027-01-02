@@ -81,15 +81,19 @@ public struct MainWindowView: View {
     }
 
     @ViewBuilder private var detail: some View {
-        switch services.status {
-        case .starting:
+        switch MainWindowDetail(
+            status: services.status, area: state.selectedArea, pane: state.selectedSettingsPane)
+        {
+        case .opening:
             ProgressView(String(localized: "Opening the database …"))
         case .unavailable(let message):
             ContentUnavailableView(
                 String(localized: "Clipboard unavailable"),
                 systemImage: "exclamationmark.triangle",
                 description: Text(message))
-        case .ready:
+        case .about:
+            AboutForm()
+        case .areas:
             area
         }
     }

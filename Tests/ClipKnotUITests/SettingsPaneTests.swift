@@ -4,10 +4,10 @@ import Testing
 @testable import ClipKnotUI
 
 @Suite struct SettingsPaneTests {
-    @Test func theSidebarListsGeneralTheClipboardAndEveryModule() {
+    @Test func theSidebarListsGeneralTheClipboardEveryModuleAndAbout() {
         #expect(
             SettingsPane.allCases.map(\.title) == [
-                "General", "Clipboard", "Snippets", "Notes", "Pasteboards", "Templates",
+                "General", "Clipboard", "Snippets", "Notes", "Pasteboards", "Templates", "About",
             ])
     }
 
@@ -15,6 +15,7 @@ import Testing
         #expect(SettingsPane.allCases.compactMap(\.module) == AppModule.allCases)
         #expect(SettingsPane.general.module == nil)
         #expect(SettingsPane.clipboard.module == nil)
+        #expect(SettingsPane.about.module == nil)
     }
 
     @Test func theGeneralPaneHoldsTheAppWideSections() {
@@ -39,6 +40,10 @@ import Testing
         #expect(SettingsPane.templates.sections.isEmpty)
     }
 
+    @Test func theAboutPaneHoldsVersionLinksPrivacyAndLicenses() {
+        #expect(SettingsPane.about.sections == [.appInfo, .projectLinks, .privacy, .licenses])
+    }
+
     @Test func everySectionIsOnExactlyOnePane() {
         let placed = SettingsPane.allCases.flatMap(\.sections)
         #expect(placed.count == SettingsSection.allCases.count)
@@ -59,10 +64,18 @@ import Testing
         #expect(SettingsPane.clipboard.areOptionsEnabled(modules: []))
     }
 
-    @Test func eachPaneShowsTheIconOfItsArea() {
-        #expect(
-            SettingsPane.allCases.map(\.area) == [
-                .settings, .clipboard, .snippets, .notes, .pasteboards, .templates,
-            ])
+    @Test func theOtherPanesShowTheIconOfTheirArea() {
+        let areas: [AppArea] = [
+            .settings, .clipboard, .snippets, .notes, .pasteboards, .templates,
+        ]
+        let panes = SettingsPane.allCases.filter { $0 != .about }
+        #expect(panes.map(\.symbolName) == areas.map(\.symbolName))
+        #expect(panes.map(\.tileColor) == areas.map(\.tileColor))
+    }
+
+    @Test func theAboutPaneHasAnIconOfItsOwn() {
+        #expect(SettingsPane.about.symbolName == "info.circle")
+        #expect(Set(SettingsPane.allCases.map(\.symbolName)).count == SettingsPane.allCases.count)
+        #expect(Set(SettingsPane.allCases.map(\.tileColor)).count == SettingsPane.allCases.count)
     }
 }

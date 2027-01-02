@@ -40,7 +40,7 @@ struct SettingsAreaView: View {
             Label {
                 Text(item.title)
             } icon: {
-                AreaIconTile(area: item.area)
+                AreaIconTile(symbolName: item.symbolName, color: item.tileColor)
             }
             .padding(.vertical, 3)
             .tag(item)
@@ -91,6 +91,7 @@ struct SettingsAreaView: View {
             }
         case .snippetCapture: SettingsSnippetCaptureSection(model: model)
         case .noteColors: NoteColorsSettingsSection()
+        case .appInfo, .projectLinks, .privacy, .licenses: SettingsAboutSection(section: section)
         }
     }
 }

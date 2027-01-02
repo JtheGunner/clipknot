@@ -30,7 +30,7 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 
 - **Entry points:** the sidebar item *Einstellungen*, ⌘, and *Einstellungen …* in the App menu **(HIG: item in the App menu, standard shortcut)**. ⌘, selects the sidebar item in the main window; there is no second settings window **(author, product decision)**.
 - **Decision (2 of 2) — layout:** the settings area is a two-level layout: a list of panes on the left of the area (180 pt wide, with the icon tiles of the main sidebar), the selected pane's grouped form on the right (the Mail pattern), not one long scrolling form. The sidebar itself stays one level. The last viewed pane is restored **(HIG: "Restore the most recently viewed pane")**. An entry that points at one section opens its pane: the clipboard access hint in the menu bar menu opens Allgemein.
-- **Panes (author):** one for the app as a whole, one for the clipboard (always on) and one per module.
+- **Panes (author):** one for the app as a whole, one for the clipboard (always on), one per module and, last, "Über". "Über ClipKnot" in the App menu opens it **(author, product decision)**; it replaces the standard About panel. "Über" needs no database, so it also opens while the database is opening or unavailable.
 
 | Pane | Sections |
 |---|---|
@@ -40,6 +40,7 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 | Notizen | module switch; Notizfarben |
 | Pasteboards | module switch |
 | Templates | module switch |
+| Über | app icon, version and build with "Copy"; project links; privacy note; license texts |
 
 - **Module panes (author):** a module pane stays listed while its module is off, because that is where it is switched on again; its other options are then disabled and keep their stored values.
 - **Fewer settings is better** **(HIG)**: no setting is added in this epic; task-specific options stay where they are used.

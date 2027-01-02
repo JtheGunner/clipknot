@@ -60,6 +60,7 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] A window minimised into the Dock comes back with a click on the Dock icon and with any area entry of the menu bar menu.
 - [ ] After quitting and starting again the window opens on the same area, with the same size and position.
 - [ ] Background operation: the app starts without a Dock icon (also when started at login) and no window. Opening the window from the menu bar menu makes the Dock icon and the application menu appear and the window takes focus; ⌘1 to ⌘6, ⌘, and ⌘W work. Closing the window (red button or ⌘W) removes the Dock icon, the menu bar icon stays and a new copy is still recorded.
+- [ ] Settings → About (last item): icon, name, version and build; "Copy" puts app version, macOS version and processor on the clipboard; each link opens in the browser; "Show …" opens both license texts and <kbd>Esc</kbd> closes the sheet; Tab reaches the buttons and links, VoiceOver reads them. "About ClipKnot" in the app menu opens the pane, also with the window closed. In German the pane reads "Über".
 - [ ] ⌘Q with the window open closes only the window (the app menu entry reads "Close Window"); the Dock icon goes and capture keeps running. With the window closed ⌘Q does nothing.
 - [ ] "Quit ClipKnot" in the menu bar menu ends the app; no process remains and the Dock icon is gone. A window minimised into the Dock keeps the Dock icon until it is closed.
 

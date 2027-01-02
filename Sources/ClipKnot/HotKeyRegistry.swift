@@ -80,7 +80,10 @@ final class HotKeyRegistry {
         let previous = configuration
         let changed: ShortcutConfiguration
         do {
-            changed = try previous.assigning(shortcut, to: action)
+            let free =
+                isAvailable(.pasteOriginal)
+                ? previous : previous.movingSafePaste(awayFrom: shortcut)
+            changed = try free.assigning(shortcut, to: action)
         } catch let problem as ShortcutProblem {
             throw .rejected(problem)
         } catch {

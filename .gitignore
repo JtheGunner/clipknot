@@ -8,3 +8,5 @@ build/
 .worktrees/
 eval/local/
 .gstack/
+portable/.build/
+.claude/

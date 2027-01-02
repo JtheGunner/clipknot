@@ -1,5 +1,5 @@
 import ClipKnotCore
-import Dispatch
+import Foundation
 
 /// Polls the pasteboard four times a second. The timer, the capture pipeline and the database work
 /// run on a private queue, so the main thread stays free for the interface. Only the pasteboard
@@ -14,6 +14,14 @@ final class ClipboardWatcher: @unchecked Sendable {
 
     init(poller: ClipboardPoller) {
         self.poller = poller
+    }
+
+    /// Reads the pasteboard now and records it soon. For whoever is about to replace a copy that
+    /// the next poll would have come too late for.
+    func readAhead() {
+        guard let snapshot = SystemPasteboard().snapshot() else { return }
+        let readAt = Date()
+        queue.async { [poller] in poller.record(ahead: snapshot, readAt: readAt) }
     }
 
     func start() {

@@ -15,6 +15,8 @@ import Testing
         #expect(standard.shortcut(for: .newNote).display == "⌃⌥K")
         #expect(standard.shortcut(for: .pastePreviousItem).display == "⌃⌥P")
         #expect(standard.shortcut(for: .pasteWithLastFilter).display == "⌃⌥F")
+        #expect(standard.shortcut(for: .pasteOriginal).display == "⌃⌥O")
+        #expect(standard.shortcut(for: .pastePlaceholders).display == "⌃⌥L")
     }
 
     @Test func menuKeyCharacterIsALowercaseLetterOrNil() {
@@ -122,6 +124,17 @@ import Testing
                 .pastePreviousItem: ShortcutAction.newNote.defaultShortcut
             ])
         }
+    }
+
+    @Test func safePasteLeavesItsCombinationToAnotherAction() throws {
+        let original = ShortcutAction.pasteOriginal.defaultShortcut
+        let moved = ShortcutConfiguration.standard.movingSafePaste(awayFrom: original)
+        #expect(moved.shortcut(for: .pasteOriginal).display == "⌃⌥⇧O")
+        #expect(moved.shortcut(for: .pastePlaceholders).display == "⌃⌥L")
+        #expect(moved.problem(assigning: original, to: .newNote) == nil)
+        let other = KeyShortcut(keyCode: 11, modifiers: controlOption)
+        #expect(
+            ShortcutConfiguration.standard.movingSafePaste(awayFrom: other) == .standard)
     }
 
     @Test func displayListsModifiersInMenuOrder() {
@@ -251,6 +264,22 @@ import Testing
         let loaded = try shortcuts.load()
         #expect(loaded.shortcut(for: .newNote).display == "⌃⌥B")
         #expect(loaded.shortcut(for: .openPalette).display == "⌃⌥V")
+    }
+
+    /// Saved before safe paste had its actions, with their combinations in use.
+    @Test func aCombinationChosenEarlierStaysWithItsAction() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let (shortcuts, settings) = try store(temp)
+        let json =
+            #"{"newNote":{"keyCode":31,"modifiers":6144},"openPalette":{"keyCode":37,"modifiers":6144}}"#
+        try settings.set(json, for: ShortcutStore.key)
+
+        let loaded = try shortcuts.load()
+        #expect(loaded.shortcut(for: .newNote).display == "⌃⌥O")
+        #expect(loaded.shortcut(for: .openPalette).display == "⌃⌥L")
+        #expect(loaded.shortcut(for: .pasteOriginal).display == "⌃⌥⇧O")
+        #expect(loaded.shortcut(for: .pastePlaceholders).display == "⌃⌥⇧L")
     }
 
     @Test func aDamagedValueThrowsAndFallsBackToTheStandard() throws {

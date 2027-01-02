@@ -77,6 +77,33 @@ public struct ShortcutConfiguration: Equatable, Sendable {
         return copy
     }
 
+    /// A copy in which the actions of safe paste leave `shortcut` to another action. While safe
+    /// paste is off nobody sees them, so they must not hold a combination back.
+    public func movingSafePaste(awayFrom shortcut: KeyShortcut) -> ShortcutConfiguration {
+        var copy = self
+        for action in ShortcutAction.ofSafePaste where self.shortcut(for: action) == shortcut {
+            copy.assignments[action] = Self.freeShortcut(
+                for: action, besides: Set(assignments.values))
+        }
+        return copy
+    }
+
+    /// The default of an action of safe paste, or the same key with other modifiers when that is
+    /// taken: these actions came later than the others, and a combination chosen before stays.
+    static func freeShortcut(for action: ShortcutAction, besides taken: Set<KeyShortcut>)
+        -> KeyShortcut
+    {
+        let standard = action.defaultShortcut
+        let others: [ShortcutModifiers] = [
+            [.control, .option, .shift], [.control, .option, .command],
+            [.control, .option, .shift, .command], [.control, .shift], [.control, .command],
+            [.control, .shift, .command],
+        ]
+        let choices =
+            [standard] + others.map { KeyShortcut(keyCode: standard.keyCode, modifiers: $0) }
+        return choices.first { !taken.contains($0) } ?? standard
+    }
+
     private static func intrinsicProblem(of shortcut: KeyShortcut) -> ShortcutProblem? {
         let modifiers = shortcut.modifiers
         // Option alone is for letters and digits only: with Space, Return, Delete, Tab, Escape or

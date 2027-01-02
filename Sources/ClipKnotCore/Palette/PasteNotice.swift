@@ -9,6 +9,8 @@ extension PasteOutcome {
             String(localized: "Copied only – no other app in the foreground.")
         case .copiedOnly(.focusNotReturned):
             String(localized: "Copied only – the previous app could not be activated.")
+        // Safe paste says why itself.
+        case .copiedOnly(.notPrepared): nil
         case .copyFailed: String(localized: "Copying failed.")
         }
     }

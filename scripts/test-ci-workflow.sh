@@ -113,11 +113,11 @@ expect "every macOS job runs unless route leaves it out" "" "$(ruby -ryaml -e '
     jobs[name]["if"] == "needs.route.outputs.macos == \x27true\x27" }.join(" ")')"
 
 # A job that is missing there could fail on the pull request and be left out on main.
-expect "ci-scope.sh asks for the check of every macOS job" "" "$(ruby -ryaml -e '
+expect "ci-scope.sh asks for the check of every job it can leave out" "" "$(ruby -ryaml -e '
   jobs = YAML.load_file(".github/workflows/ci.yml")["jobs"]
   script = File.read("scripts/ci-scope.sh")
-  macos = jobs.keys.reject { |name| jobs[name]["runs-on"] == "ubuntu-latest" }
-  print macos.reject { |name| script.include?("\"#{name}\"") }.join(" ")')"
+  left_out = jobs.keys.select { |name| jobs[name]["if"].to_s.include?("needs.route.outputs.macos") }
+  print left_out.reject { |name| script.include?("\"#{name}\"") }.join(" ")')"
 
 # The signing keys must not reach the machines of another provider.
 expect "the release stays on GitHub-hosted runners" "macos-15" "$(ruby -ryaml -e '
@@ -213,7 +213,8 @@ changed_files() {
   answer "$checks" <<< '{"check_runs": [
     {"name": "test-debug", "conclusion": "success", "app": {"slug": "github-actions"}},
     {"name": "test-release", "conclusion": "success", "app": {"slug": "github-actions"}},
-    {"name": "lint-bundle", "conclusion": "success", "app": {"slug": "github-actions"}}]}'
+    {"name": "lint-bundle", "conclusion": "success", "app": {"slug": "github-actions"}},
+    {"name": "test-portable", "conclusion": "success", "app": {"slug": "github-actions"}}]}'
 }
 # change_answer <request> <jq filter>
 change_answer() {
@@ -306,7 +307,7 @@ expect_untested "a full page of events" issues/7/events '[range(100) | {event: "
 expect_untested "pull request behind main" "compare/$before...$head" '.behind_by = 1'
 expect_untested "another content" "git/commits/$head" '.tree.sha = "other"'
 expect_untested "no tree" "git/commits/$head" 'del(.tree)'
-for job in 0 1 2; do
+for job in 0 1 2 3; do
   expect_untested "check $job missing" "$checks" "del(.check_runs[$job])"
   expect_untested "check $job skipped" "$checks" ".check_runs[$job].conclusion = \"skipped\""
   expect_untested "check $job failed" "$checks" ".check_runs[$job].conclusion = \"failure\""
@@ -316,7 +317,7 @@ done
 expect_untested "one of two runs failed" "$checks" \
   '.check_runs += [.check_runs[0] | .conclusion = "failure"]'
 expect_untested "a full page of checks" "$checks" \
-  '.check_runs += [range(97) | {name: "other", conclusion: "success", app: {slug: "other"}}]'
+  '.check_runs += [range(96) | {name: "other", conclusion: "success", app: {slug: "other"}}]'
 for request in "$pulls" "commits/$head/pulls" issues/7/events "compare/$before...$head" \
   "git/commits/$commit" "git/commits/$head" "$checks"; do
   all_answers

@@ -13,8 +13,28 @@ import Foundation
 /// can reach directly.
 ///
 /// Needs a running main run loop, as in the app. The main thread must never wait without a limit
-/// for a thread that calls `onMain(_:)`.
+/// for a thread that calls `onMain(_:)`, unless it waits in `wait(for:timeout:_:)`, which does the
+/// work of that thread meanwhile.
 enum PasteboardLane {
+    /// Runs `work` on `queue` and waits for it. Called on the main thread, it serves the pasteboard
+    /// meanwhile: the work may need it, and would wait for ever otherwise.
+    ///
+    /// - Returns: false when it took longer than `timeout`; the work goes on then.
+    @discardableResult
+    static func wait(
+        for queue: DispatchQueue, timeout: TimeInterval,
+        _ work: @escaping @Sendable () -> Void = {}
+    ) -> Bool {
+        let end = Date(timeIntervalSinceNow: timeout)
+        let isOnMain = Thread.isMainThread
+        let progress = Progress()
+        queue.async {
+            work()
+            pending.finish(progress)
+        }
+        return pending.serve(until: progress, isOnMain: isOnMain, deadline: end)
+    }
+
     /// Runs the work on the main thread and returns its result, however long the main thread is
     /// busy. Called on the main thread, it runs the work directly.
     static func onMain<Value: Sendable>(
@@ -53,6 +73,7 @@ enum PasteboardLane {
         }
 
         func enqueue() {
+            pending.add(self) { self.run() }
             let mainLoop = CFRunLoopGetMain()
             CFRunLoopPerformBlock(mainLoop, CFRunLoopMode.commonModes.rawValue) { self.run() }
             CFRunLoopWakeUp(mainLoop)
@@ -80,6 +101,7 @@ enum PasteboardLane {
             lock.withLock {
                 guard case .waiting = state else { return false }
                 state = .withdrawn
+                pending.remove(self)
                 return true
             }
         }
@@ -91,9 +113,58 @@ enum PasteboardLane {
                 return true
             }
             guard mayBegin else { return }
+            pending.remove(self)
             let value = MainActor.assumeIsolated(work)
             lock.withLock { state = .finished(value) }
             finished.signal()
+        }
+    }
+
+    private static let pending = Pending()
+
+    /// Guarded by the condition of `Pending`.
+    private final class Progress: @unchecked Sendable {
+        var isDone = false
+    }
+
+    /// The work handed to the main thread that has not begun, for a main thread that waits in
+    /// `wait(for:timeout:_:)` and therefore does not turn its run loop.
+    private final class Pending: @unchecked Sendable {
+        private let condition = NSCondition()
+        private var jobs: [(id: ObjectIdentifier, run: () -> Void)] = []
+
+        func add(_ job: AnyObject, run: @escaping () -> Void) {
+            condition.withLock {
+                jobs.append((ObjectIdentifier(job), run))
+                condition.broadcast()
+            }
+        }
+
+        func remove(_ job: AnyObject) {
+            condition.withLock { jobs.removeAll { $0.id == ObjectIdentifier(job) } }
+        }
+
+        func finish(_ progress: Progress) {
+            condition.withLock {
+                progress.isDone = true
+                condition.broadcast()
+            }
+        }
+
+        func serve(until progress: Progress, isOnMain: Bool, deadline: Date) -> Bool {
+            condition.lock()
+            defer { condition.unlock() }
+            while !progress.isDone {
+                if isOnMain, !jobs.isEmpty {
+                    let job = jobs.removeFirst()
+                    condition.unlock()
+                    job.run()
+                    condition.lock()
+                } else if !condition.wait(until: deadline) {
+                    return progress.isDone
+                }
+            }
+            return true
         }
     }
 }

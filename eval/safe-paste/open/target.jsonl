@@ -1,0 +1,44 @@
+{"id": "OT-000", "type": "target", "cat": "ai-chat", "origin": "com.openai.chat", "target": {"bundleId": "com.openai.chat", "title": "ChatGPT"}, "expected": "ai-chat"}
+{"id": "OT-001", "type": "target", "cat": "ai-chat", "origin": "com.anthropic.claudefordesktop", "target": {"bundleId": "com.anthropic.claudefordesktop", "title": "Claude"}, "expected": "ai-chat"}
+{"id": "OT-002", "type": "target", "cat": "terminal", "origin": "com.apple.Terminal", "target": {"bundleId": "com.apple.Terminal", "title": "deploy \u2014 -zsh \u2014 80\u00d724"}, "expected": "terminal"}
+{"id": "OT-003", "type": "target", "cat": "terminal", "origin": "com.googlecode.iterm2", "target": {"bundleId": "com.googlecode.iterm2", "title": "ssh web-2"}, "expected": "terminal"}
+{"id": "OT-004", "type": "target", "cat": "editor", "origin": "com.microsoft.VSCode", "target": {"bundleId": "com.microsoft.VSCode", "title": "app.py \u2014 ledger-sync"}, "expected": "editor"}
+{"id": "OT-005", "type": "target", "cat": "editor", "origin": "com.todesktop.230313mzl4w4u92", "target": {"bundleId": "com.todesktop.230313mzl4w4u92", "title": "index.ts \u2014 Cursor"}, "expected": "editor"}
+{"id": "OT-006", "type": "target", "cat": "editor", "origin": "com.apple.dt.Xcode", "target": {"bundleId": "com.apple.dt.Xcode", "title": "Store.swift"}, "expected": "editor"}
+{"id": "OT-007", "type": "target", "cat": "other", "origin": "com.apple.TextEdit", "target": {"bundleId": "com.apple.TextEdit", "title": "Untitled"}, "expected": "other"}
+{"id": "OT-008", "type": "target", "cat": "ai-chat", "origin": "ChatGPT.exe", "target": {"exe": "ChatGPT.exe", "title": "ChatGPT"}, "expected": "ai-chat"}
+{"id": "OT-009", "type": "target", "cat": "ai-chat", "origin": "claude.exe", "target": {"exe": "claude.exe", "title": "Claude"}, "expected": "ai-chat"}
+{"id": "OT-010", "type": "target", "cat": "terminal", "origin": "WindowsTerminal.exe", "target": {"exe": "WindowsTerminal.exe", "title": "PowerShell"}, "expected": "terminal"}
+{"id": "OT-011", "type": "target", "cat": "terminal", "origin": "powershell.exe", "target": {"exe": "powershell.exe", "title": "Windows PowerShell"}, "expected": "terminal"}
+{"id": "OT-012", "type": "target", "cat": "terminal", "origin": "cmd.exe", "target": {"exe": "cmd.exe", "title": "Command Prompt"}, "expected": "terminal"}
+{"id": "OT-013", "type": "target", "cat": "editor", "origin": "Code.exe", "target": {"exe": "Code.exe", "title": "main.go - api - Visual Studio Code"}, "expected": "editor"}
+{"id": "OT-014", "type": "target", "cat": "editor", "origin": "Cursor.exe", "target": {"exe": "Cursor.exe", "title": "main.go - api - Cursor"}, "expected": "editor"}
+{"id": "OT-015", "type": "target", "cat": "editor", "origin": "notepad.exe", "target": {"exe": "notepad.exe", "title": "notes.txt - Notepad"}, "expected": "editor"}
+{"id": "OT-016", "type": "target", "cat": "ai-chat", "origin": "chatgpt.com", "target": {"bundleId": "com.google.Chrome", "url": "https://chatgpt.com/", "title": "ChatGPT"}, "expected": "ai-chat"}
+{"id": "OT-017", "type": "target", "cat": "ai-chat", "origin": "chatgpt.com", "target": {"bundleId": "com.apple.Safari", "url": "https://chatgpt.com/c/68f1a2b4-77d0-8003-9c1e-0b5ad3f0a911", "title": "Fix nginx config"}, "expected": "ai-chat"}
+{"id": "OT-018", "type": "target", "cat": "ai-chat", "origin": "claude.ai", "target": {"bundleId": "com.google.Chrome", "url": "https://claude.ai/new", "title": "Claude"}, "expected": "ai-chat"}
+{"id": "OT-019", "type": "target", "cat": "ai-chat", "origin": "claude.ai", "target": {"bundleId": "org.mozilla.firefox", "url": "https://claude.ai/chat/2f0d8c1e-5a7b-4c57-9d6e-6b1f0c2a7e44", "title": "Deploy script - Claude"}, "expected": "ai-chat"}
+{"id": "OT-020", "type": "target", "cat": "ai-chat", "origin": "gemini.google.com", "target": {"bundleId": "com.google.Chrome", "url": "https://gemini.google.com/app", "title": "Gemini"}, "expected": "ai-chat"}
+{"id": "OT-021", "type": "target", "cat": "ai-chat", "origin": "chatgpt.com", "target": {"exe": "chrome.exe", "url": "https://chatgpt.com/", "title": "ChatGPT - Google Chrome"}, "expected": "ai-chat"}
+{"id": "OT-022", "type": "target", "cat": "ai-chat", "origin": "claude.ai", "target": {"exe": "msedge.exe", "url": "https://claude.ai/new", "title": "Claude"}, "expected": "ai-chat"}
+{"id": "OT-023", "type": "target", "cat": "ai-chat", "origin": "gemini.google.com", "target": {"exe": "firefox.exe", "url": "https://gemini.google.com/app", "title": "Gemini"}, "expected": "ai-chat"}
+{"id": "OT-024", "type": "target", "cat": "login", "origin": "accounts.google.com", "target": {"bundleId": "com.google.Chrome", "url": "https://accounts.google.com/v3/signin/identifier", "title": "Sign in - Google Accounts"}, "expected": "login"}
+{"id": "OT-025", "type": "target", "cat": "login", "origin": "github.com", "target": {"bundleId": "com.google.Chrome", "url": "https://github.com/login", "title": "Sign in to GitHub \u00b7 GitHub"}, "expected": "login"}
+{"id": "OT-026", "type": "target", "cat": "login", "origin": "gitlab.com", "target": {"bundleId": "com.google.Chrome", "url": "https://gitlab.com/users/sign_in", "title": "Sign in \u00b7 GitLab"}, "expected": "login"}
+{"id": "OT-027", "type": "target", "cat": "login", "origin": "com.1password.1password", "target": {"bundleId": "com.1password.1password", "title": "1Password"}, "expected": "login"}
+{"id": "OT-028", "type": "target", "cat": "login", "origin": "com.apple.Passwords", "target": {"bundleId": "com.apple.Passwords", "title": "Passwords"}, "expected": "login"}
+{"id": "OT-029", "type": "target", "cat": "login", "origin": "com.apple.keychainaccess", "target": {"bundleId": "com.apple.keychainaccess", "title": "Keychain Access"}, "expected": "login"}
+{"id": "OT-030", "type": "target", "cat": "login", "origin": "1Password.exe", "target": {"exe": "1Password.exe", "title": "1Password"}, "expected": "login"}
+{"id": "OT-031", "type": "target", "cat": "login", "origin": "github.com", "target": {"exe": "chrome.exe", "url": "https://github.com/login", "title": "Sign in to GitHub"}, "expected": "login"}
+{"id": "OT-032", "type": "target", "cat": "other", "origin": "github.com", "target": {"bundleId": "com.google.Chrome", "url": "https://github.com/pallets/flask", "title": "pallets/flask"}, "expected": "other"}
+{"id": "OT-033", "type": "target", "cat": "other", "origin": "www.google.com", "target": {"bundleId": "com.google.Chrome", "url": "https://www.google.com/search?q=chatgpt+login", "title": "chatgpt login - Google Search"}, "expected": "other"}
+{"id": "OT-034", "type": "target", "cat": "other", "origin": "en.wikipedia.org", "target": {"bundleId": "com.google.Chrome", "url": "https://en.wikipedia.org/wiki/ChatGPT", "title": "ChatGPT - Wikipedia"}, "expected": "other"}
+{"id": "OT-035", "type": "target", "cat": "other", "origin": "com.apple.Notes", "target": {"bundleId": "com.apple.Notes", "title": "Notes"}, "expected": "other"}
+{"id": "OT-036", "type": "target", "cat": "other", "origin": "com.apple.mail", "target": {"bundleId": "com.apple.mail", "title": "Inbox"}, "expected": "other"}
+{"id": "OT-037", "type": "target", "cat": "other", "origin": "com.tinyspeck.slackmacgap", "target": {"bundleId": "com.tinyspeck.slackmacgap", "title": "general - Slack"}, "expected": "other"}
+{"id": "OT-038", "type": "target", "cat": "other", "origin": "com.apple.finder", "target": {"bundleId": "com.apple.finder", "title": "Downloads"}, "expected": "other"}
+{"id": "OT-039", "type": "target", "cat": "other", "origin": "EXCEL.EXE", "target": {"exe": "EXCEL.EXE", "title": "Plan.xlsx - Excel"}, "expected": "other"}
+{"id": "OT-040", "type": "target", "cat": "other", "origin": "explorer.exe", "target": {"exe": "explorer.exe", "title": "Documents"}, "expected": "other"}
+{"id": "OT-041", "type": "target", "cat": "other", "origin": "slack.exe", "target": {"exe": "slack.exe", "title": "general"}, "expected": "other"}
+{"id": "OT-042", "type": "target", "cat": "other", "origin": "openai.com", "target": {"exe": "chrome.exe", "url": "https://openai.com/pricing", "title": "Pricing | OpenAI"}, "expected": "other"}
+{"id": "OT-043", "type": "target", "cat": "other", "origin": "docs.google.com", "target": {"bundleId": "com.google.Chrome", "url": "https://docs.google.com/document/d/1q/edit", "title": "Claude and ChatGPT notes - Google Docs"}, "expected": "other"}

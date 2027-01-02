@@ -705,6 +705,126 @@
         }
       }
     },
+    "%lld secrets kept out of a link – %@ pastes them anyway" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Secret nicht in einen Link eingesetzt – %2$@ fügt es trotzdem ein"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Secrets nicht in einen Link eingesetzt – %2$@ fügt sie trotzdem ein"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld secret kept out of a link – %2$@ pastes it anyway"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld secrets kept out of a link – %2$@ pastes them anyway"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld real values put back into the answer" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld echter Wert wieder in die Antwort eingesetzt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld echte Werte wieder in die Antwort eingesetzt"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld real value put back into the answer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld real values put back into the answer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld secrets replaced – %@ pastes the original" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Secret ersetzt – %2$@ fügt das Original ein"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Secrets ersetzt – %2$@ fügt das Original ein"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld secret replaced – %2$@ pastes the original"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld secrets replaced – %2$@ pastes the original"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld secrets secured, not imported" : {
       "localizations" : {
         "de" : {
@@ -981,6 +1101,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld too short or too long (skipped)"
+          }
+        }
+      }
+    },
+    "%lld unknown placeholders left as they are" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unbekannter Platzhalter bleibt stehen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unbekannte Platzhalter bleiben stehen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unknown placeholder left as it is"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unknown placeholders left as they are"
+                }
+              }
+            }
           }
         }
       }
@@ -2721,6 +2881,22 @@
         }
       }
     },
+    "Checking right before each paste (Accessibility)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen direkt vor jedem Einfügen (Bedienungshilfen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking right before each paste (Accessibility)"
+          }
+        }
+      }
+    },
     "Checking snippets …" : {
       "localizations" : {
         "de" : {
@@ -3053,6 +3229,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ClipKnot did not save the text."
+          }
+        }
+      }
+    },
+    "ClipKnot holds ⌘V back until the clipboard is safe. A paste with the mouse, or while macOS hides the keyboard for a password, is not held back; there the clipboard follows within a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot hält ⌘V zurück, bis die Zwischenablage sicher ist. Ein Einfügen mit der Maus oder während macOS die Tastatur für ein Passwort verbirgt, wird nicht zurückgehalten; dort folgt die Zwischenablage nach einem Augenblick."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ClipKnot holds ⌘V back until the clipboard is safe. A paste with the mouse, or while macOS hides the keyboard for a password, is not held back; there the clipboard follows within a moment."
           }
         }
       }
@@ -7561,6 +7753,54 @@
         }
       }
     },
+    "Not pasted: another app came to the front." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht eingefügt: Eine andere App ist nach vorn gekommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not pasted: another app came to the front."
+          }
+        }
+      }
+    },
+    "Not pasted: the clipboard could not be checked for secrets." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht eingefügt: Die Zwischenablage ließ sich nicht auf Secrets prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not pasted: the clipboard could not be checked for secrets."
+          }
+        }
+      }
+    },
+    "Not pasted: the clipboard holds a secret." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht eingefügt: In der Zwischenablage liegt ein Secret."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not pasted: the clipboard holds a secret."
+          }
+        }
+      }
+    },
     "Not saved" : {
       "localizations" : {
         "de" : {
@@ -9305,6 +9545,22 @@
         }
       }
     },
+    "Replace secrets when pasting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secrets beim Einfügen ersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace secrets when pasting"
+          }
+        }
+      }
+    },
     "Replace with" : {
       "localizations" : {
         "de" : {
@@ -9605,6 +9861,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Row density"
+          }
+        }
+      }
+    },
+    "Safe paste" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicheres Einfügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safe paste"
           }
         }
       }
@@ -12513,6 +12785,22 @@
         }
       }
     },
+    "The original is on the clipboard for 10 seconds. Paste it with ⌘V." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Original liegt 10 Sekunden in der Zwischenablage. Füge es mit ⌘V ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The original is on the clipboard for 10 seconds. Paste it with ⌘V."
+          }
+        }
+      }
+    },
     "The pasteboard could not be created." : {
       "localizations" : {
         "de" : {
@@ -14685,6 +14973,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⚠︎ The %lld secret entries make up %lld %% of the text and are dropped entirely. A different split mode (for example blank lines) cuts smaller blocks."
+          }
+        }
+      }
+    },
+    "Shortcut that pastes the original" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehl, der das Original einfügt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shortcut that pastes the original"
+          }
+        }
+      }
+    },
+    "Paste the original (safe paste)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original einfügen (sicheres Einfügen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste the original (safe paste)"
+          }
+        }
+      }
+    },
+    "Choose …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswählen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose …"
+          }
+        }
+      }
+    },
+    "In AI chats and terminals, also in those inside a code editor, keys and passwords arrive as numbered placeholders. The text window of an editor and the address bar of a browser get the original. In what you copy from an AI chat, the real values come back. Everything happens on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In KI-Chats und Terminals, auch in denen innerhalb eines Code-Editors, kommen Schlüssel und Passwörter als nummerierte Platzhalter an. Das Textfenster eines Editors und die Adressleiste eines Browsers erhalten das Original. In dem, was du aus einem KI-Chat kopierst, kommen die echten Werte zurück. Alles geschieht auf diesem Mac."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In AI chats and terminals, also in those inside a code editor, keys and passwords arrive as numbered placeholders. The text window of an editor and the address bar of a browser get the original. In what you copy from an AI chat, the real values come back. Everything happens on this Mac."
+          }
+        }
+      }
+    },
+    "A web page gets placeholders only when ClipKnot recognises it as an AI chat or an online code editor; every other page gets the original." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Webseite bekommt nur dann Platzhalter, wenn ClipKnot sie als KI-Chat oder als Code-Editor im Browser erkennt; jede andere Seite bekommt das Original."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A web page gets placeholders only when ClipKnot recognises it as an AI chat or an online code editor; every other page gets the original."
+          }
+        }
+      }
+    },
+    "Without Accessibility nothing is replaced: ClipKnot cannot see where you paste, so every place gets the original. The shortcut for placeholders works all the same." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne die Bedienungshilfen wird nichts ersetzt: ClipKnot sieht dann nicht, wo du einfügst, und jede Stelle bekommt das Original. Der Kurzbefehl für Platzhalter geht trotzdem."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without Accessibility nothing is replaced: ClipKnot cannot see where you paste, so every place gets the original. The shortcut for placeholders works all the same."
+          }
+        }
+      }
+    },
+    "Shortcut that pastes placeholders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehl, der Platzhalter einfügt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shortcut that pastes placeholders"
+          }
+        }
+      }
+    },
+    "Paste with placeholders (safe paste)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Platzhaltern einfügen (sicheres Einfügen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste with placeholders (safe paste)"
+          }
+        }
+      }
+    },
+    "The text with placeholders is on the clipboard for 10 seconds. Paste it with ⌘V." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text mit Platzhaltern liegt 10 Sekunden in der Zwischenablage. Füge ihn mit ⌘V ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text with placeholders is on the clipboard for 10 seconds. Paste it with ⌘V."
+          }
+        }
+      }
+    },
+    "Safe paste needs Accessibility. Until then nothing is replaced." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicheres Einfügen braucht die Bedienungshilfen. Bis dahin wird nichts ersetzt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safe paste needs Accessibility. Until then nothing is replaced."
           }
         }
       }

@@ -4,6 +4,8 @@ import Foundation
 /// by an environment variable that only a developer sets; a normal launch never has it.
 public struct Sandbox: Equatable, Sendable {
     public static let environmentKey = "CLIPKNOT_SANDBOX_DIR"
+    /// Set to 1, safe paste holds the paste key in a sandbox run too.
+    public static let keyTapKey = "CLIPKNOT_SANDBOX_KEY_TAP"
     /// The bundle identifier `scripts/sandbox.sh` gives the sandbox app. Under it the app has no
     /// business with the real data, whatever started it.
     public static let bundleIdentifier = AppInfo.bundleIdentifier + ".sandbox"

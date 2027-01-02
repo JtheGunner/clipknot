@@ -142,9 +142,22 @@ jobs:
           REQUIRE_APP_INTENTS: "1"
         run: ./scripts/bundle-app.sh
 
+  # The part of safe paste that needs no macOS framework, with the attacks on its promises. It is a
+  # package of its own, so "swift test" in the jobs above does not run it.
+  test-portable:
+    needs: route
+    if: needs.route.outputs.macos == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: swift:6.1-noble
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test the portable engine
+        run: swift test --package-path portable
+
   # The ruleset of main requires the check "build-test", so keep the name of the job.
   build-test:
-    needs: [route, test-debug, test-release, lint-bundle]
+    needs: [route, test-debug, test-release, lint-bundle, test-portable]
     # Without always(), a failed or cancelled job above would skip this one, and GitHub counts a
     # skipped job as a passed check.
     if: always()

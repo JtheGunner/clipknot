@@ -338,6 +338,69 @@ Run on a bundle with the real permission dialogs; a sandbox run reads no keys. S
 - [ ] After sleep and after locking the screen the expansion works again, and a half-typed abbreviation from before does not fire.
 - [ ] An abbreviation that equals, contains or is contained in an existing one is refused in the Snippets and Templates areas and the message names the owner.
 
+## 5f. Safe paste
+
+None of this can be tested without a real Mac: the key tap, the permissions, browsers and other
+people's apps. Use made-up values, for example `password = "tR4!vQ9z-Lm27pXs"` in a line of a
+configuration.
+
+Switch and permission:
+
+- [ ] After an update "Safe paste" under Settings > Clipboard is off, the menu bar menu and the shortcuts window are unchanged, and pasting is as before.
+- [ ] Switching it on asks for Accessibility if it is missing. After allowing it, the row says "Allowed" within a few seconds, without a restart. Taking the permission away in System Settings while ClipKnot runs does not block the keyboard, and the row offers "Allow …" again.
+- [ ] The shortcuts window lists "Paste the original (safe paste)" and "Paste with placeholders (safe paste)" only while safe paste is on. Both can be changed there, the new combination works at once and after a restart, and Settings and the notices name it. While safe paste is off, ⌃⌥O and ⌃⌥L can be given to another action and work there; once it is on, its own actions have moved to ⌃⌥⇧O and ⌃⌥⇧L.
+- [ ] With safe paste on, copy a very large image and a long formatted document, with a chat in front as well: ClipKnot does not crash, and its windows stall for a moment at most. Leave it on for a day of ordinary work: no crash.
+- [ ] Typing fast, holding a key down, and shortcuts of other apps feel the same with the switch on and off. Activity Monitor shows no steady load.
+
+Pasting (each once with ⌘V):
+
+- [ ] Copy the line in TextEdit, paste it into the ChatGPT app, the Claude app, and claude.ai in Safari, Chrome, Edge, Brave, Arc: each time a placeholder arrives, a notice counts "1 secret replaced", and the rest of the text is unchanged.
+- [ ] Copy and paste as fast as you can (⌘C, ⌘Tab, ⌘V in one go), 20 times: never the secret.
+- [ ] In one browser window, switch with ⌃Tab from an ordinary page to claude.ai and paste at once, 20 times: never the secret.
+- [ ] In Gmail, Outlook, a form, a ticket and a search field the original arrives, in Chrome, Safari and Firefox, also in a private window and with Automation refused. In claude.ai, chatgpt.com and gemini.google.com a placeholder arrives in all of these cases.
+- [ ] Open the floating window of ChatGPT (⌥Space) or Claude over another app and paste: a placeholder arrives.
+- [ ] Terminal, iTerm2, Warp, Ghostty: a placeholder arrives at the prompt and in `claude`, also inside `tmux`.
+- [ ] In a file in VS Code, Cursor, PhpStorm, Android Studio and Xcode the original arrives, also while `claude` runs in the terminal of the same window.
+- [ ] The same right after a change from another app to the file, without a pause.
+- [ ] In the address bar of Chrome, Safari and Firefox the original arrives, also above a chat; in the chat below it a placeholder.
+- [ ] The same with a virtual machine running that shares the clipboard (`tart run` without `--no-clipboard`).
+- [ ] Paste into the terminal of an editor, click into a file and paste at once, 20 times: the original each time, and the wait is hardly felt. The same from a chat to the address bar.
+- [ ] Going back and forth between two apps announces a clip once, not at every change.
+- [ ] In the terminal, in Claude Code and in the chat panel of the same editors, also in the inline chat inside a file, a placeholder arrives. Switch between file and terminal with the mouse and the keyboard and paste at once, 20 times: never the secret in the terminal.
+- [ ] Right after pasting into a chat, switch to TextEdit and paste within a second: the paste waits a moment and gives the original with its formatting.
+- [ ] Paste into a chat with Edit > Paste and with the context menu, a second after switching to it: a placeholder arrives.
+- [ ] On a German, a French and a Dvorak keyboard ⌘V, ⇧⌘V and ⌥⇧⌘V are held back too.
+- [ ] Type right after ⌘V while a big image is on the clipboard: no letter is lost or in the wrong place.
+
+Answers:
+
+- [ ] Let the chat repeat the line, copy it with its copy button, paste it into TextEdit: the real value is back, character for character, and a notice says "1 real value put back into the answer". Pasted back into the chat, the placeholder arrives.
+- [ ] Copy an answer in Cursor and paste it into Terminal: the real value arrives.
+- [ ] An answer with a made-up `CK_SECRET_9_ZZZZZ` keeps it, and a notice says so. An answer with a link to an unknown host and a placeholder in it keeps the placeholder; ⌃⌥O pastes the value.
+- [ ] Quit ClipKnot, start it, and copy an older answer: the values still come back. After switching safe paste off and on they do not.
+
+Original, passwords and other content:
+
+- [ ] ⌃⌥O pastes the original into a chat once; the next ⌘V gives a placeholder again. ⌃⌥L pastes placeholders into TextEdit once; the next ⌘V gives the original again. That holds 20 times in a row, also while a virtual machine that shares the clipboard runs.
+- [ ] Without Accessibility the original arrives everywhere, also in a terminal and a chat, and a notice says once that nothing is replaced. ⌃⌥L puts the placeholders on the clipboard for 10 seconds and says so. After allowing it, chats get placeholders within a few seconds.
+- [ ] Copy a short password from 1Password, Bitwarden and Apple Passwords and paste it into a chat: a placeholder arrives. In the login form of a website the password arrives. After the time the password manager gives, or a minute after a replacement, the clipboard is empty.
+- [ ] Copy a screenshot of the line and paste it into a chat: nothing is pasted, and a notice says why. Any other picture arrives.
+- [ ] Copy files in Finder and paste them into a chat: they arrive (their contents are not checked).
+- [ ] Copy a page with formatting and no secret and paste it into a chat: the formatting stays.
+
+Own pastes and history:
+
+- [ ] Paste a parked secret, a snippet, a queue entry and an abbreviation into a chat: placeholders arrive; into TextEdit: the real values. Afterwards the previous clipboard is back.
+- [ ] The clipboard area shows each copy once and no entry for a replacement. An answer is there with its placeholders.
+- [ ] A second clipboard manager (Maccy, Raycast) does not store the values that came back in an answer.
+
+End:
+
+- [ ] Quit ClipKnot while a chat is in front: the clipboard holds the original. Kill it (`kill -9`) in the same state and start it again: outside the chat the text is back, without its formatting.
+- [ ] Switch safe paste off while a chat is in front: the clipboard holds the original, and Keychain Access shows no item `li.wuermli.clipknot.safe-paste`.
+
+- [ ] iTerm2 with session restoration on, an agent such as Codex running in a tab: a copied answer keeps its placeholders. (Only tmux and screen servers are followed.)
+
 ## 6. Clipboard area
 
 - [ ] "Open clipboard …" opens the main window on Clipboard (⌘1 does too). The entry list sits on top over the full width, grouped under day headings ("Today", "Yesterday", then dates), and the detail view with the entry and its context below it. There is no second column next to the list. No separate clipboard history window exists any more.

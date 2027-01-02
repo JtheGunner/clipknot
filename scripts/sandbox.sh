@@ -16,6 +16,8 @@
 #
 # Environment: SANDBOX_DIR (default build/sandbox/data), SHOT_DIR (default build/sandbox/shots),
 # SANDBOX_APP_INTENTS (1 gives the sandbox app its own actions in the Shortcuts app, default 0).
+# SANDBOX_KEY_TAP (1 lets safe paste hold the paste key, as in the real app; needs Accessibility
+# permission for the sandbox app; default 0).
 # An action that starts the sandbox app does not set CLIPKNOT_SANDBOX_DIR. Such an instance
 # refuses to open any data and shows "Start the sandbox only through sandbox.sh" in its menu.
 set -euo pipefail
@@ -51,7 +53,8 @@ case "${1:-}" in
     mkdir -p "$root"
     APP_PATH="$app" BUNDLE_ID="$bundle_id" CODESIGN_IDENTITY=- \
       APP_INTENTS="${SANDBOX_APP_INTENTS:-0}" REQUIRE_APP_INTENTS= ./scripts/bundle-app.sh
-    open -n "$app" --env CLIPKNOT_SANDBOX_DIR="$data"
+    open -n "$app" --env CLIPKNOT_SANDBOX_DIR="$data" \
+      --env CLIPKNOT_SANDBOX_KEY_TAP="${SANDBOX_KEY_TAP:-0}"
     ;;
   stop)
     stop_app

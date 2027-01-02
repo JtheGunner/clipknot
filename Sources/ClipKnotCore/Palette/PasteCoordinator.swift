@@ -19,6 +19,8 @@ public enum PasteFallbackReason: Equatable, Sendable {
     case noTargetApp
     /// The previous app could not be brought back to the front.
     case focusNotReturned
+    /// Safe paste could not make the pasteboard ready for the target.
+    case notPrepared
 }
 
 public enum PasteOutcome: Equatable, Sendable {
@@ -60,6 +62,8 @@ public final class PasteCoordinator {
     private let restoreDelay: Duration
     private let sleep: @MainActor (Duration) async -> Void
     private let activity: PasteActivity
+    /// Safe paste, which while it is switched on writes to the pasteboard for this coordinator.
+    public weak var protection: (any PasteProtecting)?
 
     /// Whether a paste, of any coordinator on this pasteboard, is under way. A replacement of
     /// typed text does not count.
@@ -92,6 +96,10 @@ public final class PasteCoordinator {
     ) async -> PasteOutcome {
         activity.runningPastes += 1
         defer { activity.runningPastes -= 1 }
+        if let protection, protection.isActive {
+            return await paste(
+                content, into: target, restorePrevious: restorePrevious, through: protection)
+        }
         // While another paste has its copy on the pasteboard, the user's content is the one that
         // paste set aside.
         let backup =
@@ -124,6 +132,39 @@ public final class PasteCoordinator {
         return .pasted
     }
 
+    /// A paste while safe paste is on. The content is never on the pasteboard in a version the
+    /// target must not get.
+    private func paste(
+        _ content: PasteContent, into target: PasteTarget?, restorePrevious: Bool,
+        through protection: any PasteProtecting
+    ) async -> PasteOutcome {
+        let destination = target ?? PasteTarget(processID: 0, bundleID: AppInfo.bundleIdentifier)
+        let previous = restorePrevious ? await protection.setAside() : nil
+        let id = await protection.place(
+            content.safePasteClip, for: destination, setAside: previous)
+        guard let id else { return .copyFailed }
+        if let reason = await fallbackReason(for: target, protection: protection) {
+            await protection.keepPlaced(id)
+            return .copiedOnly(reason)
+        }
+        system.sendPaste()
+        if let previous {
+            await sleep(restoreDelay * 2)
+            await protection.putBack(previous, after: id)
+        }
+        return .pasted
+    }
+
+    /// Brings the target to the front; the reason when it cannot be pasted into.
+    private func fallbackReason(
+        for target: PasteTarget?, protection: any PasteProtecting
+    ) async -> PasteFallbackReason? {
+        guard system.isAccessibilityGranted else { return .accessibilityMissing }
+        guard let target else { return .noTargetApp }
+        guard await system.activate(target) else { return .focusNotReturned }
+        return await protection.confirmPaste() ? nil : .notPrepared
+    }
+
     /// Brings the target back to the front without pasting. A target that does not get there is
     /// left as it is: nothing depends on it.
     func returnFocus(to target: PasteTarget) async {
@@ -139,7 +180,8 @@ public final class PasteCoordinator {
     /// the focus and pending input had a chance to be reported; it removes the typed text or
     /// refuses. The pasteboard is written only after that, so a replacement that is given up
     /// leaves it untouched: content that cannot be backed up, such as a secret, would be lost
-    /// otherwise. After the paste the previous clipboard is restored. When something else took
+    /// otherwise. With safe paste on it is written before, because safe paste may still refuse the
+    /// paste and gets the whole clip back then. After the paste the previous clipboard is restored. When something else took
     /// the pasteboard meanwhile, nothing is replaced. Nothing starts while a paste is under way.
     /// Returns whether the text was pasted.
     public func replace(
@@ -152,7 +194,28 @@ public final class PasteCoordinator {
         // Reading the pasteboard above can take long and does not let the run loop work.
         await waitForPendingInput()
         // The backup no longer is the user's content once something else took the pasteboard.
-        guard writer.changeCount == originalChangeCount, willPaste() else { return false }
+        guard writer.changeCount == originalChangeCount else { return false }
+        if let protection, protection.isActive {
+            guard let previous = await protection.setAside() else { return false }
+            let content = PasteContent.text(text).safePasteClip
+            guard
+                let id = await protection.place(
+                    content, for: target, setAside: previous)
+            else { return false }
+            // The typed text is removed only once the paste is certain. `willPaste` still sees
+            // the input that arrived while safe paste looked.
+            let isReady = await protection.confirmPaste()
+            if isReady { await waitForPendingInput() }
+            guard isReady, willPaste() else {
+                await protection.putBack(previous, after: id)
+                return false
+            }
+            system.sendPaste()
+            await sleep(restoreDelay)
+            await protection.putBack(previous, after: id)
+            return true
+        }
+        guard willPaste() else { return false }
         let copied = writer.copy(text)
         let ownChangeCount = writer.changeCount
         activity.setAside(backup, at: ownChangeCount)

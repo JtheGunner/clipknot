@@ -61,6 +61,30 @@ public final class ClipboardPoller: @unchecked Sendable {
         let nextWindowStart = now ?? clock()
         guard let snapshot = pasteboard.snapshot() else { return nil }
         let readAt = now ?? clock()
+        return record(snapshot, from: windowStart, to: readAt, nextWindowStart: nextWindowStart)
+    }
+
+    /// Records a copy that was read ahead of the next poll, because the pasteboard is about to
+    /// change. A copy that a poll has seen already is not recorded again.
+    ///
+    /// - Parameter readAt: when the snapshot was read, which is where the window of the copy ends.
+    @discardableResult
+    public func record(
+        ahead snapshot: PasteboardSnapshot, readAt: Date = Date()
+    ) -> CaptureOutcome? {
+        guard snapshot.changeCount > lastChangeCount else { return nil }
+        let control = pipeline.control
+        guard !control.isPaused, control.pauseGeneration == lastPauseGeneration else {
+            // The next poll forgets the change and notes the pause.
+            return .skipped(.paused)
+        }
+        return record(snapshot, from: lastPollAt, to: readAt, nextWindowStart: readAt)
+    }
+
+    private func record(
+        _ snapshot: PasteboardSnapshot, from windowStart: Date, to readAt: Date,
+        nextWindowStart: Date
+    ) -> CaptureOutcome? {
         lastPollAt = nextWindowStart
         lastChangeCount = snapshot.changeCount
         do {

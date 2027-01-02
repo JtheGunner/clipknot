@@ -78,6 +78,9 @@ public final class SettingsModel {
     public private(set) var expansionExcludedApps: [IgnoredApp] = []
     public private(set) var inputMonitoringGranted = false
     public private(set) var expansionAccessibilityGranted = false
+    public private(set) var isSafePasteEnabled = false
+    public private(set) var isSafePasteKeyTapRunning = false
+    public private(set) var safePasteShortcuts: [ShortcutAction: String] = [:]
     public private(set) var queueCount = 0
     public private(set) var isSequenceMode = false
     public private(set) var readsSafari = true
@@ -150,6 +153,11 @@ public final class SettingsModel {
             .map { IgnoredApp(id: $0, name: names.name(for: $0)) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         exceptions = (try? services.secrets?.exceptions()) ?? []
+        isSafePasteEnabled = services.safePaste.control.isEnabled
+        isSafePasteKeyTapRunning = services.safePaste.isKeyTapRunning()
+        safePasteShortcuts = ShortcutAction.ofSafePaste.reduce(into: [:]) {
+            $0[$1] = services.safePaste.shortcut($1)
+        }
         queueCount = services.queue.count
         isSequenceMode = services.queue.isSequenceMode
         readsSafari = services.defaults.object(forKey: services.readsSafariKey) as? Bool ?? true
@@ -397,6 +405,22 @@ public final class SettingsModel {
         case .tooManyPatterns: String(localized: "At most \(maximumRules) rules are possible.")
         default: String(localized: "The rule could not be saved.")
         }
+    }
+
+    // MARK: - Safe paste
+
+    public var isSafePasteKeyTapSupported: Bool { services.safePaste.isKeyTapSupported }
+
+    /// Switches safe paste on or off. Only switching it on asks for the permission.
+    public func setSafePaste(_ value: Bool) {
+        perform { try services.safePaste.control.setEnabled(value) }
+        guard value, isSafePasteEnabled, isSafePasteKeyTapSupported, !isSafePasteKeyTapRunning
+        else { return }
+        askForSafePasteAccessibility()
+    }
+
+    public func askForSafePasteAccessibility() {
+        services.safePaste.requestAccessibility()
     }
 
     // MARK: - Abbreviation expansion

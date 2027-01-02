@@ -427,8 +427,9 @@ works by being linked: give it as a dependency to a test target that shows views
 
 ## Adding a job
 
-1. Use `ubuntu-latest`. If the job needs macOS, give it `needs: route`, `if: needs.route.outputs.macos
-   == 'true'`, `runs-on: ${{ needs.route.outputs.runner }}`, a `timeout-minutes` and the `env` entry
+1. Use `ubuntu-latest`. If the job needs macOS, give it `needs: route`,
+   `if: needs.route.outputs.macos == 'true'`, `runs-on: ${{ needs.route.outputs.runner }}`, a
+   `timeout-minutes` and the `env` entry
    `DEVELOPER_DIR: ${{ needs.route.outputs.developer-dir }}`, like the other macOS jobs. Without that
    entry, the job uses the default Xcode of the image. Never use another self-hosted label.
 2. Give the job only the permissions it needs.

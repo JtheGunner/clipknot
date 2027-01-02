@@ -46,7 +46,7 @@ private struct SettingsAppInfoSection: View {
                     Text(versionLabel).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 Spacer()
-                Button("Copy") { copyDiagnostics() }
+                Button("Copy") { OwnCopyWriter().copyDiagnostics(of: version) }
                     .accessibilityLabel(Text("Copy version information"))
                     .help(Text("Copy version information"))
             }
@@ -56,14 +56,6 @@ private struct SettingsAppInfoSection: View {
     private var versionLabel: String {
         guard let number = version.number else { return String(localized: "Development build") }
         return String(localized: "Version \(number)")
-    }
-
-    private func copyDiagnostics() {
-        let text = version.diagnosticText(
-            operatingSystem: ProcessInfo.processInfo.operatingSystemVersion,
-            architecture: AppVersion.currentArchitecture)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
     }
 }
 
@@ -102,6 +94,7 @@ private struct SettingsLicensesSection: View {
             ForEach(LicenseDocument.allCases) { document in
                 LabeledContent(document.title) {
                     Button("Show …") { shown = document }
+                        .accessibilityLabel(Text(document.showLabel))
                 }
             }
         }

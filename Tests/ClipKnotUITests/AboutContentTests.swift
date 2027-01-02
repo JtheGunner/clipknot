@@ -1,3 +1,4 @@
+import AppKit
 import ClipKnotCore
 import Foundation
 import Testing
@@ -23,6 +24,24 @@ import Testing
             titles == [
                 "GitHub", "What’s new", "Documentation", "Report a problem",
                 "Support development",
+            ])
+    }
+
+    @MainActor @Test func theCopiedDiagnosticsAreMarkedAsClipKnotsOwn() {
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name(UUID().uuidString))
+        defer { pasteboard.releaseGlobally() }
+        let version = AppVersion(infoDictionary: ["CFBundleShortVersionString": "0.7.1"])
+
+        #expect(OwnCopyWriter(pasteboard: pasteboard).copyDiagnostics(of: version))
+
+        #expect(pasteboard.string(forType: .string)?.hasPrefix("ClipKnot 0.7.1\nmacOS ") == true)
+        #expect(pasteboard.types?.contains(.init(OwnCopyWriter.markerType)) == true)
+    }
+
+    @Test func eachLicenseButtonNamesItsLicense() {
+        #expect(
+            LicenseDocument.allCases.map(\.showLabel) == [
+                "Show the ClipKnot license", "Show the SQLCipher and SQLite license",
             ])
     }
 

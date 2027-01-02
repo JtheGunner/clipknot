@@ -10569,6 +10569,22 @@
         }
       }
     },
+    "Show the %@ license" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lizenz von %@ anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the %@ license"
+          }
+        }
+      }
+    },
     "Show …" : {
       "localizations" : {
         "de" : {

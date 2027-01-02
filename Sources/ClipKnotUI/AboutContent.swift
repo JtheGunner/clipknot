@@ -1,4 +1,17 @@
+import ClipKnotCore
 import Foundation
+
+extension OwnCopyWriter {
+    /// Copies what a problem report needs. Like every copy of the app it is marked as ClipKnot's
+    /// own, so it does not turn up in the clipboard history.
+    @discardableResult
+    func copyDiagnostics(of version: AppVersion) -> Bool {
+        copy(
+            version.diagnosticText(
+                operatingSystem: ProcessInfo.processInfo.operatingSystemVersion,
+                architecture: AppVersion.currentArchitecture))
+    }
+}
 
 /// The pages of the project, opened in the browser from the "About" pane.
 enum ProjectLink: CaseIterable {
@@ -41,6 +54,11 @@ enum LicenseDocument: CaseIterable, Identifiable {
         // The license file of SQLCipher also covers the SQLite code it is built from.
         case .sqlCipher: String(localized: "SQLCipher and SQLite")
         }
+    }
+
+    /// What VoiceOver reads for the button that shows the text; the buttons look alike.
+    var showLabel: String {
+        String(localized: "Show the \(title) license")
     }
 
     /// The file name below `Contents/Resources/Licenses`.

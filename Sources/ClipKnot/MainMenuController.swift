@@ -39,9 +39,11 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
     private func makeAppMenu() -> NSMenu {
         let name = AppInfo.name
         let menu = NSMenu(title: name)
-        menu.addItem(
-            withTitle: String(localized: "About \(name)"),
-            action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let about = NSMenuItem(
+            title: String(localized: "About \(name)"), action: #selector(showAbout),
+            keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
         menu.addItem(.separator())
         let settings = NSMenuItem(
             title: String(localized: "Settings …"), action: #selector(showSettings),
@@ -142,6 +144,10 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         )
         NSApp.windowsMenu = menu
         return menu
+    }
+
+    @objc private func showAbout() {
+        coordinator.showSettings(.about)
     }
 
     @objc private func showSettings() {

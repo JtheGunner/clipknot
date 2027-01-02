@@ -97,6 +97,9 @@ mkdir -p "$resources"
 cp assets/logo/clipknot.icns "$resources/ClipKnot.icns"
 cp assets/logo/png/clipknot-menubar.png assets/logo/png/clipknot-menubar@2x.png "$resources/"
 
+# The license texts the app shows under Settings → About. It fails if one is missing.
+./scripts/bundle-licenses.sh "$resources" "${SCRATCH_PATH:-.build}/checkouts"
+
 # The texts of the app, one table per language (en.lproj, de.lproj). They go in before the
 # metadata of the Shortcuts actions below, which reads the titles from them.
 for table in Localizable InfoPlist; do

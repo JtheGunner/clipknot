@@ -6,19 +6,26 @@ struct AreaIconTile: View {
     static let side: CGFloat = 22
     static let cornerRadius: CGFloat = 5.5
 
-    let area: AppArea
+    let symbolName: String
+    let color: AreaTileColor
 
     var body: some View {
-        Image(systemName: area.symbolName)
+        Image(systemName: symbolName)
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(.white)
             .frame(width: Self.side, height: Self.side)
             .background(
-                area.tileColor.color.gradient,
+                color.color.gradient,
                 in: RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
             )
             // The title next to the tile is what VoiceOver reads.
             .accessibilityHidden(true)
+    }
+}
+
+extension AreaIconTile {
+    init(area: AppArea) {
+        self.init(symbolName: area.symbolName, color: area.tileColor)
     }
 }
 
@@ -27,6 +34,7 @@ extension AreaTileColor {
     var color: Color {
         switch self {
         case .blue: .blue
+        case .teal: .teal
         case .purple: .purple
         case .green: .green
         case .orange: .orange

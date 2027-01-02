@@ -36,7 +36,7 @@ handle; `lint-bundle` runs it too.
 leaves them out in two cases, and the summary of the run names the reason:
 
 - **Documentation only:** the pull request to `main` or the push to `main` changes nothing but Markdown files in
-  the main directory, `docs/`, `LICENSE`, `.gitignore` and `.github/FUNDING.yml`. No macOS job may read
+  the main directory, `docs/`, `.gitignore` and `.github/FUNDING.yml`. No macOS job may read
   one of these files. If that changes, take the file out of the list in the script.
 - **Already tested:** the push to `main` is a merged pull request that always had `main` as its target.
   Its last commit belongs to no other pull request, contained the previous state of `main` and has the

@@ -239,7 +239,7 @@ expect_scope() {
 }
 
 # Without answers, only the files can be the reason.
-changed_files README.md docs/plans/a.md docs/e2e-steps.tsv LICENSE .gitignore .github/FUNDING.yml -docs/b.md
+changed_files README.md docs/plans/a.md docs/e2e-steps.tsv .gitignore .github/FUNDING.yml -docs/b.md
 rm "${answers:?}"/*
 expect_scope "documentation, pull request" false pull_request
 # Its check stays valid when the target changes to main, where more than documentation can be new.
@@ -260,7 +260,7 @@ expect_scope "merge of another pull request commit" true pull_request
 head=$tip before=$tip
 expect_scope "main had another commit before" true push
 for file in Sources/a.swift Sources/a.md eval/README.md scripts/lint.sh .github/workflows/ci.yml \
-  Package.swift docsx/a.md a.md/b.swift LICENSE.swift xLICENSE $'Sources/a\nREADME.md' -Sources/b.swift \
+  Package.swift docsx/a.md a.md/b.swift LICENSE LICENSE.swift xLICENSE $'Sources/a\nREADME.md' -Sources/b.swift \
   "Sources/a.swift=>docs/a.md" "docs/a.md=>Sources/a.swift"; do
   changed_files README.md "$file"
   rm "${answers:?}"/*

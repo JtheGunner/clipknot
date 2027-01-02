@@ -7,6 +7,11 @@ import Testing
         #expect(PasteOutcome.pasted.notice == nil)
     }
 
+    /// Safe paste shows its own notice for this one.
+    @Test func aPasteThatSafePasteHeldBackSaysNothing() {
+        #expect(PasteOutcome.copiedOnly(.notPrepared).notice == nil)
+    }
+
     @Test(arguments: [
         (
             PasteOutcome.copiedOnly(.accessibilityMissing),

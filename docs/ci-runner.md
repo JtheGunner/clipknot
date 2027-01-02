@@ -391,12 +391,12 @@ above the limit when the double size takes at least 1.5 times as long; growth wi
 The majority of the rounds decides, however far each of them is above or below, so a few long stalls of
 the machine change nothing. The rounds go on until those below the limit lead by eleven or those above
 it by 22, or until they would take 20 seconds at the fastest time of the double size. Growth needs the
-larger lead, because a busy host pauses the machine for very different times. They push more than two of
-five rounds of linear work above the limit, and a lead of eleven then comes about by chance now and
-then. Three rounds are enough when both sides take about equally long in all of them, at most 1.15 times
-as long as the other. This can only pass a comparison, never fail it. If every run of the double size
-takes five seconds or longer, it counts as a hang, and three rounds on one side decide. Work of 20 ms or
-less is not compared. When a count is already over its limit, the times are not measured.
+larger lead, because a busy host pauses the machine for very different times. They can push more than
+two of five rounds of linear work above the limit, and a lead of eleven then comes about by chance now
+and then. Three rounds are enough when both sides take about equally long in all of them, at most 1.15
+times as long as the other. This can only pass a comparison, never fail it. If every run of the double
+size takes five seconds or longer, it counts as a hang, and three rounds on one side decide. Work of 20
+ms or less is not compared. When a count is already over its limit, the times are not measured.
 
 The result is statistical, and it can be wrong on a machine that stands still for about a third of the
 time or more. This table shows simulated machines that run and pause in turns. Each value is the highest

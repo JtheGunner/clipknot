@@ -208,22 +208,34 @@ struct ProcessorTimeTests {
         #expect(wrong.square == 0)
     }
 
-    /// A busy host pauses the machine for anything from nothing to many times the work, so a round says
-    /// little. Linear work is then above the limit in almost two of five rounds.
+    /// A busy host pauses the machine for anything from nothing to many times the work. Linear work is
+    /// then above the limit in about two of five rounds, and with the lead that is enough to pass it
+    /// would often enough count as growth.
     @Test func pausesOfEveryLengthRarelyInventGrowth() {
         let seeds = 10_000
         var wrong = 0
+        var wrongWithTheSmallerLead = 0
         for seed in 0..<seeds {
             var random = SeededGenerator(state: UInt64(seed))
             func side() -> Duration {
-                let pauses = -log(Double.random(in: 0..<1, using: &random).nextUp) * 90
-                return .microseconds(Int64((21 + pauses) * 1_000))
+                let pauses = log(Double.random(in: 0..<1, using: &random).nextUp)
+                return .microseconds(Int64((21 + 200 * pauses * pauses) * 1_000))
             }
             var time = ProcessorTime(firstDouble: side())
-            while time.needsAnotherRound { time.add(singleTwice: side(), double: side()) }
+            var lead = 0
+            var largestLead = 0
+            while time.needsAnotherRound {
+                let singleTwice = side()
+                let double = side()
+                time.add(singleTwice: singleTwice, double: double)
+                lead += double < singleTwice * ProcessorTime.limit ? -1 : 1
+                largestLead = max(largestLead, lead)
+            }
             if !time.isLinear { wrong += 1 }
+            if largestLead >= ProcessorTime.clearLead { wrongWithTheSmallerLead += 1 }
         }
         #expect(wrong <= seeds / 1_000)
+        #expect(wrongWithTheSmallerLead >= seeds / 200)
     }
 
     /// Here the pauses hide the growth of quadratic work in more than a third of the rounds. The

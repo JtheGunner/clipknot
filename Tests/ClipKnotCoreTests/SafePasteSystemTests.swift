@@ -46,6 +46,15 @@ import Testing
         #expect(test.board.read(at: count) == .changed)
     }
 
+    /// Universal Clipboard would carry a password or restored values to other devices.
+    @Test func onlyAConcealedClipIsKeptOnThisMac() {
+        let concealed = SafePasteClip.rich([
+            ("public.utf8-plain-text", "rosebud"), ("org.nspasteboard.ConcealedType", ""),
+        ])
+        #expect(SystemSafePasteBoard.options(for: concealed) == .currentHostOnly)
+        #expect(SystemSafePasteBoard.options(for: SafePasteClip(text: "hello")) == [])
+    }
+
     @Test func appKitReadsThePlaceholders() {
         let test = TestBoard()
         test.pasteboard.clearContents()
@@ -227,6 +236,27 @@ private final class PastingSystem: PasteSystem {
     func sendPaste() { pasted.append(read()) }
 }
 
+/// Safe paste that says no right before Command+V.
+private final class RefusingProtection: PasteProtecting {
+    private let runner: SafePasteRunner
+
+    init(_ runner: SafePasteRunner) { self.runner = runner }
+
+    var isActive: Bool { runner.isActive }
+    func setAside() async -> SafePasteClipboard.SetAside? { await runner.setAside() }
+    func place(
+        _ content: SafePasteClip, for target: PasteTarget,
+        setAside: SafePasteClipboard.SetAside?
+    ) async -> Int? {
+        await runner.place(content, for: target, setAside: setAside)
+    }
+    func keepPlaced(_ id: Int) async { await runner.keepPlaced(id) }
+    func confirmPaste() async -> Bool { false }
+    func putBack(_ setAside: SafePasteClipboard.SetAside, after id: Int) async {
+        await runner.putBack(setAside, after: id)
+    }
+}
+
 /// ClipKnot's own pastes with safe paste switched on.
 @MainActor
 @Suite(.timeLimit(SafePasteTests.timeLimit)) struct SafePasteCoordinatorTests {
@@ -285,6 +315,31 @@ private final class PastingSystem: PasteSystem {
         rig.front.showChat()
         #expect(await rig.paste() == .ready)
         #expect(!rig.test.holds(SafePasteFixture.token))
+    }
+
+    /// The typed abbreviation is deleted only once the paste is certain.
+    @Test func aReplacementThatMayNotBePastedLeavesTheTypedText() async {
+        rig.front.showOther()
+        rig.test.copy("before")
+        let refusing = RefusingProtection(rig.runner)
+        coordinator.protection = refusing
+        defer { withExtendedLifetime(refusing) {} }
+        var deleted = false
+        let replaced = await coordinator.replace(with: secret, into: finder) {
+            deleted = true
+            return true
+        }
+        #expect(!replaced && !deleted)
+        #expect(system.pasted.isEmpty)
+        #expect(rig.test.text == "before")
+    }
+
+    @Test func aRefusedDeletionBringsTheClipBack() async {
+        rig.front.showOther()
+        rig.test.copy("before")
+        #expect(await coordinator.replace(with: secret, into: finder) { false } == false)
+        #expect(system.pasted.isEmpty)
+        #expect(rig.test.text == "before")
     }
 
     @Test func switchedOffEverythingIsAsBefore() async {

@@ -398,6 +398,8 @@ End:
 - [ ] Quit ClipKnot while a chat is in front: the clipboard holds the original. Kill it (`kill -9`) in the same state and start it again: outside the chat the text is back, without its formatting.
 - [ ] Switch safe paste off while a chat is in front: the clipboard holds the original, and Keychain Access shows no item `li.wuermli.clipknot.safe-paste`.
 
+- [ ] iTerm2 with session restoration on, an agent such as Codex running in a tab: a copied answer keeps its placeholders. (Only tmux and screen servers are followed.)
+
 ## 6. Clipboard area
 
 - [ ] "Open clipboard …" opens the main window on Clipboard (⌘1 does too). The entry list sits on top over the full width, grouped under day headings ("Today", "Yesterday", then dates), and the detail view with the entry and its context below it. There is no second column next to the list. No separate clipboard history window exists any more.

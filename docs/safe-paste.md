@@ -59,6 +59,12 @@ identifier or the name of an executable, `processes` are the programs that run i
 | `terminal`, anywhere else in any other `editor` | placeholders | real values |
 | `login`, `other` | real values | real values |
 
+An answer can also show a secret that never was a placeholder, such as a key that a website has
+just created. Where an ordinary clip gets placeholders, such an answer gets them too.
+
+A password that safe paste has replaced once is cleared from the clipboard after a minute, and when
+safe paste is switched off or ClipKnot quits: its password manager can no longer do that.
+
 The last column is what makes the round trip useful: a configuration an assistant rewrote arrives in
 the editor with its real values. A web page is `ai-chat` only
 when something says so: its address, or the name with which an AI tool signs its title. Every other

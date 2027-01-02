@@ -218,11 +218,14 @@ public final class SafePasteClipboard {
     /// Whether something stands in for the user's clip because it holds a secret.
     public var isShowingPlaceholders: Bool { form == .protected || form == .nothing }
 
-    /// Puts the original back, for the end of the app or of the feature.
+    /// Puts the original back, for the end of the app or of the feature. A password that was
+    /// replaced once is cleared instead: its app can no longer clear it, and nobody will later.
     public func returnOriginal() {
         exception = nil
         holdUntil = -.infinity
-        guard board.changeCount == knownCount, form != .original else { return }
+        guard board.changeCount == knownCount else { return }
+        if let clip, clip.wasReplaced, clip.isConcealed { return clearClip() }
+        guard form != .original else { return }
         write(.original)
     }
 
@@ -430,9 +433,17 @@ public final class SafePasteClipboard {
         guard let clip, clip.wasReplaced, clip.isConcealed,
             now() - clip.copiedAt >= Self.concealedLifetime
         else { return }
+        clearClip()
+    }
+
+    /// Empties the pasteboard and forgets the clip.
+    private func clearClip() {
+        guard let clip else { return }
         self.clip = Clip(
             id: clip.id, original: SafePasteClip(), isAnswer: false, isFromPasswordManager: false,
             copiedAt: now())
+        // Nothing is to be read back: an empty clip of another app would still be written to.
+        self.clip?.wasReplaced = true
         write(.original)
     }
 
@@ -457,7 +468,20 @@ public final class SafePasteClipboard {
         if clip.isAnswer && !clip.isConcealed ? target.protectsAnswers : target.protectsClips {
             return safeForm()
         }
-        return clip.isAnswer && restoration()?.checked.clip != nil ? .restored : .original
+        guard clip.isAnswer else { return .original }
+        let isRestorable = restoration()?.checked.clip != nil
+        // A secret that stands in the answer as itself was never a placeholder: a terminal gets it
+        // no more than from any other clip.
+        if target.protectsClips, !isRestorable || holdsSecretOfItsOwn { return safeForm() }
+        return isRestorable ? .restored : .original
+    }
+
+    private var holdsSecretOfItsOwn: Bool {
+        switch protection() {
+        case nil, .clean: false
+        case .blocked: true
+        case .changed(_, let replaced, _): replaced > 0
+        }
     }
 
     /// The clip without its secrets; the clip itself when it has none or cannot be read.
@@ -584,8 +608,12 @@ public final class SafePasteClipboard {
         let content: SafePasteClip
         switch new {
         case .original:
-            // The history skips a concealed clip anyway; its app may look for the exact clip.
-            content = clip.isConcealed ? original : original.marked(with: [ownCopy])
+            // The history skips a clip that its app marked, and that app may look for the exact
+            // clip. A password without a mark of its own would be recorded as a new copy.
+            let isMarkedByItsApp = original.items.contains { item in
+                item.flavours.contains { Self.concealedTypes.contains($0.type) }
+            }
+            content = isMarkedByItsApp ? original : original.marked(with: [ownCopy] + concealed)
         case .protected:
             guard case .changed(let safe, _, _) = clip.protection?.result else { return false }
             content = safe.marked(with: [ownCopy, SafePasteFlavours.standInMarker] + concealed)

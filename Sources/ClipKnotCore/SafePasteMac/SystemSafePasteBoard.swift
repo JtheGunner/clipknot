@@ -41,8 +41,16 @@ public struct SystemSafePasteBoard: SafePasteBoard, @unchecked Sendable {
         return .content(SafePasteClip(items: items))
     }
 
+    /// A concealed clip is kept off Universal Clipboard, as `OwnCopyWriter.copySecret` does.
+    static func options(for clip: SafePasteClip) -> NSPasteboard.ContentsOptions {
+        let isConcealed = clip.items.contains { item in
+            item.flavours.contains { SafePasteClipboard.concealedTypes.contains($0.type) }
+        }
+        return isConcealed ? .currentHostOnly : []
+    }
+
     private func writeNow(_ clip: SafePasteClip) -> Int {
-        let count = pasteboard.clearContents()
+        let count = pasteboard.prepareForNewContents(with: Self.options(for: clip))
         let items = clip.items.filter { !$0.flavours.isEmpty }.map { content in
             let item = NSPasteboardItem()
             for flavour in content.flavours {

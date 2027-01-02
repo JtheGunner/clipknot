@@ -463,11 +463,71 @@ private final class Scene {
         #expect(!scene.test.holds("rosebud"))
     }
 
+    /// The clipboard history records what another app copied. Written back for an editor, the
+    /// password must not look like such a copy.
+    @Test func anUnmarkedPasswordComesBackMarkedForTheHistory() {
+        let scene = Scene()
+        scene.goTo(.other)
+        scene.test.copy("rosebud")
+        scene.clipboard.update(for: .aiChat, sourceIsPasswordManager: true)
+        scene.paste(into: .other)
+        #expect(scene.test.text == "rosebud")
+        #expect(scene.test.types.contains(OwnCopyWriter.markerType))
+        #expect(scene.test.types.contains("org.nspasteboard.ConcealedType"))
+    }
+
+    /// Its app can no longer clear a password that was replaced once, and nobody else will after
+    /// the switch moved.
+    @Test(arguments: [SafePasteTargetRule.aiChat, .other])
+    func theEndClearsAPasswordThatWasReplaced(at target: SafePasteTargetRule) {
+        let scene = Scene()
+        scene.test.copy(
+            .rich([("public.utf8-plain-text", "rosebud"), ("org.nspasteboard.ConcealedType", "")]))
+        scene.paste(into: .aiChat)
+        scene.paste(into: target)
+        scene.clipboard.returnOriginal()
+        #expect(scene.test.contents.items.isEmpty)
+    }
+
+    @Test func theEndLeavesAPasswordThatWasNeverReplaced() {
+        let scene = Scene()
+        let clip = SafePasteClip.rich([
+            ("public.utf8-plain-text", "rosebud"), ("org.nspasteboard.ConcealedType", ""),
+        ])
+        scene.test.copy(clip)
+        scene.goTo(.other)
+        scene.clipboard.returnOriginal()
+        #expect(scene.test.contents == clip)
+    }
+
+    /// A key that an answer shows was never a placeholder, so a terminal gets it no more than
+    /// from any other clip.
+    @Test func aNewSecretInAnAnswerStaysOutOfTheTerminal() {
+        let scene = Scene()
+        scene.goTo(.aiChat)
+        scene.test.copy("export GITHUB_TOKEN=" + SafePasteFixture.token)
+        let status = scene.paste(into: .terminal)
+        #expect(status.form == .protected)
+        #expect(!scene.test.holds(SafePasteFixture.token))
+    }
+
     @Test func aConcealedTextIsClearedAfterAWhile() {
         let scene = Scene()
         scene.test.copy(
             .rich([("public.utf8-plain-text", "rosebud"), ("org.nspasteboard.ConcealedType", "")]))
         scene.paste(into: .aiChat)
+        scene.clock.advance(SafePasteClipboard.concealedLifetime)
+        scene.goTo(.other)
+        #expect(scene.test.contents.items.isEmpty)
+    }
+
+    /// Also when the original is back on the pasteboard by then.
+    @Test func aConcealedTextThatCameBackIsClearedAfterAWhileToo() {
+        let scene = Scene()
+        scene.test.copy(
+            .rich([("public.utf8-plain-text", "rosebud"), ("org.nspasteboard.ConcealedType", "")]))
+        scene.paste(into: .aiChat)
+        scene.paste(into: .other)
         scene.clock.advance(SafePasteClipboard.concealedLifetime)
         scene.goTo(.other)
         #expect(scene.test.contents.items.isEmpty)

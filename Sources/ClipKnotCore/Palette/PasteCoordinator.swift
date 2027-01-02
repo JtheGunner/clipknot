@@ -180,7 +180,8 @@ public final class PasteCoordinator {
     /// the focus and pending input had a chance to be reported; it removes the typed text or
     /// refuses. The pasteboard is written only after that, so a replacement that is given up
     /// leaves it untouched: content that cannot be backed up, such as a secret, would be lost
-    /// otherwise. After the paste the previous clipboard is restored. When something else took
+    /// otherwise. With safe paste on it is written before, because safe paste may still refuse the
+    /// paste and gets the whole clip back then. After the paste the previous clipboard is restored. When something else took
     /// the pasteboard meanwhile, nothing is replaced. Nothing starts while a paste is under way.
     /// Returns whether the text was pasted.
     public func replace(
@@ -195,13 +196,17 @@ public final class PasteCoordinator {
         // The backup no longer is the user's content once something else took the pasteboard.
         guard writer.changeCount == originalChangeCount else { return false }
         if let protection, protection.isActive {
-            guard let previous = await protection.setAside(), willPaste() else { return false }
+            guard let previous = await protection.setAside() else { return false }
             let content = PasteContent.text(text).safePasteClip
             guard
                 let id = await protection.place(
                     content, for: target, setAside: previous)
             else { return false }
-            guard await protection.confirmPaste() else {
+            // The typed text is removed only once the paste is certain. `willPaste` still sees
+            // the input that arrived while safe paste looked.
+            let isReady = await protection.confirmPaste()
+            if isReady { await waitForPendingInput() }
+            guard isReady, willPaste() else {
                 await protection.putBack(previous, after: id)
                 return false
             }

@@ -74,6 +74,47 @@ final class RunnerRig: @unchecked Sendable {
         func save(_ vault: SafePasteVault) throws { throw Failure() }
     }
 
+    /// Between placing and putting back, ClipKnot quits or the switch moves.
+    @Test func aPasswordPutBackAfterTheEndIsCleared() async {
+        let rig = RunnerRig()
+        rig.start()
+        rig.front.showOther()
+        rig.test.copy(
+            .rich([("public.utf8-plain-text", "rosebud"), ("org.nspasteboard.ConcealedType", "")]))
+        let target = PasteTarget(processID: 3, bundleID: "com.apple.finder")
+        let previous = await rig.runner.setAside()
+        let id = await rig.runner.place(
+            SafePasteClip(text: "pasted"), for: target, setAside: previous)
+        rig.runner.stop()
+        guard let previous, let id else {
+            Issue.record("nothing was placed")
+            return
+        }
+        await rig.runner.putBack(previous, after: id)
+        #expect(!rig.test.holds("rosebud"))
+    }
+
+    @Test func aClipThatCameBackAfterAPasteOfClipKnotIsNoNews() async {
+        let rig = RunnerRig()
+        rig.start()
+        rig.test.copy("token: " + SafePasteFixture.token)
+        rig.front.showChat()
+        #expect(await rig.paste() == .ready)
+        let count = rig.notices.count
+        let target = PasteTarget(processID: 2, bundleID: "com.openai.chat")
+        let previous = await rig.runner.setAside()
+        let id = await rig.runner.place(
+            SafePasteClip(text: "harmless"), for: target, setAside: previous)
+        guard let previous, let id else {
+            Issue.record("nothing was placed")
+            return
+        }
+        await rig.runner.putBack(previous, after: id)
+        #expect(await rig.paste() == .ready)
+        #expect(rig.notices.count == count)
+        rig.runner.stop()
+    }
+
     @Test func aPasteIntoAChatIsSafeAndAnnounced() async {
         let rig = RunnerRig()
         rig.start()

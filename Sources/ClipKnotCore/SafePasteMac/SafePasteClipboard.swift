@@ -127,6 +127,8 @@ public final class SafePasteClipboard {
     /// The versions of the clip written lately. An echo can come after the next version was written,
     /// such as that of the placeholders of a single paste after the original is back.
     private var written: [(text: String, form: Form, until: TimeInterval)] = []
+    /// The password that was cleared last, while a program may still write it back.
+    private var cleared: (text: String, until: TimeInterval)?
     /// The user asked for the values, or for the placeholders, once.
     private var exception: (form: Form, until: TimeInterval)?
 
@@ -281,9 +283,8 @@ public final class SafePasteClipboard {
     private func replaceClip(
         with content: SafePasteClip, of known: Clip?, for target: SafePasteTargetRule
     ) {
+        // A clip that comes back keeps its number: what was said about it still holds.
         var new = known ?? makeClip(isAnswer: false, isFromPasswordManager: false)
-        new.id = nextID
-        nextID += 1
         new.original = content
         new.wasReplaced = true
         clip = new
@@ -352,6 +353,7 @@ public final class SafePasteClipboard {
             return
         }
         knownCount = count
+        if isEchoOfClearedPassword() { return clearClip() }
         // Of several changes in a row, the first tells what the user copied.
         if before == nil || before!.until <= now() {
             before = clip.map { ($0, form, max($0.copiedAt, writtenAt) + Self.echoTime) }
@@ -364,6 +366,14 @@ public final class SafePasteClipboard {
             isFromPasswordManager: isFromPasswordManager)
         // What the user asked for still stands then.
         if recogniseEcho() { exception = wish }
+    }
+
+    private func isEchoOfClearedPassword() -> Bool {
+        guard let cleared, cleared.until > now(),
+            case .content(let content) = board.read(at: knownCount),
+            Self.isOnlyPlainText(content)
+        else { return false }
+        return Self.plainText(of: content) == cleared.text
     }
 
     /// Another program wrote back what was on the pasteboard. That is no new clip: taken for one, it
@@ -439,12 +449,20 @@ public final class SafePasteClipboard {
     /// Empties the pasteboard and forgets the clip.
     private func clearClip() {
         guard let clip else { return }
+        if let text = Self.plainText(of: clip.original), !text.isEmpty {
+            cleared = (text, now() + Self.echoTime)
+        } else if let cleared {
+            self.cleared = (cleared.text, now() + Self.echoTime)
+        }
         self.clip = Clip(
             id: clip.id, original: SafePasteClip(), isAnswer: false, isFromPasswordManager: false,
             copiedAt: now())
         // Nothing is to be read back: an empty clip of another app would still be written to.
         self.clip?.wasReplaced = true
+        form = .protected
         write(.original)
+        // No earlier version of the password may be taken for an echo any more.
+        written = []
     }
 
     /// Never shortens a hold that stands: a paste that is known gets its full time.
@@ -480,7 +498,7 @@ public final class SafePasteClipboard {
         switch protection() {
         case nil, .clean: false
         case .blocked: true
-        case .changed(_, let replaced, _): replaced > 0
+        case .changed(_, let replaced, let leftOut): replaced > 0 || leftOut > 0
         }
     }
 

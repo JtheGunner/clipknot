@@ -59,6 +59,12 @@ identifier or the name of an executable, `processes` are the programs that run i
 | `terminal`, anywhere else in any other `editor` | placeholders | real values |
 | `login`, `other` | real values | real values |
 
+**Known limit: chat panels in editors.** ClipKnot cannot tell the built-in terminal of an editor
+from a chat panel such as Copilot Chat, the Claude Code panel or JetBrains AI Assistant. In an
+editor without a fixed AI panel, an answer you copied from an AI chat therefore gets its **real
+values** there too, unless an AI tool runs in the terminal of that editor. Before you paste such an
+answer into a chat panel, press ⌃⌥L to paste the placeholders.
+
 An answer can also show a secret that never was a placeholder, such as a key that a website has
 just created. Where an ordinary clip gets placeholders, such an answer gets them too.
 

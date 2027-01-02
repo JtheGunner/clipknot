@@ -11,6 +11,7 @@ import Testing
         private var timeouts: [@Sendable () -> Void] = []
         private var postedEvents: [[String]] = []
         private var drops = 0
+        private var timedOut = 0
         private(set) var gate: SafePasteKeyGate<String>!
 
         /// - Parameter immediate: the answer that comes at once.
@@ -23,12 +24,14 @@ import Testing
                 },
                 post: { [unowned self] events in lock.withLock { postedEvents.append(events) } },
                 onDropped: { [unowned self] in lock.withLock { drops += 1 } },
+                onTimeout: { [unowned self] in lock.withLock { timedOut += 1 } },
                 runLater: { [unowned self] _, body in lock.withLock { timeouts.append(body) } })
         }
 
         var prepared: Int { lock.withLock { answers.count } }
         var posted: [[String]] { lock.withLock { postedEvents } }
         var dropped: Int { lock.withLock { drops } }
+        var timeoutsReported: Int { lock.withLock { timedOut } }
         func answer(_ verdict: SafePasteVerdict) { lock.withLock { answers.last }?(verdict) }
         func runOutOfPatience() { lock.withLock { timeouts.last }?() }
     }
@@ -75,6 +78,8 @@ import Testing
         if byTimeout { rig.runOutOfPatience() } else { rig.answer(.refused) }
         #expect(rig.posted == [["a"]])
         #expect(rig.dropped == 1)
+        // Who refused has said why; a timeout has nobody else to tell.
+        #expect(rig.timeoutsReported == (byTimeout ? 1 : 0))
         rig.answer(.ready)
         #expect(rig.posted == [["a"]])
     }

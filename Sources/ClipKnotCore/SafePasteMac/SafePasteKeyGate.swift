@@ -44,6 +44,8 @@ public final class SafePasteKeyGate<Event: Sendable>: @unchecked Sendable {
     private let prepare: @Sendable (@escaping @Sendable (SafePasteVerdict) -> Void) -> Void
     private let post: @Sendable ([Event]) -> Void
     private let onDropped: @Sendable () -> Void
+    /// Called when a paste was dropped because no answer came: nobody else knows about it.
+    private let onTimeout: @Sendable () -> Void
     private let runLater: @Sendable (TimeInterval, @escaping @Sendable () -> Void) -> Void
 
     private let lock = NSLock()
@@ -55,6 +57,7 @@ public final class SafePasteKeyGate<Event: Sendable>: @unchecked Sendable {
         prepare: @escaping @Sendable (@escaping @Sendable (SafePasteVerdict) -> Void) -> Void,
         post: @escaping @Sendable ([Event]) -> Void,
         onDropped: @escaping @Sendable () -> Void = {},
+        onTimeout: @escaping @Sendable () -> Void = {},
         runLater: @escaping @Sendable (TimeInterval, @escaping @Sendable () -> Void) -> Void = {
             DispatchQueue.global(qos: .userInteractive).asyncAfter(
                 deadline: .now() + $0, execute: $1)
@@ -65,6 +68,7 @@ public final class SafePasteKeyGate<Event: Sendable>: @unchecked Sendable {
         self.prepare = prepare
         self.post = post
         self.onDropped = onDropped
+        self.onTimeout = onTimeout
         self.runLater = runLater
     }
 
@@ -92,21 +96,25 @@ public final class SafePasteKeyGate<Event: Sendable>: @unchecked Sendable {
             if verdict == .refused { onDropped() }
             return verdict == .ready
         }
-        runLater(patience) { [weak self] in self?.finish(ticket, .refused) }
+        runLater(patience) { [weak self] in
+            if self?.finish(ticket, .refused) == true { self?.onTimeout() }
+        }
         return false
     }
 
-    private func finish(_ ticket: Ticket, _ verdict: SafePasteVerdict) {
+    /// False when the ticket had its verdict already.
+    @discardableResult
+    private func finish(_ ticket: Ticket, _ verdict: SafePasteVerdict) -> Bool {
         lock.lock()
         guard ticket.verdict == nil else {
             lock.unlock()
-            return
+            return false
         }
         ticket.verdict = verdict
         guard ticket.isLate else {
             lock.unlock()
             ticket.done.signal()
-            return
+            return true
         }
         // Posted before the lock opens, so that no key typed now overtakes the held ones.
         post(verdict == .ready ? held : Array(held.dropFirst()))
@@ -114,5 +122,6 @@ public final class SafePasteKeyGate<Event: Sendable>: @unchecked Sendable {
         waiting = nil
         lock.unlock()
         if verdict == .refused { onDropped() }
+        return true
     }
 }

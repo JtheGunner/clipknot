@@ -533,6 +533,43 @@ private final class Scene {
         #expect(scene.test.contents.items.isEmpty)
     }
 
+    /// A restored answer must not carry a secret along in another part of it.
+    @Test(arguments: ["public.url", "public.html"])
+    func aSecretNextToAPlaceholderStaysOutOfTheTerminal(type: String) {
+        let scene = Scene()
+        scene.test.copy("token: " + SafePasteFixture.token)
+        scene.paste(into: .aiChat)
+        let placeholders = scene.test.text ?? ""
+        let secret =
+            "<a href=\"https://example.com\">AWS_ACCESS_KEY_ID=" + SafePasteFixture.key + "</a>"
+        var second = [(type, secret)]
+        if type == "public.html" { second.append(("public.utf8-plain-text", "harmless")) }
+        scene.goTo(.aiChat)
+        scene.test.copy(
+            SafePasteClip(items: [
+                SafePasteClip.item([("public.utf8-plain-text", placeholders)]),
+                SafePasteClip.item(second),
+            ]))
+        scene.paste(into: .terminal)
+        #expect(!scene.test.holds(SafePasteFixture.key))
+    }
+
+    /// Programs that share the clipboard write a text back a moment later.
+    @Test func aPasswordThatComesBackRightAfterItWasClearedIsClearedAgain() {
+        let scene = Scene()
+        scene.test.copy(
+            .rich([("public.utf8-plain-text", "rosebud"), ("org.nspasteboard.ConcealedType", "")]))
+        scene.paste(into: .aiChat)
+        scene.clock.advance(SafePasteClipboard.concealedLifetime - 2)
+        scene.paste(into: .other)
+        scene.clock.advance(2)
+        scene.goTo(.other)
+        #expect(scene.test.contents.items.isEmpty)
+        scene.test.copy("rosebud")
+        scene.goTo(.other)
+        #expect(scene.test.contents.items.isEmpty)
+    }
+
     @Test func aPasswordCopiedWhileAChatIsInFrontIsNoAnswer() {
         let scene = Scene()
         scene.goTo(.aiChat)

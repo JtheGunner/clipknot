@@ -189,7 +189,11 @@ public struct SafePasteForms: Sendable {
             result.withheld += back.withheld.count
             items.append(back.restored > 0 ? .plain(back.text) : item)
         }
-        if result.restored > 0 { result.clip = SafePasteClip(items: items) }
+        // Only the text is kept, of every item: another flavour could carry a secret along.
+        if result.restored > 0 {
+            result.clip = SafePasteClip(
+                items: items.map { item in item.text.map { .plain($0) } ?? item })
+        }
         return result
     }
 }

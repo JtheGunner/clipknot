@@ -54,8 +54,10 @@ public final class SafePasteRunner: @unchecked Sendable {
     private var lastApp: SafePasteTargetReader.App?
     private var lastRule: SafePasteTargetRule?
     private var announcesSwaps = true
-    /// What was said about which clip. Going back and forth between two apps is no news.
-    private var announced: (clip: Int, forms: Set<SafePasteClipboard.Form>) = (0, [])
+    /// What was said about which clip. Going back and forth between two apps is no news, and
+    /// neither is a clip that comes back after a paste of ClipKnot's own.
+    private var announced: [Int: Set<SafePasteClipboard.Form>] = [:]
+    private static let rememberedClips = 8
     private var savedVault = SafePasteVault()
     private var isSaving = false
     private var isLookingAgain = false
@@ -187,8 +189,11 @@ public final class SafePasteRunner: @unchecked Sendable {
     }
 
     private func announce(_ status: SafePasteClipboard.Status, isPaste: Bool) {
-        if announced.clip != status.clipID { announced = (status.clipID, []) }
-        let isNews = announced.forms.insert(status.form).inserted
+        let isNews = announced[status.clipID, default: []].insert(status.form).inserted
+        // The user's clip is older than the pastes of ClipKnot in between, so the newest stay too.
+        while announced.count > Self.rememberedClips, let oldest = announced.keys.min() {
+            announced[oldest] = nil
+        }
         // A paste that pastes nothing is explained every time.
         guard isNews || isPaste && status.form == .nothing else { return }
         switch status.form {
@@ -364,6 +369,8 @@ extension SafePasteRunner: PasteProtecting {
             // Switched off meanwhile: the clip itself comes back.
             let rule = runner.isActive ? runner.reader.current(forPaste: false) : .other
             runner.clipboard.putBack(setAside, after: id, for: rule)
+            // The end has passed already, so what it does to a password is done now.
+            if !runner.isActive { runner.clipboard.returnOriginal() }
         }
     }
 

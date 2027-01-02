@@ -12,8 +12,10 @@ merges it, so `brew upgrade` offers the new version without a manual step.
 
 1. Move the `[Unreleased]` entries in `CHANGELOG.md` under `## [x.y.z] - YYYY-MM-DD`, merge that
    change to `main`.
-2. Check that the CI run of the merge commit on `main` passed. The Release workflow does not check
-   it.
+2. Start a full CI run with `gh workflow run ci.yml --ref main`, and check that it ran on the merge
+   commit and passed. The run that the merge itself starts is not enough, because it
+   [leaves out the macOS jobs](ci-runner.md#runs-without-the-macos-jobs) when only the changelog
+   changed. The Release workflow does not check it.
 3. Tag that commit and push the tag:
    `git tag -a vx.y.z -m vx.y.z <commit> && git push origin vx.y.z`.
 4. Watch the workflow run. It stops early if the tag is not on `main`, the changelog has no entry

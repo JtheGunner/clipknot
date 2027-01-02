@@ -91,10 +91,7 @@ struct SettingsAreaView: View {
             }
         case .snippetCapture: SettingsSnippetCaptureSection(model: model)
         case .noteColors: NoteColorsSettingsSection()
-        case .appInfo: SettingsAppInfoSection()
-        case .projectLinks: SettingsProjectLinksSection()
-        case .privacy: SettingsPrivacyNoteSection()
-        case .licenses: SettingsLicensesSection()
+        case .appInfo, .projectLinks, .privacy, .licenses: SettingsAboutSection(section: section)
         }
     }
 }

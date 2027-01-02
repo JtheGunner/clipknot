@@ -4,8 +4,34 @@ import SwiftUI
 
 // The sections of the "About" pane.
 
+/// One section of the pane. None of them needs the database.
+struct SettingsAboutSection: View {
+    let section: SettingsSection
+
+    var body: some View {
+        switch section {
+        case .appInfo: SettingsAppInfoSection()
+        case .projectLinks: SettingsProjectLinksSection()
+        case .privacy: SettingsPrivacyNoteSection()
+        case .licenses: SettingsLicensesSection()
+        default: EmptyView()
+        }
+    }
+}
+
+/// The pane on its own, for a window whose database is not open.
+struct AboutForm: View {
+    var body: some View {
+        Form {
+            ForEach(SettingsPane.about.sections, id: \.self) { SettingsAboutSection(section: $0) }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+    }
+}
+
 /// The icon, name and version of the running app, and the button that copies them for a report.
-struct SettingsAppInfoSection: View {
+private struct SettingsAppInfoSection: View {
     private let version = AppVersion(infoDictionary: Bundle.main.infoDictionary)
 
     var body: some View {
@@ -41,7 +67,7 @@ struct SettingsAppInfoSection: View {
     }
 }
 
-struct SettingsProjectLinksSection: View {
+private struct SettingsProjectLinksSection: View {
     var body: some View {
         Section("Project") {
             ForEach(ProjectLink.allCases, id: \.self) { link in
@@ -60,7 +86,7 @@ struct SettingsProjectLinksSection: View {
     }
 }
 
-struct SettingsPrivacyNoteSection: View {
+private struct SettingsPrivacyNoteSection: View {
     var body: some View {
         Section("Privacy") {
             Text("ClipKnot itself makes no network connections. Links open in your browser.")
@@ -68,7 +94,7 @@ struct SettingsPrivacyNoteSection: View {
     }
 }
 
-struct SettingsLicensesSection: View {
+private struct SettingsLicensesSection: View {
     @State private var shown: LicenseDocument?
 
     var body: some View {

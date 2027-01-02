@@ -101,6 +101,11 @@ expect "every macOS job uses the chosen runner and its Xcode" "" "$(ruby -ryaml 
   end
   print wrong.join(" ")')"
 
+# The script compares the commit of the run with its parents.
+expect "route checks out the parents of the commit" "2" "$(ruby -ryaml -e '
+  steps = YAML.load_file(".github/workflows/ci.yml")["jobs"]["route"]["steps"]
+  print steps.find { |step| step["uses"].to_s.start_with?("actions/checkout@") }.dig("with", "fetch-depth")')"
+
 # shellcheck disable=SC2016 # The expression belongs to GitHub, not to the shell.
 expect "every macOS job runs unless route leaves it out" "" "$(ruby -ryaml -e '
   jobs = YAML.load_file(".github/workflows/ci.yml")["jobs"]
@@ -145,28 +150,67 @@ jq -r "$4" "$ANSWERS/$(tr '/?' '__' <<< "${name%%\?*}").json"
 EOF
 chmod +x "$work/bin/gh"
 
-before=1111111111111111111111111111111111111111
-commit=2222222222222222222222222222222222222222
-head=3333333333333333333333333333333333333333
 answers="$work/answers"
+repo="$work/repo"
 answer() { cat > "$answers/$(tr '/' '_' <<< "$1").json"; }
-# A pull request with the given files, and its merge to main, where everything allows leaving out the
-# macOS jobs. Each case then changes one answer.
-# changed_files <file ...>: an argument old=>new is a renamed file.
+# git without the settings of the person who runs this
+git_in_repo() {
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$repo" -c user.name=test \
+    -c user.email=test@example.com "$@"
+}
+# A repository with main and a pull request that changes the given files. Its checkout is what CI
+# checks out: the merge of the two, which also stands for the new commit on main. The answers of
+# GitHub allow leaving out the macOS jobs. Each case then changes one thing.
+# changed_files <file ...>: an argument old=>new is a renamed file, and -file a deleted one.
 changed_files() {
-  rm -rf "$answers"
-  mkdir "$answers"
-  printf '%s\n' "$@" | jq -R 'split("=>") | if length == 2
-    then {filename: .[1], previous_filename: .[0]} else {filename: .[0]} end' | jq -s . > "$work/files"
-  answer pulls/7/files < "$work/files"
-  jq '{status: "ahead", files: .}' "$work/files" | answer "compare/$before...$commit"
-  answer "commits/$commit/pulls" <<< "[{\"number\": 7, \"merged_at\": \"2027-01-01T00:00:00Z\",
+  local change file
+  rm -rf "$answers" "$repo"
+  mkdir -p "$answers" "$repo"
+  git_in_repo init -q -b main
+  for change in kept "$@"; do
+    case "$change" in
+      *"=>"*) file="${change%%=>*}" ;;
+      -*) file="${change#-}" ;;
+      kept) file=kept ;;
+      *) continue ;;
+    esac
+    mkdir -p "$repo/$(dirname "$file")"
+    echo "the same text in both places" > "$repo/$file"
+  done
+  git_in_repo add -A -f
+  git_in_repo commit -q -m main
+  before="$(git_in_repo rev-parse HEAD)"
+  git_in_repo switch -q -c change
+  for change in "$@"; do
+    case "$change" in
+      *"=>"*)
+        mkdir -p "$repo/$(dirname "${change#*=>}")"
+        git_in_repo mv "${change%%=>*}" "${change#*=>}"
+        ;;
+      -*) git_in_repo rm -q "${change#-}" ;;
+      *)
+        mkdir -p "$repo/$(dirname "$change")"
+        echo new > "$repo/$change"
+        ;;
+    esac
+  done
+  git_in_repo add -A -f
+  git_in_repo commit -q --allow-empty -m change
+  head="$(git_in_repo rev-parse HEAD)"
+  git_in_repo switch -q main
+  git_in_repo merge -q --no-ff -m merge change
+  commit="$(git_in_repo rev-parse HEAD)"
+  pulls="commits/$commit/pulls"
+  checks="commits/$head/check-runs"
+
+  answer "$pulls" <<< "[{\"number\": 7, \"merged_at\": \"2027-01-01T00:00:00Z\",
     \"merge_commit_sha\": \"$commit\", \"base\": {\"ref\": \"main\"}, \"head\": {\"sha\": \"$head\"}}]"
+  answer "commits/$head/pulls" <<< '[{"number": 7}]'
   answer issues/7/events <<< '[{"event": "head_ref_force_pushed"}, {"event": "merged"}]'
   answer "compare/$before...$head" <<< '{"behind_by": 0}'
   answer "git/commits/$commit" <<< '{"tree": {"sha": "same"}}'
   answer "git/commits/$head" <<< '{"tree": {"sha": "same"}}'
-  answer "commits/$head/check-runs" <<< '{"check_runs": [
+  answer "$checks" <<< '{"check_runs": [
     {"name": "test-debug", "conclusion": "success", "app": {"slug": "github-actions"}},
     {"name": "test-release", "conclusion": "success", "app": {"slug": "github-actions"}},
     {"name": "lint-bundle", "conclusion": "success", "app": {"slug": "github-actions"}}]}'
@@ -178,74 +222,83 @@ change_answer() {
   jq "$2" "$file" > "$work/changed"
   mv "$work/changed" "$file"
 }
-# expect_scope <case> <macos> <event> [target branch of the pull request]
+# expect_scope <case> <macos> <event> [target branch of the pull request] [ref]
 expect_scope() {
+  local script="$PWD/scripts/ci-scope.sh"
   : > "$work/output"
   : > "$work/summary"
-  PATH="$work/bin:$PATH" ANSWERS="$answers" RETRY_DELAY=0 EVENT_NAME="$3" REPOSITORY="$repository" \
-    PULL_REQUEST=7 BASE_REF="${4-main}" BEFORE="$before" COMMIT="$commit" GITHUB_OUTPUT="$work/output" \
-    GITHUB_STEP_SUMMARY="$work/summary" ./scripts/ci-scope.sh > /dev/null 2>&1 ||
-    echo "exit $?" >> "$work/output"
-  expect "$1" "macos=$2" "$(paste -sd ' ' "$work/output")"
+  (
+    cd "$repo"
+    PATH="$work/bin:$PATH" ANSWERS="$answers" RETRY_DELAY=0 EVENT_NAME="$3" REPOSITORY="$repository" \
+      REF="${5-refs/heads/main}" BASE_REF="${4-main}" HEAD_COMMIT="$head" BEFORE="$before" \
+      COMMIT="$commit" GITHUB_OUTPUT="$work/output" GITHUB_STEP_SUMMARY="$work/summary" "$script"
+  ) > /dev/null 2>&1 || echo failed >> "$work/output"
+  expect "$1" "$([[ "$2" == failed ]] || echo macos=)$2" "$(paste -sd ' ' "$work/output")"
   # Only a run that leaves something out has a reason to tell.
-  expect "$1, summary" "$([[ "$2" == true ]] || echo told)" "$([[ ! -s "$work/summary" ]] || echo told)"
+  expect "$1, summary" "$([[ "$2" != false ]] || echo told)" "$([[ ! -s "$work/summary" ]] || echo told)"
 }
 
-changed_files README.md docs/plans/a.md docs/e2e-steps.tsv LICENSE .gitignore .github/FUNDING.yml
+# Without answers, only the files can be the reason.
+changed_files README.md docs/plans/a.md docs/e2e-steps.tsv LICENSE .gitignore .github/FUNDING.yml -docs/b.md
+rm "${answers:?}"/*
 expect_scope "documentation, pull request" false pull_request
 # Its check stays valid when the target changes to main, where more than documentation can be new.
 expect_scope "documentation, pull request to another branch" true pull_request next
 expect_scope "documentation, pull request without a target" true pull_request ""
-change_answer "git/commits/$head" '.tree.sha = "other"'
 expect_scope "documentation, main" false push
 expect_scope "documentation, started by hand" true workflow_dispatch
+# The result would count for a pull request with the same commit, which needs the test of its merge.
+expect_scope "started by hand on another branch" failed workflow_dispatch "" refs/heads/change
 expect_scope "documentation, another event" true schedule
+# The files have to belong to the commit of this run.
+tested=$commit tip=$head old=$before
+commit=$head
+expect_scope "another commit is checked out, pull request" true pull_request
+expect_scope "another commit is checked out, main" true push
+commit=$tested head=$old
+expect_scope "merge of another pull request commit" true pull_request
+head=$tip before=$tip
+expect_scope "main had another commit before" true push
 for file in Sources/a.swift Sources/a.md eval/README.md scripts/lint.sh .github/workflows/ci.yml \
-  Package.swift docsx/a.md a.md/b.swift LICENSE.swift xLICENSE "README.md=>Sources/a.swift" \
-  "Sources/a.swift=>docs/a.md"; do
+  Package.swift docsx/a.md a.md/b.swift LICENSE.swift xLICENSE $'Sources/a\nREADME.md' -Sources/b.swift \
+  "Sources/a.swift=>docs/a.md" "docs/a.md=>Sources/a.swift"; do
   changed_files README.md "$file"
-  change_answer "git/commits/$head" '.tree.sha = "other"'
+  rm "${answers:?}"/*
   expect_scope "documentation and $file, pull request" true pull_request
   expect_scope "documentation and $file, main" true push
 done
-changed_files README.md
-change_answer pulls/7/files '.[0].filename = "Sources/a\nREADME.md"'
-expect_scope "documentation after a line break in the name" true pull_request
-# GitHub returns 100 files at most on a page, so there can be more.
-# shellcheck disable=SC2046 # Every name is an argument.
-changed_files $(seq -f 'docs/%g.md' 100)
-change_answer "git/commits/$head" '.tree.sha = "other"'
-expect_scope "a full page of documentation, pull request" true pull_request
-expect_scope "a full page of documentation, main" true push
-changed_files README.md
-change_answer "git/commits/$head" '.tree.sha = "other"'
-change_answer "compare/$before...$commit" '.status = "diverged"'
-expect_scope "main was rewritten" true push
-change_answer "compare/$before...$commit" '.status = "ahead" | .files = []'
-expect_scope "no file, main" true push
-answer pulls/7/files <<< '[]'
+changed_files
+rm "${answers:?}"/*
 expect_scope "no file, pull request" true pull_request
-rm -rf "$answers"
-expect_scope "no answer, pull request" true pull_request
-expect_scope "no answer, main" true push
+expect_scope "no file, main" true push
+# A checkout without the history cannot tell what changed.
+changed_files README.md
+rm "${answers:?}"/*
+git_in_repo switch -q --orphan single
+git_in_repo commit -q --allow-empty -m single
+commit="$(git_in_repo rev-parse HEAD)"
+expect_scope "no history, pull request" true pull_request
+expect_scope "no history, main" true push
 
 changed_files Sources/a.swift
 expect_scope "tested pull request, main" false push
 expect_scope "code, pull request" true pull_request
 expect_scope "tested pull request, started by hand" true workflow_dispatch
+cp -R "$answers" "$work/all-answers"
+all_answers() { rm -rf "$answers"; cp -R "$work/all-answers" "$answers"; }
 # expect_untested <case> <request> <jq filter>
 expect_untested() {
-  changed_files Sources/a.swift
+  all_answers
   change_answer "$2" "$3"
   expect_scope "$1" true push
 }
-pulls="commits/$commit/pulls"
-checks="commits/$head/check-runs"
 expect_untested "no pull request" "$pulls" '[]'
 expect_untested "two pull requests" "$pulls" '. + .'
 expect_untested "pull request not merged" "$pulls" '.[0].merged_at = null'
 expect_untested "another merge commit" "$pulls" '.[0].merge_commit_sha = "other"'
 expect_untested "merged to another branch" "$pulls" '.[0].base.ref = "next"'
+expect_untested "commit in a second pull request" "commits/$head/pulls" '. + [{"number": 8}]'
+expect_untested "commit in another pull request" "commits/$head/pulls" '.[0].number = 8'
 expect_untested "target branch changed" issues/7/events '. + [{"event": "base_ref_changed"}]'
 expect_untested "target branch changed by GitHub" issues/7/events \
   '. + [{"event": "automatic_base_change_succeeded"}]'
@@ -264,8 +317,9 @@ expect_untested "one of two runs failed" "$checks" \
   '.check_runs += [.check_runs[0] | .conclusion = "failure"]'
 expect_untested "a full page of checks" "$checks" \
   '.check_runs += [range(97) | {name: "other", conclusion: "success", app: {slug: "other"}}]'
-for request in "$pulls" issues/7/events "compare/$before...$head" "git/commits/$commit" "git/commits/$head" "$checks"; do
-  changed_files Sources/a.swift
+for request in "$pulls" "commits/$head/pulls" issues/7/events "compare/$before...$head" \
+  "git/commits/$commit" "git/commits/$head" "$checks"; do
+  all_answers
   rm "$answers/$(tr '/' '_' <<< "$request").json"
   expect_scope "no answer for $request" true push
 done

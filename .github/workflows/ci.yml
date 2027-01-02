@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-  # A full run, for example before a release. See docs/releasing.md.
+  # A full run of main, for example before a release. See docs/releasing.md.
   workflow_dispatch:
 
 # A new push to a pull request cancels the run of the previous one. A new commit on main does not.
@@ -29,16 +29,20 @@ jobs:
       developer-dir: ${{ steps.route.outputs.developer-dir }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit with its parents, to see what it changes.
+          fetch-depth: 2
       - name: Decide whether the macOS jobs are needed
         id: scope
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           REPOSITORY: ${{ github.repository }}
-          PULL_REQUEST: ${{ github.event.pull_request.number }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          BEFORE: ${{ github.event.before }}
           COMMIT: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
         run: ./scripts/ci-scope.sh
       - name: Choose the runner
         id: route

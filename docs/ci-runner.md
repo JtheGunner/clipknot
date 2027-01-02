@@ -37,9 +37,9 @@ leaves them out in two cases, and the summary of the run names the reason:
 - **Documentation only:** the pull request to `main` or the push to `main` changes nothing but Markdown files in
   the main directory, `docs/`, `LICENSE`, `.gitignore` and `.github/FUNDING.yml`. No macOS job may read
   one of these files. If that changes, take the file out of the list in the script.
-- **Already tested:** the push to `main` is a merged pull request that always had `main` as its target,
-  its last commit contained the previous state of `main` and has the same content as the new one, and
-  all three macOS jobs passed on it.
+- **Already tested:** the push to `main` is a merged pull request that always had `main` as its target.
+  Its last commit belongs to no other pull request, contained the previous state of `main` and has the
+  same content as the new one, and all three macOS jobs passed on it.
 
 In every other case they run, also when GitHub does not answer a question. A pull request to another
 branch always runs them: its green check would stay valid after a change of the target to `main`. So a green run on `main`
@@ -49,6 +49,9 @@ example [before a release](releasing.md#publishing-a-version):
 ```sh
 gh workflow run ci.yml --ref main
 ```
+
+This works on `main` only. On another branch the run fails, because its result would also count for the
+pull request of that branch, whose merge with `main` it did not test.
 
 Running a finished run again repeats its decision and does not give a full run.
 

@@ -34,14 +34,15 @@ handle; `lint-bundle` runs it too.
 [`scripts/ci-scope.sh`](../scripts/ci-scope.sh) tells `route` whether a run needs the macOS jobs. It
 leaves them out in two cases, and the summary of the run names the reason:
 
-- **Documentation only:** the pull request or the push to `main` changes nothing but Markdown files in
+- **Documentation only:** the pull request to `main` or the push to `main` changes nothing but Markdown files in
   the main directory, `docs/`, `LICENSE`, `.gitignore` and `.github/FUNDING.yml`. No macOS job may read
   one of these files. If that changes, take the file out of the list in the script.
-- **Already tested:** the push to `main` is a merged pull request, its last commit contained the
-  previous state of `main` and has the same content as the new one, and all three macOS jobs passed on
-  it.
+- **Already tested:** the push to `main` is a merged pull request that always had `main` as its target,
+  its last commit contained the previous state of `main` and has the same content as the new one, and
+  all three macOS jobs passed on it.
 
-In every other case they run, also when GitHub does not answer a question. So a green run on `main`
+In every other case they run, also when GitHub does not answer a question. A pull request to another
+branch always runs them: its green check would stay valid after a change of the target to `main`. So a green run on `main`
 does not always mean that the jobs ran on this commit. Start a full run by hand when you need one, for
 example [before a release](releasing.md#publishing-a-version):
 

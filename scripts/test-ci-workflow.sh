@@ -162,6 +162,7 @@ changed_files() {
   jq '{status: "ahead", files: .}' "$work/files" | answer "compare/$before...$commit"
   answer "commits/$commit/pulls" <<< "[{\"number\": 7, \"merged_at\": \"2027-01-01T00:00:00Z\",
     \"merge_commit_sha\": \"$commit\", \"base\": {\"ref\": \"main\"}, \"head\": {\"sha\": \"$head\"}}]"
+  answer issues/7/events <<< '[{"event": "head_ref_force_pushed"}, {"event": "merged"}]'
   answer "compare/$before...$head" <<< '{"behind_by": 0}'
   answer "git/commits/$commit" <<< '{"tree": {"sha": "same"}}'
   answer "git/commits/$head" <<< '{"tree": {"sha": "same"}}'
@@ -177,12 +178,12 @@ change_answer() {
   jq "$2" "$file" > "$work/changed"
   mv "$work/changed" "$file"
 }
-# expect_scope <case> <macos> <event>
+# expect_scope <case> <macos> <event> [target branch of the pull request]
 expect_scope() {
   : > "$work/output"
   : > "$work/summary"
   PATH="$work/bin:$PATH" ANSWERS="$answers" RETRY_DELAY=0 EVENT_NAME="$3" REPOSITORY="$repository" \
-    PULL_REQUEST=7 BEFORE="$before" COMMIT="$commit" GITHUB_OUTPUT="$work/output" \
+    PULL_REQUEST=7 BASE_REF="${4-main}" BEFORE="$before" COMMIT="$commit" GITHUB_OUTPUT="$work/output" \
     GITHUB_STEP_SUMMARY="$work/summary" ./scripts/ci-scope.sh > /dev/null 2>&1 ||
     echo "exit $?" >> "$work/output"
   expect "$1" "macos=$2" "$(paste -sd ' ' "$work/output")"
@@ -192,6 +193,9 @@ expect_scope() {
 
 changed_files README.md docs/plans/a.md docs/e2e-steps.tsv LICENSE .gitignore .github/FUNDING.yml
 expect_scope "documentation, pull request" false pull_request
+# Its check stays valid when the target changes to main, where more than documentation can be new.
+expect_scope "documentation, pull request to another branch" true pull_request next
+expect_scope "documentation, pull request without a target" true pull_request ""
 change_answer "git/commits/$head" '.tree.sha = "other"'
 expect_scope "documentation, main" false push
 expect_scope "documentation, started by hand" true workflow_dispatch
@@ -242,6 +246,10 @@ expect_untested "two pull requests" "$pulls" '. + .'
 expect_untested "pull request not merged" "$pulls" '.[0].merged_at = null'
 expect_untested "another merge commit" "$pulls" '.[0].merge_commit_sha = "other"'
 expect_untested "merged to another branch" "$pulls" '.[0].base.ref = "next"'
+expect_untested "target branch changed" issues/7/events '. + [{"event": "base_ref_changed"}]'
+expect_untested "target branch changed by GitHub" issues/7/events \
+  '. + [{"event": "automatic_base_change_succeeded"}]'
+expect_untested "a full page of events" issues/7/events '[range(100) | {event: "labeled"}]'
 expect_untested "pull request behind main" "compare/$before...$head" '.behind_by = 1'
 expect_untested "another content" "git/commits/$head" '.tree.sha = "other"'
 expect_untested "no tree" "git/commits/$head" 'del(.tree)'
@@ -254,7 +262,9 @@ for job in 0 1 2; do
 done
 expect_untested "one of two runs failed" "$checks" \
   '.check_runs += [.check_runs[0] | .conclusion = "failure"]'
-for request in "$pulls" "compare/$before...$head" "git/commits/$commit" "git/commits/$head" "$checks"; do
+expect_untested "a full page of checks" "$checks" \
+  '.check_runs += [range(97) | {name: "other", conclusion: "success", app: {slug: "other"}}]'
+for request in "$pulls" issues/7/events "compare/$before...$head" "git/commits/$commit" "git/commits/$head" "$checks"; do
   changed_files Sources/a.swift
   rm "$answers/$(tr '/' '_' <<< "$request").json"
   expect_scope "no answer for $request" true push
